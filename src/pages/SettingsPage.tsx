@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   Check,
@@ -11,6 +11,7 @@ import {
   X,
 } from 'lucide-react';
 import { GammaSpirit, TauSpirit, ThinkingOrbs } from '../components/brand/BrandAssets';
+import { PROVIDER_CATALOG, ProviderLogo } from '../components/brand/ProviderLogos';
 import { ActionButton, EmptyState, PendingMarker } from '../components/ui/Primitives';
 import { gscActions, useGscStore } from '../store/store';
 import type { ModelProviderId, TaskRouteConfig } from '../types/gsc';
@@ -27,44 +28,19 @@ interface SettingsPageProps {
   initialSection?: SettingsSectionId;
 }
 
-const PROVIDERS: Array<{
-  id: ModelProviderId;
-  label: string;
-  defaultUrl: string;
-  models: string[];
-}> = [
-  {
-    id: 'gemini',
-    label: 'Gemini',
-    defaultUrl: 'https://generativelanguage.googleapis.com/v1beta',
-    models: ['gemini-2.5-pro-context', 'gemini-2.5-flash', 'gemini-2.5-flash-lite'],
-  },
-  {
-    id: 'openai_compat',
-    label: 'OpenAI 兼容',
-    defaultUrl: 'https://api.openai.com/v1',
-    models: ['gpt-4.1-context', 'gpt-4o-mini', 'o3-mini'],
-  },
-  {
-    id: 'ollama',
-    label: 'Ollama 本地',
-    defaultUrl: 'http://127.0.0.1:11434',
-    models: ['qwen2.5:14b-instruct', 'llama3.3:70b', 'deepseek-r1:14b'],
-  },
-  {
-    id: 'local_demo',
-    label: '纯本地演示引擎',
-    defaultUrl: 'local://gsc-deterministic-engine',
-    models: ['gsc-local-rules-v1'],
-  },
-];
+const ALL_ROUTE_MODELS: Array<{ model: string; providerId: ModelProviderId; providerLabel: string }> =
+  PROVIDER_CATALOG.flatMap((p) =>
+    p.models.slice(0, 2).map((model) => ({
+      model,
+      providerId: p.id,
+      providerLabel: p.label,
+    }))
+  );
 
-const ALL_ROUTE_MODELS = [
-  'gemini-2.5-pro-context',
-  'gemini-2.5-flash',
-  'qwen2.5:14b-instruct',
-  'gsc-local-rules-v1',
-];
+function findProviderByModel(modelName: string): ModelProviderId {
+  const found = PROVIDER_CATALOG.find((p) => p.models.includes(modelName));
+  return found?.id ?? 'gemini';
+}
 
 const STANCE_OPTIONS: TaskRouteConfig['stance'][] = [
   '保守归纳',
@@ -109,6 +85,10 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
 
   const [activeSection, setActiveSection] = useState<SettingsSectionId>(initialSection);
 
+  useEffect(() => {
+    setActiveSection(initialSection);
+  }, [initialSection]);
+
   // Model section local form state
   const [draftProviderId, setDraftProviderId] = useState<ModelProviderId>(s.providerId);
   const [draftModelName, setDraftModelName] = useState(s.modelName);
@@ -116,6 +96,12 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
   const [draftRawKey, setDraftRawKey] = useState('');
   const [showKeyText, setShowKeyText] = useState(false);
   const [editingCredentials, setEditingCredentials] = useState(false);
+
+  useEffect(() => {
+    setDraftProviderId(s.providerId);
+    setDraftModelName(s.modelName);
+    setDraftBaseUrl(s.baseUrl);
+  }, [s.providerId, s.modelName, s.baseUrl]);
 
   // Tags section local state
   const [newTagInputs, setNewTagInputs] = useState<Record<string, string>>({});
@@ -126,10 +112,13 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
   const [snapshotNotice, setSnapshotNotice] = useState<string | null>(null);
 
   const activeProviderMeta =
-    PROVIDERS.find((p) => p.id === draftProviderId) ?? PROVIDERS[0];
+    PROVIDER_CATALOG.find((p) => p.id === draftProviderId) ?? PROVIDER_CATALOG[0];
+
+  const savedProviderMeta =
+    PROVIDER_CATALOG.find((p) => p.id === s.providerId) ?? PROVIDER_CATALOG[0];
 
   const handleSelectProvider = (pid: ModelProviderId) => {
-    const meta = PROVIDERS.find((p) => p.id === pid) ?? PROVIDERS[0];
+    const meta = PROVIDER_CATALOG.find((p) => p.id === pid) ?? PROVIDER_CATALOG[0];
     setDraftProviderId(pid);
     setDraftModelName(meta.models[0]);
     setDraftBaseUrl(meta.defaultUrl);
@@ -186,7 +175,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
     { id: 'danger', label: '危险区' },
   ];
 
-  const needsKey = s.providerId !== 'local_demo' && s.providerId !== 'ollama';
+  const needsKey = savedProviderMeta.needsKey;
   const showEmptyModelState = needsKey && !s.keyConfigured && !editingCredentials;
 
   return (
@@ -228,13 +217,18 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
             <div className="space-y-6">
               {/* ① 顶部状态总览带（无边框浅底条） */}
               <section className="rounded-[12px] bg-[var(--gsc-surface)] px-5 py-4 flex flex-wrap items-center justify-between gap-4">
-                <div className="space-y-1 min-w-0">
-                  <div className="text-[12px] text-[var(--gsc-ink-muted)]">当前主模型路由</div>
-                  <div className="text-[15px] font-semibold text-[var(--gsc-ink-primary)] truncate">
-                    {s.provider} ·{' '}
-                    <span className="font-mono-tabular text-[13px] font-medium">
-                      {s.modelName}
-                    </span>
+                <div className="flex items-center gap-3.5 min-w-0">
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[8px] bg-[var(--gsc-canvas)] text-[var(--gsc-ink-primary)]">
+                    <ProviderLogo id={savedProviderMeta.id} size={22} />
+                  </div>
+                  <div className="space-y-0.5 min-w-0">
+                    <div className="text-[12px] text-[var(--gsc-ink-muted)]">当前主模型路由</div>
+                    <div className="text-[15px] font-semibold text-[var(--gsc-ink-primary)] truncate">
+                      {savedProviderMeta.label} ·{' '}
+                      <span className="font-mono-tabular text-[13px] font-medium">
+                        {s.modelName}
+                      </span>
+                    </div>
                   </div>
                 </div>
 
@@ -301,35 +295,66 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                 </div>
               </section>
 
-              {/* ② 服务商与凭证配置区 */}
+              {/* ② 服务商与凭证配置区（12 家第三方模型服务商 Logo 阵列） */}
               <section className="space-y-4">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <h2 className="text-[16px] font-semibold">服务商与凭证</h2>
-                  <div
-                    className="inline-flex flex-wrap rounded-[8px] bg-[var(--gsc-surface)] p-1 gap-0.5"
-                    role="tablist"
-                    aria-label="模型服务商选择"
-                  >
-                    {PROVIDERS.map((p) => {
-                      const active = s.providerId === p.id;
-                      return (
-                        <button
-                          key={p.id}
-                          type="button"
-                          role="tab"
-                          aria-selected={active}
-                          onClick={() => handleSelectProvider(p.id)}
-                          className={`px-3 h-7 rounded-[8px] text-[12px] whitespace-nowrap transition-colors cursor-pointer ${
-                            active
-                              ? 'bg-[var(--gsc-canvas)] font-medium text-[var(--gsc-ink-primary)]'
-                              : 'text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)]'
-                          }`}
-                        >
-                          {p.label}
-                        </button>
-                      );
-                    })}
-                  </div>
+                <div className="flex flex-wrap items-baseline justify-between gap-2">
+                  <h2 className="text-[16px] font-semibold">第三方服务商与凭证</h2>
+                  <span className="text-[12px] text-[var(--gsc-ink-muted)]">
+                    已接入 {PROVIDER_CATALOG.length} 个模型提供方 · 点击图标切换主连接
+                  </span>
+                </div>
+
+                <div
+                  className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2.5"
+                  role="radiogroup"
+                  aria-label="第三方模型服务商列表"
+                >
+                  {PROVIDER_CATALOG.map((p) => {
+                    const active = savedProviderMeta.id === p.id;
+                    return (
+                      <button
+                        key={p.id}
+                        type="button"
+                        role="radio"
+                        aria-checked={active}
+                        onClick={() => handleSelectProvider(p.id)}
+                        className={`group flex flex-col justify-between rounded-[12px] p-3.5 text-left transition-all cursor-pointer ${
+                          active
+                            ? 'bg-[var(--gsc-canvas)] ring-1 ring-[var(--gsc-ink-primary)]'
+                            : 'bg-[var(--gsc-surface)] hover:bg-[var(--gsc-surface)]/75'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-2 mb-2.5">
+                          <span
+                            className={`inline-flex h-8 w-8 items-center justify-center rounded-[8px] transition-colors ${
+                              active
+                                ? 'bg-[var(--gsc-surface)] text-[var(--gsc-ink-primary)]'
+                                : 'bg-[var(--gsc-canvas)] text-[var(--gsc-ink-secondary)] group-hover:text-[var(--gsc-ink-primary)]'
+                            }`}
+                          >
+                            <ProviderLogo id={p.id} size={18} />
+                          </span>
+                          {active && (
+                            <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[var(--gsc-tau)]">
+                              <span
+                                className="h-1.5 w-1.5 rounded-full bg-[var(--gsc-tau)]"
+                                aria-hidden="true"
+                              />
+                              <span>当前</span>
+                            </span>
+                          )}
+                        </div>
+                        <div className="space-y-0.5 min-w-0">
+                          <div className="text-[13px] font-medium text-[var(--gsc-ink-primary)] truncate">
+                            {p.label}
+                          </div>
+                          <div className="text-[11px] text-[var(--gsc-ink-muted)] truncate">
+                            {p.tag}
+                          </div>
+                        </div>
+                      </button>
+                    );
+                  })}
                 </div>
 
                 {showEmptyModelState ? (
@@ -522,22 +547,30 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                               </div>
                             </td>
                             <td className="py-2.5 pr-4">
-                              <select
-                                aria-label={`${row.label}绑定模型`}
-                                value={cfg.model}
-                                onChange={(e) =>
-                                  gscActions.updateTaskRoute(row.key, {
-                                    model: e.target.value,
-                                  })
-                                }
-                                className="h-8 px-2.5 rounded-[8px] bg-[var(--gsc-surface)] text-[12px] font-mono-tabular"
-                              >
-                                {ALL_ROUTE_MODELS.map((m) => (
-                                  <option key={m} value={m}>
-                                    {m}
-                                  </option>
-                                ))}
-                              </select>
+                              <div className="inline-flex items-center gap-2">
+                                <span
+                                  className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-[8px] bg-[var(--gsc-surface)] text-[var(--gsc-ink-secondary)]"
+                                  aria-hidden="true"
+                                >
+                                  <ProviderLogo id={findProviderByModel(cfg.model)} size={14} />
+                                </span>
+                                <select
+                                  aria-label={`${row.label}绑定模型`}
+                                  value={cfg.model}
+                                  onChange={(e) =>
+                                    gscActions.updateTaskRoute(row.key, {
+                                      model: e.target.value,
+                                    })
+                                  }
+                                  className="h-8 px-2.5 rounded-[8px] bg-[var(--gsc-surface)] text-[12px] font-mono-tabular"
+                                >
+                                  {ALL_ROUTE_MODELS.map((item) => (
+                                    <option key={item.model} value={item.model}>
+                                      {item.providerLabel} · {item.model}
+                                    </option>
+                                  ))}
+                                </select>
+                              </div>
                             </td>
                             <td className="py-2.5 text-right">
                               <select

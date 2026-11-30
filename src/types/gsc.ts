@@ -175,7 +175,19 @@ export interface UserCanvasFragment {
   isPlaceholder?: boolean;
 }
 
-export type ModelProviderId = 'gemini' | 'openai_compat' | 'ollama' | 'local_demo';
+export type ModelProviderId =
+  | 'gemini'
+  | 'openai'
+  | 'anthropic'
+  | 'deepseek'
+  | 'qwen'
+  | 'moonshot'
+  | 'mistral'
+  | 'xai'
+  | 'openrouter'
+  | 'groq'
+  | 'ollama'
+  | 'local_demo';
 
 export interface TaskRouteConfig {
   model: string;

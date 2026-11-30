@@ -117,7 +117,7 @@ const DEFAULT_CANVAS_FRAGMENTS: UserCanvasFragment[] = [
 
 const DEFAULT_SETTINGS: AppSettings = {
   providerId: 'gemini',
-  provider: 'Gemini',
+  provider: 'Google Gemini',
   modelName: 'gemini-2.5-pro-context',
   baseUrl: 'https://generativelanguage.googleapis.com/v1beta',
   apiKeyMasked: 'AIza••••••••••••••••9K2x',
@@ -176,10 +176,15 @@ function loadState(): GscState {
     if (!raw) return createDefaultState();
     const parsed = JSON.parse(raw) as Partial<GscState>;
     const fallback = createDefaultState();
+    const mergedSettings: AppSettings = { ...fallback.settings, ...(parsed.settings ?? {}) };
+    if ((mergedSettings.providerId as string) === 'openai_compat') {
+      mergedSettings.providerId = 'openai';
+      mergedSettings.provider = 'OpenAI';
+    }
     return {
       ...fallback,
       ...parsed,
-      settings: { ...fallback.settings, ...(parsed.settings ?? {}) },
+      settings: mergedSettings,
     };
   } catch {
     return createDefaultState();
