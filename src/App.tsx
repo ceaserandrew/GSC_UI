@@ -122,10 +122,20 @@ export default function App() {
       content = <SyncPage />;
       break;
 
-    case '/settings':
-      breadcrumb = ['系统', '设置'];
-      content = <SettingsPage />;
+    case '/models':
+      breadcrumb = ['系统', '设置', '模型与路由'];
+      content = <SettingsPage initialSection="model" />;
       break;
+
+    case '/settings': {
+      const validSections = ['model', 'tags', 'preferences', 'account', 'storage', 'danger'] as const;
+      const section = validSections.includes(route.paramId as (typeof validSections)[number])
+        ? (route.paramId as (typeof validSections)[number])
+        : 'model';
+      breadcrumb = ['系统', '设置'];
+      content = <SettingsPage initialSection={section} />;
+      break;
+    }
 
     case '/docs':
       breadcrumb = ['系统', '产品自述'];

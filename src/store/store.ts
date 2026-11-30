@@ -116,14 +116,37 @@ const DEFAULT_CANVAS_FRAGMENTS: UserCanvasFragment[] = [
 ];
 
 const DEFAULT_SETTINGS: AppSettings = {
-  provider: 'Gemini Local Gateway',
+  providerId: 'gemini',
+  provider: 'Gemini',
   modelName: 'gemini-2.5-pro-context',
+  baseUrl: 'https://generativelanguage.googleapis.com/v1beta',
   apiKeyMasked: 'AIza••••••••••••••••9K2x',
   keyConfigured: true,
   keyVerified: false,
+  probeStatus: 'unverified',
+  probeMessage: '已填入本地密钥，但尚未完成连通性探测。',
+  taskRoutes: {
+    drafting: { model: 'gemini-2.5-pro-context', stance: '保守归纳' },
+    chat: { model: 'gemini-2.5-flash', stance: '均衡推理' },
+    contrast: { model: 'gemini-2.5-pro-context', stance: '多视角对比' },
+  },
+  modelSuggestion: {
+    id: 'msug_001',
+    title: '建议将「对话操作流」路由升级为 gemini-2.5-pro-context',
+    reason: '当前「智能床垫」与「Agent 架构研究」均含跨文档冲突，Pro 上下文模型对否定结论的召回率更稳。',
+    targetModel: 'gemini-2.5-pro-context',
+    status: 'pending',
+  },
   companionName: 'Tau',
   localAccountName: 'Ceaser（本机工作台）',
   theme: 'light',
+  reduceMotion: false,
+  defaultLanding: '/',
+  gammaContrastAlert: true,
+  lowConfidenceGuard: true,
+  expandPlanByDefault: true,
+  rememberLeftCollapsed: false,
+  autoTagProposals: true,
   tags: [
     { key: '四轴维度', values: ['信息', '轨迹', '方向', '立场'] },
     { key: '核心项目域', values: ['产品策略', '用户研究', 'Agent 架构', '供应链'] },
@@ -166,17 +189,18 @@ function loadState(): GscState {
 let state: GscState = loadState();
 const listeners = new Set<() => void>();
 
-function applyThemeClass(theme: 'light' | 'dark') {
+function applyRootClasses(settings: AppSettings) {
   if (typeof document !== 'undefined') {
-    document.documentElement.classList.toggle('dark', theme === 'dark');
+    document.documentElement.classList.toggle('dark', settings.theme === 'dark');
+    document.documentElement.classList.toggle('reduce-motion', Boolean(settings.reduceMotion));
   }
 }
 
-applyThemeClass(state.settings.theme);
+applyRootClasses(state.settings);
 
 function commit(next: GscState) {
   state = next;
-  applyThemeClass(state.settings.theme);
+  applyRootClasses(state.settings);
   try {
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
   } catch {
@@ -250,14 +274,189 @@ export const gscActions = {
   },
 
   probeModelConnection(simulateSuccess: boolean) {
+    const providerId = state.settings.providerId;
+    if (providerId !== 'local_demo' && providerId !== 'ollama' && !state.settings.keyConfigured) {
+      commit({
+        ...state,
+        settings: {
+          ...state.settings,
+          keyVerified: false,
+          probeStatus: 'failed',
+          probeMessage: '未检测到密钥：请先填入密钥，或切换为「纯本地演示引擎」。',
+        },
+      });
+      return;
+    }
+
+    commit({
+      ...state,
+      settings: { ...state.settings, probeStatus: 'probing', probeMessage: '正在探测端点连通性…' },
+    });
+
+    window.setTimeout(() => {
+      if (simulateSuccess) {
+        commit({
+          ...state,
+          settings: {
+            ...state.settings,
+            keyVerified: true,
+            probeStatus: 'verified',
+            probeLatencyMs: providerId === 'local_demo' ? 12 : providerId === 'ollama' ? 45 : 182,
+            probeMessage:
+              providerId === 'local_demo'
+                ? '纯本地规则引擎就绪（12ms · 零外部请求）。'
+                : `连接已验证（182ms · 支持上下文边界与结构化提案输出）。`,
+          },
+        });
+      } else {
+        commit({
+          ...state,
+          settings: {
+            ...state.settings,
+            keyVerified: false,
+            probeStatus: 'unverified',
+            probeLatencyMs: undefined,
+            probeMessage:
+              '探测失败（401 鉴权未通过或端点超时）：密钥已配置但未验证，请核对密钥或切回纯本地演示引擎。',
+          },
+        });
+      }
+    }, 550);
+  },
+
+  saveModelConfig(payload: {
+    providerId: AppSettings['providerId'];
+    provider: string;
+    modelName: string;
+    baseUrl: string;
+    rawKey?: string;
+  }) {
+    const hasKey =
+      payload.providerId === 'local_demo' || payload.providerId === 'ollama'
+        ? true
+        : payload.rawKey !== undefined
+        ? payload.rawKey.trim().length > 0
+        : state.settings.keyConfigured;
+
+    const masked =
+      payload.rawKey && payload.rawKey.trim().length > 0
+        ? payload.rawKey.trim().length > 8
+          ? `${payload.rawKey.trim().slice(0, 4)}••••••••••••${payload.rawKey.trim().slice(-4)}`
+          : '••••••••'
+        : hasKey
+        ? state.settings.apiKeyMasked
+        : '';
+
+    // 修改配置后强制回到“已配置，未验证”状态，绝不伪造绿灯
     commit({
       ...state,
       settings: {
         ...state.settings,
-        keyConfigured: true,
-        keyVerified: simulateSuccess,
+        providerId: payload.providerId,
+        provider: payload.provider,
+        modelName: payload.modelName,
+        baseUrl: payload.baseUrl,
+        apiKeyMasked: masked,
+        keyConfigured: hasKey,
+        keyVerified: false,
+        probeStatus: hasKey ? 'unverified' : 'idle',
+        probeLatencyMs: undefined,
+        probeMessage: hasKey
+          ? '配置已保存，状态重置为「已配置，未验证」，请点击探测连接。'
+          : '已清空密钥，当前处于未配置状态。',
       },
     });
+  },
+
+  removeModelKey() {
+    commit({
+      ...state,
+      settings: {
+        ...state.settings,
+        apiKeyMasked: '',
+        keyConfigured: false,
+        keyVerified: false,
+        probeStatus: 'idle',
+        probeLatencyMs: undefined,
+        probeMessage: '密钥已移除，对话将停留在规则推演模式。',
+      },
+    });
+  },
+
+  updateTaskRoute(
+    taskKey: keyof AppSettings['taskRoutes'],
+    patch: Partial<AppSettings['taskRoutes']['drafting']>
+  ) {
+    commit({
+      ...state,
+      settings: {
+        ...state.settings,
+        taskRoutes: {
+          ...state.settings.taskRoutes,
+          [taskKey]: {
+            ...state.settings.taskRoutes[taskKey],
+            ...patch,
+          },
+        },
+      },
+    });
+  },
+
+  adjudicateModelSuggestion(decision: 'accepted' | 'rejected') {
+    const sug = state.settings.modelSuggestion;
+    const now = nowIsoString();
+    const nextChatRoute =
+      decision === 'accepted'
+        ? { ...state.settings.taskRoutes.chat, model: sug.targetModel }
+        : state.settings.taskRoutes.chat;
+
+    const evt: TraceEvent = {
+      id: makeId('evt'),
+      actorId: state.loggedInUserId,
+      actorName: 'Ceaser',
+      narrative:
+        decision === 'accepted'
+          ? `Ceaser 采纳模型建议：将对话操作流路由升级为 ${sug.targetModel}`
+          : `Ceaser 拒绝并跳过了模型切换建议「${sug.title}」`,
+      sourceIcon: 'decision',
+      createdAt: now,
+    };
+
+    commit({
+      ...state,
+      events: [evt, ...state.events],
+      settings: {
+        ...state.settings,
+        taskRoutes: {
+          ...state.settings.taskRoutes,
+          chat: nextChatRoute,
+        },
+        modelSuggestion: {
+          ...sug,
+          status: decision,
+        },
+      },
+    });
+  },
+
+  addTagValue(groupKey: string, newValue: string) {
+    const val = newValue.trim();
+    if (!val) return;
+    const tags = state.settings.tags.map((t) =>
+      t.key === groupKey && !t.values.includes(val)
+        ? { ...t, values: [...t.values, val] }
+        : t
+    );
+    commit({ ...state, settings: { ...state.settings, tags } });
+  },
+
+  removeTagValue(groupKey: string, valueToRemove: string) {
+    const tags = state.settings.tags.map((t) =>
+      t.key === groupKey
+        ? { ...t, values: t.values.filter((v) => v !== valueToRemove) }
+        : t
+    );
+    commit({ ...state, settings: { ...state.settings, tags } });
   },
 
   loginLocal(userId: string) {

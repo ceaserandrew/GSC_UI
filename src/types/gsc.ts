@@ -175,14 +175,48 @@ export interface UserCanvasFragment {
   isPlaceholder?: boolean;
 }
 
+export type ModelProviderId = 'gemini' | 'openai_compat' | 'ollama' | 'local_demo';
+
+export interface TaskRouteConfig {
+  model: string;
+  stance: '保守归纳' | '均衡推理' | '多视角对比';
+}
+
+export interface ModelSuggestion {
+  id: string;
+  title: string;
+  reason: string;
+  targetModel: string;
+  status: 'pending' | 'accepted' | 'rejected';
+}
+
 export interface AppSettings {
+  providerId: ModelProviderId;
   provider: string;
   modelName: string;
+  baseUrl: string;
   apiKeyMasked: string;
   keyConfigured: boolean;
   keyVerified: boolean;
+  probeStatus: 'idle' | 'probing' | 'verified' | 'unverified' | 'failed';
+  probeMessage: string;
+  probeLatencyMs?: number;
+  taskRoutes: {
+    drafting: TaskRouteConfig;
+    chat: TaskRouteConfig;
+    contrast: TaskRouteConfig;
+  };
+  modelSuggestion: ModelSuggestion;
   companionName: string;
   localAccountName: string;
   theme: 'light' | 'dark';
+  reduceMotion: boolean;
+  defaultLanding: '/' | '/overview' | '/clusters/cluster_001';
+  gammaContrastAlert: boolean;
+  lowConfidenceGuard: boolean;
+  expandPlanByDefault: boolean;
+  rememberLeftCollapsed: boolean;
+  autoTagProposals: boolean;
   tags: Array<{ key: string; values: string[] }>;
 }
+

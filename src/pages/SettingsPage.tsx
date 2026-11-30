@@ -1,36 +1,214 @@
-import React, { useState } from 'react';
-import { AlertTriangle } from 'lucide-react';
-import { ActionButton } from '../components/ui/Primitives';
+import React, { useMemo, useState } from 'react';
+import {
+  AlertTriangle,
+  Check,
+  Download,
+  Eye,
+  EyeOff,
+  Plus,
+  RefreshCw,
+  Trash2,
+  X,
+} from 'lucide-react';
+import { GammaSpirit, TauSpirit, ThinkingOrbs } from '../components/brand/BrandAssets';
+import { ActionButton, EmptyState, PendingMarker } from '../components/ui/Primitives';
 import { gscActions, useGscStore } from '../store/store';
+import type { ModelProviderId, TaskRouteConfig } from '../types/gsc';
 
-type SectionId = 'model' | 'tags' | 'account' | 'danger';
+export type SettingsSectionId =
+  | 'model'
+  | 'tags'
+  | 'preferences'
+  | 'account'
+  | 'storage'
+  | 'danger';
 
-export const SettingsPage: React.FC = () => {
+interface SettingsPageProps {
+  initialSection?: SettingsSectionId;
+}
+
+const PROVIDERS: Array<{
+  id: ModelProviderId;
+  label: string;
+  defaultUrl: string;
+  models: string[];
+}> = [
+  {
+    id: 'gemini',
+    label: 'Gemini',
+    defaultUrl: 'https://generativelanguage.googleapis.com/v1beta',
+    models: ['gemini-2.5-pro-context', 'gemini-2.5-flash', 'gemini-2.5-flash-lite'],
+  },
+  {
+    id: 'openai_compat',
+    label: 'OpenAI 兼容',
+    defaultUrl: 'https://api.openai.com/v1',
+    models: ['gpt-4.1-context', 'gpt-4o-mini', 'o3-mini'],
+  },
+  {
+    id: 'ollama',
+    label: 'Ollama 本地',
+    defaultUrl: 'http://127.0.0.1:11434',
+    models: ['qwen2.5:14b-instruct', 'llama3.3:70b', 'deepseek-r1:14b'],
+  },
+  {
+    id: 'local_demo',
+    label: '纯本地演示引擎',
+    defaultUrl: 'local://gsc-deterministic-engine',
+    models: ['gsc-local-rules-v1'],
+  },
+];
+
+const ALL_ROUTE_MODELS = [
+  'gemini-2.5-pro-context',
+  'gemini-2.5-flash',
+  'qwen2.5:14b-instruct',
+  'gsc-local-rules-v1',
+];
+
+const STANCE_OPTIONS: TaskRouteConfig['stance'][] = [
+  '保守归纳',
+  '均衡推理',
+  '多视角对比',
+];
+
+const ToggleRow: React.FC<{
+  title: string;
+  description: string;
+  checked: boolean;
+  onToggle: () => void;
+}> = ({ title, description, checked, onToggle }) => (
+  <div className="flex min-h-[44px] items-center justify-between gap-4 py-2.5">
+    <div className="space-y-0.5 min-w-0">
+      <div className="text-[14px] font-medium text-[var(--gsc-ink-primary)]">{title}</div>
+      <div className="text-[12px] text-[var(--gsc-ink-muted)]">{description}</div>
+    </div>
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      onClick={onToggle}
+      className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors duration-150 cursor-pointer ${
+        checked ? 'bg-[var(--gsc-tau)]' : 'bg-[var(--gsc-border)]'
+      }`}
+    >
+      <span
+        className={`inline-block h-4 w-4 rounded-full bg-white transition-transform duration-150 ${
+          checked ? 'translate-x-6' : 'translate-x-1'
+        }`}
+      />
+    </button>
+  </div>
+);
+
+export const SettingsPage: React.FC<SettingsPageProps> = ({
+  initialSection = 'model',
+}) => {
   const store = useGscStore();
-  const [activeSection, setActiveSection] = useState<SectionId>('model');
+  const s = store.settings;
+
+  const [activeSection, setActiveSection] = useState<SettingsSectionId>(initialSection);
+
+  // Model section local form state
+  const [draftProviderId, setDraftProviderId] = useState<ModelProviderId>(s.providerId);
+  const [draftModelName, setDraftModelName] = useState(s.modelName);
+  const [draftBaseUrl, setDraftBaseUrl] = useState(s.baseUrl);
+  const [draftRawKey, setDraftRawKey] = useState('');
+  const [showKeyText, setShowKeyText] = useState(false);
+  const [editingCredentials, setEditingCredentials] = useState(false);
+
+  // Tags section local state
+  const [newTagInputs, setNewTagInputs] = useState<Record<string, string>>({});
+
+  // Danger zone local state
   const [confirmClearOpen, setConfirmClearOpen] = useState(false);
   const [confirmText, setConfirmText] = useState('');
+  const [snapshotNotice, setSnapshotNotice] = useState<string | null>(null);
+
+  const activeProviderMeta =
+    PROVIDERS.find((p) => p.id === draftProviderId) ?? PROVIDERS[0];
+
+  const handleSelectProvider = (pid: ModelProviderId) => {
+    const meta = PROVIDERS.find((p) => p.id === pid) ?? PROVIDERS[0];
+    setDraftProviderId(pid);
+    setDraftModelName(meta.models[0]);
+    setDraftBaseUrl(meta.defaultUrl);
+    gscActions.saveModelConfig({
+      providerId: pid,
+      provider: meta.label,
+      modelName: meta.models[0],
+      baseUrl: meta.defaultUrl,
+    });
+  };
+
+  const handleSaveCredentials = (e: React.FormEvent) => {
+    e.preventDefault();
+    gscActions.saveModelConfig({
+      providerId: draftProviderId,
+      provider: activeProviderMeta.label,
+      modelName: draftModelName,
+      baseUrl: draftBaseUrl,
+      rawKey: draftRawKey.trim() || undefined,
+    });
+    setDraftRawKey('');
+    setEditingCredentials(false);
+  };
+
+  const storageSizeKb = useMemo(() => {
+    try {
+      const raw = window.localStorage.getItem('gsc_workspace_demo_v1') ?? '';
+      return Math.max(1, Math.round((raw.length * 2) / 1024));
+    } catch {
+      return 18;
+    }
+  }, [store]);
+
+  const handleExportSettingsSnapshot = () => {
+    const safeSettings = { ...s, apiKeyMasked: s.keyConfigured ? '[REDACTED]' : '' };
+    const blob = new Blob([JSON.stringify(safeSettings, null, 2)], {
+      type: 'application/json;charset=utf-8',
+    });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'gsc-settings-snapshot.json';
+    a.click();
+    URL.revokeObjectURL(url);
+    setSnapshotNotice('已导出当前设置快照（密钥字段已脱敏）。');
+  };
+
+  const navItems: Array<{ id: SettingsSectionId; label: string }> = [
+    { id: 'model', label: '模型与路由' },
+    { id: 'tags', label: '标签体系' },
+    { id: 'preferences', label: '工作台偏好' },
+    { id: 'account', label: '账户与伴灵' },
+    { id: 'storage', label: '快捷键与存储' },
+    { id: 'danger', label: '危险区' },
+  ];
+
+  const needsKey = s.providerId !== 'local_demo' && s.providerId !== 'ollama';
+  const showEmptyModelState = needsKey && !s.keyConfigured && !editingCredentials;
 
   return (
-    <div className="gsc-page-enter max-w-[960px] space-y-6">
-      <div>
-        <h1 className="text-[28px] font-semibold tracking-tight">设置</h1>
+    <div className="gsc-page-enter max-w-[1040px] space-y-6 pb-12">
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className="text-[28px] font-semibold tracking-tight">设置</h1>
+          <p className="mt-1 text-[13px] text-[var(--gsc-ink-muted)]">
+            管理模型连接、任务路由、标签词表与本地工作台行为。
+          </p>
+        </div>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-[200px_1fr] gap-8">
-        {/* 分区导航 */}
+        {/* 左侧分区导航 */}
         <nav aria-label="设置分区" className="space-y-1">
-          {[
-            { id: 'model', label: '模型' },
-            { id: 'tags', label: '标签' },
-            { id: 'account', label: '账户' },
-            { id: 'danger', label: '危险区' },
-          ].map((sec) => (
+          {navItems.map((sec) => (
             <button
               key={sec.id}
               type="button"
-              onClick={() => setActiveSection(sec.id as SectionId)}
-              className={`block w-full text-left px-3 h-9 rounded-[8px] text-[13px] cursor-pointer ${
+              onClick={() => setActiveSection(sec.id)}
+              className={`block w-full text-left px-3 h-9 rounded-[8px] text-[13px] transition-colors cursor-pointer ${
                 activeSection === sec.id
                   ? 'bg-[var(--gsc-surface)] font-medium text-[var(--gsc-ink-primary)]'
                   : 'text-[var(--gsc-ink-secondary)] hover:bg-[var(--gsc-surface)]/60'
@@ -41,36 +219,49 @@ export const SettingsPage: React.FC = () => {
           ))}
         </nav>
 
-        {/* 右侧面板 */}
-        <div className="space-y-6">
+        {/* 右侧主体内容 */}
+        <div className="space-y-6 min-w-0">
+          {/* ============================================================== */}
+          {/* 1. 模型与路由（完整执行规划的 4 段式 Tier 0 UI） */}
+          {/* ============================================================== */}
           {activeSection === 'model' && (
-            <section className="rounded-[12px] bg-[var(--gsc-surface)] p-6 space-y-5">
-              <div className="space-y-1">
-                <h2 className="text-[16px] font-semibold">模型与密钥状态</h2>
-                <p className="text-[12px] text-[var(--gsc-ink-muted)]">
-                  演示模式下不发出真实 API 请求，“已配置”与“已验证”严格区分显示。
-                </p>
-              </div>
+            <div className="space-y-6">
+              {/* ① 顶部状态总览带（无边框浅底条） */}
+              <section className="rounded-[12px] bg-[var(--gsc-surface)] px-5 py-4 flex flex-wrap items-center justify-between gap-4">
+                <div className="space-y-1 min-w-0">
+                  <div className="text-[12px] text-[var(--gsc-ink-muted)]">当前主模型路由</div>
+                  <div className="text-[15px] font-semibold text-[var(--gsc-ink-primary)] truncate">
+                    {s.provider} ·{' '}
+                    <span className="font-mono-tabular text-[13px] font-medium">
+                      {s.modelName}
+                    </span>
+                  </div>
+                </div>
 
-              <dl className="space-y-3 text-[13px]">
-                <div className="flex items-center justify-between py-1">
-                  <dt className="text-[var(--gsc-ink-muted)]">服务商</dt>
-                  <dd className="font-medium">{store.settings.provider}</dd>
-                </div>
-                <div className="flex items-center justify-between py-1">
-                  <dt className="text-[var(--gsc-ink-muted)]">模型名</dt>
-                  <dd className="font-mono-tabular text-[12px]">{store.settings.modelName}</dd>
-                </div>
-                <div className="flex items-center justify-between py-1">
-                  <dt className="text-[var(--gsc-ink-muted)]">密钥</dt>
-                  <dd className="font-mono-tabular text-[12px]">{store.settings.apiKeyMasked}</dd>
-                </div>
-                <div className="flex items-center justify-between py-1">
-                  <dt className="text-[var(--gsc-ink-muted)]">密钥状态</dt>
-                  <dd>
-                    {store.settings.keyConfigured && !store.settings.keyVerified ? (
+                {/* 独立分离的双状态指示：已配置 vs 已验证 */}
+                <div className="flex flex-wrap items-center gap-4">
+                  <div className="flex items-center gap-3 text-[12px]">
+                    <span className="text-[var(--gsc-ink-secondary)]">
+                      密钥：{s.keyConfigured ? '已配置' : '未配置'}
+                    </span>
+                    <span className="text-[var(--gsc-border)]" aria-hidden="true">|</span>
+                    {s.probeStatus === 'probing' ? (
+                      <span className="font-medium text-[var(--gsc-tau)]">探测中</span>
+                    ) : s.keyVerified ? (
                       <span
-                        className="inline-flex items-center gap-1.5 text-[12px] font-medium"
+                        className="inline-flex items-center gap-1.5 font-medium"
+                        style={{ color: 'var(--gsc-emerald)' }}
+                      >
+                        <span
+                          className="h-2 w-2 rounded-full"
+                          style={{ backgroundColor: 'var(--gsc-emerald)' }}
+                          aria-hidden="true"
+                        />
+                        <span>已验证</span>
+                      </span>
+                    ) : s.keyConfigured ? (
+                      <span
+                        className="inline-flex items-center gap-1.5 font-medium"
                         style={{ color: 'var(--gsc-amber)' }}
                       >
                         <span
@@ -82,84 +273,585 @@ export const SettingsPage: React.FC = () => {
                       </span>
                     ) : (
                       <span
-                        className="inline-flex items-center gap-1.5 text-[12px] font-medium"
-                        style={{ color: 'var(--gsc-emerald)' }}
+                        className="inline-flex items-center gap-1.5 font-medium"
+                        style={{ color: 'var(--gsc-crimson)' }}
                       >
                         <span
                           className="h-2 w-2 rounded-full"
-                          style={{ backgroundColor: 'var(--gsc-emerald)' }}
+                          style={{ backgroundColor: 'var(--gsc-crimson)' }}
                           aria-hidden="true"
                         />
-                        <span>已配置并已验证</span>
+                        <span>未连接</span>
                       </span>
                     )}
-                  </dd>
-                </div>
-              </dl>
-
-              <div className="flex flex-wrap gap-2 pt-2 border-t border-[var(--gsc-border)]">
-                <ActionButton
-                  size="sm"
-                  variant="secondary"
-                  onClick={() => gscActions.probeModelConnection(false)}
-                >
-                  模拟探测失败
-                </ActionButton>
-                <ActionButton
-                  size="sm"
-                  variant="primary"
-                  onClick={() => gscActions.probeModelConnection(true)}
-                >
-                  验证连接通过
-                </ActionButton>
-              </div>
-            </section>
-          )}
-
-          {activeSection === 'tags' && (
-            <section className="rounded-[12px] bg-[var(--gsc-surface)] p-6 space-y-4">
-              <h2 className="text-[16px] font-semibold">标签体系（定义列表）</h2>
-              <dl className="divide-y divide-[var(--gsc-border)]">
-                {store.settings.tags.map((t) => (
-                  <div key={t.key} className="py-3 flex flex-col sm:flex-row sm:justify-between gap-2">
-                    <dt className="text-[13px] font-medium text-[var(--gsc-ink-primary)]">
-                      {t.key}
-                    </dt>
-                    <dd className="text-[13px] text-[var(--gsc-ink-secondary)]">
-                      {t.values.join(' · ')}
-                    </dd>
                   </div>
-                ))}
-              </dl>
-            </section>
+
+                  <ActionButton
+                    size="sm"
+                    variant="primary"
+                    disabled={s.probeStatus === 'probing'}
+                    onClick={() => gscActions.probeModelConnection(true)}
+                  >
+                    <RefreshCw
+                      className={`h-3.5 w-3.5 ${s.probeStatus === 'probing' ? 'animate-spin' : ''}`}
+                      strokeWidth={1.5}
+                    />
+                    <span>探测连接</span>
+                  </ActionButton>
+                </div>
+              </section>
+
+              {/* ② 服务商与凭证配置区 */}
+              <section className="space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <h2 className="text-[16px] font-semibold">服务商与凭证</h2>
+                  <div
+                    className="inline-flex flex-wrap rounded-[8px] bg-[var(--gsc-surface)] p-1 gap-0.5"
+                    role="tablist"
+                    aria-label="模型服务商选择"
+                  >
+                    {PROVIDERS.map((p) => {
+                      const active = s.providerId === p.id;
+                      return (
+                        <button
+                          key={p.id}
+                          type="button"
+                          role="tab"
+                          aria-selected={active}
+                          onClick={() => handleSelectProvider(p.id)}
+                          className={`px-3 h-7 rounded-[8px] text-[12px] whitespace-nowrap transition-colors cursor-pointer ${
+                            active
+                              ? 'bg-[var(--gsc-canvas)] font-medium text-[var(--gsc-ink-primary)]'
+                              : 'text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)]'
+                          }`}
+                        >
+                          {p.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {showEmptyModelState ? (
+                  <EmptyState
+                    description="当前未配置任何外部模型密钥，对话操作流将停留在本地规则推演模式。"
+                    actionLabel="填入密钥"
+                    onAction={() => setEditingCredentials(true)}
+                    secondaryLabel="启用纯本地演示引擎"
+                    onSecondaryAction={() => handleSelectProvider('local_demo')}
+                  />
+                ) : (
+                  <div className="rounded-[12px] bg-[var(--gsc-surface)] p-5 space-y-4">
+                    <form onSubmit={handleSaveCredentials} className="space-y-3">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div className="space-y-1.5">
+                          <label
+                            htmlFor="model-select"
+                            className="block text-[12px] text-[var(--gsc-ink-muted)]"
+                          >
+                            默认主模型
+                          </label>
+                          <select
+                            id="model-select"
+                            value={draftModelName}
+                            onChange={(e) => setDraftModelName(e.target.value)}
+                            className="w-full h-9 px-3 rounded-[8px] bg-[var(--gsc-canvas)] text-[13px] font-mono-tabular"
+                          >
+                            {activeProviderMeta.models.map((m) => (
+                              <option key={m} value={m}>
+                                {m}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+
+                        <div className="space-y-1.5">
+                          <label
+                            htmlFor="model-baseurl"
+                            className="block text-[12px] text-[var(--gsc-ink-muted)]"
+                          >
+                            服务端点（Base URL）
+                          </label>
+                          <input
+                            id="model-baseurl"
+                            type="text"
+                            value={draftBaseUrl}
+                            onChange={(e) => setDraftBaseUrl(e.target.value)}
+                            className="w-full h-9 px-3 rounded-[8px] bg-[var(--gsc-canvas)] text-[12px] font-mono-tabular"
+                          />
+                        </div>
+                      </div>
+
+                      {needsKey && (
+                        <div className="space-y-1.5">
+                          <label
+                            htmlFor="model-apikey"
+                            className="block text-[12px] text-[var(--gsc-ink-muted)]"
+                          >
+                            访问密钥（仅存本地演示存储，修改后将重设为未验证）
+                          </label>
+                          <div className="flex items-center gap-2">
+                            <div className="relative flex-1">
+                              <input
+                                id="model-apikey"
+                                type={showKeyText ? 'text' : 'password'}
+                                value={draftRawKey}
+                                onChange={(e) => setDraftRawKey(e.target.value)}
+                                placeholder={
+                                  s.apiKeyMasked
+                                    ? `当前已保存：${s.apiKeyMasked}（留空保持不变）`
+                                    : '输入新的服务商密钥…'
+                                }
+                                className="w-full h-9 pl-3 pr-9 rounded-[8px] bg-[var(--gsc-canvas)] text-[13px] font-mono-tabular"
+                              />
+                              <button
+                                type="button"
+                                onClick={() => setShowKeyText((v) => !v)}
+                                className="absolute right-2.5 top-2.5 text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)] cursor-pointer"
+                                aria-label={showKeyText ? '隐藏密钥' : '显示密钥'}
+                              >
+                                {showKeyText ? (
+                                  <EyeOff className="h-4 w-4" strokeWidth={1.5} />
+                                ) : (
+                                  <Eye className="h-4 w-4" strokeWidth={1.5} />
+                                )}
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+                      )}
+
+                      <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <ActionButton type="submit" size="sm" variant="primary">
+                            保存配置
+                          </ActionButton>
+                          <ActionButton
+                            size="sm"
+                            variant="secondary"
+                            disabled={s.probeStatus === 'probing'}
+                            onClick={() => gscActions.probeModelConnection(false)}
+                          >
+                            模拟探测失败
+                          </ActionButton>
+                        </div>
+
+                        {needsKey && s.keyConfigured && (
+                          <ActionButton
+                            size="sm"
+                            variant="ghost"
+                            onClick={() => gscActions.removeModelKey()}
+                          >
+                            <Trash2 className="h-3.5 w-3.5" strokeWidth={1.5} />
+                            <span>移除密钥</span>
+                          </ActionButton>
+                        )}
+                      </div>
+                    </form>
+
+                    {/* 内联探测反馈流（三枚渐变光球或明确诊断文字） */}
+                    <div className="pt-3 border-t border-[var(--gsc-border)]">
+                      {s.probeStatus === 'probing' ? (
+                        <ThinkingOrbs label="正在向模型端点发送健康探测…" />
+                      ) : (
+                        <p
+                          className="text-[12px]"
+                          style={{
+                            color: s.keyVerified
+                              ? 'var(--gsc-emerald)'
+                              : s.probeStatus === 'failed'
+                              ? 'var(--gsc-crimson)'
+                              : 'var(--gsc-amber)',
+                          }}
+                        >
+                          {s.probeMessage}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                )}
+              </section>
+
+              {/* ③ GSC 任务路由矩阵（44px 紧凑表格） */}
+              <section className="space-y-3">
+                <div className="flex items-baseline justify-between gap-4">
+                  <h2 className="text-[16px] font-semibold">任务路由矩阵</h2>
+                  <span className="text-[12px] text-[var(--gsc-ink-muted)]">
+                    按工作台任务分工指定模型与严谨度
+                  </span>
+                </div>
+
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left border-collapse">
+                    <thead>
+                      <tr className="border-b border-[var(--gsc-border)] text-[12px] text-[var(--gsc-ink-muted)]">
+                        <th className="py-2 font-medium">工作台任务</th>
+                        <th className="py-2 font-medium">绑定模型</th>
+                        <th className="py-2 font-medium text-right">推演策略</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[var(--gsc-border)] text-[13px]">
+                      {(
+                        [
+                          {
+                            key: 'drafting',
+                            label: '材料梳理与起草',
+                            hint: '生成项目定义草案、归组与重命名建议',
+                          },
+                          {
+                            key: 'chat',
+                            label: '对话操作流',
+                            hint: '拆解 Plan 步骤、关联来源并起草提案',
+                          },
+                          {
+                            key: 'contrast',
+                            label: '跨视角对照（伴灵 Gamma）',
+                            hint: '识别多文档冲突观点，给出反方质询',
+                          },
+                        ] as const
+                      ).map((row) => {
+                        const cfg = s.taskRoutes[row.key];
+                        return (
+                          <tr key={row.key} className="h-[44px]">
+                            <td className="py-2.5 pr-4">
+                              <div className="font-medium text-[var(--gsc-ink-primary)]">
+                                {row.label}
+                              </div>
+                              <div className="text-[11px] text-[var(--gsc-ink-muted)]">
+                                {row.hint}
+                              </div>
+                            </td>
+                            <td className="py-2.5 pr-4">
+                              <select
+                                aria-label={`${row.label}绑定模型`}
+                                value={cfg.model}
+                                onChange={(e) =>
+                                  gscActions.updateTaskRoute(row.key, {
+                                    model: e.target.value,
+                                  })
+                                }
+                                className="h-8 px-2.5 rounded-[8px] bg-[var(--gsc-surface)] text-[12px] font-mono-tabular"
+                              >
+                                {ALL_ROUTE_MODELS.map((m) => (
+                                  <option key={m} value={m}>
+                                    {m}
+                                  </option>
+                                ))}
+                              </select>
+                            </td>
+                            <td className="py-2.5 text-right">
+                              <select
+                                aria-label={`${row.label}推演策略`}
+                                value={cfg.stance}
+                                onChange={(e) =>
+                                  gscActions.updateTaskRoute(row.key, {
+                                    stance: e.target.value as TaskRouteConfig['stance'],
+                                  })
+                                }
+                                className="h-8 px-2.5 rounded-[8px] bg-[var(--gsc-surface)] text-[12px]"
+                              >
+                                {STANCE_OPTIONS.map((st) => (
+                                  <option key={st} value={st}>
+                                    {st}
+                                  </option>
+                                ))}
+                              </select>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+
+                <p className="text-[12px] text-[var(--gsc-ink-muted)]">
+                  边界约束：无论路由到哪一模型，所有产出均受提案状态锁约束，未经你裁决不会直接改写项目事实。
+                </p>
+              </section>
+
+              {/* ④ 模型切换提案（体现机器只提议、人裁决才生效） */}
+              {s.modelSuggestion.status === 'pending' && (
+                <section className="rounded-[12px] bg-[var(--gsc-canvas)] border border-[var(--gsc-tau)]/50 p-4 space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[12px] font-medium text-[var(--gsc-ink-muted)]">
+                      路由优化建议
+                    </span>
+                    <PendingMarker />
+                  </div>
+                  <div className="text-[14px] font-semibold text-[var(--gsc-ink-primary)]">
+                    {s.modelSuggestion.title}
+                  </div>
+                  <p className="text-[12px] text-[var(--gsc-ink-secondary)]">
+                    {s.modelSuggestion.reason}
+                  </p>
+                  <div className="flex items-center gap-2 pt-1">
+                    <ActionButton
+                      size="sm"
+                      variant="tau"
+                      onClick={() => gscActions.adjudicateModelSuggestion('accepted')}
+                    >
+                      <Check className="h-3.5 w-3.5" strokeWidth={1.5} />
+                      <span>采用</span>
+                    </ActionButton>
+                    <ActionButton
+                      size="sm"
+                      variant="secondary"
+                      onClick={() => gscActions.adjudicateModelSuggestion('rejected')}
+                    >
+                      <X className="h-3.5 w-3.5" strokeWidth={1.5} />
+                      <span>不用</span>
+                    </ActionButton>
+                  </div>
+                </section>
+              )}
+            </div>
           )}
 
-          {activeSection === 'account' && (
-            <section className="rounded-[12px] bg-[var(--gsc-surface)] p-6 space-y-4">
-              <h2 className="text-[16px] font-semibold">账户与伴灵</h2>
-              <div className="space-y-3">
+          {/* ============================================================== */}
+          {/* 2. 标签体系（支持增删值 + 自动标牌提案开关） */}
+          {/* ============================================================== */}
+          {activeSection === 'tags' && (
+            <div className="space-y-6">
+              <section className="rounded-[12px] bg-[var(--gsc-surface)] p-6 space-y-5">
                 <div className="space-y-1">
+                  <h2 className="text-[16px] font-semibold">标签体系（定义列表）</h2>
+                  <p className="text-[12px] text-[var(--gsc-ink-muted)]">
+                    统一工作台内材料与结构化对象的标签词表，供人工归类与机器提案引用。
+                  </p>
+                </div>
+
+                <dl className="divide-y divide-[var(--gsc-border)]">
+                  {s.tags.map((group) => (
+                    <div key={group.key} className="py-4 space-y-2.5">
+                      <dt className="text-[13px] font-semibold text-[var(--gsc-ink-primary)]">
+                        {group.key}
+                      </dt>
+                      <dd className="space-y-2.5">
+                        <div className="flex flex-wrap gap-2">
+                          {group.values.map((val) => (
+                            <span
+                              key={val}
+                              className="inline-flex items-center gap-1.5 rounded-[8px] bg-[var(--gsc-canvas)] px-2.5 py-1 text-[12px] text-[var(--gsc-ink-primary)]"
+                            >
+                              <span>{val}</span>
+                              {group.key !== '四轴维度' && (
+                                <button
+                                  type="button"
+                                  onClick={() => gscActions.removeTagValue(group.key, val)}
+                                  className="text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)] cursor-pointer"
+                                  aria-label={`移除标签 ${val}`}
+                                >
+                                  <X className="h-3 w-3" strokeWidth={1.5} />
+                                </button>
+                              )}
+                            </span>
+                          ))}
+                        </div>
+
+                        {group.key !== '四轴维度' && (
+                          <div className="flex items-center gap-2 max-w-[320px]">
+                            <input
+                              type="text"
+                              value={newTagInputs[group.key] ?? ''}
+                              onChange={(e) =>
+                                setNewTagInputs((prev) => ({
+                                  ...prev,
+                                  [group.key]: e.target.value,
+                                }))
+                              }
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter' && (newTagInputs[group.key] ?? '').trim()) {
+                                  e.preventDefault();
+                                  gscActions.addTagValue(
+                                    group.key,
+                                    newTagInputs[group.key] ?? ''
+                                  );
+                                  setNewTagInputs((prev) => ({ ...prev, [group.key]: '' }));
+                                }
+                              }}
+                              placeholder={`为「${group.key}」新增词条…`}
+                              className="flex-1 h-8 px-2.5 rounded-[8px] bg-[var(--gsc-canvas)] text-[12px]"
+                            />
+                            <ActionButton
+                              size="sm"
+                              variant="secondary"
+                              onClick={() => {
+                                gscActions.addTagValue(
+                                  group.key,
+                                  newTagInputs[group.key] ?? ''
+                                );
+                                setNewTagInputs((prev) => ({ ...prev, [group.key]: '' }));
+                              }}
+                            >
+                              <Plus className="h-3.5 w-3.5" strokeWidth={1.5} />
+                              <span>添加</span>
+                            </ActionButton>
+                          </div>
+                        )}
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+              </section>
+
+              <section className="rounded-[12px] bg-[var(--gsc-surface)] px-6 py-4">
+                <ToggleRow
+                  title="导入材料时自动起草标签建议"
+                  description="开启后新导入的材料会生成“待确认”标签提案，依然需要你点击采用。"
+                  checked={s.autoTagProposals}
+                  onToggle={() =>
+                    gscActions.updateSettings({ autoTagProposals: !s.autoTagProposals })
+                  }
+                />
+              </section>
+            </div>
+          )}
+
+          {/* ============================================================== */}
+          {/* 3. 工作台偏好（新增丰富选项：外观、动效、默认落点、防误触） */}
+          {/* ============================================================== */}
+          {activeSection === 'preferences' && (
+            <div className="space-y-6">
+              <section className="rounded-[12px] bg-[var(--gsc-surface)] p-6 space-y-4">
+                <h2 className="text-[16px] font-semibold">外观与动效</h2>
+
+                <div className="flex items-center justify-between gap-4 py-1">
+                  <div>
+                    <div className="text-[14px] font-medium">界面主题</div>
+                    <div className="text-[12px] text-[var(--gsc-ink-muted)]">
+                      保持 95% 无彩纸墨对比度与伴灵粉强调纪律
+                    </div>
+                  </div>
+                  <div className="inline-flex rounded-[8px] bg-[var(--gsc-canvas)] p-1">
+                    {(
+                      [
+                        { id: 'light', label: '浅色纸墨' },
+                        { id: 'dark', label: '深色炭墨' },
+                      ] as const
+                    ).map((opt) => (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => gscActions.updateSettings({ theme: opt.id })}
+                        className={`px-3 h-7 rounded-[8px] text-[12px] cursor-pointer ${
+                          s.theme === opt.id
+                            ? 'bg-[var(--gsc-ink-primary)] text-[var(--gsc-canvas)] font-medium'
+                            : 'text-[var(--gsc-ink-muted)]'
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="border-t border-[var(--gsc-border)] pt-2 divide-y divide-[var(--gsc-border)]">
+                  <ToggleRow
+                    title="减少动态效果"
+                    description="关闭页面转场位移、数字滚动计数及思考试球脉冲，即时响应。"
+                    checked={s.reduceMotion}
+                    onToggle={() =>
+                      gscActions.updateSettings({ reduceMotion: !s.reduceMotion })
+                    }
+                  />
+                  <div className="flex min-h-[44px] items-center justify-between gap-4 py-2.5">
+                    <div>
+                      <div className="text-[14px] font-medium">启动默认落点</div>
+                      <div className="text-[12px] text-[var(--gsc-ink-muted)]">
+                        进入工作台时优先呈现的视图
+                      </div>
+                    </div>
+                    <select
+                      aria-label="启动默认落点"
+                      value={s.defaultLanding}
+                      onChange={(e) =>
+                        gscActions.updateSettings({
+                          defaultLanding: e.target.value as typeof s.defaultLanding,
+                        })
+                      }
+                      className="h-8 px-3 rounded-[8px] bg-[var(--gsc-canvas)] text-[12px]"
+                    >
+                      <option value="/">开始（一句话 + 输入框）</option>
+                      <option value="/overview">概览（今日动态 + 待裁决）</option>
+                      <option value="/clusters/cluster_001">「智能床垫」产品线</option>
+                    </select>
+                  </div>
+                </div>
+              </section>
+
+              <section className="rounded-[12px] bg-[var(--gsc-surface)] p-6 space-y-2">
+                <h2 className="text-[16px] font-semibold pb-2">人机裁决与工作流保护</h2>
+                <div className="divide-y divide-[var(--gsc-border)]">
+                  <ToggleRow
+                    title="低置信度提案醒目标注"
+                    description="机器按文件名或弱规则生成的重命名建议标出黄色警示，降低误点采用。"
+                    checked={s.lowConfidenceGuard}
+                    onToggle={() =>
+                      gscActions.updateSettings({
+                        lowConfidenceGuard: !s.lowConfidenceGuard,
+                      })
+                    }
+                  />
+                  <ToggleRow
+                    title="对话流默认展开计划卡步骤"
+                    description="进入对话时直接展开 ≤ 5 步执行清单，便于检查每步来源与撤销。"
+                    checked={s.expandPlanByDefault}
+                    onToggle={() =>
+                      gscActions.updateSettings({
+                        expandPlanByDefault: !s.expandPlanByDefault,
+                      })
+                    }
+                  />
+                  <ToggleRow
+                    title="在 1280px 窄屏自动收起项目左栏"
+                    description="优先保障中间“理解与能力问题”区不低于 560pt 阅读宽度。"
+                    checked={s.rememberLeftCollapsed}
+                    onToggle={() =>
+                      gscActions.updateSettings({
+                        rememberLeftCollapsed: !s.rememberLeftCollapsed,
+                      })
+                    }
+                  />
+                </div>
+              </section>
+            </div>
+          )}
+
+          {/* ============================================================== */}
+          {/* 4. 账户与伴灵 */}
+          {/* ============================================================== */}
+          {activeSection === 'account' && (
+            <section className="rounded-[12px] bg-[var(--gsc-surface)] p-6 space-y-6">
+              <div className="space-y-1">
+                <h2 className="text-[16px] font-semibold">账户与伴灵</h2>
+                <p className="text-[12px] text-[var(--gsc-ink-muted)]">
+                  所有身份仅存在于本机工作台，不联网注册或上传个人画像。
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="space-y-1.5">
                   <label className="text-[12px] text-[var(--gsc-ink-muted)]" htmlFor="acct-name">
                     本地账户名称
                   </label>
                   <input
                     id="acct-name"
                     type="text"
-                    value={store.settings.localAccountName}
+                    value={s.localAccountName}
                     onChange={(e) =>
                       gscActions.updateSettings({ localAccountName: e.target.value })
                     }
                     className="w-full h-9 px-3 rounded-[8px] bg-[var(--gsc-canvas)] text-[13px]"
                   />
                 </div>
-                <div className="space-y-1">
+                <div className="space-y-1.5">
                   <label className="text-[12px] text-[var(--gsc-ink-muted)]" htmlFor="comp-name">
-                    伴灵名
+                    主伴灵称呼
                   </label>
                   <input
                     id="comp-name"
                     type="text"
-                    value={store.settings.companionName}
+                    value={s.companionName}
                     onChange={(e) =>
                       gscActions.updateSettings({ companionName: e.target.value })
                     }
@@ -167,9 +859,94 @@ export const SettingsPage: React.FC = () => {
                   />
                 </div>
               </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-[var(--gsc-border)]">
+                <div className="rounded-[12px] bg-[var(--gsc-canvas)] p-4 flex items-start gap-3">
+                  <TauSpirit size={40} className="shrink-0" />
+                  <div className="space-y-1">
+                    <div className="text-[13px] font-semibold">
+                      伴灵 {s.companionName}（主）
+                    </div>
+                    <p className="text-[12px] text-[var(--gsc-ink-muted)]">
+                      承担空态引导、思考态光球与“待确认”提案发起。
+                    </p>
+                  </div>
+                </div>
+                <div className="rounded-[12px] bg-[var(--gsc-canvas)] p-4 flex items-start gap-3">
+                  <GammaSpirit size={40} className="shrink-0" />
+                  <div className="space-y-1">
+                    <div className="text-[13px] font-semibold">伴灵 Gamma（备）</div>
+                    <p className="text-[12px] text-[var(--gsc-ink-muted)]">
+                      在多文档观点冲突时切入提供“另一个视角”。
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              <div className="border-t border-[var(--gsc-border)] pt-2">
+                <ToggleRow
+                  title="文档结论冲突时唤醒伴灵 Gamma 提示"
+                  description="例如检测到《架构备忘 A》与《架构备忘 B》立论相反时，自动保留双视角而非强行合并。"
+                  checked={s.gammaContrastAlert}
+                  onToggle={() =>
+                    gscActions.updateSettings({
+                      gammaContrastAlert: !s.gammaContrastAlert,
+                    })
+                  }
+                />
+              </div>
             </section>
           )}
 
+          {/* ============================================================== */}
+          {/* 5. 快捷键与存储（新增分区） */}
+          {/* ============================================================== */}
+          {activeSection === 'storage' && (
+            <div className="space-y-6">
+              <section className="rounded-[12px] bg-[var(--gsc-surface)] p-6 space-y-4">
+                <h2 className="text-[16px] font-semibold">键盘快捷键</h2>
+                <dl className="divide-y divide-[var(--gsc-border)] text-[13px]">
+                  {[
+                    { key: 'Esc', desc: '关闭当前打开的裁决浮层、新建项目弹层或引用面板' },
+                    { key: '← / →', desc: '在「概览」项目横滑区切换焦点项目' },
+                    { key: '@', desc: '在对话输入框中呼出条目 / 项目 / 提案引用选择器' },
+                    { key: '鼠标滚轮', desc: '在「用户画像」画布中平滑缩放 L0–L3 四个层级' },
+                  ].map((item) => (
+                    <div key={item.key} className="flex items-center justify-between gap-4 py-2.5">
+                      <dt className="font-mono-tabular text-[12px] font-medium px-2 py-0.5 rounded-[6px] bg-[var(--gsc-canvas)]">
+                        {item.key}
+                      </dt>
+                      <dd className="text-[var(--gsc-ink-secondary)] text-right">
+                        {item.desc}
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+              </section>
+
+              <section className="rounded-[12px] bg-[var(--gsc-surface)] p-6 space-y-4">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <h2 className="text-[16px] font-semibold">本地存储快照</h2>
+                    <p className="mt-0.5 text-[12px] text-[var(--gsc-ink-muted)] tabular-nums">
+                      当前浏览器 localStorage 占用约 {storageSizeKb} KB · 共 {store.items.length} 条目 / {store.clusters.length} 项目
+                    </p>
+                  </div>
+                  <ActionButton size="sm" variant="secondary" onClick={handleExportSettingsSnapshot}>
+                    <Download className="h-3.5 w-3.5" strokeWidth={1.5} />
+                    <span>导出设置快照</span>
+                  </ActionButton>
+                </div>
+                {snapshotNotice && (
+                  <p className="text-[12px] text-[var(--gsc-ink-primary)]">{snapshotNotice}</p>
+                )}
+              </section>
+            </div>
+          )}
+
+          {/* ============================================================== */}
+          {/* 6. 危险区 */}
+          {/* ============================================================== */}
           {activeSection === 'danger' && (
             <section className="rounded-[12px] bg-[var(--gsc-crimson-soft)] p-6 space-y-4">
               <div className="flex items-center gap-2 text-[var(--gsc-crimson)]">
@@ -177,7 +954,7 @@ export const SettingsPage: React.FC = () => {
                 <h2 className="text-[16px] font-semibold">危险区</h2>
               </div>
               <p className="text-[13px] text-[var(--gsc-ink-secondary)]">
-                清空本地工作台数据将移除所有项目、条目与提案（可用于验证全站空态表现）。之后可随时点击“恢复演示数据”。
+                清空本地工作台数据将移除所有项目、条目与提案（可用于验证全站空态表现）。之后可随时点击“恢复演示默认数据”。
               </p>
 
               <div className="flex flex-wrap gap-2">
