@@ -1,0 +1,392 @@
+import React, { useMemo, useState } from 'react';
+import { FolderPlus, Pencil } from 'lucide-react';
+import { EmptyState, ActionButton } from '../components/ui/Primitives';
+import { TypeIcon, getKindLabel } from '../components/ui/TypeIcon';
+import { navigate } from '../router';
+import { gscActions, useGscStore } from '../store/store';
+import type { Item, RawItemKind } from '../types/gsc';
+import { formatRelativeTime } from '../utils/time';
+
+interface RawPageProps {
+  selectedId?: string;
+}
+
+export const RawPage: React.FC<RawPageProps> = ({ selectedId }) => {
+  const store = useGscStore();
+  const [kindFilter, setKindFilter] = useState<'all' | RawItemKind>('all');
+  const [domainFilter, setDomainFilter] = useState<string>('all');
+  const [timeFilter, setTimeFilter] = useState<'all' | '24h' | '7d'>('all');
+
+  const [renamingId, setRenamingId] = useState<string | null>(null);
+  const [renameText, setRenameText] = useState('');
+  const [groupingId, setGroupingId] = useState<string | null>(null);
+
+  const rawItems = useMemo(
+    () =>
+      store.items
+        .filter((i) => i.category === 'raw')
+        .sort((a, b) => b.lastTouchedAt.localeCompare(a.lastTouchedAt)),
+    [store.items]
+  );
+
+  const domains = useMemo(
+    () => Array.from(new Set(rawItems.map((i) => i.domain))),
+    [rawItems]
+  );
+
+  const filtered = useMemo(() => {
+    const baseMs = new Date('2026-11-30T11:20:00.000Z').getTime();
+    return rawItems.filter((item) => {
+      if (kindFilter !== 'all' && item.kind !== kindFilter) return false;
+      if (domainFilter !== 'all' && item.domain !== domainFilter) return false;
+      if (timeFilter === '24h') {
+        const diffH = (baseMs - new Date(item.lastTouchedAt).getTime()) / 3600000;
+        if (diffH > 24) return false;
+      } else if (timeFilter === '7d') {
+        const diffD = (baseMs - new Date(item.lastTouchedAt).getTime()) / 86400000;
+        if (diffD > 7) return false;
+      }
+      return true;
+    });
+  }, [rawItems, kindFilter, domainFilter, timeFilter]);
+
+  const activeItem: Item | undefined =
+    filtered.find((i) => i.id === selectedId) ??
+    rawItems.find((i) => i.id === selectedId) ??
+    filtered[0];
+
+  if (rawItems.length === 0) {
+    return (
+      <div className="gsc-page-enter max-w-[960px]">
+        <h1 className="text-[28px] font-semibold tracking-tight mb-6">原始信息</h1>
+        <EmptyState
+          description="工作台里还没有原始文档、对话或文件。"
+          actionLabel="去同步来源"
+          onAction={() => navigate('/sync')}
+          secondaryLabel="新建项目并导入"
+          onSecondaryAction={() => navigate('/clusters')}
+        />
+      </div>
+    );
+  }
+
+  return (
+    <div className="gsc-page-enter grid grid-cols-1 lg:grid-cols-[200px_1fr_360px] gap-6 min-h-[calc(100vh-112px)]">
+      {/* 左栏：筛选 */}
+      <aside className="space-y-6">
+        <div>
+          <h1 className="text-[28px] font-semibold tracking-tight">原始信息</h1>
+          <p className="mt-1 text-[12px] text-[var(--gsc-ink-muted)] tabular-nums">
+            共 {rawItems.length} 份材料
+          </p>
+        </div>
+
+        <div className="space-y-2">
+          <div className="text-[12px] font-medium text-[var(--gsc-ink-muted)]">类型</div>
+          <div className="flex flex-col gap-1">
+            {[
+              { id: 'all', label: '全部类型' },
+              { id: 'document', label: '文档' },
+              { id: 'conversation', label: '对话' },
+              { id: 'file', label: '文件' },
+            ].map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => setKindFilter(opt.id as 'all' | RawItemKind)}
+                className={`text-left px-2.5 h-8 rounded-[8px] text-[13px] transition-colors cursor-pointer ${
+                  kindFilter === opt.id
+                    ? 'bg-[var(--gsc-surface)] font-medium text-[var(--gsc-ink-primary)]'
+                    : 'text-[var(--gsc-ink-secondary)] hover:bg-[var(--gsc-surface)]/60'
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="space-y-2">
+          <div className="text-[12px] font-medium text-[var(--gsc-ink-muted)]">域</div>
+          <div className="flex flex-col gap-1">
+            <button
+              type="button"
+              onClick={() => setDomainFilter('all')}
+              className={`text-left px-2.5 h-8 rounded-[8px] text-[13px] cursor-pointer ${
+                domainFilter === 'all'
+                  ? 'bg-[var(--gsc-surface)] font-medium text-[var(--gsc-ink-primary)]'
+                  : 'text-[var(--gsc-ink-secondary)] hover:bg-[var(--gsc-surface)]/60'
+              }`}
+            >
+              全部领域
+            </button>
+            {domains.map((dom) => (
+              <button
+                key={dom}
+                type="button"
+                onClick={() => setDomainFilter(dom)}
+                className={`text-left px-2.5 h-8 rounded-[8px] text-[13px] truncate cursor-pointer ${
+                  domainFilter === dom
+                    ? 'bg-[var(--gsc-surface)] font-medium text-[var(--gsc-ink-primary)]'
+                    : 'text-[var(--gsc-ink-secondary)] hover:bg-[var(--gsc-surface)]/60'
+                }`}
+              >
+                {dom}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="space-y-2">
+          <div className="text-[12px] font-medium text-[var(--gsc-ink-muted)]">时间</div>
+          <div className="flex flex-col gap-1">
+            {[
+              { id: 'all', label: '全部时间' },
+              { id: '24h', label: '24 小时内' },
+              { id: '7d', label: '最近 7 天' },
+            ].map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => setTimeFilter(opt.id as 'all' | '24h' | '7d')}
+                className={`text-left px-2.5 h-8 rounded-[8px] text-[13px] cursor-pointer ${
+                  timeFilter === opt.id
+                    ? 'bg-[var(--gsc-surface)] font-medium text-[var(--gsc-ink-primary)]'
+                    : 'text-[var(--gsc-ink-secondary)] hover:bg-[var(--gsc-surface)]/60'
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+        </div>
+      </aside>
+
+      {/* 中栏：列表（44pt 行高，悬停出现操作，点击整行进详情） */}
+      <section className="min-w-0">
+        {filtered.length === 0 ? (
+          <EmptyState
+            description="当前筛选条件下没有匹配的原始材料。"
+            actionLabel="重置筛选"
+            onAction={() => {
+              setKindFilter('all');
+              setDomainFilter('all');
+              setTimeFilter('all');
+            }}
+          />
+        ) : (
+          <ul className="divide-y divide-[var(--gsc-border)]">
+            {filtered.map((item) => {
+              const isSelected = activeItem?.id === item.id;
+              return (
+                <li key={item.id} className="group relative">
+                  {renamingId === item.id ? (
+                    <div className="flex h-[44px] items-center gap-2 px-3 bg-[var(--gsc-surface)]">
+                      <input
+                        type="text"
+                        value={renameText}
+                        onChange={(e) => setRenameText(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') {
+                            gscActions.renameItem(item.id, renameText);
+                            setRenamingId(null);
+                          } else if (e.key === 'Escape') {
+                            setRenamingId(null);
+                          }
+                        }}
+                        autoFocus
+                        className="flex-1 bg-[var(--gsc-canvas)] px-2 py-1 text-[13px] rounded-[8px] border border-[var(--gsc-border)]"
+                      />
+                      <ActionButton
+                        size="sm"
+                        variant="primary"
+                        onClick={() => {
+                          gscActions.renameItem(item.id, renameText);
+                          setRenamingId(null);
+                        }}
+                      >
+                        保存
+                      </ActionButton>
+                    </div>
+                  ) : (
+                    <div
+                      role="button"
+                      tabIndex={0}
+                      onClick={() => navigate(`/raw/${item.id}`)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          navigate(`/raw/${item.id}`);
+                        }
+                      }}
+                      className={`flex min-h-[44px] items-center justify-between gap-3 px-3 py-1.5 rounded-[8px] transition-colors cursor-pointer ${
+                        isSelected
+                          ? 'bg-[var(--gsc-surface)]'
+                          : 'hover:bg-[var(--gsc-surface)]/60'
+                      }`}
+                    >
+                      <div className="flex items-center gap-3 min-w-0 flex-1">
+                        <TypeIcon
+                          kind={item.kind}
+                          className="text-[var(--gsc-ink-muted)]"
+                        />
+                        <div className="min-w-0 flex-1">
+                          <div className="text-[14px] font-medium text-[var(--gsc-ink-primary)] line-clamp-2 leading-snug">
+                            {item.title}
+                          </div>
+                          <div className="text-[12px] text-[var(--gsc-ink-muted)] truncate">
+                            {getKindLabel(item.kind)} · {item.sourceName} ·{' '}
+                            <span className="tabular-nums">
+                              {formatRelativeTime(item.lastTouchedAt)}
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* 悬停才出现操作（加进项目 / 重命名） */}
+                      <div
+                        className="flex items-center gap-1 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity shrink-0"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setGroupingId(groupingId === item.id ? null : item.id)
+                          }
+                          className="inline-flex items-center gap-1 rounded-[8px] px-2 h-7 text-[12px] text-[var(--gsc-ink-secondary)] hover:bg-[var(--gsc-canvas)] cursor-pointer"
+                          title="加进项目"
+                        >
+                          <FolderPlus className="h-3.5 w-3.5" strokeWidth={1.5} />
+                          <span>加进项目</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setRenamingId(item.id);
+                            setRenameText(item.title);
+                          }}
+                          className="inline-flex items-center gap-1 rounded-[8px] px-2 h-7 text-[12px] text-[var(--gsc-ink-secondary)] hover:bg-[var(--gsc-canvas)] cursor-pointer"
+                          title="重命名"
+                        >
+                          <Pencil className="h-3.5 w-3.5" strokeWidth={1.5} />
+                          <span>重命名</span>
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
+                  {groupingId === item.id && (
+                    <div
+                      className="mt-1 mb-2 ml-8 rounded-[12px] bg-[var(--gsc-surface)] p-3 space-y-2"
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      <div className="text-[12px] text-[var(--gsc-ink-muted)]">
+                        选择要归入的项目：
+                      </div>
+                      <div className="flex flex-wrap gap-2">
+                        {store.clusters.map((c) => {
+                          const alreadyIn = c.itemIds.includes(item.id);
+                          return (
+                            <ActionButton
+                              key={c.id}
+                              size="sm"
+                              variant={alreadyIn ? 'ghost' : 'secondary'}
+                              disabled={alreadyIn}
+                              onClick={() => {
+                                gscActions.addMaterialToCluster(c.id, {
+                                  existingItemId: item.id,
+                                });
+                                setGroupingId(null);
+                              }}
+                            >
+                              {alreadyIn ? `已在 ${c.name}` : `收入 ${c.name}`}
+                            </ActionButton>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </section>
+
+      {/* 右栏：详情预览（正文 + 元信息 + 在项目中） */}
+      <aside className="rounded-[12px] bg-[var(--gsc-surface)] p-5 h-fit sticky top-20">
+        {activeItem ? (
+          <div className="space-y-5">
+            <div className="space-y-2">
+              <div className="flex items-center gap-2 text-[12px] text-[var(--gsc-ink-muted)]">
+                <TypeIcon kind={activeItem.kind} size={14} />
+                <span>{getKindLabel(activeItem.kind)}</span>
+                <span aria-hidden="true">·</span>
+                <span>{activeItem.domain}</span>
+              </div>
+              <h2 className="text-[16px] font-semibold text-[var(--gsc-ink-primary)] text-balance">
+                {activeItem.title}
+              </h2>
+            </div>
+
+            <div className="text-[13px] text-[var(--gsc-ink-secondary)] leading-relaxed whitespace-pre-line">
+              {activeItem.content}
+            </div>
+
+            <div className="pt-4 border-t border-[var(--gsc-border)] space-y-2 text-[12px]">
+              <div className="flex justify-between text-[var(--gsc-ink-muted)]">
+                <span>来源</span>
+                <span className="text-[var(--gsc-ink-primary)]">{activeItem.sourceName}</span>
+              </div>
+              <div className="flex justify-between text-[var(--gsc-ink-muted)]">
+                <span>最后更新</span>
+                <span className="text-[var(--gsc-ink-primary)] tabular-nums">
+                  {formatRelativeTime(activeItem.lastTouchedAt)}
+                </span>
+              </div>
+            </div>
+
+            <div className="pt-4 border-t border-[var(--gsc-border)] space-y-2">
+              <div className="text-[12px] font-medium text-[var(--gsc-ink-muted)]">在项目中</div>
+              {activeItem.clusterIds.length === 0 ? (
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[12px] text-[var(--gsc-ink-secondary)]">
+                    尚未归入任何项目
+                  </span>
+                  <ActionButton
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => navigate('/lightup')}
+                  >
+                    手动点亮归类
+                  </ActionButton>
+                </div>
+              ) : (
+                <div className="flex flex-wrap gap-2">
+                  {activeItem.clusterIds.map((cid) => {
+                    const c = store.clusters.find((cl) => cl.id === cid);
+                    if (!c) return null;
+                    return (
+                      <ActionButton
+                        key={cid}
+                        size="sm"
+                        variant="secondary"
+                        onClick={() => navigate(`/clusters/${cid}`)}
+                      >
+                        {c.name}
+                      </ActionButton>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          </div>
+        ) : (
+          <p className="text-[13px] text-[var(--gsc-ink-muted)]">
+            选择左侧任一条目查看正文与归属项目。
+          </p>
+        )}
+      </aside>
+    </div>
+  );
+};

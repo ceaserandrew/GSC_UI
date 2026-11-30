@@ -1,0 +1,71 @@
+:root {
+  /* Palette: 95% Achromatic Paper & Ink + Tau Rose Accent */
+  --gsc-canvas: #ffffff;
+  --gsc-surface: #f4f4f2;
+  --gsc-surface-elevated: #ffffff;
+  --gsc-ink-primary: #111111;
+  --gsc-ink-secondary: #444444;
+  --gsc-ink-muted: #777777;
+  --gsc-border: #d8d8d8;
+  --gsc-border-subtle: rgba(17, 17, 17, 0.08);
+
+  /* Brand & Semantic Accents */
+  --gsc-tau: #e35d94;
+  --gsc-tau-soft: rgba(227, 93, 148, 0.1);
+  --gsc-tau-hover: #cc4a80;
+  --gsc-gamma: #f5a600;
+  --gsc-amber: #b7791f;
+  --gsc-amber-soft: rgba(183, 121, 31, 0.12);
+  --gsc-crimson: #c53030;
+  --gsc-crimson-soft: rgba(197, 48, 48, 0.1);
+  --gsc-emerald: #1f7a4c;
+
+  /* 4-Level Type Scale */
+  --text-page: 28px;
+  --text-section: 16px;
+  --text-body: 14px;
+  --text-aux: 12px;
+
+  /* 4px Rhythm & Geometry */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --radius-card: 12px;
+  --radius-control: 8px;
+  --row-height: 44px;
+
+  /* Motion */
+  --ease-gsc: cubic-bezier(0.16, 1, 0.3, 1);
+  --dur-fast: 150ms;
+  --dur-base: 200ms;
+  --dur-slow: 250ms;
+
+  /* Single Elevation Shadow */
+  --shadow-overlay: 0 8px 28px rgba(17, 17, 17, 0.08);
+}
+
+.dark {
+  --gsc-canvas: #121211;
+  --gsc-surface: #1b1b19;
+  --gsc-surface-elevated: #1e1e1c;
+  --gsc-ink-primary: #f2f2ef;
+  --gsc-ink-secondary: #b8b8b2;
+  --gsc-ink-muted: #82827c;
+  --gsc-border: #2e2e2b;
+  --gsc-border-subtle: rgba(242, 242, 239, 0.1);
+
+  --gsc-tau: #ea6fa0;
+  --gsc-tau-soft: rgba(234, 111, 160, 0.14);
+  --gsc-tau-hover: #f282af;
+  --gsc-gamma: #f6b632;
+  --gsc-amber: #e2a43b;
+  --gsc-amber-soft: rgba(226, 164, 59, 0.15);
+  --gsc-crimson: #e35d5d;
+  --gsc-crimson-soft: rgba(227, 93, 93, 0.15);
+  --gsc-emerald: #48a876;
+
+  --shadow-overlay: 0 10px 32px rgba(0, 0, 0, 0.45);
+}

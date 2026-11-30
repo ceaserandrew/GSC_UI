@@ -1,0 +1,188 @@
+export type UserRole = 'owner' | 'editor' | 'viewer';
+
+export interface User {
+  id: string;
+  name: string;
+  role: UserRole;
+  roleLabel: string;
+  initial: string;
+  color: string;
+  bio: string;
+}
+
+export type RawItemKind = 'document' | 'conversation' | 'file';
+export type StructuredItemKind = 'concept' | 'decision' | 'hypothesis' | 'cq';
+export type ItemKind = RawItemKind | StructuredItemKind;
+
+export type AxisType = '信息' | '轨迹' | '方向' | '立场';
+
+export interface ItemRelation {
+  targetId: string;
+  label: string;
+}
+
+export interface Item {
+  id: string;
+  title: string;
+  category: 'raw' | 'object';
+  kind: ItemKind;
+  domain: string;
+  axis?: AxisType;
+  sourceName: string;
+  sourceType: string;
+  summary: string;
+  content: string;
+  tags: string[];
+  clusterIds: string[];
+  /** Fields for structured objects */
+  fields?: Record<string, string>;
+  relations?: ItemRelation[];
+  /** CQ-specific links to supporting raw item IDs */
+  evidenceItemIds?: string[];
+  createdAt: string;
+  lastTouchedAt: string;
+  authorId: string;
+}
+
+export interface CapabilityQuestion {
+  id: string;
+  axis: AxisType;
+  prompt: string;
+  supportingItemIds: string[];
+  answerSummary?: string;
+}
+
+export interface ClusterMember {
+  userId: string;
+  role: UserRole;
+}
+
+export interface Cluster {
+  id: string;
+  name: string;
+  definition: string;
+  symbol: 'mattress' | 'agent' | 'workflow' | 'novbee' | 'course' | 'default';
+  tintHex: string;
+  darkTintHex: string;
+  members: ClusterMember[];
+  itemIds: string[];
+  selectedSourceIds: string[];
+  needsRecompute: boolean;
+  questions: CapabilityQuestion[];
+  sharedPublic: boolean;
+  lastTouchedAt: string;
+}
+
+export type ProposalType = 'group' | 'rename' | 'tag' | 'definition';
+export type ProposalStatus = 'pending' | 'accepted' | 'rejected';
+
+export interface Proposal {
+  id: string;
+  type: ProposalType;
+  typeLabel: string;
+  title: string;
+  reason: string;
+  impactScope: string;
+  targetClusterId?: string;
+  targetItemId?: string;
+  proposedValue: string;
+  /** Optional proposed questions when accepting a definition draft */
+  proposedQuestions?: CapabilityQuestion[];
+  /** Optional field-level suggestion details for Objects view */
+  fieldKey?: string;
+  status: ProposalStatus;
+  qualityNote?: 'low_confidence';
+  createdAt: string;
+}
+
+export interface TraceEvent {
+  id: string;
+  clusterId?: string;
+  itemId?: string;
+  actorId: string;
+  actorName: string;
+  narrative: string;
+  sourceIcon: ItemKind;
+  createdAt: string;
+}
+
+export interface ChatSourceRef {
+  itemId: string;
+  title: string;
+  excerpt: string;
+}
+
+export interface PlanStep {
+  id: string;
+  title: string;
+  detail: string;
+  status: 'done' | 'active' | 'pending' | 'undone';
+  canUndo?: boolean;
+}
+
+export type ChatBlockType = 'user' | 'plan' | 'proposal' | 'result' | 'error' | 'undo';
+
+export interface ChatBlock {
+  id: string;
+  type: ChatBlockType;
+  createdAt: string;
+  /** User message */
+  text?: string;
+  mentions?: Array<{ id: string; label: string; kind: 'item' | 'cluster' | 'proposal' }>;
+  /** Sources attached above Agent answers */
+  sources?: ChatSourceRef[];
+  noSourceReason?: boolean;
+  /** Plan block */
+  planTitle?: string;
+  steps?: PlanStep[];
+  /** Proposal block */
+  proposalId?: string;
+  /** Result block */
+  resultTitle?: string;
+  resultDetail?: string;
+  resultStatus?: 'applied' | 'skipped' | 'created';
+  targetRoute?: string;
+  /** Error block */
+  errorReason?: string;
+  errorSuggestion?: string;
+}
+
+export interface ChatSession {
+  id: string;
+  title: string;
+  clusterId?: string;
+  status: 'completed' | 'awaiting_verdict' | 'thinking' | 'error';
+  updatedAt: string;
+  blocks: ChatBlock[];
+}
+
+export interface SyncSource {
+  id: string;
+  name: string;
+  type: string;
+  lastSyncedAt: string;
+  status: 'connected' | 'syncing' | 'stale';
+  itemCount: number;
+}
+
+export interface UserCanvasFragment {
+  id: string;
+  clusterLabel: string;
+  assertion: string;
+  evidenceItemId?: string;
+  x: number;
+  y: number;
+  isPlaceholder?: boolean;
+}
+
+export interface AppSettings {
+  provider: string;
+  modelName: string;
+  apiKeyMasked: string;
+  keyConfigured: boolean;
+  keyVerified: boolean;
+  companionName: string;
+  localAccountName: string;
+  theme: 'light' | 'dark';
+  tags: Array<{ key: string; values: string[] }>;
+}

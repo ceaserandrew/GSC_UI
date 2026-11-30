@@ -1,0 +1,98 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+@import "./styles/tokens.css";
+
+@layer base {
+  html,
+  body {
+    background-color: var(--gsc-canvas);
+    color: var(--gsc-ink-primary);
+    font-family: "Plus Jakarta Sans", "PingFang SC", "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif;
+    font-size: 14px;
+    line-height: 1.55;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+
+  .font-mono-tabular {
+    font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Focus ring always visible on keyboard navigation */
+  :focus-visible {
+    outline: 2px solid var(--gsc-tau);
+    outline-offset: 2px;
+  }
+}
+
+/* Spatial Continuity Page Enter Transition */
+@keyframes gsc-page-enter {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 6px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.gsc-page-enter {
+  animation: gsc-page-enter var(--dur-base) var(--ease-gsc) both;
+}
+
+/* Three gradient thinking orbs for Chat */
+@keyframes gsc-orb-pulse {
+  0%, 80%, 100% {
+    transform: scale(0.75);
+    opacity: 0.45;
+  }
+  40% {
+    transform: scale(1.1);
+    opacity: 1;
+  }
+}
+
+.gsc-orb {
+  animation: gsc-orb-pulse 1.2s var(--ease-gsc) infinite;
+}
+
+.gsc-orb:nth-child(2) {
+  animation-delay: 0.16s;
+}
+
+.gsc-orb:nth-child(3) {
+  animation-delay: 0.32s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Clean thin scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--gsc-border);
+  border-radius: 3px;
+}

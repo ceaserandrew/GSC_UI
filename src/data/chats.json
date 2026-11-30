@@ -1,0 +1,163 @@
+[
+  {
+    "id": "chat_001",
+    "title": "梳理长上下文与边界检索的冲突依据",
+    "clusterId": "cluster_002",
+    "status": "completed",
+    "updatedAt": "2026-11-30T09:15:00.000Z",
+    "blocks": [
+      {
+        "id": "blk_001",
+        "type": "user",
+        "createdAt": "2026-11-30T09:00:00.000Z",
+        "text": "对比一下 @架构备忘 A 和 @架构备忘 B 的结论冲突，把最终工程取舍写进决策对象里。",
+        "mentions": [
+          { "id": "item_013", "label": "架构备忘 A", "kind": "item" },
+          { "id": "item_014", "label": "架构备忘 B", "kind": "item" }
+        ]
+      },
+      {
+        "id": "blk_002",
+        "type": "plan",
+        "createdAt": "2026-11-30T09:01:00.000Z",
+        "planTitle": "已完成冲突对照与决策提取",
+        "sources": [
+          {
+            "itemId": "item_013",
+            "title": "架构备忘 A：单上下文窗全量注入的延迟实测",
+            "excerpt": "超过 45 份材料时，全量塞入单上下文首字延迟达到 6.8s，中间段落召回率掉至 61%。"
+          },
+          {
+            "itemId": "item_014",
+            "title": "架构备忘 B：完全无检索的纯长上下文主张",
+            "excerpt": "主张依靠 KV Cache 复用直接全量喂给模型，但未给出多文档存在矛盾时的裁决机制。"
+          }
+        ],
+        "steps": [
+          {
+            "id": "step_101",
+            "title": "读取两份备忘实验数据",
+            "detail": "定位到材料量级（45 份）与召回衰减阈值（61%）。",
+            "status": "done",
+            "canUndo": false
+          },
+          {
+            "id": "step_102",
+            "title": "生成结构化决策建议并交由 Ceaser 采纳",
+            "detail": "建立决策对象「采用分层检索 + 勾选边界」，附带正反双方引用。",
+            "status": "done",
+            "canUndo": true
+          },
+          {
+            "id": "step_103",
+            "title": "同步写入「Agent 架构研究」痕迹日志",
+            "detail": "记录 Ceaser 确认该决策的时间戳与依据。",
+            "status": "done",
+            "canUndo": false
+          }
+        ]
+      },
+      {
+        "id": "blk_003",
+        "type": "result",
+        "createdAt": "2026-11-30T09:15:00.000Z",
+        "resultTitle": "已采纳：决策 · 采用「分层检索 + 勾选边界」而非全量硬塞",
+        "resultDetail": "已保存为结构化决策对象，并关联「架构备忘 A」与「架构备忘 B」作为正反依据。",
+        "resultStatus": "applied",
+        "targetRoute": "/objects/item_026",
+        "sources": [
+          {
+            "itemId": "item_013",
+            "title": "架构备忘 A",
+            "excerpt": "6.8s 首字延迟与 61% 中段召回衰减数据。"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "chat_002",
+    "title": "整理「智能床垫」待裁决命名与归组建议",
+    "clusterId": "cluster_001",
+    "status": "awaiting_verdict",
+    "updatedAt": "2026-11-30T10:25:00.000Z",
+    "blocks": [
+      {
+        "id": "blk_004",
+        "type": "user",
+        "createdAt": "2026-11-30T10:18:00.000Z",
+        "text": "检查 @「智能床垫」产品线 近期新增的访谈盲区和供应链表格，有哪些需要补充归组或规范命名的？",
+        "mentions": [
+          { "id": "cluster_001", "label": "「智能床垫」产品线", "kind": "cluster" }
+        ]
+      },
+      {
+        "id": "blk_005",
+        "type": "plan",
+        "createdAt": "2026-11-30T10:19:00.000Z",
+        "planTitle": "整理项目新增材料与命名规范（等待你的裁决）",
+        "sources": [
+          {
+            "itemId": "item_011",
+            "title": "第一轮访谈盲区复盘：忽略了南方梅雨季除湿需求",
+            "excerpt": "苏州和上海用户更关心被窝潮湿黏腻，回南天烘干模式才是刚需。"
+          },
+          {
+            "itemId": "item_004",
+            "title": "成本模型 v2：分体薄垫 vs 一体旗舰 BOM 测算",
+            "excerpt": "薄垫版 BOM 压至 2,380 元，零售定价 5,999 元仍保有 54% 毛利。"
+          }
+        ],
+        "steps": [
+          {
+            "id": "step_201",
+            "title": "扫描项目内 12 份材料与未归类语音转写",
+            "detail": "检索到《第一轮访谈盲区复盘》与《成本模型 v2》存在结构化优化空间。",
+            "status": "done",
+            "canUndo": false
+          },
+          {
+            "id": "step_202",
+            "title": "生成重命名与归组提案（等待人工裁决）",
+            "detail": "机器不直接修改标题与归属，以下两项建议待你逐条确认。",
+            "status": "active",
+            "canUndo": false
+          },
+          {
+            "id": "step_203",
+            "title": "根据裁决结果更新项目事实库",
+            "detail": "仅写入你点击“采用”的项目，拒绝项将记录为已跳过。",
+            "status": "pending",
+            "canUndo": false
+          }
+        ]
+      },
+      {
+        "id": "blk_006",
+        "type": "proposal",
+        "createdAt": "2026-11-30T10:20:00.000Z",
+        "proposalId": "prop_007",
+        "sources": [
+          {
+            "itemId": "item_004",
+            "title": "成本模型 v2：分体薄垫 vs 一体旗舰 BOM 测算",
+            "excerpt": "原表格文件名包含 202611 时间戳后缀。"
+          }
+        ]
+      },
+      {
+        "id": "blk_007",
+        "type": "proposal",
+        "createdAt": "2026-11-30T10:21:00.000Z",
+        "proposalId": "prop_001",
+        "sources": [
+          {
+            "itemId": "item_011",
+            "title": "第一轮访谈盲区复盘：忽略了南方梅雨季除湿需求",
+            "excerpt": "第一版宣传语全是冬季暖被，到华东一聊才发现回南天烘干模式才是刚需。"
+          }
+        ]
+      }
+    ]
+  }
+]
