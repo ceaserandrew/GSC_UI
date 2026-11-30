@@ -122,13 +122,25 @@ export interface PlanStep {
 
 export type ChatBlockType = 'user' | 'plan' | 'proposal' | 'result' | 'error' | 'undo';
 
+export type MentionKind = 'cluster' | 'raw' | 'object' | 'proposal' | 'companion' | 'item';
+
+export interface ChatMentionRef {
+  id: string;
+  label: string;
+  kind: MentionKind;
+  itemKind?: ItemKind;
+  subLabel?: string;
+  badgeText?: string;
+  clusterId?: string;
+}
+
 export interface ChatBlock {
   id: string;
   type: ChatBlockType;
   createdAt: string;
   /** User message */
   text?: string;
-  mentions?: Array<{ id: string; label: string; kind: 'item' | 'cluster' | 'proposal' }>;
+  mentions?: ChatMentionRef[];
   /** Sources attached above Agent answers */
   sources?: ChatSourceRef[];
   noSourceReason?: boolean;

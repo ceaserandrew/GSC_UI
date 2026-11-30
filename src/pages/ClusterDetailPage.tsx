@@ -12,6 +12,7 @@ import {
   Sparkles,
   Users,
 } from 'lucide-react';
+import { MentionInputBar } from '../components/chat/MentionInputBar';
 import { VerdictModal } from '../components/proposals/VerdictModal';
 import {
   ActionButton,
@@ -23,7 +24,7 @@ import {
 import { ClusterSymbol, TypeIcon } from '../components/ui/TypeIcon';
 import { navigate } from '../router';
 import { gscActions, useGscStore } from '../store/store';
-import type { Item, Proposal } from '../types/gsc';
+import type { ChatMentionRef, Item, Proposal } from '../types/gsc';
 import { formatRelativeTime } from '../utils/time';
 
 interface ClusterDetailPageProps {
@@ -48,6 +49,7 @@ export const ClusterDetailPage: React.FC<ClusterDetailPageProps> = ({ clusterId 
 
   const [expandedCqId, setExpandedCqId] = useState<string | null>(null);
   const [bottomPrompt, setBottomPrompt] = useState('');
+  const [bottomMentions, setBottomMentions] = useState<ChatMentionRef[]>([]);
 
   const [verdictTarget, setVerdictTarget] = useState<Proposal | null>(null);
   const [fadingAcceptedId, setFadingAcceptedId] = useState<string | null>(null);
@@ -142,11 +144,11 @@ export const ClusterDetailPage: React.FC<ClusterDetailPageProps> = ({ clusterId 
     }
   };
 
-  const handleBottomSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!bottomPrompt.trim()) return;
-    const chatId = gscActions.startChatFromPrompt(bottomPrompt, cluster.id);
+  const handleBottomSubmit = () => {
+    if (!bottomPrompt.trim() && bottomMentions.length === 0) return;
+    const chatId = gscActions.startChatFromPrompt(bottomPrompt, cluster.id, bottomMentions);
     setBottomPrompt('');
+    setBottomMentions([]);
     navigate(`/chat/${chatId}`);
   };
 
@@ -646,32 +648,34 @@ export const ClusterDetailPage: React.FC<ClusterDetailPageProps> = ({ clusterId 
           </div>
         </div>
 
-        {/* 下：常驻输入框 */}
+        {/* 下：常驻输入框（支持 @ 置顶当前项目材料/提案及召唤伴灵） */}
         <div className="shrink-0 border-t border-[var(--gsc-border)] bg-[var(--gsc-canvas)] px-7 py-3.5">
-          <form
+          <MentionInputBar
+            value={bottomPrompt}
+            onChange={setBottomPrompt}
+            mentions={bottomMentions}
+            onMentionsChange={setBottomMentions}
             onSubmit={handleBottomSubmit}
-            className="flex items-center gap-2 rounded-[12px] bg-[var(--gsc-surface)] px-3.5 py-2"
-          >
-            <input
-              type="text"
-              value={bottomPrompt}
-              onChange={(e) => setBottomPrompt(e.target.value)}
-              placeholder={`基于这 ${cluster.selectedSourceIds.length} 份材料做点什么…`}
-              className="flex-1 bg-transparent text-[13px] text-[var(--gsc-ink-primary)] placeholder:text-[var(--gsc-ink-muted)] focus:outline-none"
-            />
-            <span className="text-[12px] text-[var(--gsc-ink-muted)] tabular-nums whitespace-nowrap">
-              {cluster.selectedSourceIds.length} 份来源
-            </span>
-            <ActionButton
-              type="submit"
-              size="sm"
-              variant="primary"
-              disabled={!bottomPrompt.trim()}
-              aria-label="发送项目指令"
-            >
-              <ArrowUp className="h-3.5 w-3.5" strokeWidth={1.5} />
-            </ActionButton>
-          </form>
+            preferredClusterId={cluster.id}
+            placeholder={`基于这 ${cluster.selectedSourceIds.length} 份材料做点什么，键入 @ 引用或召唤伴灵…`}
+            ariaLabel="项目上下文指令输入框"
+            rightSlot={
+              <span className="text-[12px] text-[var(--gsc-ink-muted)] tabular-nums whitespace-nowrap">
+                {cluster.selectedSourceIds.length} 份来源
+              </span>
+            }
+            submitSlot={
+              <ActionButton
+                type="submit"
+                size="sm"
+                variant="primary"
+                disabled={!bottomPrompt.trim() && bottomMentions.length === 0}
+                aria-label="发送项目指令"
+              >
+                <ArrowUp className="h-3.5 w-3.5" strokeWidth={1.5} />
+              </ActionButton>
+            }
+          />
         </div>
       </section>
 

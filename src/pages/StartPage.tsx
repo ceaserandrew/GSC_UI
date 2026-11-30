@@ -1,9 +1,11 @@
 import React, { useRef, useState } from 'react';
 import { ArrowUp, Search } from 'lucide-react';
 import { TauSpirit } from '../components/brand/BrandAssets';
+import { MentionInputBar } from '../components/chat/MentionInputBar';
 import { ActionButton } from '../components/ui/Primitives';
 import { navigate } from '../router';
 import { gscActions } from '../store/store';
+import type { ChatMentionRef } from '../types/gsc';
 
 const EXAMPLE_PROMPTS = [
   '把智能床垫三轮访谈里的价格顾虑整理成待裁决提案',
@@ -14,18 +16,42 @@ const EXAMPLE_PROMPTS = [
 export const StartPage: React.FC = () => {
   const [mode, setMode] = useState<'agent' | 'ask'>('agent');
   const [input, setInput] = useState('');
+  const [mentions, setMentions] = useState<ChatMentionRef[]>([]);
   const inputRef = useRef<HTMLInputElement>(null);
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleSubmit = () => {
     const q = input.trim();
-    if (!q) return;
+    if (!q && mentions.length === 0) return;
+
     if (mode === 'agent') {
-      const chatId = gscActions.startChatFromPrompt(q);
+      const chatId = gscActions.startChatFromPrompt(q, undefined, mentions);
+      setInput('');
+      setMentions([]);
       navigate(`/chat/${chatId}`);
-    } else {
-      navigate(`/contexts?q=${encodeURIComponent(q)}`);
+      return;
     }
+
+    // Ask 检索模式：若仅选中了单一实体且无额外文本，直接跳转到对应详情页
+    if (!q && mentions.length === 1) {
+      const target = mentions[0];
+      if (target.kind === 'cluster') {
+        navigate(`/clusters/${target.id}`);
+        return;
+      }
+      if (target.kind === 'raw' || target.kind === 'item') {
+        navigate(`/raw/${target.id}`);
+        return;
+      }
+      if (target.kind === 'object') {
+        navigate(`/objects/${target.id}`);
+        return;
+      }
+    }
+
+    const searchQuery = [q, ...mentions.map((m) => m.label)]
+      .filter(Boolean)
+      .join(' ');
+    navigate(`/contexts?q=${encodeURIComponent(searchQuery)}`);
   };
 
   const fillExample = (text: string) => {
@@ -35,7 +61,51 @@ export const StartPage: React.FC = () => {
 
   const previewPhrase = input.trim()
     ? input.trim().slice(0, 12) + (input.trim().length > 12 ? '…' : '')
+    : mentions.length > 0
+    ? `@${mentions[0].label.slice(0, 10)}`
     : '＿＿＿＿＿';
+
+  const modeHeaderSlot = (
+    <div className="flex items-center justify-between gap-2 px-1">
+      <div
+        className="inline-flex rounded-[8px] bg-[var(--gsc-canvas)] p-0.5"
+        role="tablist"
+        aria-label="对话或检索模式"
+      >
+        <button
+          type="button"
+          role="tab"
+          aria-selected={mode === 'agent'}
+          onClick={() => setMode('agent')}
+          className={`px-3 h-7 rounded-[8px] text-[12px] transition-colors cursor-pointer ${
+            mode === 'agent'
+              ? 'bg-[var(--gsc-ink-primary)] text-[var(--gsc-canvas)] font-medium'
+              : 'text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)]'
+          }`}
+        >
+          Agent 操作
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={mode === 'ask'}
+          onClick={() => setMode('ask')}
+          className={`px-3 h-7 rounded-[8px] text-[12px] transition-colors cursor-pointer ${
+            mode === 'ask'
+              ? 'bg-[var(--gsc-ink-primary)] text-[var(--gsc-canvas)] font-medium'
+              : 'text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)]'
+          }`}
+        >
+          Ask 检索
+        </button>
+      </div>
+      <span className="text-[12px] text-[var(--gsc-ink-muted)]">
+        {mode === 'agent'
+          ? '将生成可见计划与待裁决提案 · 支持 @ 引用'
+          : '直接筛选或跳转 @ 选中的上下文条目'}
+      </span>
+    </div>
+  );
 
   return (
     <div className="gsc-page-enter relative flex h-[calc(100vh-100px)] flex-col items-center justify-between px-6">
@@ -59,69 +129,29 @@ export const StartPage: React.FC = () => {
         </h1>
       </div>
 
-      {/* 下方 1/4 处：Ask / Agent 切换 + 输入框 + 3 个点击填入的示例指令 */}
+      {/* 下方 1/4 处：Ask / Agent 切换 + 统一 @ 引用输入框 + 3 个点击填入的示例指令 */}
       <div className="w-full max-w-[680px] mb-[12vh] space-y-3">
-        <form
+        <MentionInputBar
+          value={input}
+          onChange={setInput}
+          mentions={mentions}
+          onMentionsChange={setMentions}
           onSubmit={handleSubmit}
-          className="rounded-[12px] bg-[var(--gsc-surface)] p-3 space-y-2.5"
-        >
-          <div className="flex items-center justify-between gap-2 px-1">
-            <div
-              className="inline-flex rounded-[8px] bg-[var(--gsc-canvas)] p-0.5"
-              role="tablist"
-              aria-label="对话或检索模式"
-            >
-              <button
-                type="button"
-                role="tab"
-                aria-selected={mode === 'agent'}
-                onClick={() => setMode('agent')}
-                className={`px-3 h-7 rounded-[8px] text-[12px] transition-colors cursor-pointer ${
-                  mode === 'agent'
-                    ? 'bg-[var(--gsc-ink-primary)] text-[var(--gsc-canvas)] font-medium'
-                    : 'text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)]'
-                }`}
-              >
-                Agent 操作
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={mode === 'ask'}
-                onClick={() => setMode('ask')}
-                className={`px-3 h-7 rounded-[8px] text-[12px] transition-colors cursor-pointer ${
-                  mode === 'ask'
-                    ? 'bg-[var(--gsc-ink-primary)] text-[var(--gsc-canvas)] font-medium'
-                    : 'text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)]'
-                }`}
-              >
-                Ask 检索
-              </button>
-            </div>
-            <span className="text-[12px] text-[var(--gsc-ink-muted)]">
-              {mode === 'agent'
-                ? '将生成可见计划与待裁决提案'
-                : '直接筛选匹配的上下文条目'}
-            </span>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <input
-              ref={inputRef}
-              type="text"
-              value={input}
-              onChange={(e) => setInput(e.target.value)}
-              placeholder={
-                mode === 'agent'
-                  ? '描述你想让 Tau 整理的事项…'
-                  : '输入关键词直接检索材料与对象…'
-              }
-              className="flex-1 h-10 bg-transparent px-2 text-[14px] text-[var(--gsc-ink-primary)] placeholder:text-[var(--gsc-ink-muted)] focus:outline-none"
-            />
+          inputRef={inputRef}
+          headerSlot={modeHeaderSlot}
+          formClassName="rounded-[12px] bg-[var(--gsc-surface)] p-3 space-y-2.5"
+          inputClassName="h-10 px-1 text-[14px]"
+          ariaLabel={mode === 'agent' ? 'Agent 指令输入框' : 'Ask 上下文检索输入框'}
+          placeholder={
+            mode === 'agent'
+              ? '描述你想让 Tau 整理的事项，键入 @ 引用项目/材料/提案/伴灵…'
+              : '输入关键词或键入 @ 定位特定项目与材料…'
+          }
+          submitSlot={
             <ActionButton
               type="submit"
               variant="primary"
-              disabled={!input.trim()}
+              disabled={!input.trim() && mentions.length === 0}
               aria-label={mode === 'agent' ? '发起操作对话' : '直接检索'}
             >
               {mode === 'agent' ? (
@@ -136,8 +166,8 @@ export const StartPage: React.FC = () => {
                 </>
               )}
             </ActionButton>
-          </div>
-        </form>
+          }
+        />
 
         {/* 3 个可点示例指令（点击填入输入框，不直接执行） */}
         <div className="flex flex-wrap items-center justify-center gap-2 pt-1">

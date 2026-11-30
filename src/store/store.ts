@@ -9,6 +9,7 @@ import type {
   AppSettings,
   CapabilityQuestion,
   ChatBlock,
+  ChatMentionRef,
   ChatSession,
   Cluster,
   Item,
@@ -1052,17 +1053,36 @@ export const gscActions = {
   startChatFromPrompt(
     prompt: string,
     clusterId?: string,
-    mentions?: Array<{ id: string; label: string; kind: 'item' | 'cluster' | 'proposal' }>
+    mentions?: ChatMentionRef[]
   ): string {
-    const cleanPrompt = prompt.trim();
+    const cleanPrompt =
+      prompt.trim() ||
+      (mentions && mentions.length > 0
+        ? `围绕引用的 ${mentions.map((m) => `@${m.label}`).join('、')} 展开梳理`
+        : '');
     const chatId = makeId('chat');
     const now = nowIsoString();
+    const safeMentions = mentions ?? [];
+
+    const mentionedClusterRef = safeMentions.find((m) => m.kind === 'cluster');
+    const mentionedItemIds = safeMentions
+      .filter((m) => m.kind === 'raw' || m.kind === 'object' || m.kind === 'item')
+      .map((m) => m.id);
+    const mentionedProposalRef = safeMentions.find((m) => m.kind === 'proposal');
+    const usesGamma = safeMentions.some((m) => m.kind === 'companion' && m.id === 'comp_gamma');
+
+    const mentionedItems = mentionedItemIds
+      .map((id) => state.items.find((i) => i.id === id))
+      .filter((i): i is Item => Boolean(i));
 
     const targetCluster =
       (clusterId && state.clusters.find((c) => c.id === clusterId)) ||
+      (mentionedClusterRef && state.clusters.find((c) => c.id === mentionedClusterRef.id)) ||
+      (mentionedItems[0]?.clusterIds[0] &&
+        state.clusters.find((c) => c.id === mentionedItems[0].clusterIds[0])) ||
       state.clusters[0];
 
-    const matchedItems = state.items.filter((i) =>
+    const fallbackMatchedItems = state.items.filter((i) =>
       cleanPrompt.includes('床垫')
         ? i.clusterIds.includes('cluster_001')
         : cleanPrompt.includes('Agent') || cleanPrompt.includes('架构')
@@ -1072,37 +1092,61 @@ export const gscActions = {
         : false
     );
 
-    const sources = matchedItems.slice(0, 2).map((i) => ({
+    const combinedItems = [
+      ...mentionedItems,
+      ...fallbackMatchedItems.filter((fi) => !mentionedItems.some((mi) => mi.id === fi.id)),
+    ];
+
+    const sources = combinedItems.slice(0, 3).map((i) => ({
       itemId: i.id,
       title: i.title,
       excerpt: i.summary,
     }));
 
-    // Create a fresh pending proposal so the user can immediately adjudicate in the new Chat!
     const newPropId = makeId('prop');
-    const sampleItem = matchedItems[0] ?? state.items[0];
-    const newProp: Proposal = {
-      id: newPropId,
-      type: 'tag',
-      typeLabel: '标签',
-      title: sampleItem
-        ? `为「${sampleItem.title.slice(0, 18)}…」打上标签「待优先核查」`
-        : '新建上下文梳理标签「优先级 P0」',
-      reason: `根据你的指令“${cleanPrompt.slice(0, 24)}”，机器识别该条目对当前决策最关键。`,
-      impactScope: sampleItem ? `更新条目 ${sampleItem.id} 标签集` : '更新项目标签',
-      targetClusterId: targetCluster?.id,
-      targetItemId: sampleItem?.id,
-      proposedValue: '待优先核查',
-      status: 'pending',
-      createdAt: now,
-    };
+    const sampleItem = mentionedItems[0] ?? combinedItems[0] ?? state.items[0];
+    const newProp: Proposal = usesGamma
+      ? {
+          id: newPropId,
+          type: 'tag',
+          typeLabel: '质询标签',
+          title: sampleItem
+            ? `标记「${sampleItem.title.slice(0, 18)}…」存在待核实反方视角`
+            : '补充跨材料冲突对照标记「存在反证」',
+          reason: `伴灵 Gamma 响应“${cleanPrompt.slice(0, 22)}”，建议先在事实库中保留可证伪冲突标记。`,
+          impactScope: sampleItem
+            ? `为条目 ${sampleItem.id} 增补对照标签（待你裁决）`
+            : '更新项目标签集',
+          targetClusterId: targetCluster?.id,
+          targetItemId: sampleItem?.id,
+          proposedValue: '冲突对照',
+          status: 'pending',
+          createdAt: now,
+        }
+      : {
+          id: newPropId,
+          type: 'tag',
+          typeLabel: '标签',
+          title: mentionedProposalRef
+            ? `围绕提案「${mentionedProposalRef.label.slice(0, 16)}」补充归档依据`
+            : sampleItem
+            ? `为「${sampleItem.title.slice(0, 18)}…」打上标签「待优先核查」`
+            : '新建上下文梳理标签「优先级 P0」',
+          reason: `根据你的指令“${cleanPrompt.slice(0, 24)}”，机器识别该条目对当前决策最关键。`,
+          impactScope: sampleItem ? `更新条目 ${sampleItem.id} 标签集` : '更新项目标签',
+          targetClusterId: targetCluster?.id,
+          targetItemId: sampleItem?.id,
+          proposedValue: '待优先核查',
+          status: 'pending',
+          createdAt: now,
+        };
 
     const userBlock: ChatBlock = {
       id: makeId('blk'),
       type: 'user',
       createdAt: now,
       text: cleanPrompt,
-      mentions,
+      mentions: safeMentions.length > 0 ? safeMentions : undefined,
     };
 
     const newSession: ChatSession = {
@@ -1126,23 +1170,37 @@ export const gscActions = {
         id: makeId('blk'),
         type: 'plan',
         createdAt: nowIsoString(),
-        planTitle: `执行路径：${cleanPrompt.slice(0, 16)}`,
+        planTitle: usesGamma
+          ? `Gamma 跨视角对照：${cleanPrompt.slice(0, 16)}`
+          : `执行路径：${cleanPrompt.slice(0, 16)}`,
         sources: sources.length > 0 ? sources : undefined,
         noSourceReason: sources.length === 0,
         steps: [
           {
             id: makeId('step'),
-            title: '划定当前项目上下文边界',
-            detail: targetCluster
-              ? `锁定「${targetCluster.name}」已勾选的 ${targetCluster.selectedSourceIds.length} 份材料。`
-              : '扫描全局本地材料索引。',
+            title:
+              mentionedItems.length > 0
+                ? `锁定显式 @ 引用的 ${mentionedItems.length} 项依据`
+                : '划定当前项目上下文边界',
+            detail:
+              mentionedItems.length > 0
+                ? `已载入 ${mentionedItems.map((i) => i.title).join('、')}。`
+                : targetCluster
+                ? `锁定「${targetCluster.name}」已勾选的 ${targetCluster.selectedSourceIds.length} 份材料。`
+                : '扫描全局本地材料索引。',
             status: 'done',
             canUndo: false,
           },
           {
             id: makeId('step'),
-            title: '交叉比对材料并提取候选建议',
-            detail: '生成结构化标签提案，遵守“未经裁决不写回”原则。',
+            title: usesGamma
+              ? 'Gamma 反方检视与冲突定位'
+              : '交叉比对材料并提取候选建议',
+            detail: usesGamma
+              ? '重点排查前置假设是否与既有材料冲突，生成可裁决质询标签。'
+              : mentionedProposalRef
+              ? `已关联待裁决提案「${mentionedProposalRef.label}」，等待核验影响范围。`
+              : '生成结构化标签提案，遵守“未经裁决不写回”原则。',
             status: 'active',
             canUndo: true,
           },
@@ -1184,9 +1242,14 @@ export const gscActions = {
   sendChatMessage(
     chatId: string,
     text: string,
-    mentions?: Array<{ id: string; label: string; kind: 'item' | 'cluster' | 'proposal' }>
+    mentions?: ChatMentionRef[]
   ) {
-    const cleanText = text.trim();
+    const safeMentions = mentions ?? [];
+    const cleanText =
+      text.trim() ||
+      (safeMentions.length > 0
+        ? `请基于引用的 ${safeMentions.map((m) => `@${m.label}`).join('、')} 展开分析`
+        : '');
     if (!cleanText) return;
     const now = nowIsoString();
 
@@ -1195,7 +1258,7 @@ export const gscActions = {
       type: 'user',
       createdAt: now,
       text: cleanText,
-      mentions,
+      mentions: safeMentions.length > 0 ? safeMentions : undefined,
     };
 
     const currentChat = state.chats.find((c) => c.id === chatId);
@@ -1214,13 +1277,22 @@ export const gscActions = {
       const chatLatest = state.chats.find((c) => c.id === chatId);
       if (!chatLatest) return;
 
-      const mentionedItems = (mentions ?? [])
-        .filter((m) => m.kind === 'item')
+      const mentionedItems = safeMentions
+        .filter((m) => m.kind === 'raw' || m.kind === 'object' || m.kind === 'item')
         .map((m) => state.items.find((i) => i.id === m.id))
         .filter((i): i is Item => Boolean(i));
 
-      const clusterItems = chatLatest.clusterId
-        ? state.items.filter((i) => i.clusterIds.includes(chatLatest.clusterId!)).slice(0, 2)
+      const mentionedClusterRef = safeMentions.find((m) => m.kind === 'cluster');
+      const mentionedProposalRef = safeMentions.find((m) => m.kind === 'proposal');
+      const usesGamma = safeMentions.some(
+        (m) => m.kind === 'companion' && m.id === 'comp_gamma'
+      );
+
+      const targetClusterId =
+        mentionedClusterRef?.id ?? chatLatest.clusterId ?? 'cluster_001';
+
+      const clusterItems = targetClusterId
+        ? state.items.filter((i) => i.clusterIds.includes(targetClusterId)).slice(0, 2)
         : [];
 
       const refItems = mentionedItems.length > 0 ? mentionedItems : clusterItems;
@@ -1252,27 +1324,44 @@ export const gscActions = {
       }));
 
       const newPropId = makeId('prop');
-      const targetClusterId = chatLatest.clusterId ?? 'cluster_001';
       const targetItem = refItems[0] ?? state.items[0];
-      const newProp: Proposal = {
-        id: newPropId,
-        type: 'rename',
-        typeLabel: '改名',
-        title: `将「${targetItem?.title.slice(0, 16) ?? '目标条目'}」补充核心议题副标题`,
-        reason: `响应追问“${cleanText.slice(0, 24)}”，建议提炼核心议题以便后续检索。`,
-        impactScope: `仅更新条目可读标题（原 ID ${targetItem?.id ?? 'item_001'} 不变）`,
-        targetClusterId,
-        targetItemId: targetItem?.id,
-        proposedValue: `${targetItem?.title ?? '材料'}（核心实证）`,
-        status: 'pending',
-        createdAt: nowIsoString(),
-      };
+      const newProp: Proposal = usesGamma
+        ? {
+            id: newPropId,
+            type: 'tag',
+            typeLabel: '跨视角对照',
+            title: `Gamma 建议：将「${targetItem?.title.slice(0, 16) ?? '目标条目'}」标注为需补充反方实证`,
+            reason: `响应跨视角质询“${cleanText.slice(0, 22)}”，当前仅存在单侧论据，建议标注以防过早收敛。`,
+            impactScope: `为条目 ${targetItem?.id ?? 'item_001'} 添加标签「冲突对照」`,
+            targetClusterId,
+            targetItemId: targetItem?.id,
+            proposedValue: '冲突对照',
+            status: 'pending',
+            createdAt: nowIsoString(),
+          }
+        : {
+            id: newPropId,
+            type: 'rename',
+            typeLabel: '改名',
+            title: mentionedProposalRef
+              ? `基于提案「${mentionedProposalRef.label.slice(0, 14)}」重命名关联条目`
+              : `将「${targetItem?.title.slice(0, 16) ?? '目标条目'}」补充核心议题副标题`,
+            reason: `响应追问“${cleanText.slice(0, 24)}”，建议提炼核心议题以便后续检索。`,
+            impactScope: `仅更新条目可读标题（原 ID ${targetItem?.id ?? 'item_001'} 不变）`,
+            targetClusterId,
+            targetItemId: targetItem?.id,
+            proposedValue: `${targetItem?.title ?? '材料'}（核心实证）`,
+            status: 'pending',
+            createdAt: nowIsoString(),
+          };
 
       const planBlock: ChatBlock = {
         id: makeId('blk'),
         type: 'plan',
         createdAt: nowIsoString(),
-        planTitle: '已分析追问并起草下一步建议',
+        planTitle: usesGamma
+          ? 'Gamma 已完成跨材料反方对照并起草质询提案'
+          : '已分析追问并起草下一步建议',
         sources: sources.length > 0 ? sources : undefined,
         noSourceReason: sources.length === 0,
         steps: [
@@ -1288,8 +1377,8 @@ export const gscActions = {
           },
           {
             id: makeId('step'),
-            title: '提交改名提案供裁决',
-            detail: '需要你确认后才会更新条目标题。',
+            title: usesGamma ? '提交反方对照提案供裁决' : '提交改名提案供裁决',
+            detail: '需要你确认后才会更新事实库。',
             status: 'active',
             canUndo: true,
           },

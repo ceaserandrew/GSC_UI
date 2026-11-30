@@ -1,0 +1,646 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { AtSign, X } from 'lucide-react';
+import { GammaSpirit, TauSpirit } from '../brand/BrandAssets';
+import { useGscStore } from '../../store/store';
+import type { ChatMentionRef, Cluster, MentionKind } from '../../types/gsc';
+import { ClusterSymbol, TypeIcon, getKindLabel } from '../ui/TypeIcon';
+
+type FilterTab = 'all' | 'cluster' | 'raw' | 'object' | 'proposal' | 'companion';
+
+const FILTER_TABS: Array<{ id: FilterTab; label: string }> = [
+  { id: 'all', label: '全部' },
+  { id: 'cluster', label: '项目' },
+  { id: 'raw', label: '材料' },
+  { id: 'object', label: '对象' },
+  { id: 'proposal', label: '提案' },
+  { id: 'companion', label: '伴灵' },
+];
+
+interface TriggerMatch {
+  atIndex: number;
+  cursorPos: number;
+  query: string;
+}
+
+function detectActiveAtTrigger(text: string, cursorPos: number): TriggerMatch | null {
+  const safePos = Math.max(0, Math.min(cursorPos, text.length));
+  const before = text.slice(0, safePos);
+  const atIndex = before.lastIndexOf('@');
+  if (atIndex === -1) return null;
+
+  // 若 @ 前紧邻英文字母或数字（如邮箱），则不作为触发
+  if (atIndex > 0 && /[A-Za-z0-9]/.test(before[atIndex - 1])) {
+    return null;
+  }
+
+  const query = before.slice(atIndex + 1);
+  // 若查询片段中已键入空格或换行，视作结束行内过滤
+  if (/[\s@]/.test(query)) return null;
+
+  return { atIndex, cursorPos: safePos, query };
+}
+
+function renderHighlightedText(text: string, query: string): React.ReactNode {
+  const q = query.trim();
+  if (!q) return text;
+  const idx = text.toLowerCase().indexOf(q.toLowerCase());
+  if (idx === -1) return text;
+  return (
+    <>
+      {text.slice(0, idx)}
+      <span className="font-semibold text-[var(--gsc-ink-primary)] underline decoration-[var(--gsc-tau)] underline-offset-2">
+        {text.slice(idx, idx + q.length)}
+      </span>
+      {text.slice(idx + q.length)}
+    </>
+  );
+}
+
+export const MentionGlyph: React.FC<{
+  mention: Pick<ChatMentionRef, 'id' | 'kind' | 'itemKind'>;
+  clusters?: Cluster[];
+  size?: number;
+}> = ({ mention, clusters = [], size = 14 }) => {
+  if (mention.kind === 'companion') {
+    return mention.id === 'comp_gamma' ? (
+      <GammaSpirit size={size + 2} />
+    ) : (
+      <TauSpirit size={size + 2} />
+    );
+  }
+  if (mention.kind === 'cluster') {
+    const cl = clusters.find((c) => c.id === mention.id);
+    return <ClusterSymbol symbol={cl?.symbol ?? 'default'} size={size} />;
+  }
+  if (mention.kind === 'proposal') {
+    return (
+      <span
+        className="inline-block h-2 w-2 rounded-full bg-[var(--gsc-tau)] shrink-0"
+        aria-hidden="true"
+      />
+    );
+  }
+  return <TypeIcon kind={mention.itemKind ?? 'document'} size={size} />;
+};
+
+export const MentionChipBadge: React.FC<{
+  mention: ChatMentionRef;
+  clusters?: Cluster[];
+  onRemove?: () => void;
+  onClick?: () => void;
+  variant?: 'composer' | 'message';
+}> = ({ mention, clusters = [], onRemove, onClick, variant = 'composer' }) => {
+  const isSemanticTau = mention.kind === 'proposal' || mention.id === 'comp_tau';
+  const baseClass = `inline-flex h-7 items-center gap-1.5 rounded-[8px] px-2 text-[12px] transition-colors ${
+    variant === 'composer'
+      ? 'bg-[var(--gsc-canvas)] text-[var(--gsc-ink-primary)]'
+      : 'bg-[var(--gsc-canvas)] text-[var(--gsc-ink-secondary)] hover:text-[var(--gsc-ink-primary)]'
+  }`;
+
+  const content = (
+    <>
+      <span
+        className={`inline-flex items-center justify-center shrink-0 ${
+          isSemanticTau ? 'text-[var(--gsc-tau)]' : 'text-[var(--gsc-ink-secondary)]'
+        }`}
+      >
+        <MentionGlyph mention={mention} clusters={clusters} size={13} />
+      </span>
+      <span className="max-w-[180px] truncate">@{mention.label}</span>
+    </>
+  );
+
+  if (onClick && !onRemove) {
+    return (
+      <button
+        type="button"
+        onClick={onClick}
+        className={`${baseClass} cursor-pointer border border-[var(--gsc-border)]`}
+      >
+        {content}
+      </button>
+    );
+  }
+
+  return (
+    <span className={baseClass}>
+      {content}
+      {onRemove && (
+        <button
+          type="button"
+          onClick={onRemove}
+          className="ml-0.5 text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)] cursor-pointer"
+          aria-label={`移除引用 ${mention.label}`}
+        >
+          <X className="h-3 w-3" strokeWidth={1.5} />
+        </button>
+      )}
+    </span>
+  );
+};
+
+interface MentionInputBarProps {
+  value: string;
+  onChange: (next: string) => void;
+  mentions: ChatMentionRef[];
+  onMentionsChange: (next: ChatMentionRef[]) => void;
+  onSubmit: () => void;
+  placeholder: string;
+  preferredClusterId?: string;
+  headerSlot?: React.ReactNode;
+  rightSlot?: React.ReactNode;
+  submitSlot: React.ReactNode;
+  inputRef?: React.RefObject<HTMLInputElement | null>;
+  inputClassName?: string;
+  formClassName?: string;
+  ariaLabel?: string;
+}
+
+export const MentionInputBar: React.FC<MentionInputBarProps> = ({
+  value,
+  onChange,
+  mentions,
+  onMentionsChange,
+  onSubmit,
+  placeholder,
+  preferredClusterId,
+  headerSlot,
+  rightSlot,
+  submitSlot,
+  inputRef: externalRef,
+  inputClassName = 'h-9 text-[13px]',
+  formClassName = 'rounded-[12px] bg-[var(--gsc-surface)] p-2.5 space-y-2',
+  ariaLabel = '指令输入框',
+}) => {
+  const store = useGscStore();
+  const internalRef = useRef<HTMLInputElement>(null);
+  const inputRef = externalRef ?? internalRef;
+  const containerRef = useRef<HTMLDivElement>(null);
+  const isComposingRef = useRef(false);
+
+  const [cursorPos, setCursorPos] = useState(value.length);
+  const [activeTab, setActiveTab] = useState<FilterTab>('all');
+  const [highlightIndex, setHighlightIndex] = useState(0);
+  const [dismissedAtIndex, setDismissedAtIndex] = useState<number | null>(null);
+  const [duplicateNotice, setDuplicateNotice] = useState<string | null>(null);
+
+  const activeTrigger = useMemo(
+    () => detectActiveAtTrigger(value, cursorPos),
+    [value, cursorPos]
+  );
+
+  const isOpen =
+    activeTrigger !== null && dismissedAtIndex !== activeTrigger.atIndex;
+
+  // 当出现新的 @ 位置时清除旧的关闭记录
+  useEffect(() => {
+    if (!activeTrigger) {
+      setDismissedAtIndex(null);
+    } else if (dismissedAtIndex !== null && activeTrigger.atIndex !== dismissedAtIndex) {
+      setDismissedAtIndex(null);
+    }
+  }, [activeTrigger, dismissedAtIndex]);
+
+  // 点击外部收起浮层
+  useEffect(() => {
+    if (!isOpen) return;
+    const handlePointerDown = (e: MouseEvent) => {
+      if (!containerRef.current?.contains(e.target as Node)) {
+        if (activeTrigger) setDismissedAtIndex(activeTrigger.atIndex);
+      }
+    };
+    document.addEventListener('mousedown', handlePointerDown);
+    return () => document.removeEventListener('mousedown', handlePointerDown);
+  }, [isOpen, activeTrigger]);
+
+  // 聚合 5 类候选实体：项目、原始材料、结构化对象、待裁决提案、伴灵视角
+  const allCandidates = useMemo<ChatMentionRef[]>(() => {
+    const clusterItems: ChatMentionRef[] = store.clusters.map((c) => ({
+      id: c.id,
+      label: c.name,
+      kind: 'cluster',
+      subLabel: `${c.itemIds.length} 份材料`,
+      badgeText: c.id === preferredClusterId ? '当前项目' : undefined,
+      clusterId: c.id,
+    }));
+
+    const rawItems: ChatMentionRef[] = store.items
+      .filter((i) => i.category === 'raw')
+      .map((i) => {
+        const inPreferred = Boolean(
+          preferredClusterId && i.clusterIds.includes(preferredClusterId)
+        );
+        return {
+          id: i.id,
+          label: i.title,
+          kind: 'raw',
+          itemKind: i.kind,
+          subLabel: `${i.sourceType} · ${i.domain}`,
+          badgeText: inPreferred ? '当前项目' : undefined,
+          clusterId: i.clusterIds[0],
+        };
+      });
+
+    const objectItems: ChatMentionRef[] = store.items
+      .filter((i) => i.category === 'object')
+      .map((i) => {
+        const inPreferred = Boolean(
+          preferredClusterId && i.clusterIds.includes(preferredClusterId)
+        );
+        return {
+          id: i.id,
+          label: i.title,
+          kind: 'object',
+          itemKind: i.kind,
+          subLabel: `${getKindLabel(i.kind)} · ${i.domain}`,
+          badgeText: inPreferred ? '当前项目' : undefined,
+          clusterId: i.clusterIds[0],
+        };
+      });
+
+    const proposalItems: ChatMentionRef[] = store.proposals
+      .filter((p) => p.status === 'pending')
+      .map((p) => {
+        const inPreferred = Boolean(
+          preferredClusterId && p.targetClusterId === preferredClusterId
+        );
+        return {
+          id: p.id,
+          label: p.title,
+          kind: 'proposal',
+          subLabel: `提案 · ${p.typeLabel}`,
+          badgeText: inPreferred ? '当前项目 · 待确认' : '待确认',
+          clusterId: p.targetClusterId,
+        };
+      });
+
+    const companionItems: ChatMentionRef[] = [
+      {
+        id: 'comp_tau',
+        label: 'Tau（谨慎整理与提案）',
+        kind: 'companion',
+        subLabel: '主伴灵 · 梳理事实并生成待裁决提案',
+      },
+      {
+        id: 'comp_gamma',
+        label: 'Gamma（跨视角对照质询）',
+        kind: 'companion',
+        subLabel: '对照伴灵 · 寻找冲突观点与反方论证',
+      },
+    ];
+
+    const combined = [
+      ...clusterItems,
+      ...rawItems,
+      ...objectItems,
+      ...proposalItems,
+      ...companionItems,
+    ];
+
+    if (!preferredClusterId) return combined;
+
+    // 项目详情页下，把属于当前项目的实体置顶排序
+    return [...combined].sort((a, b) => {
+      const aHit = a.badgeText?.startsWith('当前项目') ? 1 : 0;
+      const bHit = b.badgeText?.startsWith('当前项目') ? 1 : 0;
+      return bHit - aHit;
+    });
+  }, [store.clusters, store.items, store.proposals, preferredClusterId]);
+
+  const filteredCandidates = useMemo(() => {
+    const q = (activeTrigger?.query ?? '').trim().toLowerCase();
+    return allCandidates
+      .filter((c) => (activeTab === 'all' ? true : c.kind === activeTab))
+      .filter((c) => {
+        if (!q) return true;
+        return (
+          c.label.toLowerCase().includes(q) ||
+          (c.subLabel?.toLowerCase().includes(q) ?? false)
+        );
+      })
+      .slice(0, 14);
+  }, [allCandidates, activeTab, activeTrigger?.query]);
+
+  useEffect(() => {
+    setHighlightIndex(0);
+  }, [activeTab, activeTrigger?.query, isOpen]);
+
+  const selectCandidate = (candidate: ChatMentionRef) => {
+    if (!activeTrigger) return;
+    const before = value.slice(0, activeTrigger.atIndex);
+    const after = value.slice(activeTrigger.cursorPos);
+    const nextValue =
+      before.endsWith(' ') && after.startsWith(' ')
+        ? `${before}${after.slice(1)}`
+        : `${before}${after}`;
+
+    const alreadySelected = mentions.some((m) => m.id === candidate.id);
+    if (alreadySelected) {
+      setDuplicateNotice(`已引用「${candidate.label}」`);
+      window.setTimeout(() => setDuplicateNotice(null), 1600);
+    } else {
+      onMentionsChange([...mentions, candidate]);
+    }
+
+    onChange(nextValue);
+    setActiveTab('all');
+
+    const nextCursor = activeTrigger.atIndex;
+    setCursorPos(nextCursor);
+    requestAnimationFrame(() => {
+      if (inputRef.current) {
+        inputRef.current.focus();
+        inputRef.current.setSelectionRange(nextCursor, nextCursor);
+      }
+    });
+  };
+
+  const handleToggleAtButton = () => {
+    if (isOpen && activeTrigger) {
+      setDismissedAtIndex(activeTrigger.atIndex);
+      inputRef.current?.focus();
+      return;
+    }
+
+    const pos = inputRef.current?.selectionStart ?? value.length;
+    const before = value.slice(0, pos);
+    const after = value.slice(pos);
+    const needsSpace = before.length > 0 && !/\s$/.test(before);
+    const insertText = needsSpace ? ' @' : '@';
+    const nextValue = `${before}${insertText}${after}`;
+    const nextPos = pos + insertText.length;
+
+    setDismissedAtIndex(null);
+    onChange(nextValue);
+    setCursorPos(nextPos);
+    requestAnimationFrame(() => {
+      if (inputRef.current) {
+        inputRef.current.focus();
+        inputRef.current.setSelectionRange(nextPos, nextPos);
+      }
+    });
+  };
+
+  const syncCursor = (el: HTMLInputElement) => {
+    setCursorPos(el.selectionStart ?? el.value.length);
+  };
+
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (isComposingRef.current) return;
+
+    if (isOpen && filteredCandidates.length > 0) {
+      if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        setHighlightIndex((i) => (i + 1) % filteredCandidates.length);
+        return;
+      }
+      if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        setHighlightIndex(
+          (i) => (i - 1 + filteredCandidates.length) % filteredCandidates.length
+        );
+        return;
+      }
+      if (e.key === 'Enter' || e.key === 'Tab') {
+        e.preventDefault();
+        const picked = filteredCandidates[highlightIndex] ?? filteredCandidates[0];
+        if (picked) selectCandidate(picked);
+        return;
+      }
+    }
+
+    if (isOpen && e.key === 'Escape' && activeTrigger) {
+      e.preventDefault();
+      setDismissedAtIndex(activeTrigger.atIndex);
+      return;
+    }
+
+    // 输入框光标在最左侧且没有激活浮层时，按 Backspace 移除最后一个已选引用标签
+    if (
+      !isOpen &&
+      e.key === 'Backspace' &&
+      mentions.length > 0 &&
+      (inputRef.current?.selectionStart ?? 0) === 0 &&
+      (inputRef.current?.selectionEnd ?? 0) === 0
+    ) {
+      e.preventDefault();
+      onMentionsChange(mentions.slice(0, -1));
+    }
+  };
+
+  const kindLabel = (kind: MentionKind) => {
+    switch (kind) {
+      case 'cluster':
+        return '项目';
+      case 'raw':
+        return '材料';
+      case 'object':
+        return '对象';
+      case 'proposal':
+        return '提案';
+      case 'companion':
+        return '伴灵';
+      default:
+        return '条目';
+    }
+  };
+
+  const activeOptionId =
+    isOpen && filteredCandidates[highlightIndex]
+      ? `mention-opt-${filteredCandidates[highlightIndex].id}`
+      : undefined;
+
+  return (
+    <div ref={containerRef} className="relative w-full">
+      {/* 行内 @ 浮层：贴合在输入框上方，不抢输入框焦点 */}
+      {isOpen && (
+        <div
+          className="absolute bottom-full left-0 mb-2 w-full max-w-[540px] rounded-[12px] bg-[var(--gsc-canvas)] border border-[var(--gsc-border)] p-2 z-40 transition-opacity duration-150"
+          style={{ boxShadow: 'var(--shadow-overlay)' }}
+          role="dialog"
+          aria-label="引用上下文菜单"
+        >
+          {/* 顶部分类分段条 */}
+          <div className="flex items-center justify-between gap-2 pb-2 mb-1.5 border-b border-[var(--gsc-border)]">
+            <div className="flex flex-wrap items-center gap-1" role="tablist" aria-label="引用分类筛选">
+              {FILTER_TABS.map((tab) => {
+                const active = activeTab === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => setActiveTab(tab.id)}
+                    className={`px-2.5 h-6 rounded-[8px] text-[11px] whitespace-nowrap transition-colors cursor-pointer ${
+                      active
+                        ? 'bg-[var(--gsc-surface)] font-medium text-[var(--gsc-ink-primary)]'
+                        : 'text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)]'
+                    }`}
+                  >
+                    {tab.label}
+                  </button>
+                );
+              })}
+            </div>
+            <span className="text-[11px] text-[var(--gsc-ink-muted)] whitespace-nowrap hidden sm:inline">
+              ↑↓ 选择 · Enter 插入
+            </span>
+          </div>
+
+          {/* 候选项列表（44px 紧凑行高，Zero-Pill 文本元信息） */}
+          {filteredCandidates.length === 0 ? (
+            <div className="px-3 py-5 text-center text-[12px] text-[var(--gsc-ink-muted)]">
+              未找到匹配「{activeTrigger?.query}」的项目、材料、对象、提案或伴灵。
+            </div>
+          ) : (
+            <ul
+              role="listbox"
+              aria-label="可引用对象列表"
+              className="max-h-[240px] overflow-y-auto space-y-0.5"
+            >
+              {filteredCandidates.map((item, idx) => {
+                const isActive = idx === highlightIndex;
+                const alreadyAdded = mentions.some((m) => m.id === item.id);
+                return (
+                  <li key={`${item.kind}-${item.id}`} role="presentation">
+                    <button
+                      id={`mention-opt-${item.id}`}
+                      type="button"
+                      role="option"
+                      aria-selected={isActive}
+                      onMouseDown={(e) => {
+                        e.preventDefault();
+                        selectCandidate(item);
+                      }}
+                      onMouseEnter={() => setHighlightIndex(idx)}
+                      className={`flex min-h-[44px] w-full items-center justify-between gap-3 rounded-[8px] px-2.5 py-2 text-left transition-colors cursor-pointer ${
+                        isActive
+                          ? 'bg-[var(--gsc-surface)] text-[var(--gsc-ink-primary)]'
+                          : 'text-[var(--gsc-ink-secondary)] hover:bg-[var(--gsc-surface)]/60'
+                      }`}
+                    >
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-[8px] bg-[var(--gsc-surface)] text-[var(--gsc-ink-primary)]">
+                          <MentionGlyph mention={item} clusters={store.clusters} size={15} />
+                        </span>
+                        <div className="min-w-0">
+                          <div className="text-[13px] text-[var(--gsc-ink-primary)] truncate">
+                            {renderHighlightedText(item.label, activeTrigger?.query ?? '')}
+                          </div>
+                          {item.subLabel && (
+                            <div className="text-[11px] text-[var(--gsc-ink-muted)] truncate">
+                              {item.subLabel}
+                            </div>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-1.5 text-[11px] text-[var(--gsc-ink-muted)] shrink-0 whitespace-nowrap">
+                        {alreadyAdded && <span>已引用 ·</span>}
+                        {item.badgeText && (
+                          <span
+                            className={
+                              item.kind === 'proposal'
+                                ? 'text-[var(--gsc-tau)] font-medium'
+                                : 'text-[var(--gsc-ink-secondary)]'
+                            }
+                          >
+                            {item.badgeText} ·
+                          </span>
+                        )}
+                        <span>{kindLabel(item.kind)}</span>
+                      </div>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </div>
+      )}
+
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (isOpen && filteredCandidates.length > 0) return;
+          onSubmit();
+        }}
+        className={formClassName}
+      >
+        {headerSlot}
+
+        {/* 已收拢的引用标签栏 */}
+        {(mentions.length > 0 || duplicateNotice) && (
+          <div className="flex flex-wrap items-center gap-1.5 px-1">
+            {mentions.map((m) => (
+              <MentionChipBadge
+                key={m.id}
+                mention={m}
+                clusters={store.clusters}
+                variant="composer"
+                onRemove={() =>
+                  onMentionsChange(mentions.filter((x) => x.id !== m.id))
+                }
+              />
+            ))}
+            {duplicateNotice && (
+              <span className="text-[11px] text-[var(--gsc-ink-muted)] px-1">
+                {duplicateNotice}
+              </span>
+            )}
+          </div>
+        )}
+
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={handleToggleAtButton}
+            className={`rounded-[8px] p-1.5 transition-colors cursor-pointer ${
+              isOpen
+                ? 'bg-[var(--gsc-canvas)] text-[var(--gsc-tau)]'
+                : 'text-[var(--gsc-ink-muted)] hover:bg-[var(--gsc-canvas)] hover:text-[var(--gsc-ink-primary)]'
+            }`}
+            title="键入 @ 引用项目、材料、对象、提案或伴灵"
+            aria-label="插入 @ 引用"
+          >
+            <AtSign className="h-4 w-4" strokeWidth={1.5} />
+          </button>
+
+          <input
+            ref={inputRef}
+            type="text"
+            value={value}
+            role="combobox"
+            aria-expanded={isOpen}
+            aria-autocomplete="list"
+            aria-activedescendant={activeOptionId}
+            aria-label={ariaLabel}
+            onCompositionStart={() => {
+              isComposingRef.current = true;
+            }}
+            onCompositionEnd={(e) => {
+              isComposingRef.current = false;
+              syncCursor(e.currentTarget);
+            }}
+            onChange={(e) => {
+              onChange(e.target.value);
+              syncCursor(e.currentTarget);
+            }}
+            onClick={(e) => syncCursor(e.currentTarget)}
+            onKeyUp={(e) => {
+              if (!isComposingRef.current) syncCursor(e.currentTarget);
+            }}
+            onKeyDown={handleKeyDown}
+            placeholder={placeholder}
+            className={`flex-1 min-w-0 bg-transparent text-[var(--gsc-ink-primary)] placeholder:text-[var(--gsc-ink-muted)] focus:outline-none ${inputClassName}`}
+          />
+
+          {rightSlot}
+          {submitSlot}
+        </div>
+      </form>
+    </div>
+  );
+};

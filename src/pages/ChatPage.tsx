@@ -2,7 +2,6 @@ import React, { useMemo, useState } from 'react';
 import {
   AlertTriangle,
   ArrowUp,
-  AtSign,
   Check,
   ChevronDown,
   ChevronRight,
@@ -12,17 +11,16 @@ import {
   X,
 } from 'lucide-react';
 import { ThinkingOrbs } from '../components/brand/BrandAssets';
+import { MentionChipBadge, MentionInputBar } from '../components/chat/MentionInputBar';
 import { ActionButton, EmptyState, PendingMarker } from '../components/ui/Primitives';
 import { navigate } from '../router';
 import { gscActions, useGscStore } from '../store/store';
-import type { ChatSourceRef } from '../types/gsc';
+import type { ChatMentionRef, ChatSourceRef } from '../types/gsc';
 import { formatRelativeTime } from '../utils/time';
 
 interface ChatPageProps {
   chatId?: string;
 }
-
-type MentionItem = { id: string; label: string; kind: 'item' | 'cluster' | 'proposal' };
 
 export const ChatPage: React.FC<ChatPageProps> = ({ chatId }) => {
   const store = useGscStore();
@@ -32,9 +30,7 @@ export const ChatPage: React.FC<ChatPageProps> = ({ chatId }) => {
     store.chats[0];
 
   const [input, setInput] = useState('');
-  const [mentions, setMentions] = useState<MentionItem[]>([]);
-  const [showMentionPicker, setShowMentionPicker] = useState(false);
-  const [mentionQuery, setMentionQuery] = useState('');
+  const [mentions, setMentions] = useState<ChatMentionRef[]>([]);
   const [expandedPlanIds, setExpandedPlanIds] = useState<Record<string, boolean>>({});
   const [activeSourcePreview, setActiveSourcePreview] = useState<ChatSourceRef | null>(null);
 
@@ -62,38 +58,48 @@ export const ChatPage: React.FC<ChatPageProps> = ({ chatId }) => {
     return groups;
   }, [store.chats, store.clusters]);
 
-  const mentionCandidates: MentionItem[] = useMemo(() => {
-    const q = mentionQuery.trim().toLowerCase();
-    const list: MentionItem[] = [
-      ...store.clusters.map((c) => ({ id: c.id, label: c.name, kind: 'cluster' as const })),
-      ...store.items.slice(0, 12).map((i) => ({ id: i.id, label: i.title, kind: 'item' as const })),
-      ...store.proposals
-        .filter((p) => p.status === 'pending')
-        .slice(0, 6)
-        .map((p) => ({ id: p.id, label: p.title, kind: 'proposal' as const })),
-    ];
-    if (!q) return list.slice(0, 10);
-    return list.filter((x) => x.label.toLowerCase().includes(q)).slice(0, 10);
-  }, [store.clusters, store.items, store.proposals, mentionQuery]);
-
-  const addMention = (m: MentionItem) => {
-    if (!mentions.some((x) => x.id === m.id)) {
-      setMentions((prev) => [...prev, m]);
-    }
-    setShowMentionPicker(false);
-    setMentionQuery('');
-    if (input.endsWith('@')) {
-      setInput((prev) => prev.slice(0, -1));
-    }
-  };
-
-  const handleSend = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!activeChat || !input.trim()) return;
+  const handleSend = () => {
+    if (!activeChat || (!input.trim() && mentions.length === 0)) return;
     gscActions.sendChatMessage(activeChat.id, input, mentions);
     setInput('');
     setMentions([]);
-    setShowMentionPicker(false);
+  };
+
+  const handleMentionClick = (m: ChatMentionRef) => {
+    if (m.kind === 'cluster') {
+      navigate(`/clusters/${m.id}`);
+      return;
+    }
+    if (m.kind === 'object') {
+      navigate(`/objects/${m.id}`);
+      return;
+    }
+    if (m.kind === 'raw' || m.kind === 'item') {
+      const targetItem = store.items.find((i) => i.id === m.id);
+      if (targetItem) {
+        setActiveSourcePreview({
+          itemId: targetItem.id,
+          title: targetItem.title,
+          excerpt: targetItem.summary,
+        });
+      } else {
+        navigate(`/raw/${m.id}`);
+      }
+      return;
+    }
+    if (m.kind === 'proposal') {
+      const targetClusterId =
+        m.clusterId ?? store.proposals.find((p) => p.id === m.id)?.targetClusterId;
+      if (targetClusterId) {
+        navigate(`/clusters/${targetClusterId}`);
+      } else {
+        navigate('/overview');
+      }
+      return;
+    }
+    if (m.kind === 'companion') {
+      navigate('/models');
+    }
   };
 
   const renderSourcesBar = (sources?: ChatSourceRef[], noSourceReason?: boolean) => {
@@ -276,12 +282,13 @@ export const ChatPage: React.FC<ChatPageProps> = ({ chatId }) => {
                         {blk.mentions && blk.mentions.length > 0 && (
                           <div className="flex flex-wrap gap-1.5 pt-1">
                             {blk.mentions.map((m) => (
-                              <span
+                              <MentionChipBadge
                                 key={m.id}
-                                className="inline-flex items-center rounded-[8px] bg-[var(--gsc-canvas)] px-2 py-0.5 text-[11px] text-[var(--gsc-ink-secondary)]"
-                              >
-                                @{m.label}
-                              </span>
+                                mention={m}
+                                clusters={store.clusters}
+                                variant="message"
+                                onClick={() => handleMentionClick(m)}
+                              />
                             ))}
                           </div>
                         )}
@@ -568,103 +575,29 @@ export const ChatPage: React.FC<ChatPageProps> = ({ chatId }) => {
               )}
             </div>
 
-            {/* 底部常驻输入框：支持 @ 引用条目/项目/提案，引用以 chip 留在输入框里 */}
-            <div className="relative shrink-0 border-t border-[var(--gsc-border)] bg-[var(--gsc-canvas)] px-7 py-3.5">
-              {showMentionPicker && (
-                <div
-                  className="absolute bottom-20 left-7 w-[420px] rounded-[12px] bg-[var(--gsc-canvas)] border border-[var(--gsc-border)] p-2 space-y-1 z-30"
-                  style={{ boxShadow: 'var(--shadow-overlay)' }}
-                >
-                  <div className="flex items-center justify-between px-2 py-1">
-                    <span className="text-[11px] font-medium text-[var(--gsc-ink-muted)]">
-                      引用条目 / 项目 / 提案
-                    </span>
-                    <input
-                      type="text"
-                      value={mentionQuery}
-                      onChange={(e) => setMentionQuery(e.target.value)}
-                      placeholder="过滤名称…"
-                      className="h-6 w-36 rounded-[8px] bg-[var(--gsc-surface)] px-2 text-[11px]"
-                      autoFocus
-                    />
-                  </div>
-                  <div className="max-h-52 overflow-y-auto space-y-0.5">
-                    {mentionCandidates.map((m) => (
-                      <button
-                        key={`${m.kind}-${m.id}`}
-                        type="button"
-                        onClick={() => addMention(m)}
-                        className="flex w-full items-center justify-between gap-3 rounded-[8px] px-2.5 py-1.5 text-left text-[12px] hover:bg-[var(--gsc-surface)] cursor-pointer"
-                      >
-                        <span className="truncate">{m.label}</span>
-                        <span className="text-[11px] text-[var(--gsc-ink-muted)] shrink-0">
-                          {m.kind === 'cluster' ? '项目' : m.kind === 'proposal' ? '提案' : '条目'}
-                        </span>
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              <form
+            {/* 底部常驻输入框：支持 @ 行内过滤引用项目/材料/对象/提案/伴灵 */}
+            <div className="shrink-0 border-t border-[var(--gsc-border)] bg-[var(--gsc-canvas)] px-7 py-3.5">
+              <MentionInputBar
+                value={input}
+                onChange={setInput}
+                mentions={mentions}
+                onMentionsChange={setMentions}
                 onSubmit={handleSend}
-                className="rounded-[12px] bg-[var(--gsc-surface)] p-2.5 space-y-2"
-              >
-                {mentions.length > 0 && (
-                  <div className="flex flex-wrap gap-1.5 px-1">
-                    {mentions.map((m) => (
-                      <span
-                        key={m.id}
-                        className="inline-flex items-center gap-1 rounded-[8px] bg-[var(--gsc-canvas)] px-2 py-0.5 text-[12px] text-[var(--gsc-ink-primary)]"
-                      >
-                        <span>@{m.label}</span>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setMentions((prev) => prev.filter((x) => x.id !== m.id))
-                          }
-                          className="text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)] cursor-pointer"
-                          aria-label={`移除引用 ${m.label}`}
-                        >
-                          <X className="h-3 w-3" strokeWidth={1.5} />
-                        </button>
-                      </span>
-                    ))}
-                  </div>
-                )}
-
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setShowMentionPicker((v) => !v)}
-                    className="rounded-[8px] p-1.5 text-[var(--gsc-ink-muted)] hover:bg-[var(--gsc-canvas)] hover:text-[var(--gsc-ink-primary)] cursor-pointer"
-                    title="引用条目、项目或提案 (@)"
-                    aria-label="插入引用"
-                  >
-                    <AtSign className="h-4 w-4" strokeWidth={1.5} />
-                  </button>
-                  <input
-                    type="text"
-                    value={input}
-                    onChange={(e) => {
-                      const val = e.target.value;
-                      setInput(val);
-                      if (val.endsWith('@')) setShowMentionPicker(true);
-                    }}
-                    placeholder="输入后续指令，键入 @ 引用条目/项目/提案…"
-                    className="flex-1 bg-transparent text-[13px] text-[var(--gsc-ink-primary)] placeholder:text-[var(--gsc-ink-muted)] focus:outline-none"
-                  />
+                preferredClusterId={activeChat.clusterId}
+                placeholder="输入后续指令，键入 @ 引用项目、材料、对象、提案或伴灵…"
+                ariaLabel="操作对话后续指令输入框"
+                submitSlot={
                   <ActionButton
                     type="submit"
                     size="sm"
                     variant="primary"
-                    disabled={!input.trim()}
+                    disabled={!input.trim() && mentions.length === 0}
                     aria-label="发送指令"
                   >
                     <ArrowUp className="h-3.5 w-3.5" strokeWidth={1.5} />
                   </ActionButton>
-                </div>
-              </form>
+                }
+              />
             </div>
           </>
         )}
