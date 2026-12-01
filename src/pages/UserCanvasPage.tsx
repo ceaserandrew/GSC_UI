@@ -1,4 +1,5 @@
 import React, { useMemo, useRef, useState } from 'react';
+import { Plus, RotateCcw, Trash2, X } from 'lucide-react';
 import { GammaSpirit, TauSpirit } from '../components/brand/BrandAssets';
 import { ActionButton } from '../components/ui/Primitives';
 import { navigate } from '../router';
@@ -21,19 +22,113 @@ function getZoomLevelInfo(zoom: number): {
   return { code: 'L3', label: 'L3 证据', desc: '向下穿透至原始支撑材料' };
 }
 
+const ZOOM_PRESETS = [
+  { label: 'L0' as const, z: 0.55 },
+  { label: 'L1' as const, z: 0.85 },
+  { label: 'L2' as const, z: 1.15 },
+  { label: 'L3' as const, z: 1.55 },
+];
+
 export const UserCanvasPage: React.FC = () => {
   const store = useGscStore();
-  const [zoom, setZoom] = useState(1.15); // 默认 L2 条目层，清晰可读且可上下缩放
+  const [zoom, setZoom] = useState(1.15);
+  const [panOffset, setPanOffset] = useState({ x: 0, y: 0 });
   const [draggingId, setDraggingId] = useState<string | null>(null);
+  const [panning, setPanning] = useState(false);
+
   const dragOffset = useRef<{ dx: number; dy: number }>({ dx: 0, dy: 0 });
+  const panStart = useRef<{ sx: number; sy: number; ox: number; oy: number }>({
+    sx: 0,
+    sy: 0,
+    ox: 0,
+    oy: 0,
+  });
   const canvasRef = useRef<HTMLDivElement>(null);
 
+  // 新增断言表单状态
+  const [addingAssertion, setAddingAssertion] = useState(false);
+  const [newClusterLabel, setNewClusterLabel] = useState(store.clusters[0]?.name ?? '自定义画像断言');
+  const [newAssertionText, setNewAssertionText] = useState('');
+  const [newEvidenceId, setNewEvidenceId] = useState('');
+
   const level = getZoomLevelInfo(zoom);
+
+  // 动态计算四轴覆盖率（由 items 四轴分布 + 能力问题回答率实时驱动）
+  const axisMetrics = useMemo(() => {
+    const rawTotal = Math.max(1, store.items.length);
+    const totalQuestions = store.clusters.reduce((acc, c) => acc + c.questions.length, 0);
+    const answeredQuestions = store.clusters.reduce(
+      (acc, c) => acc + c.questions.filter((q) => q.supportingItemIds.length > 0).length,
+      0
+    );
+    const cqBonus = totalQuestions > 0 ? Math.round((answeredQuestions / totalQuestions) * 28) : 0;
+
+    const calcPct = (axis: '信息' | '轨迹' | '方向' | '立场') => {
+      const count = store.items.filter((i) => i.axis === axis).length;
+      const base = Math.round((count / rawTotal) * 140) + 32 + cqBonus;
+      return Math.max(25, Math.min(96, base));
+    };
+
+    return {
+      info: calcPct('信息'),
+      trajectory: calcPct('轨迹'),
+      direction: calcPct('方向'),
+      stance: calcPct('立场'),
+    };
+  }, [store.items, store.clusters]);
+
+  // 动态生成 L0 轮廓多边形顶点（中心 180,110，最大半径 X:136, Y:86）
+  const polygonPoints = useMemo(() => {
+    const cx = 180;
+    const cy = 110;
+    const topY = Math.round(cy - (axisMetrics.info / 100) * 86);
+    const rightX = Math.round(cx + (axisMetrics.trajectory / 100) * 136);
+    const bottomY = Math.round(cy + (axisMetrics.stance / 100) * 86);
+    const leftX = Math.round(cx - (axisMetrics.direction / 100) * 136);
+    return `${cx},${topY} ${rightX},${cy} ${cx},${bottomY} ${leftX},${cy}`;
+  }, [axisMetrics]);
+
+  // 动态找出含未回答能力问题的项目作为占位卡跳转目标
+  const nextNeedEvidenceClusterId = useMemo(() => {
+    const target = store.clusters.find((c) =>
+      c.questions.some((q) => q.supportingItemIds.length === 0)
+    );
+    return target?.id;
+  }, [store.clusters]);
+
+  const rawItems = useMemo(
+    () => store.items.filter((i) => i.category === 'raw'),
+    [store.items]
+  );
 
   const handleWheel = (e: React.WheelEvent) => {
     e.preventDefault();
     const delta = e.deltaY > 0 ? -0.1 : 0.1;
     setZoom((z) => Math.min(1.8, Math.max(0.45, Number((z + delta).toFixed(2)))));
+  };
+
+  const handlePointerDownCanvas = (e: React.PointerEvent) => {
+    if (level.code !== 'L2' && level.code !== 'L3') return;
+    setPanning(true);
+    panStart.current = {
+      sx: e.clientX,
+      sy: e.clientY,
+      ox: panOffset.x,
+      oy: panOffset.y,
+    };
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+  };
+
+  const handlePointerMoveCanvas = (e: React.PointerEvent) => {
+    if (!panning) return;
+    setPanOffset({
+      x: Math.round(panStart.current.ox + (e.clientX - panStart.current.sx)),
+      y: Math.round(panStart.current.oy + (e.clientY - panStart.current.sy)),
+    });
+  };
+
+  const handlePointerUpCanvas = () => {
+    setPanning(false);
   };
 
   const handlePointerDownCard = (e: React.PointerEvent, id: string, x: number, y: number) => {
@@ -42,8 +137,8 @@ export const UserCanvasPage: React.FC = () => {
     if (!rect) return;
     setDraggingId(id);
     dragOffset.current = {
-      dx: e.clientX - rect.left - x,
-      dy: e.clientY - rect.top - y,
+      dx: e.clientX - rect.left - (x + panOffset.x),
+      dy: e.clientY - rect.top - (y + panOffset.y),
     };
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
   };
@@ -52,13 +147,40 @@ export const UserCanvasPage: React.FC = () => {
     if (draggingId !== id) return;
     const rect = canvasRef.current?.getBoundingClientRect();
     if (!rect) return;
-    const nextX = Math.max(24, Math.min(820, e.clientX - rect.left - dragOffset.current.dx));
-    const nextY = Math.max(24, Math.min(480, e.clientY - rect.top - dragOffset.current.dy));
+    const nextX = Math.max(
+      24,
+      Math.min(1100, e.clientX - rect.left - panOffset.x - dragOffset.current.dx)
+    );
+    const nextY = Math.max(
+      24,
+      Math.min(680, e.clientY - rect.top - panOffset.y - dragOffset.current.dy)
+    );
     gscActions.updateCanvasFragmentPosition(id, Math.round(nextX), Math.round(nextY));
   };
 
   const handlePointerUpCard = () => {
     setDraggingId(null);
+  };
+
+  const handleResetView = () => {
+    setZoom(1.15);
+    setPanOffset({ x: 0, y: 0 });
+  };
+
+  const handleCreateAssertion = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newAssertionText.trim()) return;
+    gscActions.addCanvasFragment({
+      clusterLabel: newClusterLabel,
+      assertion: newAssertionText,
+      evidenceItemId: newEvidenceId || undefined,
+    });
+    setNewAssertionText('');
+    setNewEvidenceId('');
+    setAddingAssertion(false);
+    if (zoom < 1.05) {
+      setZoom(1.15);
+    }
   };
 
   const groupedL1 = useMemo(() => {
@@ -73,36 +195,159 @@ export const UserCanvasPage: React.FC = () => {
 
   return (
     <div className="gsc-page-enter flex flex-col h-[calc(100vh-52px)] w-full overflow-hidden">
-      {/* 顶部层级面包屑与操作提示 */}
-      <div className="shrink-0 flex items-center justify-between gap-4 border-b border-[var(--gsc-border)] px-6 py-3">
+      <div className="shrink-0 flex flex-wrap items-center justify-between gap-3 border-b border-[var(--gsc-border)] px-6 py-3">
         <div className="flex items-center gap-3">
           <h1 className="text-[16px] font-semibold">用户画像画布</h1>
           <span className="text-[var(--gsc-ink-muted)]" aria-hidden="true">/</span>
           <span className="text-[13px] font-medium text-[var(--gsc-tau)]">
             {level.label}
           </span>
-          <span className="text-[12px] text-[var(--gsc-ink-muted)] hidden sm:inline">
+          <span className="text-[12px] text-[var(--gsc-ink-muted)] hidden md:inline">
             {level.desc}
           </span>
         </div>
 
-        <div className="flex items-center gap-2 text-[12px] text-[var(--gsc-ink-muted)]">
-          <span>滚轮缩放四级视图 · 卡片可拖拽定位</span>
+        <div className="flex flex-wrap items-center gap-2">
+          {/* 顶栏显式 L0-L3 切换 */}
+          <div className="inline-flex rounded-[8px] bg-[var(--gsc-surface)] p-0.5 text-[12px]">
+            {ZOOM_PRESETS.map((preset) => (
+              <button
+                key={preset.label}
+                type="button"
+                onClick={() => setZoom(preset.z)}
+                className={`px-2.5 h-7 rounded-[6px] cursor-pointer transition-colors ${
+                  level.code === preset.label
+                    ? 'bg-[var(--gsc-canvas)] font-medium text-[var(--gsc-ink-primary)]'
+                    : 'text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)]'
+                }`}
+              >
+                {preset.label}
+              </button>
+            ))}
+          </div>
+
+          <ActionButton size="sm" variant="secondary" onClick={handleResetView}>
+            <RotateCcw className="h-3.5 w-3.5" strokeWidth={1.5} />
+            <span>视角归位</span>
+          </ActionButton>
+
+          <ActionButton
+            size="sm"
+            variant="primary"
+            onClick={() => setAddingAssertion((v) => !v)}
+          >
+            <Plus className="h-3.5 w-3.5" strokeWidth={1.5} />
+            <span>新增画像断言</span>
+          </ActionButton>
         </div>
       </div>
 
-      {/* 同一画布，交叉淡入不跳变 */}
       <div
         ref={canvasRef}
         onWheel={handleWheel}
-        className="relative flex-1 overflow-hidden bg-[var(--gsc-surface)]/40 select-none"
+        onPointerDown={handlePointerDownCanvas}
+        onPointerMove={handlePointerMoveCanvas}
+        onPointerUp={handlePointerUpCanvas}
+        className={`relative flex-1 overflow-hidden bg-[var(--gsc-surface)]/40 select-none ${
+          level.code === 'L2' || level.code === 'L3'
+            ? panning
+              ? 'cursor-grabbing'
+              : 'cursor-grab'
+            : ''
+        }`}
         style={{
           backgroundImage:
             'radial-gradient(var(--gsc-border) 1px, transparent 1px)',
           backgroundSize: '24px 24px',
+          backgroundPosition: `${panOffset.x}px ${panOffset.y}px`,
         }}
       >
-        {/* L0 肖像层：覆盖率形状 */}
+        {/* 新增画像断言浮层 */}
+        {addingAssertion && (
+          <form
+            onSubmit={handleCreateAssertion}
+            onPointerDown={(e) => e.stopPropagation()}
+            className="absolute left-6 top-5 z-30 w-[340px] rounded-[12px] bg-[var(--gsc-canvas)] border border-[var(--gsc-border)] p-4 space-y-3"
+            style={{ boxShadow: 'var(--shadow-overlay)' }}
+          >
+            <div className="flex items-center justify-between">
+              <div className="text-[13px] font-semibold">新增画像断言</div>
+              <button
+                type="button"
+                onClick={() => setAddingAssertion(false)}
+                className="text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)] cursor-pointer"
+                aria-label="关闭新增断言"
+              >
+                <X className="h-4 w-4" strokeWidth={1.5} />
+              </button>
+            </div>
+
+            <div className="space-y-1">
+              <label className="block text-[11px] text-[var(--gsc-ink-muted)]">所属聚落 / 项目</label>
+              <input
+                type="text"
+                value={newClusterLabel}
+                onChange={(e) => setNewClusterLabel(e.target.value)}
+                list="canvas-cluster-options"
+                className="w-full h-8 px-2.5 rounded-[8px] bg-[var(--gsc-surface)] text-[12px]"
+              />
+              <datalist id="canvas-cluster-options">
+                {store.clusters.map((c) => (
+                  <option key={c.id} value={c.name} />
+                ))}
+              </datalist>
+            </div>
+
+            <div className="space-y-1">
+              <label className="block text-[11px] text-[var(--gsc-ink-muted)]">断言内容</label>
+              <textarea
+                rows={3}
+                value={newAssertionText}
+                onChange={(e) => setNewAssertionText(e.target.value)}
+                placeholder="例如：面对高风险变更时坚持先保留对比快照…"
+                className="w-full px-2.5 py-2 rounded-[8px] bg-[var(--gsc-surface)] text-[12px] resize-none"
+              />
+            </div>
+
+            <div className="space-y-1">
+              <label className="block text-[11px] text-[var(--gsc-ink-muted)]">
+                支撑材料（可选，用于 L3 穿透）
+              </label>
+              <select
+                value={newEvidenceId}
+                onChange={(e) => setNewEvidenceId(e.target.value)}
+                className="w-full h-8 px-2.5 rounded-[8px] bg-[var(--gsc-surface)] text-[12px]"
+              >
+                <option value="">暂不绑定原始材料</option>
+                {rawItems.map((it) => (
+                  <option key={it.id} value={it.id}>
+                    {it.title}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="flex justify-end gap-2 pt-1">
+              <ActionButton
+                size="sm"
+                variant="ghost"
+                onClick={() => setAddingAssertion(false)}
+              >
+                放弃
+              </ActionButton>
+              <ActionButton
+                type="submit"
+                size="sm"
+                variant="primary"
+                disabled={!newAssertionText.trim()}
+              >
+                添加到画布
+              </ActionButton>
+            </div>
+          </form>
+        )}
+
+        {/* L0 肖像层 */}
         <div
           className="absolute inset-0 flex items-center justify-center transition-opacity duration-250 pointer-events-none"
           style={{ opacity: level.code === 'L0' ? 1 : 0 }}
@@ -114,7 +359,7 @@ export const UserCanvasPage: React.FC = () => {
             </div>
             <svg width="360" height="220" viewBox="0 0 360 220" aria-label="画像覆盖率轮廓">
               <polygon
-                points="180,24 316,110 180,196 44,110"
+                points={polygonPoints}
                 fill="var(--gsc-tau-soft)"
                 stroke="var(--gsc-tau)"
                 strokeWidth="1.5"
@@ -127,27 +372,27 @@ export const UserCanvasPage: React.FC = () => {
                 strokeWidth="1"
               />
               <text x="180" y="16" textAnchor="middle" fill="var(--gsc-ink-primary)" fontSize="12">
-                信息 · 82%
+                信息 · {axisMetrics.info}%
               </text>
               <text x="332" y="114" textAnchor="start" fill="var(--gsc-ink-primary)" fontSize="12">
-                轨迹 · 68%
+                轨迹 · {axisMetrics.trajectory}%
               </text>
               <text x="180" y="214" textAnchor="middle" fill="var(--gsc-ink-primary)" fontSize="12">
-                立场 · 74%
+                立场 · {axisMetrics.stance}%
               </text>
               <text x="28" y="114" textAnchor="end" fill="var(--gsc-ink-primary)" fontSize="12">
-                方向 · 90%
+                方向 · {axisMetrics.direction}%
               </text>
             </svg>
             <p className="text-[13px] text-[var(--gsc-ink-secondary)]">
-              向下滚动放大至 L1 聚落与 L2 单条断言
+              轮廓随工作台四轴条目与能力问题覆盖率实时演算 · 放大可查看 L1–L3 证据
             </p>
           </div>
         </div>
 
-        {/* L1 聚落层：碎片成组 */}
+        {/* L1 聚落层 */}
         <div
-          className={`absolute inset-0 p-10 flex flex-wrap items-start content-start gap-6 transition-opacity duration-250 ${
+          className={`absolute inset-0 p-10 flex flex-wrap items-start content-start gap-6 overflow-y-auto transition-opacity duration-250 ${
             level.code === 'L1' ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
           }`}
         >
@@ -173,7 +418,7 @@ export const UserCanvasPage: React.FC = () => {
           ))}
         </div>
 
-        {/* L2 条目 & L3 证据层：可拖动漂浮卡片 + 虚线占位卡 */}
+        {/* L2 条目 & L3 证据层 */}
         <div
           className={`absolute inset-0 transition-opacity duration-250 ${
             level.code === 'L2' || level.code === 'L3'
@@ -193,17 +438,34 @@ export const UserCanvasPage: React.FC = () => {
                 onPointerMove={(e) => handlePointerMoveCard(e, frag.id)}
                 onPointerUp={handlePointerUpCard}
                 style={{
-                  transform: `translate3d(${frag.x}px, ${frag.y}px, 0)`,
+                  transform: `translate3d(${frag.x + panOffset.x}px, ${frag.y + panOffset.y}px, 0)`,
                 }}
-                className={`absolute top-0 left-0 w-[260px] rounded-[12px] p-4 transition-shadow cursor-grab active:cursor-grabbing ${
+                className={`group absolute top-0 left-0 w-[260px] rounded-[12px] p-4 transition-shadow cursor-grab active:cursor-grabbing ${
                   frag.isPlaceholder
                     ? 'border border-dashed border-[var(--gsc-border)] bg-[var(--gsc-canvas)]/75'
                     : 'bg-[var(--gsc-canvas)] border border-[var(--gsc-border)]'
                 }`}
               >
-                <div className="text-[11px] text-[var(--gsc-ink-muted)] truncate">
-                  {frag.clusterLabel}
+                <div className="flex items-center justify-between gap-2">
+                  <div className="text-[11px] text-[var(--gsc-ink-muted)] truncate">
+                    {frag.clusterLabel}
+                  </div>
+                  {!frag.isPlaceholder && (
+                    <button
+                      type="button"
+                      onPointerDown={(e) => e.stopPropagation()}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        gscActions.deleteCanvasFragment(frag.id);
+                      }}
+                      className="opacity-0 group-hover:opacity-100 text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-crimson)] transition-opacity cursor-pointer"
+                      aria-label="删除此画像断言"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" strokeWidth={1.5} />
+                    </button>
+                  )}
                 </div>
+
                 <p
                   className={`mt-1.5 text-[13px] leading-snug ${
                     frag.isPlaceholder
@@ -219,9 +481,14 @@ export const UserCanvasPage: React.FC = () => {
                     <ActionButton
                       size="sm"
                       variant="secondary"
+                      onPointerDown={(e) => e.stopPropagation()}
                       onClick={(e) => {
                         e.stopPropagation();
-                        navigate('/clusters/cluster_003');
+                        navigate(
+                          nextNeedEvidenceClusterId
+                            ? `/clusters/${nextNeedEvidenceClusterId}`
+                            : '/clusters'
+                        );
                       }}
                     >
                       去补充一条材料
@@ -229,7 +496,6 @@ export const UserCanvasPage: React.FC = () => {
                   </div>
                 )}
 
-                {/* L3 交叉淡入显示原始证据 */}
                 {!frag.isPlaceholder && evidence && (
                   <div
                     className={`mt-3 pt-2.5 border-t border-[var(--gsc-border)] space-y-1.5 transition-opacity duration-200 ${
@@ -244,6 +510,7 @@ export const UserCanvasPage: React.FC = () => {
                     </p>
                     <button
                       type="button"
+                      onPointerDown={(e) => e.stopPropagation()}
                       onClick={(e) => {
                         e.stopPropagation();
                         navigate(`/raw/${evidence.id}`);
@@ -259,8 +526,9 @@ export const UserCanvasPage: React.FC = () => {
           })}
         </div>
 
-        {/* 右下角常驻 Minimap + 缩放条 */}
+        {/* 右下角迷你导航图 */}
         <div
+          onPointerDown={(e) => e.stopPropagation()}
           className="absolute right-5 bottom-5 rounded-[12px] bg-[var(--gsc-canvas)] border border-[var(--gsc-border)] p-3 w-[220px] space-y-2.5"
           style={{ boxShadow: 'var(--shadow-overlay)' }}
         >
@@ -270,8 +538,8 @@ export const UserCanvasPage: React.FC = () => {
                 key={f.id}
                 className="absolute h-2 w-3 rounded-[2px]"
                 style={{
-                  left: `${Math.min(90, Math.round((f.x / 960) * 100))}%`,
-                  top: `${Math.min(85, Math.round((f.y / 560) * 100))}%`,
+                  left: `${Math.max(2, Math.min(90, Math.round(((f.x + panOffset.x) / 960) * 100)))}%`,
+                  top: `${Math.max(2, Math.min(85, Math.round(((f.y + panOffset.y) / 560) * 100)))}%`,
                   backgroundColor: f.isPlaceholder ? 'var(--gsc-border)' : 'var(--gsc-tau)',
                 }}
               />
@@ -280,12 +548,7 @@ export const UserCanvasPage: React.FC = () => {
 
           <div className="flex items-center justify-between gap-2 text-[11px]">
             <div className="flex gap-1">
-              {[
-                { label: 'L0', z: 0.55 },
-                { label: 'L1', z: 0.85 },
-                { label: 'L2', z: 1.15 },
-                { label: 'L3', z: 1.55 },
-              ].map((preset) => (
+              {ZOOM_PRESETS.map((preset) => (
                 <button
                   key={preset.label}
                   type="button"

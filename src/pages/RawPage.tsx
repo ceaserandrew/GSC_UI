@@ -1,11 +1,11 @@
 import React, { useMemo, useState } from 'react';
-import { FolderPlus, Pencil } from 'lucide-react';
+import { FolderPlus, MessageSquarePlus, Pencil, Search } from 'lucide-react';
 import { EmptyState, ActionButton } from '../components/ui/Primitives';
 import { TypeIcon, getKindLabel } from '../components/ui/TypeIcon';
 import { navigate } from '../router';
 import { gscActions, useGscStore } from '../store/store';
 import type { Item, RawItemKind } from '../types/gsc';
-import { formatRelativeTime } from '../utils/time';
+import { DEMO_BASE_NOW_MS, formatRelativeTime } from '../utils/time';
 
 interface RawPageProps {
   selectedId?: string;
@@ -16,6 +16,8 @@ export const RawPage: React.FC<RawPageProps> = ({ selectedId }) => {
   const [kindFilter, setKindFilter] = useState<'all' | RawItemKind>('all');
   const [domainFilter, setDomainFilter] = useState<string>('all');
   const [timeFilter, setTimeFilter] = useState<'all' | '24h' | '7d'>('all');
+  const [searchText, setSearchText] = useState('');
+  const [onlyUngrouped, setOnlyUngrouped] = useState(false);
 
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [renameText, setRenameText] = useState('');
@@ -35,20 +37,25 @@ export const RawPage: React.FC<RawPageProps> = ({ selectedId }) => {
   );
 
   const filtered = useMemo(() => {
-    const baseMs = new Date('2026-11-30T11:20:00.000Z').getTime();
+    const q = searchText.trim().toLowerCase();
     return rawItems.filter((item) => {
       if (kindFilter !== 'all' && item.kind !== kindFilter) return false;
       if (domainFilter !== 'all' && item.domain !== domainFilter) return false;
+      if (onlyUngrouped && item.clusterIds.length > 0) return false;
       if (timeFilter === '24h') {
-        const diffH = (baseMs - new Date(item.lastTouchedAt).getTime()) / 3600000;
+        const diffH = (DEMO_BASE_NOW_MS - new Date(item.lastTouchedAt).getTime()) / 3600000;
         if (diffH > 24) return false;
       } else if (timeFilter === '7d') {
-        const diffD = (baseMs - new Date(item.lastTouchedAt).getTime()) / 86400000;
+        const diffD = (DEMO_BASE_NOW_MS - new Date(item.lastTouchedAt).getTime()) / 86400000;
         if (diffD > 7) return false;
+      }
+      if (q) {
+        const hay = `${item.title} ${item.summary} ${item.content} ${item.sourceName}`.toLowerCase();
+        if (!hay.includes(q)) return false;
       }
       return true;
     });
-  }, [rawItems, kindFilter, domainFilter, timeFilter]);
+  }, [rawItems, kindFilter, domainFilter, timeFilter, searchText, onlyUngrouped]);
 
   const activeItem: Item | undefined =
     filtered.find((i) => i.id === selectedId) ??
@@ -71,15 +78,38 @@ export const RawPage: React.FC<RawPageProps> = ({ selectedId }) => {
   }
 
   return (
-    <div className="gsc-page-enter grid grid-cols-1 lg:grid-cols-[200px_1fr_360px] gap-6 min-h-[calc(100vh-112px)]">
-      {/* 左栏：筛选 */}
-      <aside className="space-y-6">
+    <div className="gsc-page-enter grid grid-cols-1 lg:grid-cols-[210px_1fr_360px] gap-6 min-h-[calc(100vh-112px)]">
+      <aside className="space-y-5">
         <div>
           <h1 className="text-[28px] font-semibold tracking-tight">原始信息</h1>
           <p className="mt-1 text-[12px] text-[var(--gsc-ink-muted)] tabular-nums">
-            共 {rawItems.length} 份材料
+            共 {rawItems.length} 份材料 · 当前显示 {filtered.length} 份
           </p>
         </div>
+
+        <div className="relative">
+          <Search
+            className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-[var(--gsc-ink-muted)]"
+            strokeWidth={1.5}
+          />
+          <input
+            type="text"
+            value={searchText}
+            onChange={(e) => setSearchText(e.target.value)}
+            placeholder="搜索标题或正文…"
+            className="w-full h-8 pl-8 pr-2.5 rounded-[8px] bg-[var(--gsc-surface)] text-[12px]"
+          />
+        </div>
+
+        <label className="flex items-center gap-2 px-1 text-[12px] text-[var(--gsc-ink-secondary)] cursor-pointer select-none">
+          <input
+            type="checkbox"
+            checked={onlyUngrouped}
+            onChange={(e) => setOnlyUngrouped(e.target.checked)}
+            className="h-3.5 w-3.5 accent-[var(--gsc-tau)]"
+          />
+          <span>仅看尚未归组材料</span>
+        </label>
 
         <div className="space-y-2">
           <div className="text-[12px] font-medium text-[var(--gsc-ink-muted)]">类型</div>
@@ -162,7 +192,6 @@ export const RawPage: React.FC<RawPageProps> = ({ selectedId }) => {
         </div>
       </aside>
 
-      {/* 中栏：列表（44pt 行高，悬停出现操作，点击整行进详情） */}
       <section className="min-w-0">
         {filtered.length === 0 ? (
           <EmptyState
@@ -172,6 +201,8 @@ export const RawPage: React.FC<RawPageProps> = ({ selectedId }) => {
               setKindFilter('all');
               setDomainFilter('all');
               setTimeFilter('all');
+              setSearchText('');
+              setOnlyUngrouped(false);
             }}
           />
         ) : (
@@ -239,11 +270,11 @@ export const RawPage: React.FC<RawPageProps> = ({ selectedId }) => {
                             <span className="tabular-nums">
                               {formatRelativeTime(item.lastTouchedAt)}
                             </span>
+                            {item.clusterIds.length === 0 && ' · 未归组'}
                           </div>
                         </div>
                       </div>
 
-                      {/* 悬停才出现操作（加进项目 / 重命名） */}
                       <div
                         className="flex items-center gap-1 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity shrink-0"
                         onClick={(e) => e.stopPropagation()}
@@ -313,8 +344,7 @@ export const RawPage: React.FC<RawPageProps> = ({ selectedId }) => {
         )}
       </section>
 
-      {/* 右栏：详情预览（正文 + 元信息 + 在项目中） */}
-      <aside className="rounded-[12px] bg-[var(--gsc-surface)] p-5 h-fit sticky top-20">
+      <aside className="rounded-[12px] bg-[var(--gsc-surface)] p-5 h-fit lg:sticky lg:top-6">
         {activeItem ? (
           <div className="space-y-5">
             <div className="space-y-2">
@@ -323,6 +353,12 @@ export const RawPage: React.FC<RawPageProps> = ({ selectedId }) => {
                 <span>{getKindLabel(activeItem.kind)}</span>
                 <span aria-hidden="true">·</span>
                 <span>{activeItem.domain}</span>
+                {activeItem.axis && (
+                  <>
+                    <span aria-hidden="true">·</span>
+                    <span>{activeItem.axis}轴</span>
+                  </>
+                )}
               </div>
               <h2 className="text-[16px] font-semibold text-[var(--gsc-ink-primary)] text-balance">
                 {activeItem.title}
@@ -332,6 +368,12 @@ export const RawPage: React.FC<RawPageProps> = ({ selectedId }) => {
             <div className="text-[13px] text-[var(--gsc-ink-secondary)] leading-relaxed whitespace-pre-line">
               {activeItem.content}
             </div>
+
+            {activeItem.tags.length > 0 && (
+              <div className="text-[12px] text-[var(--gsc-ink-muted)]">
+                标签：{activeItem.tags.join(' · ')}
+              </div>
+            )}
 
             <div className="pt-4 border-t border-[var(--gsc-border)] space-y-2 text-[12px]">
               <div className="flex justify-between text-[var(--gsc-ink-muted)]">
@@ -379,6 +421,32 @@ export const RawPage: React.FC<RawPageProps> = ({ selectedId }) => {
                   })}
                 </div>
               )}
+            </div>
+
+            <div className="pt-3 border-t border-[var(--gsc-border)]">
+              <ActionButton
+                size="sm"
+                variant="primary"
+                onClick={() => {
+                  const chatId = gscActions.startChatFromPrompt(
+                    `围绕「${activeItem.title}」梳理关键依据`,
+                    activeItem.clusterIds[0],
+                    [
+                      {
+                        id: activeItem.id,
+                        label: activeItem.title,
+                        kind: 'raw',
+                        itemKind: activeItem.kind,
+                        clusterId: activeItem.clusterIds[0],
+                      },
+                    ]
+                  );
+                  navigate(`/chat/${chatId}`);
+                }}
+              >
+                <MessageSquarePlus className="h-3.5 w-3.5" strokeWidth={1.5} />
+                <span>带着此材料起对话</span>
+              </ActionButton>
             </div>
           </div>
         ) : (

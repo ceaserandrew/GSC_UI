@@ -7,14 +7,18 @@ import initialEvents from '../data/events.json';
 import initialChats from '../data/chats.json';
 import type {
   AppSettings,
+  AxisType,
   CapabilityQuestion,
   ChatBlock,
   ChatMentionRef,
   ChatSession,
   Cluster,
+  ClusterTemplateId,
   Item,
   ItemKind,
+  LastVerdictSnapshot,
   Proposal,
+  RawItemKind,
   SyncSource,
   TraceEvent,
   User,
@@ -36,6 +40,7 @@ export interface GscState {
   settings: AppSettings;
   onboardingCompleted: boolean;
   loggedInUserId: string;
+  lastVerdict: LastVerdictSnapshot | null;
 }
 
 const DEFAULT_SYNC_SOURCES: SyncSource[] = [
@@ -148,6 +153,7 @@ const DEFAULT_SETTINGS: AppSettings = {
   expandPlanByDefault: true,
   rememberLeftCollapsed: false,
   autoTagProposals: true,
+  governanceMode: 'tiered',
   tags: [
     { key: '四轴维度', values: ['信息', '轨迹', '方向', '立场'] },
     { key: '核心项目域', values: ['产品策略', '用户研究', 'Agent 架构', '供应链'] },
@@ -168,7 +174,13 @@ function createDefaultState(): GscState {
     settings: JSON.parse(JSON.stringify(DEFAULT_SETTINGS)),
     onboardingCompleted: true,
     loggedInUserId: 'user_ceaser',
+    lastVerdict: null,
   };
+}
+
+function getActiveActorName(s: GscState): string {
+  const found = s.users.find((u) => u.id === s.loggedInUserId) ?? s.users[0];
+  return found?.name ?? 'Ceaser';
 }
 
 function loadState(): GscState {
@@ -186,6 +198,7 @@ function loadState(): GscState {
       ...fallback,
       ...parsed,
       settings: mergedSettings,
+      lastVerdict: null,
     };
   } catch {
     return createDefaultState();
@@ -411,6 +424,7 @@ export const gscActions = {
   adjudicateModelSuggestion(decision: 'accepted' | 'rejected') {
     const sug = state.settings.modelSuggestion;
     const now = nowIsoString();
+    const actorName = getActiveActorName(state);
     const nextChatRoute =
       decision === 'accepted'
         ? { ...state.settings.taskRoutes.chat, model: sug.targetModel }
@@ -419,11 +433,11 @@ export const gscActions = {
     const evt: TraceEvent = {
       id: makeId('evt'),
       actorId: state.loggedInUserId,
-      actorName: 'Ceaser',
+      actorName,
       narrative:
         decision === 'accepted'
-          ? `Ceaser 采纳模型建议：将对话操作流路由升级为 ${sug.targetModel}`
-          : `Ceaser 拒绝并跳过了模型切换建议「${sug.title}」`,
+          ? `${actorName} 采纳模型建议：将对话操作流路由升级为 ${sug.targetModel}`
+          : `${actorName} 拒绝并跳过了模型切换建议「${sug.title}」`,
       sourceIcon: 'decision',
       createdAt: now,
     };
@@ -466,22 +480,241 @@ export const gscActions = {
   },
 
   loginLocal(userId: string) {
-    commit({ ...state, loggedInUserId: userId });
+    const user = state.users.find((u) => u.id === userId);
+    commit({
+      ...state,
+      loggedInUserId: userId,
+      settings: user
+        ? { ...state.settings, localAccountName: `${user.name}（本机工作台）` }
+        : state.settings,
+    });
+  },
+
+  registerLocalAccount(payload: {
+    name: string;
+    email: string;
+    role: User['role'];
+    bio?: string;
+    companionName?: string;
+  }): User {
+    const cleanName = payload.name.trim() || '新成员';
+    const initial = cleanName.slice(0, 1).toUpperCase();
+    const palette = ['#111111', '#374151', '#4A5568', '#52525B', '#E35D94'];
+    const color = palette[state.users.length % palette.length];
+    const roleLabel =
+      payload.role === 'owner'
+        ? '所有者'
+        : payload.role === 'editor'
+        ? '协作者'
+        : '只读';
+    const newUser: User = {
+      id: makeId('user'),
+      name: cleanName,
+      role: payload.role,
+      roleLabel,
+      initial,
+      color,
+      bio:
+        payload.bio?.trim() ||
+        `${payload.email.trim()} · 通过本地工作台创建的新身份`,
+    };
+    const now = nowIsoString();
+    const evt: TraceEvent = {
+      id: makeId('evt'),
+      actorId: newUser.id,
+      actorName: cleanName,
+      narrative: `${cleanName} 创建并切入了本地工作台账户（${roleLabel}）`,
+      sourceIcon: 'decision',
+      createdAt: now,
+    };
+    commit({
+      ...state,
+      users: [...state.users, newUser],
+      loggedInUserId: newUser.id,
+      events: [evt, ...state.events],
+      settings: {
+        ...state.settings,
+        localAccountName: `${cleanName}（本机工作台）`,
+        companionName: payload.companionName?.trim() || state.settings.companionName,
+      },
+    });
+    return newUser;
   },
 
   completeOnboarding() {
     commit({ ...state, onboardingCompleted: true });
   },
 
+  completeOnboardingWithProfile(payload: {
+    companionName: string;
+    connectedPlatforms: string[];
+    coordinatesInput?: string;
+    acceptedInferences: Array<{ id: string; text: string; source: string }>;
+  }) {
+    const now = nowIsoString();
+    const cleanCompanion = payload.companionName.trim() || 'Tau';
+    const activeUser =
+      state.users.find((u) => u.id === state.loggedInUserId) ?? state.users[0];
+
+    const extraFragments: UserCanvasFragment[] = payload.acceptedInferences.map(
+      (inf, idx) => ({
+        id: makeId('frag'),
+        clusterLabel: '初始画像校准',
+        assertion: inf.text,
+        x: 160 + (idx % 2) * 290,
+        y: 130 + Math.floor(idx / 2) * 165,
+      })
+    );
+
+    const coordText = payload.coordinatesInput?.trim();
+    const newSources: SyncSource[] = coordText
+      ? [
+          {
+            id: makeId('src'),
+            name: `初始坐标：${coordText.slice(0, 26)}`,
+            type: '外部坐标 / 秘密基地',
+            lastSyncedAt: now,
+            status: 'connected',
+            itemCount: 3,
+          },
+          ...state.syncSources,
+        ]
+      : state.syncSources;
+
+    const evt: TraceEvent = {
+      id: makeId('evt'),
+      actorId: state.loggedInUserId,
+      actorName: activeUser?.name ?? 'Ceaser',
+      narrative: `${activeUser?.name ?? 'Ceaser'} 完成了初始画像校准并激活伴灵「${cleanCompanion}」（连接 ${payload.connectedPlatforms.length} 个来源，采纳 ${payload.acceptedInferences.length} 条画像断言）`,
+      sourceIcon: 'concept',
+      createdAt: now,
+    };
+
+    commit({
+      ...state,
+      onboardingCompleted: true,
+      syncSources: newSources,
+      canvasFragments:
+        extraFragments.length > 0
+          ? [...extraFragments, ...state.canvasFragments]
+          : state.canvasFragments,
+      events: [evt, ...state.events],
+      settings: {
+        ...state.settings,
+        companionName: cleanCompanion,
+      },
+    });
+  },
+
   // --------------------------------------------------------------------------
   // Cluster & Capability Question Actions
   // --------------------------------------------------------------------------
-  createCluster(name: string, definition: string): Cluster {
+  createCluster(
+    name: string,
+    definition: string,
+    options?: { withTemplateQuestions?: boolean; templateId?: ClusterTemplateId }
+  ): Cluster {
     const id = makeId('cluster');
     const now = nowIsoString();
+    const actorName = getActiveActorName(state);
+    const cleanName = name.trim();
+    const tpl = options?.templateId ?? (options?.withTemplateQuestions ? 'research' : 'blank');
+
+    const buildQuestionsForTemplate = (): CapabilityQuestion[] => {
+      if (tpl === 'blank' && !options?.withTemplateQuestions) return [];
+      if (tpl === 'takeover') {
+        return [
+          {
+            id: makeId('cq'),
+            axis: '信息',
+            prompt: `「${cleanName}」当前的既有产出、关键干系人与硬约束是什么？`,
+            supportingItemIds: [],
+          },
+          {
+            id: makeId('cq'),
+            axis: '轨迹',
+            prompt: `前面团队已经踩过哪些坑，或者有哪些方案已经被否决？`,
+            supportingItemIds: [],
+          },
+          {
+            id: makeId('cq'),
+            axis: '方向',
+            prompt: `接下来两周最优先要打通的卡点或里程碑是什么？`,
+            supportingItemIds: [],
+          },
+        ];
+      }
+      if (tpl === 'handoff') {
+        return [
+          {
+            id: makeId('cq'),
+            axis: '信息',
+            prompt: `外部 Agent 接手「${cleanName}」前必须遵守的输入格式与事实边界是什么？`,
+            supportingItemIds: [],
+          },
+          {
+            id: makeId('cq'),
+            axis: '立场',
+            prompt: `遇到不确定取舍时，Agent 必须停下来请人裁决的红线是什么？`,
+            supportingItemIds: [],
+          },
+          {
+            id: makeId('cq'),
+            axis: '方向',
+            prompt: `本次任务最终需要交付成什么可直接复用的产物？`,
+            supportingItemIds: [],
+          },
+        ];
+      }
+      if (tpl === 'contrast') {
+        return [
+          {
+            id: makeId('cq'),
+            axis: '信息',
+            prompt: `不同材料或成员之间，有哪些核心事实本身是一致的？`,
+            supportingItemIds: [],
+          },
+          {
+            id: makeId('cq'),
+            axis: '立场',
+            prompt: `各方结论产生根本分歧的前置假设分别是什么？`,
+            supportingItemIds: [],
+          },
+          {
+            id: makeId('cq'),
+            axis: '轨迹',
+            prompt: `目前各自拿出了哪些一线实证来支撑自己的主张？`,
+            supportingItemIds: [],
+          },
+        ];
+      }
+      return [
+        {
+          id: makeId('cq'),
+          axis: '信息',
+          prompt: `「${cleanName}」的核心事实与硬性边界约束是什么？`,
+          supportingItemIds: [],
+        },
+        {
+          id: makeId('cq'),
+          axis: '轨迹',
+          prompt: `围绕「${cleanName}」已经做过哪些尝试或被否决的方案？`,
+          supportingItemIds: [],
+        },
+        {
+          id: makeId('cq'),
+          axis: '立场',
+          prompt: `对外交付或决策评审时，最关键的一条判断依据是什么？`,
+          supportingItemIds: [],
+        },
+      ];
+    };
+
+    const templateQuestions = buildQuestionsForTemplate();
+
     const newCluster: Cluster = {
       id,
-      name: name.trim(),
+      name: cleanName,
       definition: definition.trim() || '等待补充项目一句话定义与首批材料。',
       symbol: 'default',
       tintHex: '#F4F4F2',
@@ -490,7 +723,7 @@ export const gscActions = {
       itemIds: [],
       selectedSourceIds: [],
       needsRecompute: false,
-      questions: [],
+      questions: templateQuestions,
       sharedPublic: false,
       lastTouchedAt: now,
     };
@@ -499,8 +732,8 @@ export const gscActions = {
       id: makeId('evt'),
       clusterId: id,
       actorId: state.loggedInUserId,
-      actorName: 'Ceaser',
-      narrative: `Ceaser 新建了项目「${newCluster.name}」`,
+      actorName,
+      narrative: `${actorName} 新建了项目「${newCluster.name}」`,
       sourceIcon: 'concept',
       createdAt: now,
     };
@@ -548,6 +781,7 @@ export const gscActions = {
     const target = state.clusters.find((c) => c.id === clusterId);
     if (!target) return;
     const now = nowIsoString();
+    const actorName = getActiveActorName(state);
     const clusters = state.clusters.map((c) =>
       c.id === clusterId ? { ...c, needsRecompute: false, lastTouchedAt: now } : c
     );
@@ -555,8 +789,8 @@ export const gscActions = {
       id: makeId('evt'),
       clusterId,
       actorId: state.loggedInUserId,
-      actorName: 'Ceaser',
-      narrative: `Ceaser 基于勾选的 ${target.selectedSourceIds.length} 份材料重算了「${target.name}」上下文结论`,
+      actorName,
+      narrative: `${actorName} 基于勾选的 ${target.selectedSourceIds.length} 份材料重算了「${target.name}」上下文结论`,
       sourceIcon: 'concept',
       createdAt: now,
     };
@@ -571,6 +805,7 @@ export const gscActions = {
     const target = state.clusters.find((c) => c.id === clusterId);
     if (!target) return;
     const now = nowIsoString();
+    const actorName = getActiveActorName(state);
     const clusters = state.clusters.map((c) =>
       c.id === clusterId ? { ...c, definition, lastTouchedAt: now } : c
     );
@@ -578,9 +813,36 @@ export const gscActions = {
       id: makeId('evt'),
       clusterId,
       actorId: state.loggedInUserId,
-      actorName: 'Ceaser',
-      narrative: `Ceaser 手动修订了「${target.name}」的一句话定义`,
+      actorName,
+      narrative: `${actorName} 手动修订了「${target.name}」的一句话定义`,
       sourceIcon: 'concept',
+      createdAt: now,
+    };
+    commit({ ...state, clusters, events: [evt, ...state.events] });
+  },
+
+  updateQuestionSummary(clusterId: string, cqId: string, summary: string) {
+    const target = state.clusters.find((c) => c.id === clusterId);
+    if (!target) return;
+    const now = nowIsoString();
+    const actorName = getActiveActorName(state);
+    const clusters = state.clusters.map((c) => {
+      if (c.id !== clusterId) return c;
+      return {
+        ...c,
+        lastTouchedAt: now,
+        questions: c.questions.map((q) =>
+          q.id === cqId ? { ...q, answerSummary: summary.trim() } : q
+        ),
+      };
+    });
+    const evt: TraceEvent = {
+      id: makeId('evt'),
+      clusterId,
+      actorId: state.loggedInUserId,
+      actorName,
+      narrative: `${actorName} 修订了「${target.name}」的一条能力问题结论摘要`,
+      sourceIcon: 'cq',
       createdAt: now,
     };
     commit({ ...state, clusters, events: [evt, ...state.events] });
@@ -590,6 +852,7 @@ export const gscActions = {
     const target = state.clusters.find((c) => c.id === clusterId);
     if (!target) return;
     const now = nowIsoString();
+    const actorName = getActiveActorName(state);
     const nextShared = !target.sharedPublic;
     const clusters = state.clusters.map((c) =>
       c.id === clusterId ? { ...c, sharedPublic: nextShared, lastTouchedAt: now } : c
@@ -598,10 +861,10 @@ export const gscActions = {
       id: makeId('evt'),
       clusterId,
       actorId: state.loggedInUserId,
-      actorName: 'Ceaser',
+      actorName,
       narrative: nextShared
-        ? `Ceaser 开启了「${target.name}」的成员共享视图`
-        : `Ceaser 将「${target.name}」设为仅所有者可见`,
+        ? `${actorName} 开启了「${target.name}」的成员共享视图`
+        : `${actorName} 将「${target.name}」设为仅所有者可见`,
       sourceIcon: 'decision',
       createdAt: now,
     };
@@ -614,6 +877,7 @@ export const gscActions = {
     if (!cluster || !item) return;
 
     const now = nowIsoString();
+    const actorName = getActiveActorName(state);
     const clusters = state.clusters.map((c) => {
       if (c.id !== clusterId) return c;
       const questions = c.questions.map((q) => {
@@ -633,8 +897,8 @@ export const gscActions = {
       clusterId,
       itemId,
       actorId: state.loggedInUserId,
-      actorName: 'Ceaser',
-      narrative: `Ceaser 将「${item.title}」挂载到能力问题`,
+      actorName,
+      narrative: `${actorName} 将「${item.title}」挂载到能力问题`,
       sourceIcon: item.kind,
       createdAt: now,
     };
@@ -644,6 +908,7 @@ export const gscActions = {
   detachEvidenceFromCQ(clusterId: string, cqId: string, itemId: string) {
     const item = state.items.find((i) => i.id === itemId);
     const now = nowIsoString();
+    const actorName = getActiveActorName(state);
     const clusters = state.clusters.map((c) => {
       if (c.id !== clusterId) return c;
       const questions = c.questions.map((q) => {
@@ -661,8 +926,8 @@ export const gscActions = {
       clusterId,
       itemId,
       actorId: state.loggedInUserId,
-      actorName: 'Ceaser',
-      narrative: `Ceaser 从能力问题撤下了「${item?.title ?? itemId}」`,
+      actorName,
+      narrative: `${actorName} 从能力问题撤下了「${item?.title ?? itemId}」`,
       sourceIcon: item?.kind ?? 'document',
       createdAt: now,
     };
@@ -754,6 +1019,7 @@ export const gscActions = {
     const cluster = state.clusters.find((c) => c.id === clusterId);
     if (!cluster) return;
     const now = nowIsoString();
+    const actorName = getActiveActorName(state);
 
     if (payload.existingItemId) {
       const item = state.items.find((i) => i.id === payload.existingItemId);
@@ -776,8 +1042,8 @@ export const gscActions = {
         clusterId,
         itemId: item.id,
         actorId: state.loggedInUserId,
-        actorName: 'Ceaser',
-        narrative: `Ceaser 把「${item.title}」收进了「${cluster.name}」`,
+        actorName,
+        narrative: `${actorName} 把「${item.title}」收进了「${cluster.name}」`,
         sourceIcon: item.kind,
         createdAt: now,
       };
@@ -824,8 +1090,8 @@ export const gscActions = {
       clusterId,
       itemId: newItemId,
       actorId: state.loggedInUserId,
-      actorName: 'Ceaser',
-      narrative: `Ceaser 导入材料「${title}」到「${cluster.name}」`,
+      actorName,
+      narrative: `${actorName} 导入材料「${title}」到「${cluster.name}」`,
       sourceIcon: kind,
       createdAt: now,
     };
@@ -847,6 +1113,7 @@ export const gscActions = {
     const target = state.items.find((i) => i.id === itemId);
     if (!target) return;
     const now = nowIsoString();
+    const actorName = getActiveActorName(state);
     const items = state.items.map((i) =>
       i.id === itemId ? { ...i, title: trimmed, lastTouchedAt: now } : i
     );
@@ -855,19 +1122,41 @@ export const gscActions = {
       itemId,
       clusterId: target.clusterIds[0],
       actorId: state.loggedInUserId,
-      actorName: 'Ceaser',
-      narrative: `Ceaser 将「${target.title}」重命名为「${trimmed}」`,
+      actorName,
+      narrative: `${actorName} 将「${target.title}」重命名为「${trimmed}」`,
       sourceIcon: target.kind,
       createdAt: now,
     };
     commit({ ...state, items, events: [evt, ...state.events] });
   },
 
-  lightupItem(itemId: string, newTitle: string, clusterId: string) {
+  updateObjectFields(itemId: string, fields: Record<string, string>) {
+    const target = state.items.find((i) => i.id === itemId);
+    if (!target) return;
+    const now = nowIsoString();
+    const actorName = getActiveActorName(state);
+    const items = state.items.map((i) =>
+      i.id === itemId ? { ...i, fields, lastTouchedAt: now } : i
+    );
+    const evt: TraceEvent = {
+      id: makeId('evt'),
+      itemId,
+      clusterId: target.clusterIds[0],
+      actorId: state.loggedInUserId,
+      actorName,
+      narrative: `${actorName} 人工修订了结构化对象「${target.title}」的字段属性`,
+      sourceIcon: target.kind,
+      createdAt: now,
+    };
+    commit({ ...state, items, events: [evt, ...state.events] });
+  },
+
+  lightupItem(itemId: string, newTitle: string, clusterId: string, axis?: AxisType) {
     const target = state.items.find((i) => i.id === itemId);
     const cluster = state.clusters.find((c) => c.id === clusterId);
     if (!target || !cluster) return;
     const now = nowIsoString();
+    const actorName = getActiveActorName(state);
     const finalTitle = newTitle.trim() || target.title;
 
     const items = state.items.map((i) => {
@@ -875,7 +1164,13 @@ export const gscActions = {
       const clusterIds = i.clusterIds.includes(clusterId)
         ? i.clusterIds
         : [...i.clusterIds, clusterId];
-      return { ...i, title: finalTitle, clusterIds, lastTouchedAt: now };
+      return {
+        ...i,
+        title: finalTitle,
+        axis: axis ?? i.axis,
+        clusterIds,
+        lastTouchedAt: now,
+      };
     });
 
     const clusters = state.clusters.map((c) => {
@@ -892,8 +1187,8 @@ export const gscActions = {
       clusterId,
       itemId,
       actorId: state.loggedInUserId,
-      actorName: 'Ceaser',
-      narrative: `Ceaser 手动点亮「${finalTitle}」并归入「${cluster.name}」`,
+      actorName,
+      narrative: `${actorName} 手动点亮「${finalTitle}」并归入「${cluster.name}」`,
       sourceIcon: target.kind,
       createdAt: now,
     };
@@ -902,7 +1197,7 @@ export const gscActions = {
   },
 
   // --------------------------------------------------------------------------
-  // Proposal Adjudication (Single Source of Truth across Overview/Chat/Cluster/Objects)
+  // Proposal Adjudication (Single Source of Truth + Reversible Snapshot)
   // --------------------------------------------------------------------------
   adjudicateProposal(
     proposalId: string,
@@ -912,6 +1207,12 @@ export const gscActions = {
     const prop = state.proposals.find((p) => p.id === proposalId);
     if (!prop) return;
     const now = nowIsoString();
+    const actorName = getActiveActorName(state);
+
+    const previousItems = state.items;
+    const previousClusters = state.clusters;
+    const previousChats = state.chats;
+    const previousStatus = prop.status;
 
     let nextItems = state.items;
     let nextClusters = state.clusters;
@@ -919,7 +1220,7 @@ export const gscActions = {
       ? `/clusters/${prop.targetClusterId}`
       : prop.targetItemId
       ? `/objects/${prop.targetItemId}`
-      : '/overview';
+      : '/';
 
     if (decision === 'accepted') {
       if (prop.type === 'rename' && prop.targetItemId) {
@@ -975,21 +1276,21 @@ export const gscActions = {
       p.id === proposalId ? { ...p, status: decision } : p
     );
 
+    const evtId = makeId('evt');
     const evt: TraceEvent = {
-      id: makeId('evt'),
+      id: evtId,
       clusterId: prop.targetClusterId,
       itemId: prop.targetItemId,
       actorId: state.loggedInUserId,
-      actorName: 'Ceaser',
+      actorName,
       narrative:
         decision === 'accepted'
-          ? `Ceaser 采纳了建议：${prop.title}`
-          : `Ceaser 拒绝并跳过了建议：${prop.title}`,
+          ? `${actorName} 采纳了建议：${prop.title}`
+          : `${actorName} 拒绝并跳过了建议：${prop.title}`,
       sourceIcon: prop.type === 'definition' ? 'concept' : 'decision',
       createdAt: now,
     };
 
-    // Update any chat blocks referencing this proposal so Chat shows immediate in-place Result Card ("已跳过" or "已采纳")
     const nextChats = state.chats.map((chat) => {
       const hasProposalBlock = chat.blocks.some(
         (b) => b.type === 'proposal' && b.proposalId === proposalId
@@ -1044,7 +1345,39 @@ export const gscActions = {
       proposals: nextProposals,
       events: [evt, ...state.events],
       chats: nextChats,
+      lastVerdict: {
+        proposalId: prop.id,
+        proposalTitle: prop.title,
+        decision,
+        previousStatus,
+        previousItems,
+        previousClusters,
+        previousChats,
+        addedEventId: evtId,
+        createdAtMs: Date.now(),
+      },
     });
+  },
+
+  undoLastVerdict() {
+    const snap = state.lastVerdict;
+    if (!snap) return;
+    commit({
+      ...state,
+      items: snap.previousItems,
+      clusters: snap.previousClusters,
+      chats: snap.previousChats,
+      proposals: state.proposals.map((p) =>
+        p.id === snap.proposalId ? { ...p, status: snap.previousStatus } : p
+      ),
+      events: state.events.filter((e) => e.id !== snap.addedEventId),
+      lastVerdict: null,
+    });
+  },
+
+  dismissLastVerdict() {
+    if (!state.lastVerdict) return;
+    commit({ ...state, lastVerdict: null });
   },
 
   // --------------------------------------------------------------------------
@@ -1411,10 +1744,37 @@ export const gscActions = {
     }, 550);
   },
 
+  createBlankChatSession(clusterId?: string): string {
+    const id = makeId('chat');
+    const now = nowIsoString();
+    const cluster = clusterId ? state.clusters.find((c) => c.id === clusterId) : undefined;
+    const newSession: ChatSession = {
+      id,
+      title: cluster ? `${cluster.name} · 新会话` : '未命名操作会话',
+      clusterId: cluster?.id,
+      status: 'completed',
+      updatedAt: now,
+      blocks: [],
+    };
+    commit({
+      ...state,
+      chats: [newSession, ...state.chats],
+    });
+    return id;
+  },
+
+  deleteChatSession(chatId: string) {
+    commit({
+      ...state,
+      chats: state.chats.filter((c) => c.id !== chatId),
+    });
+  },
+
   undoPlanStep(chatId: string, blockId: string, stepId: string) {
     const chat = state.chats.find((c) => c.id === chatId);
     if (!chat) return;
     const now = nowIsoString();
+    const actorName = getActiveActorName(state);
 
     let undoneTitle = '已执行步骤';
     const nextBlocks: ChatBlock[] = chat.blocks.map((b) => {
@@ -1440,8 +1800,8 @@ export const gscActions = {
       id: makeId('evt'),
       clusterId: chat.clusterId,
       actorId: state.loggedInUserId,
-      actorName: 'Ceaser',
-      narrative: `Ceaser 在对话中撤销了步骤「${undoneTitle}」`,
+      actorName,
+      narrative: `${actorName} 在对话中撤销了步骤「${undoneTitle}」`,
       sourceIcon: 'conversation',
       createdAt: now,
     };
@@ -1493,10 +1853,272 @@ export const gscActions = {
     }, 500);
   },
 
+  addSyncSourceWithContent(payload: {
+    sourceName: string;
+    sourceType: string;
+    itemTitle: string;
+    content: string;
+    kind?: RawItemKind;
+  }) {
+    const now = nowIsoString();
+    const actorName = getActiveActorName(state);
+    const kind: RawItemKind = payload.kind ?? 'document';
+    const itemId = makeId('item');
+    const cleanSource = payload.sourceName.trim() || '本地工作区导入';
+    const cleanTitle = payload.itemTitle.trim() || '新同步导入材料';
+    const cleanContent = payload.content.trim() || '由本地同步工具引入的原始参考材料。';
+
+    const newItem: Item = {
+      id: itemId,
+      title: cleanTitle,
+      category: 'raw',
+      kind,
+      domain: '同步导入',
+      axis: '信息',
+      sourceName: cleanSource,
+      sourceType: payload.sourceType || '本地文档',
+      summary: cleanContent.slice(0, 90),
+      content: cleanContent,
+      tags: ['新导入'],
+      clusterIds: [],
+      createdAt: now,
+      lastTouchedAt: now,
+      authorId: state.loggedInUserId,
+    };
+
+    const existingSource = state.syncSources.find((s) => s.name === cleanSource);
+    const nextSources: SyncSource[] = existingSource
+      ? state.syncSources.map((s) =>
+          s.id === existingSource.id
+            ? { ...s, lastSyncedAt: now, status: 'connected', itemCount: s.itemCount + 1 }
+            : s
+        )
+      : [
+          {
+            id: makeId('src'),
+            name: cleanSource,
+            type: payload.sourceType || '本地 Markdown / 剪贴板',
+            lastSyncedAt: now,
+            status: 'connected',
+            itemCount: 1,
+          },
+          ...state.syncSources,
+        ];
+
+    const evt: TraceEvent = {
+      id: makeId('evt'),
+      itemId,
+      actorId: state.loggedInUserId,
+      actorName,
+      narrative: `${actorName} 通过「${cleanSource}」同步导入了新材料「${cleanTitle}」`,
+      sourceIcon: kind,
+      createdAt: now,
+    };
+
+    commit({
+      ...state,
+      items: [newItem, ...state.items],
+      syncSources: nextSources,
+      events: [evt, ...state.events],
+    });
+  },
+
   updateCanvasFragmentPosition(id: string, x: number, y: number) {
     commit({
       ...state,
       canvasFragments: state.canvasFragments.map((f) => (f.id === id ? { ...f, x, y } : f)),
     });
+  },
+
+  addCanvasFragment(payload: {
+    clusterLabel: string;
+    assertion: string;
+    evidenceItemId?: string;
+  }) {
+    const cleanAssertion = payload.assertion.trim();
+    if (!cleanAssertion) return;
+    const now = nowIsoString();
+    const actorName = getActiveActorName(state);
+    const count = state.canvasFragments.length;
+    const newFrag: UserCanvasFragment = {
+      id: makeId('frag'),
+      clusterLabel: payload.clusterLabel.trim() || '自定义画像断言',
+      assertion: cleanAssertion,
+      evidenceItemId: payload.evidenceItemId || undefined,
+      x: 120 + ((count * 65) % 480),
+      y: 110 + ((count * 55) % 280),
+    };
+    const evt: TraceEvent = {
+      id: makeId('evt'),
+      itemId: payload.evidenceItemId || undefined,
+      actorId: state.loggedInUserId,
+      actorName,
+      narrative: `${actorName} 在用户画像画布新增了一条断言：「${cleanAssertion.slice(0, 24)}」`,
+      sourceIcon: 'concept',
+      createdAt: now,
+    };
+    commit({
+      ...state,
+      canvasFragments: [...state.canvasFragments, newFrag],
+      events: [evt, ...state.events],
+    });
+  },
+
+  deleteCanvasFragment(id: string) {
+    commit({
+      ...state,
+      canvasFragments: state.canvasFragments.filter((f) => f.id !== id),
+    });
+  },
+
+  // --------------------------------------------------------------------------
+  // 碎片投喂箱（Drop-and-Forget）与分级治理（Tiered Governance）
+  // --------------------------------------------------------------------------
+  quickFeedDrop(
+    rawText: string,
+    clusterId?: string
+  ): { item: Item; isDraft: boolean } | null {
+    const clean = rawText.trim();
+    if (!clean) return null;
+    const now = nowIsoString();
+    const actorName = getActiveActorName(state);
+    const isUrl = /^https?:\/\//i.test(clean);
+    const kind: RawItemKind = isUrl
+      ? 'file'
+      : clean.includes('：') || clean.includes('Q:') || clean.length < 140
+      ? 'conversation'
+      : 'document';
+
+    const firstLine = clean.split('\n')[0].trim();
+    const title = isUrl
+      ? `网页坐标：${clean.replace(/^https?:\/\//i, '').slice(0, 34)}`
+      : firstLine.length > 26
+      ? `${firstLine.slice(0, 26)}…`
+      : firstLine;
+
+    const itemId = makeId('item');
+    const isTiered = state.settings.governanceMode === 'tiered';
+    const matchedCluster = clusterId
+      ? state.clusters.find((c) => c.id === clusterId)
+      : undefined;
+
+    const newItem: Item = {
+      id: itemId,
+      title,
+      category: 'raw',
+      kind,
+      domain: matchedCluster?.name ?? '碎片投喂箱',
+      axis: '信息',
+      sourceName: isUrl ? '网页快捷投喂' : '随手投喂碎片',
+      sourceType: kind === 'conversation' ? '片段记录' : kind === 'file' ? '网页/坐标' : '文档摘录',
+      summary: clean.slice(0, 96),
+      content: clean,
+      tags: isTiered ? ['草稿上下文', '待归组'] : ['待确认材料'],
+      clusterIds: matchedCluster ? [matchedCluster.id] : [],
+      createdAt: now,
+      lastTouchedAt: now,
+      authorId: state.loggedInUserId,
+      isDraft: isTiered,
+    };
+
+    const nextClusters = matchedCluster
+      ? state.clusters.map((c) =>
+          c.id === matchedCluster.id
+            ? {
+                ...c,
+                itemIds: [itemId, ...c.itemIds],
+                selectedSourceIds: [itemId, ...c.selectedSourceIds],
+                needsRecompute: true,
+                lastTouchedAt: now,
+              }
+            : c
+        )
+      : state.clusters;
+
+    // 严格模式或未归组且开启自动标牌时，附上轻量归组建议供后续裁决
+    const autoProposal: Proposal | null =
+      !isTiered || state.settings.autoTagProposals
+        ? {
+            id: makeId('prop'),
+            type: 'group',
+            typeLabel: '归组',
+            title: `建议将刚投喂的「${title.slice(0, 18)}」归入「${
+              (matchedCluster ?? state.clusters[0])?.name ?? '待选项目'
+            }」`,
+            reason: isTiered
+              ? '已先行暂存为可撤回草稿；若确认纳入正式项目边界可点击采用。'
+              : '严格治理模式：新投喂材料需由你裁决归属项目。',
+            impactScope: `归入项目并写入正式材料索引`,
+            targetClusterId: (matchedCluster ?? state.clusters[0])?.id,
+            targetItemId: itemId,
+            proposedValue: (matchedCluster ?? state.clusters[0])?.name ?? '默认项目',
+            status: 'pending',
+            createdAt: now,
+          }
+        : null;
+
+    const evt: TraceEvent = {
+      id: makeId('evt'),
+      clusterId: matchedCluster?.id,
+      itemId,
+      actorId: state.loggedInUserId,
+      actorName,
+      narrative: isTiered
+        ? `${actorName} 投喂了碎片「${title}」（已暂存为可撤回草稿）`
+        : `${actorName} 投喂了材料「${title}」（严格模式 · 待确认）`,
+      sourceIcon: kind,
+      createdAt: now,
+    };
+
+    commit({
+      ...state,
+      items: [newItem, ...state.items],
+      clusters: nextClusters,
+      proposals: autoProposal ? [autoProposal, ...state.proposals] : state.proposals,
+      events: [evt, ...state.events],
+    });
+
+    return { item: newItem, isDraft: isTiered };
+  },
+
+  confirmDraftItem(itemId: string) {
+    const target = state.items.find((i) => i.id === itemId);
+    if (!target) return;
+    const now = nowIsoString();
+    const actorName = getActiveActorName(state);
+    const items = state.items.map((i) =>
+      i.id === itemId
+        ? {
+            ...i,
+            isDraft: false,
+            tags: i.tags.filter((t) => t !== '草稿上下文'),
+            lastTouchedAt: now,
+          }
+        : i
+    );
+    const evt: TraceEvent = {
+      id: makeId('evt'),
+      itemId,
+      clusterId: target.clusterIds[0],
+      actorId: state.loggedInUserId,
+      actorName,
+      narrative: `${actorName} 将草稿「${target.title}」确认为正式上下文材料`,
+      sourceIcon: target.kind,
+      createdAt: now,
+    };
+    commit({ ...state, items, events: [evt, ...state.events] });
+  },
+
+  discardDraftItem(itemId: string) {
+    const target = state.items.find((i) => i.id === itemId);
+    if (!target) return;
+    const clusters = state.clusters.map((c) => ({
+      ...c,
+      itemIds: c.itemIds.filter((id) => id !== itemId),
+      selectedSourceIds: c.selectedSourceIds.filter((id) => id !== itemId),
+    }));
+    const proposals = state.proposals.filter((p) => p.targetItemId !== itemId);
+    const items = state.items.filter((i) => i.id !== itemId);
+    commit({ ...state, items, clusters, proposals });
   },
 };

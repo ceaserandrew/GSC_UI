@@ -6,8 +6,11 @@ import {
   ChevronDown,
   ChevronRight,
   ExternalLink,
+  MoreHorizontal,
+  PanelLeft,
   Plus,
   RotateCcw,
+  Trash2,
   X,
 } from 'lucide-react';
 import { ThinkingOrbs } from '../components/brand/BrandAssets';
@@ -22,6 +25,8 @@ interface ChatPageProps {
   chatId?: string;
 }
 
+type SessionFilter = 'all' | 'awaiting_verdict' | 'error';
+
 export const ChatPage: React.FC<ChatPageProps> = ({ chatId }) => {
   const store = useGscStore();
   const activeChat =
@@ -33,18 +38,26 @@ export const ChatPage: React.FC<ChatPageProps> = ({ chatId }) => {
   const [mentions, setMentions] = useState<ChatMentionRef[]>([]);
   const [expandedPlanIds, setExpandedPlanIds] = useState<Record<string, boolean>>({});
   const [activeSourcePreview, setActiveSourcePreview] = useState<ChatSourceRef | null>(null);
+  const [showHeaderMenu, setShowHeaderMenu] = useState(false);
+  const [showSessionsMobile, setShowSessionsMobile] = useState(false);
+  const [sessionFilter, setSessionFilter] = useState<SessionFilter>('all');
 
-  // 按项目分组会话列表
+  const currentUser =
+    store.users.find((u) => u.id === store.loggedInUserId) ?? store.users[0];
+
+  // 按项目分组会话列表（支持状态过滤）
   const groupedChats = useMemo(() => {
     const groups: Array<{ clusterId: string; clusterName: string; chats: typeof store.chats }> = [];
     const byCluster = new Map<string, typeof store.chats>();
 
-    store.chats.forEach((c) => {
-      const key = c.clusterId ?? 'unassigned';
-      const arr = byCluster.get(key) ?? [];
-      arr.push(c);
-      byCluster.set(key, arr);
-    });
+    store.chats
+      .filter((c) => (sessionFilter === 'all' ? true : c.status === sessionFilter))
+      .forEach((c) => {
+        const key = c.clusterId ?? 'unassigned';
+        const arr = byCluster.get(key) ?? [];
+        arr.push(c);
+        byCluster.set(key, arr);
+      });
 
     byCluster.forEach((chats, cid) => {
       const cluster = store.clusters.find((cl) => cl.id === cid);
@@ -56,7 +69,7 @@ export const ChatPage: React.FC<ChatPageProps> = ({ chatId }) => {
     });
 
     return groups;
-  }, [store.chats, store.clusters]);
+  }, [store.chats, store.clusters, sessionFilter]);
 
   const handleSend = () => {
     if (!activeChat || (!input.trim() && mentions.length === 0)) return;
@@ -98,7 +111,7 @@ export const ChatPage: React.FC<ChatPageProps> = ({ chatId }) => {
       return;
     }
     if (m.kind === 'companion') {
-      navigate('/models');
+      navigate('/settings');
     }
   };
 
@@ -131,25 +144,64 @@ export const ChatPage: React.FC<ChatPageProps> = ({ chatId }) => {
     );
   };
 
-  return (
-    <div className="gsc-page-enter flex h-[calc(100vh-52px)] w-full overflow-hidden">
-      {/* 左栏：按项目分组的会话列表 */}
-      <aside className="w-[264px] shrink-0 border-r border-[var(--gsc-border)] bg-[var(--gsc-canvas)] flex flex-col">
-        <div className="p-4 flex items-center justify-between border-b border-[var(--gsc-border)]">
+  const handleCreateBlankChat = () => {
+    const newId = gscActions.createBlankChatSession(activeChat?.clusterId);
+    setShowSessionsMobile(false);
+    navigate(`/chat/${newId}`);
+  };
+
+  const handleDeleteChat = (id: string) => {
+    gscActions.deleteChatSession(id);
+    if (activeChat?.id === id) {
+      const next = store.chats.find((c) => c.id !== id);
+      navigate(next ? `/chat/${next.id}` : '/chat');
+    }
+  };
+
+  const renderSessionsBody = () => (
+    <>
+      <div className="p-4 space-y-2.5 border-b border-[var(--gsc-border)]">
+        <div className="flex items-center justify-between">
           <h1 className="text-[15px] font-semibold">操作对话</h1>
           <ActionButton
             size="sm"
             variant="ghost"
-            onClick={() => navigate('/')}
-            title="回到开始页新建对话"
+            onClick={handleCreateBlankChat}
+            title="在对话页原地新建空白会话"
           >
             <Plus className="h-3.5 w-3.5" strokeWidth={1.5} />
             <span>新会话</span>
           </ActionButton>
         </div>
+        <div className="flex items-center gap-1 text-[11px]">
+          {[
+            { id: 'all', label: '全部' },
+            { id: 'awaiting_verdict', label: '待裁决' },
+            { id: 'error', label: '已中断' },
+          ].map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setSessionFilter(tab.id as SessionFilter)}
+              className={`px-2 h-6 rounded-[6px] transition-colors cursor-pointer ${
+                sessionFilter === tab.id
+                  ? 'bg-[var(--gsc-surface)] font-medium text-[var(--gsc-ink-primary)]'
+                  : 'text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)]'
+              }`}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+      </div>
 
-        <div className="flex-1 overflow-y-auto p-3 space-y-5">
-          {groupedChats.map((grp) => (
+      <div className="flex-1 overflow-y-auto p-3 space-y-5">
+        {groupedChats.length === 0 ? (
+          <div className="px-2 py-4 text-[12px] text-[var(--gsc-ink-muted)]">
+            当前筛选条件下没有会话。
+          </div>
+        ) : (
+          groupedChats.map((grp) => (
             <div key={grp.clusterId} className="space-y-1.5">
               <div className="px-2 text-[11px] font-medium text-[var(--gsc-ink-muted)] truncate">
                 {grp.clusterName}
@@ -158,11 +210,14 @@ export const ChatPage: React.FC<ChatPageProps> = ({ chatId }) => {
                 {grp.chats.map((chat) => {
                   const isActive = activeChat?.id === chat.id;
                   return (
-                    <li key={chat.id}>
+                    <li key={chat.id} className="group relative">
                       <button
                         type="button"
-                        onClick={() => navigate(`/chat/${chat.id}`)}
-                        className={`w-full rounded-[8px] px-2.5 py-2 text-left transition-colors cursor-pointer ${
+                        onClick={() => {
+                          setShowSessionsMobile(false);
+                          navigate(`/chat/${chat.id}`);
+                        }}
+                        className={`w-full rounded-[8px] px-2.5 pr-8 py-2 text-left transition-colors cursor-pointer ${
                           isActive
                             ? 'bg-[var(--gsc-surface)] text-[var(--gsc-ink-primary)]'
                             : 'text-[var(--gsc-ink-secondary)] hover:bg-[var(--gsc-surface)]/60'
@@ -186,14 +241,49 @@ export const ChatPage: React.FC<ChatPageProps> = ({ chatId }) => {
                           </span>
                         </div>
                       </button>
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleDeleteChat(chat.id);
+                        }}
+                        className="absolute right-1.5 top-2 rounded-[6px] p-1 text-[var(--gsc-ink-muted)] opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 hover:bg-[var(--gsc-canvas)] hover:text-[var(--gsc-crimson)] transition-opacity cursor-pointer"
+                        aria-label={`删除会话 ${chat.title}`}
+                        title="删除会话"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" strokeWidth={1.5} />
+                      </button>
                     </li>
                   );
                 })}
               </ul>
             </div>
-          ))}
-        </div>
+          ))
+        )}
+      </div>
+    </>
+  );
+
+  return (
+    <div className="gsc-page-enter relative flex h-[calc(100vh-52px)] w-full overflow-hidden">
+      {/* 左栏：按项目分组的会话列表（桌面固定 + 窄屏抽屉） */}
+      <aside className="hidden lg:flex w-[264px] shrink-0 border-r border-[var(--gsc-border)] bg-[var(--gsc-canvas)] flex-col">
+        {renderSessionsBody()}
       </aside>
+
+      {showSessionsMobile && (
+        <div
+          className="fixed inset-0 z-40 flex lg:hidden bg-black/25"
+          onClick={() => setShowSessionsMobile(false)}
+        >
+          <aside
+            className="flex w-[272px] h-full flex-col border-r border-[var(--gsc-border)] bg-[var(--gsc-canvas)]"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {renderSessionsBody()}
+          </aside>
+        </div>
+      )}
 
       {/* 右栏：可见的操作过程流 + 常驻输入框 */}
       <section className="flex flex-1 min-w-0 flex-col bg-[var(--gsc-canvas)]">
@@ -201,37 +291,120 @@ export const ChatPage: React.FC<ChatPageProps> = ({ chatId }) => {
           <div className="p-8">
             <EmptyState
               description="当前没有进行中的操作对话。"
-              actionLabel="去开始页发起对话"
-              onAction={() => navigate('/')}
+              actionLabel="新建空白操作会话"
+              onAction={handleCreateBlankChat}
+              secondaryLabel="前往开始页"
+              onSecondaryAction={() => navigate('/')}
             />
           </div>
         ) : (
           <>
             {/* 会话顶部条 */}
-            <div className="shrink-0 flex items-center justify-between gap-4 border-b border-[var(--gsc-border)] px-6 py-3">
-              <div className="min-w-0">
-                <div className="text-[15px] font-semibold truncate">{activeChat.title}</div>
-                {activeChat.clusterId && (
-                  <button
-                    type="button"
-                    onClick={() => navigate(`/clusters/${activeChat.clusterId}`)}
-                    className="text-[12px] text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)] cursor-pointer"
+            <div className="shrink-0 flex items-center justify-between gap-4 border-b border-[var(--gsc-border)] px-5 lg:px-6 py-3">
+              <div className="flex items-center gap-3 min-w-0">
+                <button
+                  type="button"
+                  onClick={() => setShowSessionsMobile(true)}
+                  className="lg:hidden rounded-[8px] p-1.5 text-[var(--gsc-ink-secondary)] hover:bg-[var(--gsc-surface)] cursor-pointer shrink-0"
+                  aria-label="展开会话列表"
+                >
+                  <PanelLeft className="h-4 w-4" strokeWidth={1.5} />
+                </button>
+                <div className="min-w-0">
+                  <div className="text-[15px] font-semibold truncate">{activeChat.title}</div>
+                  {activeChat.clusterId && (
+                    <button
+                      type="button"
+                      onClick={() => navigate(`/clusters/${activeChat.clusterId}`)}
+                      className="text-[12px] text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)] cursor-pointer"
+                    >
+                      所属项目：
+                      {store.clusters.find((c) => c.id === activeChat.clusterId)?.name ??
+                        activeChat.clusterId}{' '}
+                      →
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              <div className="relative shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setShowHeaderMenu((v) => !v)}
+                  className="rounded-[8px] p-1.5 text-[var(--gsc-ink-muted)] hover:bg-[var(--gsc-surface)] hover:text-[var(--gsc-ink-primary)] cursor-pointer"
+                  aria-label="更多会话操作"
+                >
+                  <MoreHorizontal className="h-4 w-4" strokeWidth={1.5} />
+                </button>
+                {showHeaderMenu && (
+                  <div
+                    className="absolute right-0 top-9 z-30 w-44 rounded-[12px] border border-[var(--gsc-border)] bg-[var(--gsc-canvas)] p-1.5 space-y-0.5"
+                    style={{ boxShadow: 'var(--shadow-overlay)' }}
                   >
-                    所属项目：
-                    {store.clusters.find((c) => c.id === activeChat.clusterId)?.name ??
-                      activeChat.clusterId}{' '}
-                    →
-                  </button>
+                    {activeChat.clusterId && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setShowHeaderMenu(false);
+                          navigate(`/clusters/${activeChat.clusterId}`);
+                        }}
+                        className="flex w-full items-center rounded-[8px] px-2.5 h-8 text-[12px] text-[var(--gsc-ink-secondary)] hover:bg-[var(--gsc-surface)] hover:text-[var(--gsc-ink-primary)] cursor-pointer"
+                      >
+                        打开所属项目
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowHeaderMenu(false);
+                        gscActions.triggerFailureDemo(activeChat.id);
+                      }}
+                      className="flex w-full items-center rounded-[8px] px-2.5 h-8 text-[12px] text-[var(--gsc-ink-secondary)] hover:bg-[var(--gsc-surface)] hover:text-[var(--gsc-ink-primary)] cursor-pointer"
+                    >
+                      演示失败中断态
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowHeaderMenu(false);
+                        handleDeleteChat(activeChat.id);
+                      }}
+                      className="flex w-full items-center rounded-[8px] px-2.5 h-8 text-[12px] text-[var(--gsc-crimson)] hover:bg-[var(--gsc-crimson-soft)] cursor-pointer"
+                    >
+                      删除当前会话
+                    </button>
+                  </div>
                 )}
               </div>
-              <ActionButton
-                size="sm"
-                variant="ghost"
-                onClick={() => gscActions.triggerFailureDemo(activeChat.id)}
-              >
-                演示失败态
-              </ActionButton>
             </div>
+
+            {/* 可撤销裁决提示 */}
+            {store.lastVerdict && (
+              <div className="shrink-0 flex items-center justify-between gap-3 bg-[var(--gsc-surface)]/80 px-6 py-2 border-b border-[var(--gsc-border)] text-[12px]">
+                <span className="text-[var(--gsc-ink-secondary)] truncate">
+                  刚刚已{store.lastVerdict.decision === 'accepted' ? '采纳' : '跳过'}「
+                  {store.lastVerdict.proposalTitle}」
+                </span>
+                <div className="flex items-center gap-2 shrink-0">
+                  <ActionButton
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => gscActions.undoLastVerdict()}
+                  >
+                    <RotateCcw className="h-3 w-3" strokeWidth={1.5} />
+                    <span>撤回裁决</span>
+                  </ActionButton>
+                  <button
+                    type="button"
+                    onClick={() => gscActions.dismissLastVerdict()}
+                    className="p-1 text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)] cursor-pointer"
+                    aria-label="关闭撤回提示"
+                  >
+                    <X className="h-3.5 w-3.5" strokeWidth={1.5} />
+                  </button>
+                </div>
+              </div>
+            )}
 
             {/* 原文来源预览条（点开看原文） */}
             {activeSourcePreview && (
@@ -264,16 +437,26 @@ export const ChatPage: React.FC<ChatPageProps> = ({ chatId }) => {
               </div>
             )}
 
-            {/* 操作过程流（4 类视觉可分的消息块：用户 / 计划 / 提案 / 结果 + 错误 / 撤销） */}
-            <div className="flex-1 overflow-y-auto px-7 py-6 space-y-5">
+            {/* 操作过程流 */}
+            <div className="flex-1 overflow-y-auto px-5 lg:px-7 py-6 space-y-5">
+              {activeChat.blocks.length === 0 && activeChat.status !== 'thinking' && (
+                <div className="max-w-[560px] mx-auto pt-10 text-center space-y-3">
+                  <p className="text-[15px] font-medium text-[var(--gsc-ink-primary)]">
+                    空白操作会话已就绪
+                  </p>
+                  <p className="text-[13px] text-[var(--gsc-ink-secondary)]">
+                    在下方输入指令，或键入 `@` 引用项目、原始材料、结构化对象、提案与伴灵（如 `@Gamma`）。
+                  </p>
+                </div>
+              )}
+
               {activeChat.blocks.map((blk) => {
-                // 1. 用户消息块（右对齐浅色意图块）
                 if (blk.type === 'user') {
                   return (
                     <div key={blk.id} className="flex justify-end">
-                      <div className="max-w-[72%] rounded-[12px] bg-[var(--gsc-surface)] px-4 py-3 space-y-2">
+                      <div className="max-w-[78%] lg:max-w-[72%] rounded-[12px] bg-[var(--gsc-surface)] px-4 py-3 space-y-2">
                         <div className="flex items-center justify-between gap-4 text-[11px] text-[var(--gsc-ink-muted)]">
-                          <span>Ceaser 的指令</span>
+                          <span>{currentUser?.name ?? 'Ceaser'} 的指令</span>
                           <span className="tabular-nums">{formatRelativeTime(blk.createdAt)}</span>
                         </div>
                         <p className="text-[14px] text-[var(--gsc-ink-primary)] leading-relaxed">
@@ -297,10 +480,10 @@ export const ChatPage: React.FC<ChatPageProps> = ({ chatId }) => {
                   );
                 }
 
-                // 2. Agent 计划卡（左侧过程卡，步骤条 + 当前步高亮 + 可展开 + 撤销）
                 if (blk.type === 'plan') {
                   const steps = blk.steps ?? [];
-                  const expanded = expandedPlanIds[blk.id] ?? true;
+                  const expanded =
+                    expandedPlanIds[blk.id] ?? store.settings.expandPlanByDefault;
                   return (
                     <div
                       key={blk.id}
@@ -333,7 +516,6 @@ export const ChatPage: React.FC<ChatPageProps> = ({ chatId }) => {
                         )}
                       </button>
 
-                      {/* 迷你步骤进度条 */}
                       <div className="mt-3 flex gap-1.5">
                         {steps.map((s) => (
                           <div
@@ -404,7 +586,6 @@ export const ChatPage: React.FC<ChatPageProps> = ({ chatId }) => {
                   );
                 }
 
-                // 3. 提案卡（伴灵粉待确认标记 + 理由 + 影响范围 + 就地 ✓/✗ 裁决）
                 if (blk.type === 'proposal' && blk.proposalId) {
                   const prop = store.proposals.find((p) => p.id === blk.proposalId);
                   if (!prop) return null;
@@ -419,9 +600,10 @@ export const ChatPage: React.FC<ChatPageProps> = ({ chatId }) => {
                       <div className="flex items-center justify-between gap-2">
                         <div className="flex items-center gap-2 text-[12px] text-[var(--gsc-ink-muted)]">
                           <span>提案卡 · {prop.typeLabel}</span>
-                          {prop.qualityNote === 'low_confidence' && (
-                            <span className="text-[var(--gsc-amber)]">· 低置信度建议</span>
-                          )}
+                          {prop.qualityNote === 'low_confidence' &&
+                            store.settings.lowConfidenceGuard && (
+                              <span className="text-[var(--gsc-amber)]">· 低置信度建议</span>
+                            )}
                         </div>
                         <PendingMarker />
                       </div>
@@ -473,7 +655,6 @@ export const ChatPage: React.FC<ChatPageProps> = ({ chatId }) => {
                   );
                 }
 
-                // 4. 结果卡（做完之后的对象 / 已跳过，可点开）
                 if (blk.type === 'result') {
                   const isSkipped = blk.resultStatus === 'skipped';
                   return (
@@ -514,7 +695,6 @@ export const ChatPage: React.FC<ChatPageProps> = ({ chatId }) => {
                   );
                 }
 
-                // 5. 撤销记录消息
                 if (blk.type === 'undo') {
                   return (
                     <div
@@ -527,7 +707,6 @@ export const ChatPage: React.FC<ChatPageProps> = ({ chatId }) => {
                   );
                 }
 
-                // 6. 失败态：红标 + 原因 + 下一步建议，不允许静默重试
                 if (blk.type === 'error') {
                   return (
                     <div
@@ -567,7 +746,6 @@ export const ChatPage: React.FC<ChatPageProps> = ({ chatId }) => {
                 return null;
               })}
 
-              {/* 思考态：三枚渐变光球 */}
               {activeChat.status === 'thinking' && (
                 <div className="max-w-[680px] rounded-[12px] bg-[var(--gsc-surface)]/50 px-4 py-3">
                   <ThinkingOrbs />
@@ -575,8 +753,7 @@ export const ChatPage: React.FC<ChatPageProps> = ({ chatId }) => {
               )}
             </div>
 
-            {/* 底部常驻输入框：支持 @ 行内过滤引用项目/材料/对象/提案/伴灵 */}
-            <div className="shrink-0 border-t border-[var(--gsc-border)] bg-[var(--gsc-canvas)] px-7 py-3.5">
+            <div className="shrink-0 border-t border-[var(--gsc-border)] bg-[var(--gsc-canvas)] px-5 lg:px-7 py-3.5">
               <MentionInputBar
                 value={input}
                 onChange={setInput}

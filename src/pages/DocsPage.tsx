@@ -2,11 +2,29 @@ import React from 'react';
 import { GSCLogo, GammaSpirit, TauSpirit } from '../components/brand/BrandAssets';
 import { ActionButton } from '../components/ui/Primitives';
 import { navigate } from '../router';
+import { useGscStore } from '../store/store';
 
 export const DocsPage: React.FC = () => {
+  const store = useGscStore();
+  const pendingCount = store.proposals.filter((p) => p.status === 'pending').length;
+
+  const probeLabel =
+    store.settings.probeStatus === 'verified'
+      ? '已验证'
+      : store.settings.probeStatus === 'probing'
+      ? '探测中'
+      : store.settings.probeStatus === 'failed'
+      ? '连接受阻'
+      : '已配置未探测';
+
+  const jumpTo = (id: string) => {
+    const el = document.getElementById(id);
+    el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+
   return (
-    <article className="gsc-page-enter max-w-[760px] space-y-8 pb-12">
-      <header className="space-y-3 pb-6 border-b border-[var(--gsc-border)]">
+    <article className="gsc-page-enter max-w-[780px] space-y-8 pb-12">
+      <header className="space-y-4 pb-6 border-b border-[var(--gsc-border)]">
         <GSCLogo height={24} />
         <h1 className="text-[28px] font-semibold tracking-tight">
           Global Shared Context（GSC）产品与接口自述
@@ -14,16 +32,49 @@ export const DocsPage: React.FC = () => {
         <p className="text-[14px] text-[var(--gsc-ink-secondary)]">
           本文档同时面向人类协作者与协作 Agent，阐明工作台的数据契约与核心裁决边界。
         </p>
+
+        {/* 实时工作台契约摘要 */}
+        <div className="rounded-[12px] bg-[var(--gsc-surface)] px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-[12px]">
+          <div className="flex flex-wrap items-center gap-3 text-[var(--gsc-ink-secondary)] tabular-nums">
+            <span>
+              当前引擎：<strong className="text-[var(--gsc-ink-primary)] font-medium">{store.settings.provider}</strong> · {store.settings.modelName}（{probeLabel}）
+            </span>
+            <span className="text-[var(--gsc-border)]" aria-hidden="true">|</span>
+            <span>项目 {store.clusters.length}</span>
+            <span>条目 {store.items.length}</span>
+            <span className={pendingCount > 0 ? 'text-[var(--gsc-tau)] font-medium' : ''}>
+              待裁决提案 {pendingCount}
+            </span>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-1.5">
+            {[
+              { id: 'doc-sec-1', label: '1. 定义' },
+              { id: 'doc-sec-2', label: '2. 工作流' },
+              { id: 'doc-sec-3', label: '3. 接口契约' },
+              { id: 'doc-sec-4', label: '4. 伴灵分工' },
+            ].map((sec) => (
+              <button
+                key={sec.id}
+                type="button"
+                onClick={() => jumpTo(sec.id)}
+                className="px-2 py-1 rounded-[6px] bg-[var(--gsc-canvas)] text-[11px] text-[var(--gsc-ink-secondary)] hover:text-[var(--gsc-ink-primary)] cursor-pointer"
+              >
+                {sec.label}
+              </button>
+            ))}
+          </div>
+        </div>
       </header>
 
-      <section className="space-y-2.5">
+      <section id="doc-sec-1" className="space-y-2.5 scroll-mt-6">
         <h2 className="text-[16px] font-semibold">1. 这是什么</h2>
         <p className="text-[14px] text-[var(--gsc-ink-secondary)] leading-relaxed">
           GSC 将散落在文档、会议对话与表格中的原始材料，组织为“可执行的项目上下文”。它不同于自动摘要型聊天机器人——系统内任何由机器产生的内容，在未经人工显式裁决之前，永远处于“待确认”隔离状态。
         </p>
       </section>
 
-      <section className="space-y-3">
+      <section id="doc-sec-2" className="space-y-3 scroll-mt-6">
         <h2 className="text-[16px] font-semibold">2. 怎么用（核心工作流）</h2>
         <ol className="list-decimal pl-5 space-y-2 text-[14px] text-[var(--gsc-ink-secondary)] leading-relaxed">
           <li>
@@ -41,7 +92,7 @@ export const DocsPage: React.FC = () => {
         </ol>
       </section>
 
-      <section className="space-y-3">
+      <section id="doc-sec-3" className="space-y-3 scroll-mt-6">
         <h2 className="text-[16px] font-semibold">3. 实体与 Agent 写回约定</h2>
         <div className="rounded-[12px] bg-[var(--gsc-surface)] p-4 font-mono-tabular text-[12px] text-[var(--gsc-ink-secondary)] space-y-1.5 overflow-x-auto">
           <div>Item       ::= Raw(document | conversation | file) | Object(concept | decision | hypothesis | cq)</div>
@@ -54,13 +105,13 @@ export const DocsPage: React.FC = () => {
         </p>
       </section>
 
-      <section className="space-y-3">
+      <section id="doc-sec-4" className="space-y-3 scroll-mt-6">
         <h2 className="text-[16px] font-semibold">4. 伴灵角色分工</h2>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div className="rounded-[12px] bg-[var(--gsc-surface)] p-4 flex items-start gap-3">
             <TauSpirit size={40} className="shrink-0" />
             <div>
-              <div className="text-[14px] font-medium">伴灵 Tau（主）</div>
+              <div className="text-[14px] font-medium">伴灵 {store.settings.companionName}（主）</div>
               <p className="mt-1 text-[12px] text-[var(--gsc-ink-secondary)]">
                 负责引导、空态陪伴、思考态展示与提案发起；伴灵粉只在“正在发生的事”上出现。
               </p>

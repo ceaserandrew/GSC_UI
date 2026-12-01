@@ -1,12 +1,52 @@
-import React, { useEffect, useState } from 'react';
-import { LayoutGrid, List, Plus, Rows3, X } from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { LayoutGrid, List, Plus, Rows3, Search, X } from 'lucide-react';
 import { ActionButton, EmptyState, MemberDots } from '../components/ui/Primitives';
 import { ClusterSymbol } from '../components/ui/TypeIcon';
 import { navigate } from '../router';
 import { gscActions, useGscStore } from '../store/store';
+import type { ClusterTemplateId } from '../types/gsc';
 import { formatRelativeTime } from '../utils/time';
 
+const CLUSTER_TEMPLATES: Array<{
+  id: ClusterTemplateId;
+  label: string;
+  desc: string;
+  defPlaceholder: string;
+}> = [
+  {
+    id: 'research',
+    label: '产品调研',
+    desc: '梳理访谈原话、踩坑经验与交付底线',
+    defPlaceholder: '例如：汇总三轮用户访谈，明确首发版本的价格与功能取舍…',
+  },
+  {
+    id: 'takeover',
+    label: '接手项目',
+    desc: '快速理清既有产出、被否方案与下一步卡点',
+    defPlaceholder: '例如：接手既有模块后，对齐历史决策与两周内关键目标…',
+  },
+  {
+    id: 'handoff',
+    label: 'Agent 交接包',
+    desc: '约定外部 Agent 输入边界、红线与最终交付物',
+    defPlaceholder: '例如：给编程/研究 Agent 准备接手即可执行的约束与背景…',
+  },
+  {
+    id: 'contrast',
+    label: '分歧对照',
+    desc: '拆解双方共识、核心假设冲突与各自实证',
+    defPlaceholder: '例如：对比两份相反结论的备忘录，保留双视角依据…',
+  },
+  {
+    id: 'blank',
+    label: '空白项目',
+    desc: '暂不预置清单，稍后再手动补充',
+    defPlaceholder: '这个项目要回答什么问题、输出什么决策？',
+  },
+];
+
 type ViewMode = 'wall' | 'grid' | 'table';
+type SortMode = 'recent' | 'pending' | 'items';
 
 function getClusterSemanticTint(id: string, isDark: boolean): string {
   const lightTints = ['#F5F2EE', '#EFF2F5', '#F3F4F0', '#F4F1F5', '#F5F4EE'];
@@ -21,9 +61,14 @@ function getClusterSemanticTint(id: string, isDark: boolean): string {
 export const ClustersPage: React.FC = () => {
   const store = useGscStore();
   const [viewMode, setViewMode] = useState<ViewMode>('wall');
+  const [sortMode, setSortMode] = useState<SortMode>('recent');
+  const [searchText, setSearchText] = useState('');
+  const [onlyPending, setOnlyPending] = useState(false);
+
   const [showCreate, setShowCreate] = useState(false);
   const [newName, setNewName] = useState('');
   const [newDef, setNewDef] = useState('');
+  const [templateId, setTemplateId] = useState<ClusterTemplateId>('research');
 
   useEffect(() => {
     if (!showCreate) return;
@@ -41,16 +86,48 @@ export const ClustersPage: React.FC = () => {
       (p) => p.status === 'pending' && p.targetClusterId === clusterId
     ).length;
 
-  const getCoverageText = (questions: { supportingItemIds: string[] }[]) => {
-    if (questions.length === 0) return '尚无能力问题';
+  const getCoverage = (questions: { supportingItemIds: string[] }[]) => {
+    if (questions.length === 0) return { answered: 0, total: 0, pct: 0, label: '尚无能力问题' };
     const answered = questions.filter((q) => q.supportingItemIds.length > 0).length;
-    return `已答 ${answered} / ${questions.length}`;
+    return {
+      answered,
+      total: questions.length,
+      pct: Math.round((answered / questions.length) * 100),
+      label: `已答 ${answered} / ${questions.length}`,
+    };
   };
+
+  const visibleClusters = useMemo(() => {
+    const q = searchText.trim().toLowerCase();
+    return [...store.clusters]
+      .filter((c) => {
+        if (onlyPending && getPendingCount(c.id) === 0) return false;
+        if (q) {
+          return (
+            c.name.toLowerCase().includes(q) ||
+            c.definition.toLowerCase().includes(q)
+          );
+        }
+        return true;
+      })
+      .sort((a, b) => {
+        if (sortMode === 'pending') {
+          return getPendingCount(b.id) - getPendingCount(a.id);
+        }
+        if (sortMode === 'items') {
+          return b.itemIds.length - a.itemIds.length;
+        }
+        return b.lastTouchedAt.localeCompare(a.lastTouchedAt);
+      });
+  }, [store.clusters, store.proposals, searchText, onlyPending, sortMode]);
 
   const handleCreate = (e: React.FormEvent) => {
     e.preventDefault();
     if (!newName.trim()) return;
-    const created = gscActions.createCluster(newName, newDef);
+    const created = gscActions.createCluster(newName, newDef, {
+      withTemplateQuestions: templateId !== 'blank',
+      templateId,
+    });
     setNewName('');
     setNewDef('');
     setShowCreate(false);
@@ -67,8 +144,7 @@ export const ClustersPage: React.FC = () => {
           </p>
         </div>
 
-        {/* 墙 / 网格 / 表格 三态无刷新切换 */}
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
           <div
             className="inline-flex items-center rounded-[8px] bg-[var(--gsc-surface)] p-1"
             role="tablist"
@@ -108,17 +184,72 @@ export const ClustersPage: React.FC = () => {
         </div>
       </div>
 
+      {store.clusters.length > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="relative">
+              <Search
+                className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-[var(--gsc-ink-muted)]"
+                strokeWidth={1.5}
+              />
+              <input
+                type="text"
+                value={searchText}
+                onChange={(e) => setSearchText(e.target.value)}
+                placeholder="筛选项目名称或定义…"
+                className="h-8 w-56 pl-8 pr-3 rounded-[8px] bg-[var(--gsc-surface)] text-[12px]"
+              />
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setOnlyPending((v) => !v)}
+              className={`h-8 px-3 rounded-[8px] text-[12px] transition-colors cursor-pointer ${
+                onlyPending
+                  ? 'bg-[var(--gsc-tau-soft)] text-[var(--gsc-tau)] font-medium'
+                  : 'bg-[var(--gsc-surface)] text-[var(--gsc-ink-secondary)] hover:text-[var(--gsc-ink-primary)]'
+              }`}
+            >
+              仅看待裁决项目
+            </button>
+          </div>
+
+          <div className="flex items-center gap-2 text-[12px]">
+            <span className="text-[var(--gsc-ink-muted)]">排序：</span>
+            <select
+              aria-label="项目排序方式"
+              value={sortMode}
+              onChange={(e) => setSortMode(e.target.value as SortMode)}
+              className="h-8 px-2.5 rounded-[8px] bg-[var(--gsc-surface)] text-[12px] text-[var(--gsc-ink-primary)]"
+            >
+              <option value="recent">最近更新</option>
+              <option value="pending">待裁决数量优先</option>
+              <option value="items">材料数量优先</option>
+            </select>
+          </div>
+        </div>
+      )}
+
       {store.clusters.length === 0 ? (
         <EmptyState
           description="工作台里还没有项目，建一个项目开始整理你的材料。"
           actionLabel="新建项目"
           onAction={() => setShowCreate(true)}
         />
+      ) : visibleClusters.length === 0 ? (
+        <EmptyState
+          description="当前筛选条件下没有匹配的项目。"
+          actionLabel="重置筛选"
+          onAction={() => {
+            setSearchText('');
+            setOnlyPending(false);
+          }}
+        />
       ) : viewMode === 'wall' ? (
-        /* 书脊墙（默认）：卡片不描边，用语义底色 + 自绘符号区分 */
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {store.clusters.map((cluster) => {
+          {visibleClusters.map((cluster) => {
             const pending = getPendingCount(cluster.id);
+            const cov = getCoverage(cluster.questions);
             const tint = getClusterSemanticTint(cluster.id, isDark);
             return (
               <button
@@ -126,7 +257,7 @@ export const ClustersPage: React.FC = () => {
                 type="button"
                 onClick={() => navigate(`/clusters/${cluster.id}`)}
                 style={{ backgroundColor: tint }}
-                className="group relative flex flex-col justify-between rounded-[12px] p-5 min-h-[210px] text-left transition-transform duration-150 hover:-translate-y-0.5 cursor-pointer"
+                className="group relative flex flex-col justify-between rounded-[12px] p-5 min-h-[216px] text-left transition-transform duration-150 hover:-translate-y-0.5 cursor-pointer"
               >
                 <div className="space-y-3">
                   <div className="flex items-center justify-between">
@@ -145,39 +276,48 @@ export const ClustersPage: React.FC = () => {
                   </p>
                 </div>
 
-                <div className="pt-4 flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-3">
-                    <MemberDots members={cluster.members} users={store.users} />
-                    <span className="text-[12px] text-[var(--gsc-ink-secondary)] tabular-nums">
-                      {getCoverageText(cluster.questions)}
-                    </span>
-                  </div>
-
-                  {/* 右下角待裁决提案数（0 时显示灰点，不显示 0） */}
-                  {pending > 0 ? (
-                    <span
-                      className="text-[12px] font-medium text-[var(--gsc-tau)] tabular-nums"
-                      title={`${pending} 条待裁决建议`}
-                    >
-                      {pending}
-                    </span>
-                  ) : (
-                    <span
-                      className="h-2 w-2 rounded-full bg-[var(--gsc-border)]"
-                      title="暂无待裁决建议"
-                      aria-label="暂无待裁决建议"
-                    />
+                <div className="pt-4 space-y-2.5">
+                  {cov.total > 0 && (
+                    <div className="h-1 w-full rounded-full bg-[var(--gsc-border)]/60 overflow-hidden">
+                      <div
+                        className="h-full rounded-full bg-[var(--gsc-ink-primary)]/70 transition-all duration-200"
+                        style={{ width: `${cov.pct}%` }}
+                      />
+                    </div>
                   )}
+
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-3">
+                      <MemberDots members={cluster.members} users={store.users} />
+                      <span className="text-[12px] text-[var(--gsc-ink-secondary)] tabular-nums">
+                        {cov.label}
+                      </span>
+                    </div>
+
+                    {pending > 0 ? (
+                      <span
+                        className="text-[12px] font-medium text-[var(--gsc-tau)] tabular-nums"
+                        title={`${pending} 条待裁决建议`}
+                      >
+                        {pending}
+                      </span>
+                    ) : (
+                      <span
+                        className="h-2 w-2 rounded-full bg-[var(--gsc-border)]"
+                        title="当前没有待裁决建议"
+                        aria-label="当前没有待裁决建议"
+                      />
+                    )}
+                  </div>
                 </div>
               </button>
             );
           })}
 
-          {/* + 新建虚线卡 */}
           <button
             type="button"
             onClick={() => setShowCreate(true)}
-            className="flex flex-col items-center justify-center gap-2 rounded-[12px] border border-dashed border-[var(--gsc-border)] min-h-[210px] p-5 text-[13px] text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)] hover:bg-[var(--gsc-surface)]/50 transition-colors cursor-pointer"
+            className="flex flex-col items-center justify-center gap-2 rounded-[12px] border border-dashed border-[var(--gsc-border)] min-h-[216px] p-5 text-[13px] text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)] hover:bg-[var(--gsc-surface)]/50 transition-colors cursor-pointer"
           >
             <Plus className="h-5 w-5" strokeWidth={1.5} />
             <span>新建项目</span>
@@ -185,8 +325,9 @@ export const ClustersPage: React.FC = () => {
         </div>
       ) : viewMode === 'grid' ? (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {store.clusters.map((cluster) => {
+          {visibleClusters.map((cluster) => {
             const pending = getPendingCount(cluster.id);
+            const cov = getCoverage(cluster.questions);
             const tint = getClusterSemanticTint(cluster.id, isDark);
             return (
               <button
@@ -196,7 +337,7 @@ export const ClustersPage: React.FC = () => {
                 style={{ backgroundColor: tint }}
                 className="flex items-start justify-between gap-4 rounded-[12px] p-4 text-left transition-transform duration-150 hover:-translate-y-0.5 cursor-pointer"
               >
-                <div className="space-y-1.5 min-w-0">
+                <div className="space-y-1.5 min-w-0 flex-1">
                   <div className="flex items-center gap-2">
                     <ClusterSymbol symbol={cluster.symbol} size={18} />
                     <span className="text-[15px] font-semibold truncate">{cluster.name}</span>
@@ -206,7 +347,7 @@ export const ClustersPage: React.FC = () => {
                   </p>
                   <div className="pt-2 flex items-center gap-3 text-[12px] text-[var(--gsc-ink-muted)] tabular-nums">
                     <MemberDots members={cluster.members} users={store.users} />
-                    <span>{getCoverageText(cluster.questions)}</span>
+                    <span>{cov.label}</span>
                     <span>·</span>
                     <span>{cluster.itemIds.length} 份材料</span>
                   </div>
@@ -225,7 +366,6 @@ export const ClustersPage: React.FC = () => {
           })}
         </div>
       ) : (
-        /* 表格态 */
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>
@@ -239,8 +379,9 @@ export const ClustersPage: React.FC = () => {
               </tr>
             </thead>
             <tbody className="divide-y divide-[var(--gsc-border)] text-[13px]">
-              {store.clusters.map((cluster) => {
+              {visibleClusters.map((cluster) => {
                 const pending = getPendingCount(cluster.id);
+                const cov = getCoverage(cluster.questions);
                 return (
                   <tr
                     key={cluster.id}
@@ -260,7 +401,7 @@ export const ClustersPage: React.FC = () => {
                       {cluster.itemIds.length} 份
                     </td>
                     <td className="py-2 pr-4 tabular-nums text-[var(--gsc-ink-secondary)]">
-                      {getCoverageText(cluster.questions)}
+                      {cov.label}
                     </td>
                     <td className="py-2 pr-4 text-right tabular-nums">
                       {pending > 0 ? (
@@ -321,15 +462,42 @@ export const ClustersPage: React.FC = () => {
               />
             </div>
             <div className="space-y-1.5">
+              <div className="text-[12px] text-[var(--gsc-ink-muted)]">选择你的场景起点</div>
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
+                {CLUSTER_TEMPLATES.map((tpl) => {
+                  const active = templateId === tpl.id;
+                  return (
+                    <button
+                      key={tpl.id}
+                      type="button"
+                      onClick={() => setTemplateId(tpl.id)}
+                      className={`rounded-[8px] px-2.5 py-2 text-left transition-colors cursor-pointer ${
+                        active
+                          ? 'bg-[var(--gsc-ink-primary)] text-[var(--gsc-canvas)]'
+                          : 'bg-[var(--gsc-surface)] text-[var(--gsc-ink-secondary)] hover:text-[var(--gsc-ink-primary)]'
+                      }`}
+                    >
+                      <div className="text-[12px] font-medium">{tpl.label}</div>
+                    </button>
+                  );
+                })}
+              </div>
+              <p className="text-[11px] text-[var(--gsc-ink-muted)]">
+                {CLUSTER_TEMPLATES.find((t) => t.id === templateId)?.desc}
+              </p>
+            </div>
+            <div className="space-y-1.5">
               <label className="text-[12px] text-[var(--gsc-ink-muted)]" htmlFor="new-cluster-def">
-                一句话定义（可选）
+                一句话目标（可选）
               </label>
               <textarea
                 id="new-cluster-def"
                 rows={3}
                 value={newDef}
                 onChange={(e) => setNewDef(e.target.value)}
-                placeholder="这个项目要回答什么问题、输出什么决策？"
+                placeholder={
+                  CLUSTER_TEMPLATES.find((t) => t.id === templateId)?.defPlaceholder
+                }
                 className="w-full p-3 rounded-[8px] bg-[var(--gsc-surface)] text-[13px] resize-none"
               />
             </div>

@@ -42,7 +42,11 @@ export interface Item {
   createdAt: string;
   lastTouchedAt: string;
   authorId: string;
+  /** Tiered governance: lightweight auto-captured or quick-dropped draft */
+  isDraft?: boolean;
 }
+
+export type ClusterTemplateId = 'research' | 'takeover' | 'handoff' | 'contrast' | 'blank';
 
 export interface CapabilityQuestion {
   id: string;
@@ -241,6 +245,20 @@ export interface AppSettings {
   expandPlanByDefault: boolean;
   rememberLeftCollapsed: boolean;
   autoTagProposals: boolean;
+  governanceMode: 'tiered' | 'strict';
   tags: Array<{ key: string; values: string[] }>;
 }
+
+export interface LastVerdictSnapshot {
+  proposalId: string;
+  proposalTitle: string;
+  decision: 'accepted' | 'rejected';
+  previousStatus: ProposalStatus;
+  previousItems: Item[];
+  previousClusters: Cluster[];
+  previousChats: ChatSession[];
+  addedEventId: string;
+  createdAtMs: number;
+}
+
 

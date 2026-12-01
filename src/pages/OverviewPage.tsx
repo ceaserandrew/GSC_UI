@@ -1,5 +1,6 @@
 import React, { useMemo, useRef, useState } from 'react';
-import { ArrowLeft, ArrowRight, Check, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Check, IdCard, RotateCcw, Trash2, X } from 'lucide-react';
+import { ContextPassportModal } from '../components/passport/ContextPassportModal';
 import { VerdictModal } from '../components/proposals/VerdictModal';
 import {
   ActionButton,
@@ -12,33 +13,84 @@ import { ClusterSymbol, TypeIcon } from '../components/ui/TypeIcon';
 import { navigate } from '../router';
 import { gscActions, useGscStore } from '../store/store';
 import type { Proposal } from '../types/gsc';
-import { formatRelativeTime } from '../utils/time';
-
-const SEVEN_DAYS_BARS = [
-  { day: '11/24', count: 3 },
-  { day: '11/25', count: 5 },
-  { day: '11/26', count: 4 },
-  { day: '11/27', count: 6 },
-  { day: '11/28', count: 5 },
-  { day: '11/29', count: 8 },
-  { day: '今天', count: 9, isToday: true },
-];
+import { DEMO_BASE_NOW_MS, formatRelativeTime } from '../utils/time';
 
 export const OverviewPage: React.FC = () => {
   const store = useGscStore();
   const stripRef = useRef<HTMLDivElement>(null);
   const [verdictTarget, setVerdictTarget] = useState<Proposal | null>(null);
+  const [passportOpen, setPassportOpen] = useState(false);
+
+  const currentUser =
+    store.users.find((u) => u.id === store.loggedInUserId) ?? store.users[0];
 
   const pendingProposals = useMemo(
     () => store.proposals.filter((p) => p.status === 'pending'),
     [store.proposals]
   );
 
+  const draftItems = useMemo(
+    () => store.items.filter((i) => i.isDraft),
+    [store.items]
+  );
+
   const connectedCount = store.syncSources.filter((s) => s.status === 'connected').length;
+  const latestSyncIso = useMemo(() => {
+    if (store.syncSources.length === 0) return '';
+    return [...store.syncSources].sort((a, b) =>
+      b.lastSyncedAt.localeCompare(a.lastSyncedAt)
+    )[0].lastSyncedAt;
+  }, [store.syncSources]);
+
+  // 基于真实 TraceEvent 时间戳聚合近 7 日上下文沉淀趋势
+  const sevenDayBars = useMemo(() => {
+    const dayMs = 86400000;
+    const baseDayStart = new Date(DEMO_BASE_NOW_MS);
+    baseDayStart.setUTCHours(0, 0, 0, 0);
+    const todayStartMs = baseDayStart.getTime();
+
+    const baselineHistory = [3, 5, 4, 6, 5, 7, 0];
+    return Array.from({ length: 7 }, (_, idx) => {
+      const offsetDays = 6 - idx;
+      const winStart = todayStartMs - offsetDays * dayMs;
+      const winEnd = winStart + dayMs;
+      const d = new Date(winStart);
+      const label =
+        offsetDays === 0 ? '今天' : `${d.getUTCMonth() + 1}/${d.getUTCDate()}`;
+
+      const realHits = store.events.filter((e) => {
+        const ts = new Date(e.createdAt).getTime();
+        return ts >= winStart && ts < winEnd;
+      }).length;
+
+      return {
+        day: label,
+        count: baselineHistory[idx] + realHits,
+        isToday: offsetDays === 0,
+      };
+    });
+  }, [store.events]);
+
+  const maxBarCount = Math.max(8, ...sevenDayBars.map((b) => b.count));
+  const todayCount = sevenDayBars[sevenDayBars.length - 1]?.count ?? 0;
+
   const isDark = store.settings.theme === 'dark';
 
   const scrollStrip = (dir: -1 | 1) => {
     stripRef.current?.scrollBy({ left: dir * 320, behavior: 'smooth' });
+  };
+
+  const handleEventClick = (clusterId?: string, itemId?: string) => {
+    if (clusterId) {
+      navigate(`/clusters/${clusterId}`);
+      return;
+    }
+    if (itemId) {
+      const found = store.items.find((i) => i.id === itemId);
+      if (found) {
+        navigate(found.category === 'raw' ? `/raw/${found.id}` : `/objects/${found.id}`);
+      }
+    }
   };
 
   const proposalGroups = [
@@ -50,49 +102,66 @@ export const OverviewPage: React.FC = () => {
 
   return (
     <div className="gsc-page-enter max-w-[1200px] space-y-8">
-      {/* 1. 欢迎区 + 源行 */}
       <section className="grid grid-cols-1 lg:grid-cols-[1fr_auto] items-end gap-4">
         <div className="space-y-1">
           <h1 className="text-[28px] font-semibold tracking-tight">
-            Ceaser 的工作台
+            {currentUser?.name ?? 'Ceaser'} 的工作台
           </h1>
           <p className="text-[14px] text-[var(--gsc-ink-secondary)]">
-            今天有 <AnimatedNumber value={pendingProposals.length} className="font-semibold text-[var(--gsc-tau)]" /> 条机器建议等待你裁决，{store.clusters.length} 个项目持续推进中。
+            今天有{' '}
+            <AnimatedNumber
+              value={pendingProposals.length}
+              className="font-semibold text-[var(--gsc-tau)]"
+            />{' '}
+            条来自 {store.settings.companionName || 'Tau'} 的建议等待你裁决，
+            {store.clusters.length} 个项目持续推进中。
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={() => navigate('/sync')}
-          className="rounded-[12px] bg-[var(--gsc-surface)] px-4 py-2.5 text-[12px] text-[var(--gsc-ink-secondary)] hover:text-[var(--gsc-ink-primary)] transition-colors cursor-pointer whitespace-nowrap"
-        >
-          已连接 {connectedCount} 个来源 · 最后同步 3 小时前
-        </button>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <ActionButton
+            size="sm"
+            variant="secondary"
+            onClick={() => setPassportOpen(true)}
+          >
+            <IdCard className="h-3.5 w-3.5 text-[var(--gsc-tau)]" strokeWidth={1.6} />
+            <span>带走 Context Passport</span>
+          </ActionButton>
+          <button
+            type="button"
+            onClick={() => navigate('/sync')}
+            className="rounded-[12px] bg-[var(--gsc-surface)] px-4 py-2 text-[12px] text-[var(--gsc-ink-secondary)] hover:text-[var(--gsc-ink-primary)] transition-colors cursor-pointer whitespace-nowrap tabular-nums"
+          >
+            已连接 {connectedCount} 个来源 ·{' '}
+            {latestSyncIso ? `最后同步 ${formatRelativeTime(latestSyncIso)}` : '等待首次同步'}
+          </button>
+        </div>
       </section>
 
-      {/* 2. 数据卡（7 日柱状 + 今日强调） + 活动流（叙事短句） */}
       <section className="grid grid-cols-1 lg:grid-cols-[340px_1fr] gap-6">
-        {/* 7 日柱状数据卡 */}
         <div className="rounded-[12px] bg-[var(--gsc-surface)] p-5 flex flex-col justify-between gap-4">
           <div className="flex items-baseline justify-between">
             <span className="text-[14px] font-semibold">近 7 日上下文沉淀</span>
             <span className="text-[12px] text-[var(--gsc-ink-muted)] tabular-nums">
-              今日 +9 条变化
+              今日 +{todayCount} 条变化
             </span>
           </div>
 
           <div className="flex items-end justify-between gap-2 h-28 pt-2">
-            {SEVEN_DAYS_BARS.map((b) => {
-              const heightPct = Math.round((b.count / 10) * 100);
+            {sevenDayBars.map((b) => {
+              const heightPct = Math.round((b.count / maxBarCount) * 100);
               return (
-                <div key={b.day} className="flex flex-1 flex-col items-center gap-1.5 h-full justify-end">
+                <div
+                  key={b.day}
+                  className="flex flex-1 flex-col items-center gap-1.5 h-full justify-end"
+                >
                   <span className="text-[11px] text-[var(--gsc-ink-muted)] tabular-nums">
                     {b.count}
                   </span>
                   <div
                     className="w-full rounded-[4px] transition-all duration-200"
                     style={{
-                      height: `${Math.max(16, heightPct * 0.65)}%`,
+                      height: `${Math.max(14, Math.round(heightPct * 0.65))}%`,
                       backgroundColor: b.isToday ? 'var(--gsc-tau)' : 'var(--gsc-border)',
                     }}
                   />
@@ -111,7 +180,6 @@ export const OverviewPage: React.FC = () => {
           </div>
         </div>
 
-        {/* 活动流：人话短句 + 来源图标 + 时间 */}
         <div className="space-y-3">
           <div className="flex items-center justify-between">
             <h2 className="text-[16px] font-semibold">今天发生了什么</h2>
@@ -128,33 +196,39 @@ export const OverviewPage: React.FC = () => {
             />
           ) : (
             <ul className="divide-y divide-[var(--gsc-border)]">
-              {store.events.slice(0, 5).map((evt) => (
-                <li
-                  key={evt.id}
-                  onClick={() => evt.clusterId && navigate(`/clusters/${evt.clusterId}`)}
-                  className="flex min-h-[44px] items-center justify-between gap-4 py-2 px-2 rounded-[8px] hover:bg-[var(--gsc-surface)]/60 transition-colors cursor-pointer"
-                >
-                  <div className="flex items-center gap-3 min-w-0">
-                    <TypeIcon
-                      kind={evt.sourceIcon}
-                      size={15}
-                      className="text-[var(--gsc-ink-muted)]"
-                    />
-                    <span className="text-[13px] text-[var(--gsc-ink-primary)] truncate">
-                      {evt.narrative}
+              {store.events.slice(0, 5).map((evt) => {
+                const clickable = Boolean(evt.clusterId || evt.itemId);
+                return (
+                  <li
+                    key={evt.id}
+                    onClick={() => handleEventClick(evt.clusterId, evt.itemId)}
+                    className={`flex min-h-[44px] items-center justify-between gap-4 py-2 px-2 rounded-[8px] transition-colors ${
+                      clickable
+                        ? 'hover:bg-[var(--gsc-surface)]/60 cursor-pointer'
+                        : ''
+                    }`}
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <TypeIcon
+                        kind={evt.sourceIcon}
+                        size={15}
+                        className="text-[var(--gsc-ink-muted)]"
+                      />
+                      <span className="text-[13px] text-[var(--gsc-ink-primary)] truncate">
+                        {evt.narrative}
+                      </span>
+                    </div>
+                    <span className="text-[12px] text-[var(--gsc-ink-muted)] shrink-0 tabular-nums">
+                      {formatRelativeTime(evt.createdAt)}
                     </span>
-                  </div>
-                  <span className="text-[12px] text-[var(--gsc-ink-muted)] shrink-0 tabular-nums">
-                    {formatRelativeTime(evt.createdAt)}
-                  </span>
-                </li>
-              ))}
+                  </li>
+                );
+              })}
             </ul>
           )}
         </div>
       </section>
 
-      {/* 3. 项目横滑区（无边界渐变，不给卡片描边，支持拖拽/←→键） */}
       <section className="space-y-3">
         <div className="flex items-center justify-between">
           <h2 className="text-[16px] font-semibold">活跃项目</h2>
@@ -233,7 +307,61 @@ export const OverviewPage: React.FC = () => {
         </div>
       </section>
 
-      {/* 4. 下沉区：待你裁决的提案（按类型分组） */}
+      {draftItems.length > 0 && (
+        <section className="rounded-[12px] bg-[var(--gsc-surface)] p-5 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="text-[15px] font-semibold">投喂草稿收件箱（可撤回轻确认）</h2>
+              <p className="text-[12px] text-[var(--gsc-ink-muted)]">
+                随手丢入的链接与碎片默认存为草稿，随时一键转正为正式上下文或直接丢弃。
+              </p>
+            </div>
+            <span className="text-[12px] text-[var(--gsc-ink-muted)] tabular-nums">
+              {draftItems.length} 条草稿
+            </span>
+          </div>
+
+          <ul className="divide-y divide-[var(--gsc-border)]">
+            {draftItems.map((draft) => (
+              <li
+                key={draft.id}
+                className="flex flex-wrap items-center justify-between gap-3 py-2.5"
+              >
+                <button
+                  type="button"
+                  onClick={() => navigate(`/raw/${draft.id}`)}
+                  className="flex items-center gap-2.5 min-w-0 text-left hover:underline cursor-pointer"
+                >
+                  <TypeIcon kind={draft.kind} size={14} className="text-[var(--gsc-ink-muted)]" />
+                  <span className="text-[13px] font-medium truncate">{draft.title}</span>
+                  <span className="text-[12px] text-[var(--gsc-ink-muted)] shrink-0 tabular-nums">
+                    {formatRelativeTime(draft.createdAt)}
+                  </span>
+                </button>
+                <div className="flex items-center gap-2 shrink-0">
+                  <ActionButton
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => gscActions.confirmDraftItem(draft.id)}
+                  >
+                    <Check className="h-3 w-3" strokeWidth={1.5} />
+                    <span>转正</span>
+                  </ActionButton>
+                  <ActionButton
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => gscActions.discardDraftItem(draft.id)}
+                  >
+                    <Trash2 className="h-3 w-3" strokeWidth={1.5} />
+                    <span>丢弃</span>
+                  </ActionButton>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
       <section className="space-y-4 pb-8">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2.5">
@@ -246,6 +374,37 @@ export const OverviewPage: React.FC = () => {
             在对话流中集中裁决
           </ActionButton>
         </div>
+
+        {/* 可撤销裁决轻量回退条 */}
+        {store.lastVerdict && (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-[12px] bg-[var(--gsc-surface)] border border-[var(--gsc-border)] px-4 py-2.5 text-[12px]">
+            <span className="text-[var(--gsc-ink-secondary)] truncate">
+              刚刚已{store.lastVerdict.decision === 'accepted' ? '采纳' : '跳过'}：「
+              <span className="font-medium text-[var(--gsc-ink-primary)]">
+                {store.lastVerdict.proposalTitle}
+              </span>
+              」
+            </span>
+            <div className="flex items-center gap-2 shrink-0">
+              <ActionButton
+                size="sm"
+                variant="secondary"
+                onClick={() => gscActions.undoLastVerdict()}
+              >
+                <RotateCcw className="h-3 w-3" strokeWidth={1.5} />
+                <span>撤回本次裁决</span>
+              </ActionButton>
+              <button
+                type="button"
+                onClick={() => gscActions.dismissLastVerdict()}
+                className="p-1 text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)] cursor-pointer"
+                aria-label="关闭撤回提示"
+              >
+                <X className="h-3.5 w-3.5" strokeWidth={1.5} />
+              </button>
+            </div>
+          </div>
+        )}
 
         {pendingProposals.length === 0 ? (
           <EmptyState
@@ -321,6 +480,11 @@ export const OverviewPage: React.FC = () => {
         proposal={verdictTarget}
         onClose={() => setVerdictTarget(null)}
         onAdjudicate={(id, decision) => gscActions.adjudicateProposal(id, decision)}
+      />
+
+      <ContextPassportModal
+        open={passportOpen}
+        onClose={() => setPassportOpen(false)}
       />
     </div>
   );

@@ -1,18 +1,25 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   ArrowUp,
+  Check,
   ChevronDown,
   ChevronRight,
+  Copy,
+  Eye,
+  IdCard,
   Link2,
   PanelLeftClose,
   PanelLeftOpen,
+  Pencil,
   Plus,
   RefreshCw,
   Search,
   Sparkles,
   Users,
+  X,
 } from 'lucide-react';
 import { MentionInputBar } from '../components/chat/MentionInputBar';
+import { ContextPassportModal } from '../components/passport/ContextPassportModal';
 import { VerdictModal } from '../components/proposals/VerdictModal';
 import {
   ActionButton,
@@ -36,11 +43,17 @@ export const ClusterDetailPage: React.FC<ClusterDetailPageProps> = ({ clusterId 
   const cluster =
     store.clusters.find((c) => c.id === clusterId) ?? store.clusters[0];
 
-  const [leftCollapsed, setLeftCollapsed] = useState(false);
+  const [leftCollapsed, setLeftCollapsed] = useState(() =>
+    typeof window !== 'undefined' &&
+    store.settings.rememberLeftCollapsed &&
+    window.innerWidth < 1280
+  );
   const [sourceSearch, setSourceSearch] = useState('');
   const [showAddMenu, setShowAddMenu] = useState(false);
   const [newMatTitle, setNewMatTitle] = useState('');
+  const [newMatContent, setNewMatContent] = useState('');
   const [dragOverLeft, setDragOverLeft] = useState(false);
+  const [previewItem, setPreviewItem] = useState<Item | null>(null);
 
   const [editingDef, setEditingDef] = useState(false);
   const [defDraft, setDefDraft] = useState('');
@@ -48,12 +61,22 @@ export const ClusterDetailPage: React.FC<ClusterDetailPageProps> = ({ clusterId 
   const [recomputing, setRecomputing] = useState(false);
 
   const [expandedCqId, setExpandedCqId] = useState<string | null>(null);
+  const [editingCqId, setEditingCqId] = useState<string | null>(null);
+  const [cqSummaryDraft, setCqSummaryDraft] = useState('');
+
   const [bottomPrompt, setBottomPrompt] = useState('');
   const [bottomMentions, setBottomMentions] = useState<ChatMentionRef[]>([]);
 
   const [verdictTarget, setVerdictTarget] = useState<Proposal | null>(null);
   const [fadingAcceptedId, setFadingAcceptedId] = useState<string | null>(null);
   const [showTraces, setShowTraces] = useState(true);
+  const [copiedHandoff, setCopiedHandoff] = useState(false);
+  const [passportOpen, setPassportOpen] = useState(false);
+
+  useEffect(() => {
+    setPreviewItem(null);
+    setEditingCqId(null);
+  }, [cluster?.id]);
 
   if (!cluster) {
     return (
@@ -112,6 +135,11 @@ export const ClusterDetailPage: React.FC<ClusterDetailPageProps> = ({ clusterId 
   const isDark = store.settings.theme === 'dark';
   const coverTint = isDark ? cluster.darkTintHex : cluster.tintHex;
 
+  const ownerMember =
+    cluster.members.find((m) => m.role === 'owner') ?? cluster.members[0];
+  const ownerName =
+    store.users.find((u) => u.id === ownerMember?.userId)?.name ?? 'Ceaser';
+
   const handleRecompute = () => {
     setRecomputing(true);
     window.setTimeout(() => {
@@ -144,6 +172,18 @@ export const ClusterDetailPage: React.FC<ClusterDetailPageProps> = ({ clusterId 
     }
   };
 
+  const handleAddNewMaterial = () => {
+    if (!newMatTitle.trim()) return;
+    gscActions.addMaterialToCluster(cluster.id, {
+      title: newMatTitle,
+      kind: 'document',
+      content: newMatContent.trim() || undefined,
+    });
+    setNewMatTitle('');
+    setNewMatContent('');
+    setShowAddMenu(false);
+  };
+
   const handleBottomSubmit = () => {
     if (!bottomPrompt.trim() && bottomMentions.length === 0) return;
     const chatId = gscActions.startChatFromPrompt(bottomPrompt, cluster.id, bottomMentions);
@@ -164,28 +204,46 @@ export const ClusterDetailPage: React.FC<ClusterDetailPageProps> = ({ clusterId 
     }
   };
 
+  const handleCopyHandoff = async (e: React.MouseEvent) => {
+    e.stopPropagation();
+    const lines = [
+      `# ${cluster.name}`,
+      `> ${cluster.definition}`,
+      '',
+      `## 能力问题（已答 ${answeredCount} / ${totalQuestions}）`,
+      ...cluster.questions.map(
+        (q) =>
+          `- [${q.axis}] ${q.prompt}\n  - 摘要：${q.answerSummary || '待补充'}\n  - 支撑材料：${q.supportingItemIds.length} 份`
+      ),
+    ].join('\n');
+    try {
+      await navigator.clipboard.writeText(lines);
+      setCopiedHandoff(true);
+      window.setTimeout(() => setCopiedHandoff(false), 1800);
+    } catch {
+      navigate('/sync');
+    }
+  };
+
   const allSelected =
     clusterItems.length > 0 && cluster.selectedSourceIds.length === clusterItems.length;
 
   return (
-    <div className="gsc-page-enter flex h-[calc(100vh-52px)] w-full overflow-hidden">
+    <div className="gsc-page-enter flex flex-col lg:flex-row h-[calc(100vh-52px)] w-full overflow-y-auto lg:overflow-hidden">
       {/* ================================================================== */}
-      {/* 左 · 来源（280-320pt，可折叠至 24pt 竖条） */}
+      {/* 左 · 来源（桌面 296px，可折叠至 28px 竖条；窄屏流式展示） */}
       {/* ================================================================== */}
       {leftCollapsed ? (
         <button
           type="button"
           onClick={() => setLeftCollapsed(false)}
-          className="flex w-7 shrink-0 flex-col items-center justify-between border-r border-[var(--gsc-border)] bg-[var(--gsc-surface)]/50 py-4 text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)] hover:bg-[var(--gsc-surface)] transition-colors cursor-pointer"
+          className="flex w-full lg:w-7 shrink-0 flex-row lg:flex-col items-center justify-between border-b lg:border-b-0 lg:border-r border-[var(--gsc-border)] bg-[var(--gsc-surface)]/50 px-4 py-2 lg:px-0 lg:py-4 text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)] hover:bg-[var(--gsc-surface)] transition-colors cursor-pointer"
           title="展开来源材料栏"
           aria-label="展开来源材料栏"
         >
           <PanelLeftOpen className="h-3.5 w-3.5" strokeWidth={1.5} />
-          <span
-            className="text-[11px] font-medium tabular-nums tracking-widest"
-            style={{ writingMode: 'vertical-rl' }}
-          >
-            {clusterItems.length} 份材料
+          <span className="text-[11px] font-medium tabular-nums tracking-widest lg:[writing-mode:vertical-rl]">
+            {clusterItems.length} 份材料（已选 {cluster.selectedSourceIds.length}）
           </span>
           <span className="h-3" />
         </button>
@@ -197,7 +255,7 @@ export const ClusterDetailPage: React.FC<ClusterDetailPageProps> = ({ clusterId 
           }}
           onDragLeave={() => setDragOverLeft(false)}
           onDrop={handleDropFiles}
-          className={`flex w-[296px] shrink-0 flex-col border-r border-[var(--gsc-border)] bg-[var(--gsc-canvas)] transition-colors ${
+          className={`flex w-full lg:w-[296px] shrink-0 flex-col border-b lg:border-b-0 lg:border-r border-[var(--gsc-border)] bg-[var(--gsc-canvas)] transition-colors max-h-[340px] lg:max-h-none ${
             dragOverLeft ? 'bg-[var(--gsc-tau-soft)]' : ''
           }`}
         >
@@ -236,47 +294,42 @@ export const ClusterDetailPage: React.FC<ClusterDetailPageProps> = ({ clusterId 
                 <div className="text-[12px] font-medium text-[var(--gsc-ink-primary)]">
                   录入或关联材料（也可直接拖入文件）
                 </div>
-                <div className="flex gap-1.5">
-                  <input
-                    type="text"
-                    value={newMatTitle}
-                    onChange={(e) => setNewMatTitle(e.target.value)}
-                    placeholder="输入材料标题…"
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' && newMatTitle.trim()) {
-                        gscActions.addMaterialToCluster(cluster.id, {
-                          title: newMatTitle,
-                          kind: 'document',
-                        });
-                        setNewMatTitle('');
-                        setShowAddMenu(false);
-                      }
-                    }}
-                    className="flex-1 h-8 px-2.5 rounded-[8px] bg-[var(--gsc-canvas)] text-[12px] border border-[var(--gsc-border)]"
-                  />
+                <input
+                  type="text"
+                  value={newMatTitle}
+                  onChange={(e) => setNewMatTitle(e.target.value)}
+                  placeholder="输入材料标题…"
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' && newMatTitle.trim()) {
+                      handleAddNewMaterial();
+                    }
+                  }}
+                  className="w-full h-8 px-2.5 rounded-[8px] bg-[var(--gsc-canvas)] text-[12px] border border-[var(--gsc-border)]"
+                />
+                <textarea
+                  rows={2}
+                  value={newMatContent}
+                  onChange={(e) => setNewMatContent(e.target.value)}
+                  placeholder="可选：粘贴正文摘要或关键原话…"
+                  className="w-full p-2 rounded-[8px] bg-[var(--gsc-canvas)] text-[12px] border border-[var(--gsc-border)] resize-none"
+                />
+                <div className="flex justify-end">
                   <ActionButton
                     size="sm"
                     variant="primary"
                     disabled={!newMatTitle.trim()}
-                    onClick={() => {
-                      gscActions.addMaterialToCluster(cluster.id, {
-                        title: newMatTitle,
-                        kind: 'document',
-                      });
-                      setNewMatTitle('');
-                      setShowAddMenu(false);
-                    }}
+                    onClick={handleAddNewMaterial}
                   >
-                    导入
+                    导入并勾选
                   </ActionButton>
                 </div>
                 {unattachedGlobalItems.length > 0 && (
-                  <div className="pt-1 space-y-1">
+                  <div className="pt-1 border-t border-[var(--gsc-border)] space-y-1">
                     <div className="text-[11px] text-[var(--gsc-ink-muted)]">
                       从原始库关联：
                     </div>
                     <div className="max-h-28 overflow-y-auto space-y-1">
-                      {unattachedGlobalItems.slice(0, 4).map((it) => (
+                      {unattachedGlobalItems.slice(0, 6).map((it) => (
                         <button
                           key={it.id}
                           type="button"
@@ -342,33 +395,51 @@ export const ClusterDetailPage: React.FC<ClusterDetailPageProps> = ({ clusterId 
               filteredSources.map((item) => {
                 const checked = cluster.selectedSourceIds.includes(item.id);
                 const sharedAcross = item.clusterIds.length > 1;
+                const isPreviewing = previewItem?.id === item.id;
                 return (
-                  <label
+                  <div
                     key={item.id}
-                    className={`flex min-h-[44px] items-start gap-2.5 rounded-[8px] px-2.5 py-2 cursor-pointer transition-colors ${
-                      checked
+                    className={`group flex min-h-[44px] items-start gap-2 rounded-[8px] px-2.5 py-2 transition-colors ${
+                      isPreviewing
+                        ? 'bg-[var(--gsc-tau-soft)]/50'
+                        : checked
                         ? 'bg-[var(--gsc-surface)]/85'
                         : 'hover:bg-[var(--gsc-surface)]/45'
                     }`}
                   >
-                    <input
-                      type="checkbox"
-                      checked={checked}
-                      onChange={() => gscActions.toggleClusterSource(cluster.id, item.id)}
-                      className="mt-1 h-3.5 w-3.5 accent-[var(--gsc-tau)] cursor-pointer shrink-0"
-                    />
-                    <div className="min-w-0 flex-1">
-                      <div className="text-[13px] font-medium text-[var(--gsc-ink-primary)] line-clamp-1">
-                        {item.title}
+                    <label className="flex items-start gap-2.5 flex-1 min-w-0 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={() => gscActions.toggleClusterSource(cluster.id, item.id)}
+                        className="mt-1 h-3.5 w-3.5 accent-[var(--gsc-tau)] cursor-pointer shrink-0"
+                      />
+                      <div className="min-w-0 flex-1">
+                        <div className="text-[13px] font-medium text-[var(--gsc-ink-primary)] line-clamp-1">
+                          {item.title}
+                        </div>
+                        <div className="flex items-center gap-1.5 text-[11px] text-[var(--gsc-ink-muted)] mt-0.5">
+                          <TypeIcon kind={item.kind} size={12} />
+                          <span>{item.sourceType}</span>
+                          <span aria-hidden="true">·</span>
+                          <span>{sharedAcross ? '跨项目共享' : '本项目材料'}</span>
+                        </div>
                       </div>
-                      <div className="flex items-center gap-1.5 text-[11px] text-[var(--gsc-ink-muted)] mt-0.5">
-                        <TypeIcon kind={item.kind} size={12} />
-                        <span>{item.sourceType}</span>
-                        <span aria-hidden="true">·</span>
-                        <span>{sharedAcross ? '跨项目共享' : '本项目材料'}</span>
-                      </div>
-                    </div>
-                  </label>
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => setPreviewItem(isPreviewing ? null : item)}
+                      className={`p-1 rounded-[6px] text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)] hover:bg-[var(--gsc-canvas)] transition-opacity cursor-pointer shrink-0 ${
+                        isPreviewing
+                          ? 'opacity-100 text-[var(--gsc-tau)]'
+                          : 'opacity-0 group-hover:opacity-100 group-focus-within:opacity-100'
+                      }`}
+                      title="预览材料正文"
+                      aria-label={`预览 ${item.title}`}
+                    >
+                      <Eye className="h-3.5 w-3.5" strokeWidth={1.5} />
+                    </button>
+                  </div>
                 );
               })
             )}
@@ -384,10 +455,9 @@ export const ClusterDetailPage: React.FC<ClusterDetailPageProps> = ({ clusterId 
       )}
 
       {/* ================================================================== */}
-      {/* 中 · 理解（自适应，最小 560pt，唯一阅读焦点） */}
+      {/* 中 · 理解（自适应阅读焦点） */}
       {/* ================================================================== */}
-      <section className="flex flex-1 min-w-0 lg:min-w-[540px] flex-col bg-[var(--gsc-canvas)]">
-        {/* 勾选变更窄提示 */}
+      <section className="flex flex-1 min-w-0 lg:min-w-[520px] flex-col bg-[var(--gsc-canvas)]">
         {(cluster.needsRecompute || recomputing) && (
           <div className="flex items-center justify-between bg-[var(--gsc-tau-soft)] px-6 py-2 text-[12px]">
             <span className="text-[var(--gsc-ink-primary)]">
@@ -404,8 +474,38 @@ export const ClusterDetailPage: React.FC<ClusterDetailPageProps> = ({ clusterId 
           </div>
         )}
 
-        <div className="flex-1 overflow-y-auto px-7 py-6 space-y-6">
-          {/* 上：项目封面 + 标题 + 一句话定义 + 成员行 + 用材料起草 */}
+        {/* 左栏材料快速预览条 */}
+        {previewItem && (
+          <div className="shrink-0 flex items-start justify-between gap-4 bg-[var(--gsc-surface)] px-6 py-3 border-b border-[var(--gsc-border)]">
+            <div className="space-y-1 min-w-0">
+              <div className="text-[12px] font-medium text-[var(--gsc-ink-primary)]">
+                来源预览 · {previewItem.title}
+              </div>
+              <p className="text-[12px] text-[var(--gsc-ink-secondary)] line-clamp-3 leading-relaxed">
+                {previewItem.content}
+              </p>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              <ActionButton
+                size="sm"
+                variant="secondary"
+                onClick={() => navigate(`/raw/${previewItem.id}`)}
+              >
+                看全文
+              </ActionButton>
+              <button
+                type="button"
+                onClick={() => setPreviewItem(null)}
+                className="p-1 text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)] cursor-pointer"
+                aria-label="关闭材料预览"
+              >
+                <X className="h-4 w-4" strokeWidth={1.5} />
+              </button>
+            </div>
+          </div>
+        )}
+
+        <div className="flex-1 overflow-y-auto px-5 lg:px-7 py-6 space-y-6">
           <div
             className="rounded-[12px] p-5 space-y-4"
             style={{ backgroundColor: coverTint }}
@@ -415,7 +515,7 @@ export const ClusterDetailPage: React.FC<ClusterDetailPageProps> = ({ clusterId 
                 <span className="text-[var(--gsc-ink-primary)] shrink-0">
                   <ClusterSymbol symbol={cluster.symbol} size={24} />
                 </span>
-                <h1 className="text-[28px] font-semibold tracking-tight truncate">
+                <h1 className="text-[24px] sm:text-[28px] font-semibold tracking-tight truncate">
                   {cluster.name}
                 </h1>
               </div>
@@ -480,7 +580,7 @@ export const ClusterDetailPage: React.FC<ClusterDetailPageProps> = ({ clusterId 
               >
                 <MemberDots members={cluster.members} users={store.users} />
                 <span>
-                  所有者 Ceaser · 共 {cluster.members.length} 人
+                  所有者 {ownerName} · 共 {cluster.members.length} 人
                 </span>
                 {showMembers ? (
                   <ChevronDown className="h-3.5 w-3.5" strokeWidth={1.5} />
@@ -516,7 +616,6 @@ export const ClusterDetailPage: React.FC<ClusterDetailPageProps> = ({ clusterId 
             )}
           </div>
 
-          {/* 中：能力问题列表（第一屏必见，主体地位） */}
           <div className="space-y-3">
             <div className="flex items-center justify-between">
               <h2 className="text-[16px] font-semibold">能力问题</h2>
@@ -533,7 +632,7 @@ export const ClusterDetailPage: React.FC<ClusterDetailPageProps> = ({ clusterId 
 
             {totalQuestions === 0 ? (
               <EmptyState
-                description="这个项目还没有拆解能力问题。你可以点击上方「用材料起草」由 Tau 生成草案，待你裁决后生效。"
+                description={`这个项目还没有拆解能力问题。你可以点击上方「用材料起草」由 ${store.settings.companionName || 'Tau'} 生成草案，待你裁决后生效。`}
                 actionLabel="用材料起草"
                 onAction={() => gscActions.draftClusterDefinition(cluster.id)}
               />
@@ -542,6 +641,7 @@ export const ClusterDetailPage: React.FC<ClusterDetailPageProps> = ({ clusterId 
                 {cluster.questions.map((q) => {
                   const supCount = q.supportingItemIds.length;
                   const isOpen = expandedCqId === q.id;
+                  const isEditingSummary = editingCqId === q.id;
                   const availableToAttach = clusterItems.filter(
                     (it) => !q.supportingItemIds.includes(it.id)
                   );
@@ -572,15 +672,80 @@ export const ClusterDetailPage: React.FC<ClusterDetailPageProps> = ({ clusterId 
                         </span>
                       </button>
 
-                      {q.answerSummary && supCount > 0 && (
+                      {q.answerSummary && supCount > 0 && !isEditingSummary && (
                         <p className="mt-1 pl-11 text-[13px] text-[var(--gsc-ink-secondary)]">
                           {q.answerSummary}
                         </p>
                       )}
 
                       {isOpen && (
-                        <div className="mt-3 ml-11 rounded-[12px] bg-[var(--gsc-surface)] p-4 space-y-3">
+                        <div className="mt-3 ml-0 sm:ml-11 rounded-[12px] bg-[var(--gsc-surface)] p-4 space-y-3">
+                          <div className="text-[11px] text-[var(--gsc-ink-muted)]">
+                            维度说明：{q.axis === '信息' ? '核心事实与约束边界' : q.axis === '轨迹' ? '历史尝试与踩坑依据' : q.axis === '方向' ? '阶段目标与优先级' : '判断准则与取舍底线'}
+                          </div>
+                          {/* 行内修订答案摘要 */}
                           <div className="space-y-1.5">
+                            <div className="flex items-center justify-between">
+                              <span className="text-[12px] text-[var(--gsc-ink-muted)]">
+                                结论摘要
+                              </span>
+                              {!isEditingSummary && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setEditingCqId(q.id);
+                                    setCqSummaryDraft(q.answerSummary ?? '');
+                                  }}
+                                  className="inline-flex items-center gap-1 text-[11px] text-[var(--gsc-ink-secondary)] hover:text-[var(--gsc-ink-primary)] cursor-pointer"
+                                >
+                                  <Pencil className="h-3 w-3" strokeWidth={1.5} />
+                                  <span>修订摘要</span>
+                                </button>
+                              )}
+                            </div>
+
+                            {isEditingSummary ? (
+                              <div className="space-y-2">
+                                <textarea
+                                  rows={2}
+                                  value={cqSummaryDraft}
+                                  onChange={(e) => setCqSummaryDraft(e.target.value)}
+                                  placeholder="用一两句话概括该能力问题当前的结论依据…"
+                                  className="w-full p-2 rounded-[8px] bg-[var(--gsc-canvas)] text-[12px] border border-[var(--gsc-border)] resize-none"
+                                  autoFocus
+                                />
+                                <div className="flex gap-2">
+                                  <ActionButton
+                                    size="sm"
+                                    variant="primary"
+                                    onClick={() => {
+                                      gscActions.updateQuestionSummary(
+                                        cluster.id,
+                                        q.id,
+                                        cqSummaryDraft
+                                      );
+                                      setEditingCqId(null);
+                                    }}
+                                  >
+                                    保存摘要
+                                  </ActionButton>
+                                  <ActionButton
+                                    size="sm"
+                                    variant="ghost"
+                                    onClick={() => setEditingCqId(null)}
+                                  >
+                                    放弃
+                                  </ActionButton>
+                                </div>
+                              </div>
+                            ) : (
+                              <p className="text-[12px] text-[var(--gsc-ink-secondary)]">
+                                {q.answerSummary || '尚未填写结论摘要，点击右侧「修订摘要」补充。'}
+                              </p>
+                            )}
+                          </div>
+
+                          <div className="space-y-1.5 pt-2 border-t border-[var(--gsc-border)]">
                             <div className="text-[12px] text-[var(--gsc-ink-muted)]">
                               已挂载的支撑材料（{supCount}）
                             </div>
@@ -648,8 +813,7 @@ export const ClusterDetailPage: React.FC<ClusterDetailPageProps> = ({ clusterId 
           </div>
         </div>
 
-        {/* 下：常驻输入框（支持 @ 置顶当前项目材料/提案及召唤伴灵） */}
-        <div className="shrink-0 border-t border-[var(--gsc-border)] bg-[var(--gsc-canvas)] px-7 py-3.5">
+        <div className="shrink-0 border-t border-[var(--gsc-border)] bg-[var(--gsc-canvas)] px-5 lg:px-7 py-3.5">
           <MentionInputBar
             value={bottomPrompt}
             onChange={setBottomPrompt}
@@ -660,7 +824,7 @@ export const ClusterDetailPage: React.FC<ClusterDetailPageProps> = ({ clusterId 
             placeholder={`基于这 ${cluster.selectedSourceIds.length} 份材料做点什么，键入 @ 引用或召唤伴灵…`}
             ariaLabel="项目上下文指令输入框"
             rightSlot={
-              <span className="text-[12px] text-[var(--gsc-ink-muted)] tabular-nums whitespace-nowrap">
+              <span className="text-[12px] text-[var(--gsc-ink-muted)] tabular-nums whitespace-nowrap hidden sm:inline">
                 {cluster.selectedSourceIds.length} 份来源
               </span>
             }
@@ -680,9 +844,9 @@ export const ClusterDetailPage: React.FC<ClusterDetailPageProps> = ({ clusterId 
       </section>
 
       {/* ================================================================== */}
-      {/* 右 · 产出（300-340pt，围绕提案与痕迹） */}
+      {/* 右 · 产出（桌面 320px，窄屏全宽展开） */}
       {/* ================================================================== */}
-      <aside className="w-[320px] shrink-0 border-l border-[var(--gsc-border)] bg-[var(--gsc-canvas)] flex flex-col overflow-y-auto p-5 space-y-5">
+      <aside className="w-full lg:w-[320px] shrink-0 border-t lg:border-t-0 lg:border-l border-[var(--gsc-border)] bg-[var(--gsc-canvas)] flex flex-col lg:overflow-y-auto p-5 space-y-5">
         <div className="flex items-center justify-between">
           <h2 className="text-[16px] font-semibold">产出</h2>
           <span className="text-[12px] text-[var(--gsc-ink-muted)] tabular-nums">
@@ -690,7 +854,6 @@ export const ClusterDetailPage: React.FC<ClusterDetailPageProps> = ({ clusterId 
           </span>
         </div>
 
-        {/* 待裁决提案 */}
         <div className="space-y-2.5">
           {pendingProposals.map((p) => {
             const isFading = fadingAcceptedId === p.id;
@@ -733,25 +896,49 @@ export const ClusterDetailPage: React.FC<ClusterDetailPageProps> = ({ clusterId 
             </div>
           ))}
 
-          {/* 导出 · 交接文档 */}
-          <button
-            type="button"
-            onClick={() => navigate('/sync')}
-            className="w-full rounded-[12px] bg-[var(--gsc-surface)] p-3.5 text-left hover:bg-[var(--gsc-border)]/35 transition-colors cursor-pointer"
-          >
+          <div className="rounded-[12px] bg-[var(--gsc-surface)] p-3.5 space-y-2.5">
             <div className="flex items-center justify-between gap-2">
               <span className="text-[13px] font-medium text-[var(--gsc-ink-primary)]">
                 导出 · 交接文档
               </span>
               <span className="text-[11px] text-[var(--gsc-ink-muted)]">可导出</span>
             </div>
-            <p className="mt-1 text-[12px] text-[var(--gsc-ink-muted)]">
+            <p className="text-[12px] text-[var(--gsc-ink-muted)]">
               包含已采纳定义与 {answeredCount} 条已答能力问题证据链
             </p>
-          </button>
+            <div className="flex flex-wrap items-center gap-2">
+              <ActionButton size="sm" variant="secondary" onClick={handleCopyHandoff}>
+                {copiedHandoff ? (
+                  <>
+                    <Check className="h-3 w-3" strokeWidth={1.5} />
+                    <span>已复制</span>
+                  </>
+                ) : (
+                  <>
+                    <Copy className="h-3 w-3" strokeWidth={1.5} />
+                    <span>复制摘要</span>
+                  </>
+                )}
+              </ActionButton>
+              <ActionButton
+                size="sm"
+                variant="secondary"
+                onClick={() => setPassportOpen(true)}
+              >
+                <IdCard className="h-3 w-3 text-[var(--gsc-tau)]" strokeWidth={1.6} />
+                <span>生成携带卡</span>
+              </ActionButton>
+              <ActionButton
+                size="sm"
+                variant="ghost"
+                onClick={() => navigate('/sync')}
+              >
+                完整导出
+              </ActionButton>
+            </div>
+          </div>
         </div>
 
-        {/* 痕迹回放：谁在什么时候改了什么 */}
         <div className="pt-4 border-t border-[var(--gsc-border)] space-y-3">
           <button
             type="button"
@@ -780,7 +967,6 @@ export const ClusterDetailPage: React.FC<ClusterDetailPageProps> = ({ clusterId 
           )}
         </div>
 
-        {/* 共享与权限 */}
         <div className="pt-4 border-t border-[var(--gsc-border)] space-y-2.5">
           <div className="flex items-center justify-between">
             <span className="inline-flex items-center gap-1.5 text-[13px] font-medium">
@@ -797,17 +983,22 @@ export const ClusterDetailPage: React.FC<ClusterDetailPageProps> = ({ clusterId 
           </div>
           <p className="text-[12px] text-[var(--gsc-ink-muted)]">
             {cluster.sharedPublic
-              ? '只读成员 CHORD 可查看已采纳结论，不可裁决机器提案。'
-              : '仅所有者 Ceaser 可访问本项目来源与提案。'}
+              ? '只读成员可查看已采纳结论，不可裁决机器提案。'
+              : `仅所有者 ${ownerName} 可访问本项目来源与提案。`}
           </p>
         </div>
       </aside>
 
-      {/* 裁决浮层 */}
       <VerdictModal
         proposal={verdictTarget}
         onClose={() => setVerdictTarget(null)}
         onAdjudicate={handleAdjudicate}
+      />
+
+      <ContextPassportModal
+        open={passportOpen}
+        onClose={() => setPassportOpen(false)}
+        initialClusterId={cluster.id}
       />
     </div>
   );

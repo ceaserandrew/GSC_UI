@@ -110,6 +110,17 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
   const [confirmClearOpen, setConfirmClearOpen] = useState(false);
   const [confirmText, setConfirmText] = useState('');
   const [snapshotNotice, setSnapshotNotice] = useState<string | null>(null);
+  const [savedNotice, setSavedNotice] = useState<string | null>(null);
+
+  const flashSaved = (msg = '设置已即时应用') => {
+    setSavedNotice(msg);
+  };
+
+  useEffect(() => {
+    if (!savedNotice) return;
+    const t = window.setTimeout(() => setSavedNotice(null), 2400);
+    return () => window.clearTimeout(t);
+  }, [savedNotice]);
 
   const activeProviderMeta =
     PROVIDER_CATALOG.find((p) => p.id === draftProviderId) ?? PROVIDER_CATALOG[0];
@@ -128,6 +139,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
       modelName: meta.models[0],
       baseUrl: meta.defaultUrl,
     });
+    flashSaved(`已切换至 ${meta.label}`);
   };
 
   const handleSaveCredentials = (e: React.FormEvent) => {
@@ -141,6 +153,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
     });
     setDraftRawKey('');
     setEditingCredentials(false);
+    flashSaved('模型凭证与端点配置已更新');
   };
 
   const storageSizeKb = useMemo(() => {
@@ -187,6 +200,12 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
             管理模型连接、任务路由、标签词表与本地工作台行为。
           </p>
         </div>
+        {savedNotice && (
+          <div className="inline-flex items-center gap-1.5 rounded-[8px] bg-[var(--gsc-surface)] px-3 py-1.5 text-[12px] font-medium text-[var(--gsc-ink-primary)]">
+            <Check className="h-3.5 w-3.5 text-[var(--gsc-tau)]" strokeWidth={1.75} />
+            <span>{savedNotice}</span>
+          </div>
+        )}
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-[200px_1fr] gap-8">
@@ -783,9 +802,10 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                     title="减少动态效果"
                     description="关闭页面转场位移、数字滚动计数及思考试球脉冲，即时响应。"
                     checked={s.reduceMotion}
-                    onToggle={() =>
-                      gscActions.updateSettings({ reduceMotion: !s.reduceMotion })
-                    }
+                    onToggle={() => {
+                      gscActions.updateSettings({ reduceMotion: !s.reduceMotion });
+                      flashSaved();
+                    }}
                   />
                   <div className="flex min-h-[44px] items-center justify-between gap-4 py-2.5">
                     <div>
@@ -797,11 +817,12 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                     <select
                       aria-label="启动默认落点"
                       value={s.defaultLanding}
-                      onChange={(e) =>
+                      onChange={(e) => {
                         gscActions.updateSettings({
                           defaultLanding: e.target.value as typeof s.defaultLanding,
-                        })
-                      }
+                        });
+                        flashSaved();
+                      }}
                       className="h-8 px-3 rounded-[8px] bg-[var(--gsc-canvas)] text-[12px]"
                     >
                       <option value="/">开始（一句话 + 输入框）</option>
@@ -815,35 +836,72 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
               <section className="rounded-[12px] bg-[var(--gsc-surface)] p-6 space-y-2">
                 <h2 className="text-[16px] font-semibold pb-2">人机裁决与工作流保护</h2>
                 <div className="divide-y divide-[var(--gsc-border)]">
+                  <div className="flex flex-wrap min-h-[44px] items-center justify-between gap-4 py-3">
+                    <div className="space-y-0.5 min-w-0 max-w-[460px]">
+                      <div className="text-[14px] font-medium text-[var(--gsc-ink-primary)]">
+                        裁决闸门策略（分级治理）
+                      </div>
+                      <div className="text-[12px] text-[var(--gsc-ink-muted)]">
+                        分级治理下，随手投喂的碎片先存为可撤回草稿；仅修改项目定义或对外共享时触发严格待确认。
+                      </div>
+                    </div>
+                    <div className="inline-flex rounded-[8px] bg-[var(--gsc-canvas)] p-1 shrink-0">
+                      {(
+                        [
+                          { id: 'tiered', label: '分级治理（推荐）' },
+                          { id: 'strict', label: '严格全锁' },
+                        ] as const
+                      ).map((opt) => (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() => {
+                            gscActions.updateSettings({ governanceMode: opt.id });
+                            flashSaved(`已切至「${opt.label}」`);
+                          }}
+                          className={`px-3 h-7 rounded-[8px] text-[12px] whitespace-nowrap shrink-0 cursor-pointer ${
+                            s.governanceMode === opt.id
+                              ? 'bg-[var(--gsc-ink-primary)] text-[var(--gsc-canvas)] font-medium'
+                              : 'text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)]'
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
                   <ToggleRow
                     title="低置信度提案醒目标注"
                     description="机器按文件名或弱规则生成的重命名建议标出黄色警示，降低误点采用。"
                     checked={s.lowConfidenceGuard}
-                    onToggle={() =>
+                    onToggle={() => {
                       gscActions.updateSettings({
                         lowConfidenceGuard: !s.lowConfidenceGuard,
-                      })
-                    }
+                      });
+                      flashSaved();
+                    }}
                   />
                   <ToggleRow
                     title="对话流默认展开计划卡步骤"
                     description="进入对话时直接展开 ≤ 5 步执行清单，便于检查每步来源与撤销。"
                     checked={s.expandPlanByDefault}
-                    onToggle={() =>
+                    onToggle={() => {
                       gscActions.updateSettings({
                         expandPlanByDefault: !s.expandPlanByDefault,
-                      })
-                    }
+                      });
+                      flashSaved();
+                    }}
                   />
                   <ToggleRow
                     title="在 1280px 窄屏自动收起项目左栏"
                     description="优先保障中间“理解与能力问题”区不低于 560pt 阅读宽度。"
                     checked={s.rememberLeftCollapsed}
-                    onToggle={() =>
+                    onToggle={() => {
                       gscActions.updateSettings({
                         rememberLeftCollapsed: !s.rememberLeftCollapsed,
-                      })
-                    }
+                      });
+                      flashSaved();
+                    }}
                   />
                 </div>
               </section>

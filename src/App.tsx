@@ -24,12 +24,15 @@ export default function App() {
   const { route } = useRouter();
   const store = useGscStore();
 
-  // Onboarding 与 Login 使用居中独立舞台（无干扰）
+  // Onboarding 与 Login / Register 使用独立舞台（无干扰）
   if (route.base === '/onboarding') {
     return <OnboardingPage />;
   }
   if (route.base === '/login') {
-    return <LoginPage />;
+    return <LoginPage initialMode="login" />;
+  }
+  if (route.base === '/register') {
+    return <LoginPage initialMode="register" />;
   }
 
   let breadcrumb: string[] = ['开始'];
