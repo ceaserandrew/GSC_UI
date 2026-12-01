@@ -61,6 +61,21 @@ export interface ClusterMember {
   role: UserRole;
 }
 
+export type ProjectHomePreset = 'workspace' | 'editorial' | 'blueprint' | 'executive';
+export type ProjectHomeDensity = 'airy' | 'compact';
+export type ProjectHomeAccent = 'tau' | 'teal' | 'indigo' | 'amber' | 'slate';
+export type ProjectHomeSectionId = 'brief' | 'actions' | 'consensus' | 'pulse';
+
+export interface ProjectHomeStyle {
+  preset: ProjectHomePreset;
+  density: ProjectHomeDensity;
+  accent: ProjectHomeAccent;
+  sectionOrder: ProjectHomeSectionId[];
+  heroNote?: string;
+  styledBy?: string;
+  updatedAt?: string;
+}
+
 export interface Cluster {
   id: string;
   name: string;
@@ -75,9 +90,10 @@ export interface Cluster {
   questions: CapabilityQuestion[];
   sharedPublic: boolean;
   lastTouchedAt: string;
+  homeStyle?: ProjectHomeStyle;
 }
 
-export type ProposalType = 'group' | 'rename' | 'tag' | 'definition';
+export type ProposalType = 'group' | 'rename' | 'tag' | 'definition' | 'style';
 export type ProposalStatus = 'pending' | 'accepted' | 'rejected';
 
 export interface Proposal {
@@ -92,6 +108,8 @@ export interface Proposal {
   proposedValue: string;
   /** Optional proposed questions when accepting a definition draft */
   proposedQuestions?: CapabilityQuestion[];
+  /** Optional proposed project home visual style */
+  proposedHomeStyle?: ProjectHomeStyle;
   /** Optional field-level suggestion details for Objects view */
   fieldKey?: string;
   status: ProposalStatus;

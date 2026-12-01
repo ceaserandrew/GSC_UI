@@ -1,6 +1,11 @@
 import React, { useEffect } from 'react';
 import { Check, X } from 'lucide-react';
 import type { Proposal } from '../../types/gsc';
+import {
+  ACCENT_META,
+  PRESET_META,
+  SECTION_LABELS,
+} from '../../utils/projectHomeStyle';
 import { ActionButton, PendingMarker } from '../ui/Primitives';
 
 interface VerdictModalProps {
@@ -83,6 +88,23 @@ export const VerdictModal: React.FC<VerdictModalProps> = ({
                   </li>
                 ))}
               </ul>
+            </div>
+          )}
+          {proposal.proposedHomeStyle && (
+            <div>
+              <div className="text-[12px] text-[var(--gsc-ink-muted)]">
+                拟应用的主页视觉规格
+              </div>
+              <div className="mt-1.5 space-y-1 text-[13px] text-[var(--gsc-ink-secondary)]">
+                <div>
+                  模板：{PRESET_META[proposal.proposedHomeStyle.preset].label} · 密度：
+                  {proposal.proposedHomeStyle.density === 'compact' ? '紧凑作业' : '舒展阅读'} · 强调色：
+                  {ACCENT_META[proposal.proposedHomeStyle.accent].label}
+                </div>
+                <div className="text-[12px] text-[var(--gsc-ink-muted)]">
+                  板块顺序：{proposal.proposedHomeStyle.sectionOrder.map((s) => SECTION_LABELS[s]).join(' → ')}
+                </div>
+              </div>
             </div>
           )}
         </div>

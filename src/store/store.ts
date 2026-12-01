@@ -17,6 +17,7 @@ import type {
   Item,
   ItemKind,
   LastVerdictSnapshot,
+  ProjectHomeStyle,
   Proposal,
   RawItemKind,
   SyncSource,
@@ -24,6 +25,10 @@ import type {
   User,
   UserCanvasFragment,
 } from '../types/gsc';
+import {
+  generateAgentHomeStyle,
+  PRESET_META,
+} from '../utils/projectHomeStyle';
 import { nowIsoString } from '../utils/time';
 
 const STORAGE_KEY = 'gsc_workspace_demo_v1';
@@ -194,9 +199,15 @@ function loadState(): GscState {
       mergedSettings.providerId = 'openai';
       mergedSettings.provider = 'OpenAI';
     }
+    const mergedClusters = (parsed.clusters ?? fallback.clusters).map((c) => {
+      if (c.homeStyle) return c;
+      const seeded = fallback.clusters.find((fc) => fc.id === c.id);
+      return seeded?.homeStyle ? { ...c, homeStyle: seeded.homeStyle } : c;
+    });
     return {
       ...fallback,
       ...parsed,
+      clusters: mergedClusters,
       settings: mergedSettings,
       lastVerdict: null,
     };
@@ -866,6 +877,56 @@ export const gscActions = {
         ? `${actorName} 开启了「${target.name}」的成员共享视图`
         : `${actorName} 将「${target.name}」设为仅所有者可见`,
       sourceIcon: 'decision',
+      createdAt: now,
+    };
+    commit({ ...state, clusters, events: [evt, ...state.events] });
+  },
+
+  updateClusterHomeStyle(
+    clusterId: string,
+    homeStyle: ProjectHomeStyle,
+    actorOverride?: string
+  ) {
+    const target = state.clusters.find((c) => c.id === clusterId);
+    if (!target) return;
+    const now = nowIsoString();
+    const actorName = actorOverride ?? getActiveActorName(state);
+    const nextStyle: ProjectHomeStyle = {
+      ...homeStyle,
+      styledBy: homeStyle.styledBy ?? actorName,
+      updatedAt: now,
+    };
+    const clusters = state.clusters.map((c) =>
+      c.id === clusterId ? { ...c, homeStyle: nextStyle, lastTouchedAt: now } : c
+    );
+    const presetLabel = PRESET_META[nextStyle.preset]?.label ?? nextStyle.preset;
+    const evt: TraceEvent = {
+      id: makeId('evt'),
+      clusterId,
+      actorId: state.loggedInUserId,
+      actorName,
+      narrative: `${actorName} 将「${target.name}」主页视觉切换为「${presetLabel}」`,
+      sourceIcon: 'concept',
+      createdAt: now,
+    };
+    commit({ ...state, clusters, events: [evt, ...state.events] });
+  },
+
+  resetClusterHomeStyle(clusterId: string) {
+    const target = state.clusters.find((c) => c.id === clusterId);
+    if (!target) return;
+    const now = nowIsoString();
+    const actorName = getActiveActorName(state);
+    const clusters = state.clusters.map((c) =>
+      c.id === clusterId ? { ...c, homeStyle: undefined, lastTouchedAt: now } : c
+    );
+    const evt: TraceEvent = {
+      id: makeId('evt'),
+      clusterId,
+      actorId: state.loggedInUserId,
+      actorName,
+      narrative: `${actorName} 将「${target.name}」主页视觉恢复为默认工作台风格`,
+      sourceIcon: 'concept',
       createdAt: now,
     };
     commit({ ...state, clusters, events: [evt, ...state.events] });
@@ -1613,6 +1674,17 @@ export const gscActions = {
           };
         });
         resultRoute = `/clusters/${prop.targetClusterId}`;
+      } else if (prop.type === 'style' && prop.targetClusterId && prop.proposedHomeStyle) {
+        nextClusters = nextClusters.map((c) =>
+          c.id === prop.targetClusterId
+            ? {
+                ...c,
+                homeStyle: { ...prop.proposedHomeStyle!, updatedAt: now },
+                lastTouchedAt: now,
+              }
+            : c
+        );
+        resultRoute = `/clusters/${prop.targetClusterId}`;
       }
     }
 
@@ -1780,43 +1852,79 @@ export const gscActions = {
       excerpt: i.summary,
     }));
 
+    const isStyleIntent =
+      /(风格|视觉|排版|模板|版面|主页|配色|蓝图|研报|刊物|简报|紧凑|舒展|置顶)/.test(
+        cleanPrompt
+      ) && Boolean(targetCluster);
+
     const newPropId = makeId('prop');
     const sampleItem = mentionedItems[0] ?? combinedItems[0] ?? state.items[0];
-    const newProp: Proposal = usesGamma
-      ? {
-          id: newPropId,
-          type: 'tag',
-          typeLabel: '质询标签',
-          title: sampleItem
-            ? `标记「${sampleItem.title.slice(0, 18)}…」存在待核实反方视角`
-            : '补充跨材料冲突对照标记「存在反证」',
-          reason: `伴灵 Gamma 响应“${cleanPrompt.slice(0, 22)}”，建议先在事实库中保留可证伪冲突标记。`,
-          impactScope: sampleItem
-            ? `为条目 ${sampleItem.id} 增补对照标签（待你裁决）`
-            : '更新项目标签集',
-          targetClusterId: targetCluster?.id,
-          targetItemId: sampleItem?.id,
-          proposedValue: '冲突对照',
-          status: 'pending',
-          createdAt: now,
-        }
-      : {
-          id: newPropId,
-          type: 'tag',
-          typeLabel: '标签',
-          title: mentionedProposalRef
-            ? `围绕提案「${mentionedProposalRef.label.slice(0, 16)}」补充归档依据`
-            : sampleItem
-            ? `为「${sampleItem.title.slice(0, 18)}…」打上标签「待优先核查」`
-            : '新建上下文梳理标签「优先级 P0」',
-          reason: `根据你的指令“${cleanPrompt.slice(0, 24)}”，机器识别该条目对当前决策最关键。`,
-          impactScope: sampleItem ? `更新条目 ${sampleItem.id} 标签集` : '更新项目标签',
-          targetClusterId: targetCluster?.id,
-          targetItemId: sampleItem?.id,
-          proposedValue: '待优先核查',
-          status: 'pending',
-          createdAt: now,
-        };
+    const proposedStyle =
+      isStyleIntent && targetCluster
+        ? generateAgentHomeStyle(
+            targetCluster,
+            state.items.filter((i) => targetCluster.itemIds.includes(i.id)),
+            state.items.filter(
+              (i) => i.category === 'object' && i.clusterIds.includes(targetCluster.id)
+            ),
+            state.proposals.filter(
+              (p) => p.targetClusterId === targetCluster.id && p.status === 'pending'
+            ).length,
+            cleanPrompt,
+            state.settings.companionName || 'Tau'
+          )
+        : undefined;
+
+    const newProp: Proposal =
+      isStyleIntent && targetCluster && proposedStyle
+        ? {
+            id: newPropId,
+            type: 'style',
+            typeLabel: '主页视觉',
+            title: `将「${targetCluster.name}」主页设为「${PRESET_META[proposedStyle.preset].label}」风格`,
+            reason: `依据你的指令“${cleanPrompt.slice(0, 26)}”，重新编排项目概览排版与视觉层次。`,
+            impactScope: `更新「${targetCluster.name}」主页气质、密度与板块顺序（支持随时撤销或调整）`,
+            targetClusterId: targetCluster.id,
+            proposedValue: PRESET_META[proposedStyle.preset].label,
+            proposedHomeStyle: proposedStyle,
+            status: 'pending',
+            createdAt: now,
+          }
+        : usesGamma
+        ? {
+            id: newPropId,
+            type: 'tag',
+            typeLabel: '质询标签',
+            title: sampleItem
+              ? `标记「${sampleItem.title.slice(0, 18)}…」存在待核实反方视角`
+              : '补充跨材料冲突对照标记「存在反证」',
+            reason: `伴灵 Gamma 响应“${cleanPrompt.slice(0, 22)}”，建议先在事实库中保留可证伪冲突标记。`,
+            impactScope: sampleItem
+              ? `为条目 ${sampleItem.id} 增补对照标签（待你裁决）`
+              : '更新项目标签集',
+            targetClusterId: targetCluster?.id,
+            targetItemId: sampleItem?.id,
+            proposedValue: '冲突对照',
+            status: 'pending',
+            createdAt: now,
+          }
+        : {
+            id: newPropId,
+            type: 'tag',
+            typeLabel: '标签',
+            title: mentionedProposalRef
+              ? `围绕提案「${mentionedProposalRef.label.slice(0, 16)}」补充归档依据`
+              : sampleItem
+              ? `为「${sampleItem.title.slice(0, 18)}…」打上标签「待优先核查」`
+              : '新建上下文梳理标签「优先级 P0」',
+            reason: `根据你的指令“${cleanPrompt.slice(0, 24)}”，机器识别该条目对当前决策最关键。`,
+            impactScope: sampleItem ? `更新条目 ${sampleItem.id} 标签集` : '更新项目标签',
+            targetClusterId: targetCluster?.id,
+            targetItemId: sampleItem?.id,
+            proposedValue: '待优先核查',
+            status: 'pending',
+            createdAt: now,
+          };
 
     const userBlock: ChatBlock = {
       id: makeId('blk'),

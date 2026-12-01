@@ -2,7 +2,7 @@ import React from 'react';
 import { ArrowUpRight, Check, FileText, X } from 'lucide-react';
 import { ThinkingOrbs } from '../brand/BrandAssets';
 import { navigate } from '../../router';
-import type { ChatSession, Proposal } from '../../types/gsc';
+import type { ChatSession, ProjectHomeStyle, Proposal } from '../../types/gsc';
 import { ActionButton, PendingMarker } from '../ui/Primitives';
 
 interface InlineCompanionDrawerProps {
@@ -13,6 +13,7 @@ interface InlineCompanionDrawerProps {
   onInspectProposal: (proposal: Proposal) => void;
   onQuickAdjudicate: (proposalId: string, decision: 'accepted' | 'rejected') => void;
   onOpenSourceItem: (itemId: string) => void;
+  onPreviewHomeStyle?: (style: ProjectHomeStyle) => void;
 }
 
 export const InlineCompanionDrawer: React.FC<InlineCompanionDrawerProps> = ({
@@ -23,6 +24,7 @@ export const InlineCompanionDrawer: React.FC<InlineCompanionDrawerProps> = ({
   onInspectProposal,
   onQuickAdjudicate,
   onOpenSourceItem,
+  onPreviewHomeStyle,
 }) => {
   if (!chat) return null;
 
@@ -159,6 +161,15 @@ export const InlineCompanionDrawer: React.FC<InlineCompanionDrawerProps> = ({
               <div className="flex items-center gap-1.5 shrink-0">
                 {linkedProposal.status === 'pending' ? (
                   <>
+                    {linkedProposal.proposedHomeStyle && onPreviewHomeStyle && (
+                      <ActionButton
+                        size="sm"
+                        variant="secondary"
+                        onClick={() => onPreviewHomeStyle(linkedProposal.proposedHomeStyle!)}
+                      >
+                        <span>先预览</span>
+                      </ActionButton>
+                    )}
                     <ActionButton
                       size="sm"
                       variant="tau"

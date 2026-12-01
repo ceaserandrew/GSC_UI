@@ -26,7 +26,9 @@ import {
 } from 'lucide-react';
 import { MentionInputBar } from '../components/chat/MentionInputBar';
 import { InlineCompanionDrawer } from '../components/clusters/InlineCompanionDrawer';
-import { ProjectBriefHeader } from '../components/clusters/ProjectBriefHeader';
+import { ProjectHomeOverview } from '../components/clusters/ProjectHomeOverview';
+import { ProjectStyleDrawer } from '../components/clusters/ProjectStyleDrawer';
+import { ProjectTopBar } from '../components/clusters/ProjectTopBar';
 import { ContextPassportModal } from '../components/passport/ContextPassportModal';
 import { VerdictModal } from '../components/proposals/VerdictModal';
 import {
@@ -37,7 +39,14 @@ import {
 import { TypeIcon } from '../components/ui/TypeIcon';
 import { navigate } from '../router';
 import { gscActions, useGscStore } from '../store/store';
-import type { AxisType, ChatMentionRef, Item, Proposal } from '../types/gsc';
+import type {
+  AxisType,
+  ChatMentionRef,
+  Item,
+  ProjectHomeStyle,
+  Proposal,
+} from '../types/gsc';
+import { resolveHomeStyle } from '../utils/projectHomeStyle';
 import { formatRelativeTime } from '../utils/time';
 
 interface ClusterDetailPageProps {
@@ -45,7 +54,7 @@ interface ClusterDetailPageProps {
 }
 
 type LeftSourceFilter = 'all' | 'selected' | 'draft' | 'shared';
-type CenterTab = 'questions' | 'objects' | 'sources';
+type CenterTab = 'overview' | 'questions' | 'objects' | 'sources';
 type AxisFilter = 'all' | AxisType;
 type ObjectKindFilter = 'all' | 'concept' | 'decision' | 'hypothesis';
 
@@ -69,8 +78,10 @@ export const ClusterDetailPage: React.FC<ClusterDetailPageProps> = ({ clusterId 
   const [newMatContent, setNewMatContent] = useState('');
   const [dragOverLeft, setDragOverLeft] = useState(false);
 
-  // 中栏状态
-  const [activeTab, setActiveTab] = useState<CenterTab>('questions');
+  // 中栏状态（默认落在「项目概览」）
+  const [activeTab, setActiveTab] = useState<CenterTab>('overview');
+  const [styleDrawerOpen, setStyleDrawerOpen] = useState(false);
+  const [previewStyleDraft, setPreviewStyleDraft] = useState<ProjectHomeStyle | null>(null);
   const [axisFilter, setAxisFilter] = useState<AxisFilter>('all');
   const [unansweredOnly, setUnansweredOnly] = useState(false);
   const [expandedCqIds, setExpandedCqIds] = useState<string[]>([]);
@@ -120,6 +131,9 @@ export const ClusterDetailPage: React.FC<ClusterDetailPageProps> = ({ clusterId 
   const membersSectionRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
+    setActiveTab('overview');
+    setStyleDrawerOpen(false);
+    setPreviewStyleDraft(null);
     setEditingCqId(null);
     setEditingObjId(null);
     setShowAddCqForm(false);
@@ -249,6 +263,14 @@ export const ClusterDetailPage: React.FC<ClusterDetailPageProps> = ({ clusterId 
   const activeDrawerChat = activeDrawerChatId
     ? store.chats.find((c) => c.id === activeDrawerChatId)
     : undefined;
+
+  const savedHomeStyle = resolveHomeStyle(cluster);
+  const activeHomeStyle = previewStyleDraft ?? savedHomeStyle;
+  const isPreviewingStyle =
+    previewStyleDraft !== null &&
+    JSON.stringify(previewStyleDraft) !== JSON.stringify(savedHomeStyle);
+
+  const companionName = store.settings.companionName || 'Tau';
 
   const handleRecompute = () => {
     setRecomputing(true);
@@ -426,37 +448,69 @@ export const ClusterDetailPage: React.FC<ClusterDetailPageProps> = ({ clusterId 
   return (
     <div className="gsc-page-enter flex flex-col h-[calc(100vh-52px)] w-full overflow-hidden">
       {/* ================================================================== */}
-      {/* 顶部 · 5秒看懂的项目识别简报头                                     */}
+      {/* 顶部 · 单行轻识别顶栏（释放主区垂直视口）                         */}
       {/* ================================================================== */}
-      <ProjectBriefHeader
+      <ProjectTopBar
         cluster={cluster}
         allClusters={store.clusters}
         users={store.users}
-        clusterItems={clusterItems}
-        clusterObjects={clusterObjects}
-        pendingProposals={pendingProposals}
+        itemCount={clusterItems.length}
+        objectCount={clusterObjects.length}
+        pendingCount={pendingProposals.length}
         draftCount={draftItems.length}
+        activeHomeStyle={activeHomeStyle}
         isDark={isDark}
         recomputing={recomputing}
+        styleDrawerOpen={styleDrawerOpen}
+        onToggleStyleDrawer={() => {
+          setStyleDrawerOpen((v) => {
+            const next = !v;
+            if (next) {
+              setActiveTab('overview');
+            }
+            return next;
+          });
+        }}
         onRecompute={handleRecompute}
         onOpenPassport={() => setPassportOpen(true)}
         onFilterDrafts={() => {
           setLeftCollapsed(false);
           setSourceFilter('draft');
         }}
-        onJumpToQuestion={(cqId) => {
-          setActiveTab('questions');
-          setAxisFilter('all');
-          setUnansweredOnly(false);
-          setExpandedCqIds((prev) => (prev.includes(cqId) ? prev : [...prev, cqId]));
-        }}
-        onJumpToObject={(objId) => {
-          setActiveTab('objects');
-          setObjKindFilter('all');
-          setHighlightedObjId(objId);
-        }}
         onScrollToMembers={() => {
           membersSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }}
+      />
+
+      {/* 伴灵项目视觉风格实时定制抽屉 */}
+      <ProjectStyleDrawer
+        open={styleDrawerOpen}
+        cluster={cluster}
+        clusterItems={clusterItems}
+        clusterObjects={clusterObjects}
+        pendingCount={pendingProposals.length}
+        companionName={companionName}
+        draftStyle={activeHomeStyle}
+        isDirty={isPreviewingStyle}
+        isDark={isDark}
+        onDraftChange={(next) => {
+          setPreviewStyleDraft(next);
+          setActiveTab('overview');
+        }}
+        onApply={() => {
+          if (previewStyleDraft) {
+            gscActions.updateClusterHomeStyle(cluster.id, previewStyleDraft);
+            setPreviewStyleDraft(null);
+          }
+          setStyleDrawerOpen(false);
+        }}
+        onResetDefault={() => {
+          gscActions.resetClusterHomeStyle(cluster.id);
+          setPreviewStyleDraft(null);
+        }}
+        onClose={() => {
+          setPreviewStyleDraft(null);
+          setStyleDrawerOpen(false);
         }}
       />
 
@@ -801,15 +855,16 @@ export const ClusterDetailPage: React.FC<ClusterDetailPageProps> = ({ clusterId 
             </div>
           )}
 
-          {/* 中栏顶部：多标签切换条 + 语境动作 */}
+          {/* 中栏顶部：四标签切换条（默认项目概览 + 三大精细工作台） */}
           <div className="shrink-0 flex flex-wrap items-center justify-between gap-3 border-b border-[var(--gsc-border)] px-5 lg:px-7 py-2.5">
             <div
-              className="inline-flex items-center gap-1 rounded-[8px] bg-[var(--gsc-surface)] p-1"
+              className="inline-flex items-center gap-1 rounded-[8px] bg-[var(--gsc-surface)] p-1 overflow-x-auto max-w-full"
               role="tablist"
               aria-label="项目工作台视图"
             >
               {(
                 [
+                  { id: 'overview', label: '项目概览', count: null },
                   { id: 'questions', label: '能力问题', count: totalQuestions },
                   { id: 'objects', label: '结构化对象', count: clusterObjects.length },
                   { id: 'sources', label: '来源深读', count: clusterItems.length },
@@ -829,13 +884,26 @@ export const ClusterDetailPage: React.FC<ClusterDetailPageProps> = ({ clusterId 
                         : 'text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)]'
                     }`}
                   >
-                    {tab.label} ({tab.count})
+                    {tab.count === null ? tab.label : `${tab.label} (${tab.count})`}
                   </button>
                 );
               })}
             </div>
 
             <div className="flex items-center gap-2 shrink-0">
+              {activeTab === 'overview' && (
+                <ActionButton
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => {
+                    setActiveTab('questions');
+                    setShowAddCqForm(true);
+                  }}
+                >
+                  <Plus className="h-3.5 w-3.5" strokeWidth={1.5} />
+                  <span>拆解新问题</span>
+                </ActionButton>
+              )}
               {activeTab === 'questions' && (
                 <ActionButton
                   size="sm"
@@ -871,6 +939,67 @@ export const ClusterDetailPage: React.FC<ClusterDetailPageProps> = ({ clusterId 
 
           {/* 中栏可滚动主工作区 */}
           <div className="flex-1 overflow-y-auto px-5 lg:px-7 py-5 space-y-5">
+            {/* ============================================================ */}
+            {/* 标签 0（默认）：活项目概览主页                               */}
+            {/* ============================================================ */}
+            {activeTab === 'overview' && (
+              <ProjectHomeOverview
+                cluster={cluster}
+                allItems={store.items}
+                clusterItems={clusterItems}
+                clusterObjects={clusterObjects}
+                pendingProposals={pendingProposals}
+                draftItems={draftItems}
+                clusterEvents={clusterEvents}
+                homeStyle={activeHomeStyle}
+                isPreviewingStyle={isPreviewingStyle}
+                isDark={isDark}
+                companionName={companionName}
+                onApplyPreviewStyle={() => {
+                  if (previewStyleDraft) {
+                    gscActions.updateClusterHomeStyle(cluster.id, previewStyleDraft);
+                    setPreviewStyleDraft(null);
+                  }
+                  setStyleDrawerOpen(false);
+                }}
+                onCancelPreviewStyle={() => setPreviewStyleDraft(null)}
+                onOpenStyleDrawer={() => setStyleDrawerOpen(true)}
+                onAdjudicate={handleAdjudicate}
+                onInspectProposal={(p) => setVerdictTarget(p)}
+                onOpenQuestion={(cqId) => {
+                  setActiveTab('questions');
+                  setAxisFilter('all');
+                  setUnansweredOnly(false);
+                  setExpandedCqIds((prev) =>
+                    prev.includes(cqId) ? prev : [...prev, cqId]
+                  );
+                }}
+                onOpenObject={(objId) => {
+                  setActiveTab('objects');
+                  setObjKindFilter('all');
+                  setHighlightedObjId(objId);
+                }}
+                onOpenSource={(itemId) => openSourceInWorkbench(itemId)}
+                onOpenAddMaterial={() => {
+                  setLeftCollapsed(false);
+                  setShowAddMenu(true);
+                }}
+                onOpenCreateQuestion={() => {
+                  setActiveTab('questions');
+                  setShowAddCqForm(true);
+                }}
+                onOpenCreateObject={() => {
+                  setActiveTab('objects');
+                  setShowAddObjForm(true);
+                }}
+                onDraftQuestionWithCompanion={handleDraftQuestionWithCompanion}
+                onFilterDrafts={() => {
+                  setLeftCollapsed(false);
+                  setSourceFilter('draft');
+                }}
+              />
+            )}
+
             {/* ============================================================ */}
             {/* 标签 1：能力问题工作台                                       */}
             {/* ============================================================ */}
@@ -1834,11 +1963,20 @@ export const ClusterDetailPage: React.FC<ClusterDetailPageProps> = ({ clusterId 
           <InlineCompanionDrawer
             chat={activeDrawerChat}
             proposals={store.proposals}
-            companionName={store.settings.companionName || 'Tau'}
+            companionName={companionName}
             onClose={() => setActiveDrawerChatId(null)}
             onInspectProposal={(p) => setVerdictTarget(p)}
-            onQuickAdjudicate={(id, decision) => handleAdjudicate(id, decision)}
+            onQuickAdjudicate={(id, decision) => {
+              handleAdjudicate(id, decision);
+              if (decision === 'accepted') {
+                setPreviewStyleDraft(null);
+              }
+            }}
             onOpenSourceItem={(itemId) => openSourceInWorkbench(itemId)}
+            onPreviewHomeStyle={(style) => {
+              setPreviewStyleDraft(style);
+              setActiveTab('overview');
+            }}
           />
 
           {/* 底部 @ 引用指令栏 */}

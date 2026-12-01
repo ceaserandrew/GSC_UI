@@ -42,7 +42,15 @@
       }
     ],
     "sharedPublic": true,
-    "lastTouchedAt": "2026-11-30T10:45:00.000Z"
+    "lastTouchedAt": "2026-11-30T10:45:00.000Z",
+    "homeStyle": {
+      "preset": "editorial",
+      "density": "airy",
+      "accent": "amber",
+      "sectionOrder": ["brief", "actions", "consensus", "pulse"],
+      "heroNote": "三轮访谈与成本模型已基本收敛：聚焦“降低置换沉没成本”，当前还差一条说服线下渠道的核心实证。",
+      "styledBy": "Tau"
+    }
   },
   {
     "id": "cluster_002",
@@ -82,7 +90,15 @@
       }
     ],
     "sharedPublic": false,
-    "lastTouchedAt": "2026-11-30T09:10:00.000Z"
+    "lastTouchedAt": "2026-11-30T09:10:00.000Z",
+    "homeStyle": {
+      "preset": "blueprint",
+      "density": "compact",
+      "accent": "indigo",
+      "sectionOrder": ["brief", "consensus", "actions", "pulse"],
+      "heroNote": "工程实测已定位 45 份材料后的召回拐点，提案状态锁协议已定案，待补齐“冲突材料双视角呈现”准则。",
+      "styledBy": "Tau"
+    }
   },
   {
     "id": "cluster_003",
@@ -99,7 +115,15 @@
     "needsRecompute": false,
     "questions": [],
     "sharedPublic": false,
-    "lastTouchedAt": "2026-11-28T18:00:00.000Z"
+    "lastTouchedAt": "2026-11-28T18:00:00.000Z",
+    "homeStyle": {
+      "preset": "workspace",
+      "density": "airy",
+      "accent": "tau",
+      "sectionOrder": ["brief", "actions", "consensus", "pulse"],
+      "heroNote": "新项目起点：建议先从左栏导入或关联 2–3 份阅读摘录，再由 Tau 起草首批能力问题。",
+      "styledBy": "Tau"
+    }
   },
   {
     "id": "cluster_004",
@@ -143,7 +167,15 @@
       }
     ],
     "sharedPublic": true,
-    "lastTouchedAt": "2026-11-30T05:40:00.000Z"
+    "lastTouchedAt": "2026-11-30T05:40:00.000Z",
+    "homeStyle": {
+      "preset": "executive",
+      "density": "compact",
+      "accent": "teal",
+      "sectionOrder": ["consensus", "actions", "brief", "pulse"],
+      "heroNote": "面向 6 人协作者与只读评审：核心离线草稿隔离、三栏焦点与权限边界均已拍板，可直接审阅决策与导出。",
+      "styledBy": "Tau"
+    }
   },
   {
     "id": "cluster_005",
@@ -161,6 +193,14 @@
     "needsRecompute": false,
     "questions": [],
     "sharedPublic": false,
-    "lastTouchedAt": "2026-11-29T14:25:00.000Z"
+    "lastTouchedAt": "2026-11-29T14:25:00.000Z",
+    "homeStyle": {
+      "preset": "editorial",
+      "density": "airy",
+      "accent": "tau",
+      "sectionOrder": ["brief", "actions", "consensus", "pulse"],
+      "heroNote": "六周公开课体系搭建中：已收录首份课程原型讲义，待拆解每周案例与人机共治练习题。",
+      "styledBy": "Tau"
+    }
   }
 ]
