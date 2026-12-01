@@ -14,6 +14,7 @@ import { GammaSpirit, TauSpirit, ThinkingOrbs } from '../components/brand/BrandA
 import { PROVIDER_CATALOG, ProviderLogo } from '../components/brand/ProviderLogos';
 import { ActionButton, EmptyState, PendingMarker } from '../components/ui/Primitives';
 import { gscActions, useGscStore } from '../store/store';
+import { navigate } from '../router';
 import type { ModelProviderId, TaskRouteConfig } from '../types/gsc';
 
 export type SettingsSectionId =
@@ -913,11 +914,20 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
           {/* ============================================================== */}
           {activeSection === 'account' && (
             <section className="rounded-[12px] bg-[var(--gsc-surface)] p-6 space-y-6">
-              <div className="space-y-1">
-                <h2 className="text-[16px] font-semibold">账户与伴灵</h2>
-                <p className="text-[12px] text-[var(--gsc-ink-muted)]">
-                  所有身份仅存在于本机工作台，不联网注册或上传个人画像。
-                </p>
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="space-y-1">
+                  <h2 className="text-[16px] font-semibold">账户与伴灵</h2>
+                  <p className="text-[12px] text-[var(--gsc-ink-muted)]">
+                    所有身份仅存在于本机工作台，不联网注册或上传个人画像。
+                  </p>
+                </div>
+                <ActionButton
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => navigate('/login')}
+                >
+                  切换 / 注册本地账户
+                </ActionButton>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">

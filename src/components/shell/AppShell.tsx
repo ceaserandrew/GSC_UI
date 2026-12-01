@@ -155,7 +155,9 @@ export const AppShell: React.FC<AppShellProps> = ({
           <div className="flex items-center justify-between px-2 py-1">
             <button
               type="button"
-              onClick={() => navigate('/login')}
+              onClick={() => navigate('/settings/account')}
+              title="打开设置（账户与伴灵）"
+              aria-label="打开设置（账户与伴灵）"
               className="flex items-center gap-2 text-[12px] text-[var(--gsc-ink-secondary)] hover:text-[var(--gsc-ink-primary)] cursor-pointer truncate"
             >
               <span

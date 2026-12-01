@@ -71,6 +71,28 @@
   animation-delay: 0.32s;
 }
 
+/* Smooth horizontal scrolling cue marquee on StartPage */
+@keyframes gsc-marquee {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+.gsc-marquee-track {
+  display: flex;
+  width: max-content;
+  animation: gsc-marquee 38s linear infinite;
+  will-change: transform;
+}
+
+.gsc-marquee-wrap:hover .gsc-marquee-track,
+.gsc-marquee-wrap:focus-within .gsc-marquee-track {
+  animation-play-state: paused;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

@@ -934,6 +934,186 @@ export const gscActions = {
     commit({ ...state, clusters, events: [evt, ...state.events] });
   },
 
+  addCapabilityQuestion(
+    clusterId: string,
+    payload: { axis: AxisType; prompt: string; answerSummary?: string }
+  ) {
+    const target = state.clusters.find((c) => c.id === clusterId);
+    const cleanPrompt = payload.prompt.trim();
+    if (!target || !cleanPrompt) return;
+    const now = nowIsoString();
+    const actorName = getActiveActorName(state);
+    const newQuestion: CapabilityQuestion = {
+      id: makeId('cq'),
+      axis: payload.axis,
+      prompt: cleanPrompt,
+      supportingItemIds: [],
+      answerSummary: payload.answerSummary?.trim() || '',
+    };
+    const clusters = state.clusters.map((c) =>
+      c.id === clusterId
+        ? { ...c, questions: [...c.questions, newQuestion], lastTouchedAt: now }
+        : c
+    );
+    const evt: TraceEvent = {
+      id: makeId('evt'),
+      clusterId,
+      actorId: state.loggedInUserId,
+      actorName,
+      narrative: `${actorName} 为「${target.name}」新增了能力问题：${cleanPrompt.slice(0, 26)}`,
+      sourceIcon: 'cq',
+      createdAt: now,
+    };
+    commit({ ...state, clusters, events: [evt, ...state.events] });
+  },
+
+  updateCapabilityQuestion(
+    clusterId: string,
+    cqId: string,
+    payload: { axis?: AxisType; prompt?: string; answerSummary?: string }
+  ) {
+    const target = state.clusters.find((c) => c.id === clusterId);
+    if (!target) return;
+    const now = nowIsoString();
+    const actorName = getActiveActorName(state);
+    const clusters = state.clusters.map((c) => {
+      if (c.id !== clusterId) return c;
+      return {
+        ...c,
+        lastTouchedAt: now,
+        questions: c.questions.map((q) => {
+          if (q.id !== cqId) return q;
+          return {
+            ...q,
+            axis: payload.axis ?? q.axis,
+            prompt: payload.prompt !== undefined ? payload.prompt.trim() || q.prompt : q.prompt,
+            answerSummary:
+              payload.answerSummary !== undefined
+                ? payload.answerSummary.trim()
+                : q.answerSummary,
+          };
+        }),
+      };
+    });
+    const evt: TraceEvent = {
+      id: makeId('evt'),
+      clusterId,
+      actorId: state.loggedInUserId,
+      actorName,
+      narrative: `${actorName} 修订了「${target.name}」的一条能力问题`,
+      sourceIcon: 'cq',
+      createdAt: now,
+    };
+    commit({ ...state, clusters, events: [evt, ...state.events] });
+  },
+
+  deleteCapabilityQuestion(clusterId: string, cqId: string) {
+    const target = state.clusters.find((c) => c.id === clusterId);
+    const q = target?.questions.find((item) => item.id === cqId);
+    if (!target || !q) return;
+    const now = nowIsoString();
+    const actorName = getActiveActorName(state);
+    const clusters = state.clusters.map((c) =>
+      c.id === clusterId
+        ? {
+            ...c,
+            questions: c.questions.filter((item) => item.id !== cqId),
+            lastTouchedAt: now,
+          }
+        : c
+    );
+    const evt: TraceEvent = {
+      id: makeId('evt'),
+      clusterId,
+      actorId: state.loggedInUserId,
+      actorName,
+      narrative: `${actorName} 移除了能力问题「${q.prompt.slice(0, 22)}」`,
+      sourceIcon: 'cq',
+      createdAt: now,
+    };
+    commit({ ...state, clusters, events: [evt, ...state.events] });
+  },
+
+  addClusterMember(clusterId: string, userId: string, role: 'editor' | 'viewer' = 'editor') {
+    const target = state.clusters.find((c) => c.id === clusterId);
+    const user = state.users.find((u) => u.id === userId);
+    if (!target || !user) return;
+    if (target.members.some((m) => m.userId === userId)) return;
+    const now = nowIsoString();
+    const actorName = getActiveActorName(state);
+    const clusters = state.clusters.map((c) =>
+      c.id === clusterId
+        ? { ...c, members: [...c.members, { userId, role }], lastTouchedAt: now }
+        : c
+    );
+    const evt: TraceEvent = {
+      id: makeId('evt'),
+      clusterId,
+      actorId: state.loggedInUserId,
+      actorName,
+      narrative: `${actorName} 将 ${user.name} 加入「${target.name}」（${role === 'editor' ? '协作者' : '只读'}）`,
+      sourceIcon: 'decision',
+      createdAt: now,
+    };
+    commit({ ...state, clusters, events: [evt, ...state.events] });
+  },
+
+  updateClusterMemberRole(clusterId: string, userId: string, role: 'editor' | 'viewer') {
+    const target = state.clusters.find((c) => c.id === clusterId);
+    const user = state.users.find((u) => u.id === userId);
+    if (!target || !user) return;
+    const now = nowIsoString();
+    const actorName = getActiveActorName(state);
+    const clusters = state.clusters.map((c) => {
+      if (c.id !== clusterId) return c;
+      return {
+        ...c,
+        lastTouchedAt: now,
+        members: c.members.map((m) =>
+          m.userId === userId && m.role !== 'owner' ? { ...m, role } : m
+        ),
+      };
+    });
+    const evt: TraceEvent = {
+      id: makeId('evt'),
+      clusterId,
+      actorId: state.loggedInUserId,
+      actorName,
+      narrative: `${actorName} 将 ${user.name} 在「${target.name}」的权限调整为${role === 'editor' ? '协作者' : '只读'}`,
+      sourceIcon: 'decision',
+      createdAt: now,
+    };
+    commit({ ...state, clusters, events: [evt, ...state.events] });
+  },
+
+  removeClusterMember(clusterId: string, userId: string) {
+    const target = state.clusters.find((c) => c.id === clusterId);
+    const member = target?.members.find((m) => m.userId === userId);
+    const user = state.users.find((u) => u.id === userId);
+    if (!target || !member || member.role === 'owner') return;
+    const now = nowIsoString();
+    const actorName = getActiveActorName(state);
+    const clusters = state.clusters.map((c) =>
+      c.id === clusterId
+        ? {
+            ...c,
+            members: c.members.filter((m) => m.userId !== userId),
+            lastTouchedAt: now,
+          }
+        : c
+    );
+    const evt: TraceEvent = {
+      id: makeId('evt'),
+      clusterId,
+      actorId: state.loggedInUserId,
+      actorName,
+      narrative: `${actorName} 将 ${user?.name ?? userId} 移出了「${target.name}」成员列表`,
+      sourceIcon: 'decision',
+      createdAt: now,
+    };
+    commit({ ...state, clusters, events: [evt, ...state.events] });
+  },
+
   // 动作 5：在项目里点“用材料起草” → 右侧出现一份项目定义草案（待确认）→ 采用后中间区出现 3 条问题
   draftClusterDefinition(clusterId: string): Proposal {
     const cluster = state.clusters.find((c) => c.id === clusterId);
@@ -1102,6 +1282,170 @@ export const gscActions = {
       clusters,
       events: [evt, ...state.events],
     });
+  },
+
+  removeMaterialFromCluster(clusterId: string, itemId: string) {
+    const cluster = state.clusters.find((c) => c.id === clusterId);
+    const item = state.items.find((i) => i.id === itemId);
+    if (!cluster || !item) return;
+    const now = nowIsoString();
+    const actorName = getActiveActorName(state);
+
+    const items = state.items.map((i) =>
+      i.id === itemId
+        ? {
+            ...i,
+            clusterIds: i.clusterIds.filter((id) => id !== clusterId),
+            lastTouchedAt: now,
+          }
+        : i
+    );
+
+    const clusters = state.clusters.map((c) => {
+      if (c.id !== clusterId) return c;
+      return {
+        ...c,
+        itemIds: c.itemIds.filter((id) => id !== itemId),
+        selectedSourceIds: c.selectedSourceIds.filter((id) => id !== itemId),
+        questions: c.questions.map((q) => ({
+          ...q,
+          supportingItemIds: q.supportingItemIds.filter((id) => id !== itemId),
+        })),
+        needsRecompute: true,
+        lastTouchedAt: now,
+      };
+    });
+
+    const evt: TraceEvent = {
+      id: makeId('evt'),
+      clusterId,
+      itemId,
+      actorId: state.loggedInUserId,
+      actorName,
+      narrative: `${actorName} 将「${item.title}」移出了「${cluster.name}」（原始材料仍保留在全局库）`,
+      sourceIcon: item.kind,
+      createdAt: now,
+    };
+
+    commit({
+      ...state,
+      items,
+      clusters,
+      events: [evt, ...state.events],
+    });
+  },
+
+  createStructuredObjectInCluster(
+    clusterId: string,
+    payload: {
+      title: string;
+      kind: 'concept' | 'decision' | 'hypothesis';
+      summary: string;
+      content?: string;
+      axis?: AxisType;
+      evidenceItemIds?: string[];
+    }
+  ): Item | null {
+    const cluster = state.clusters.find((c) => c.id === clusterId);
+    const cleanTitle = payload.title.trim();
+    const cleanSummary = payload.summary.trim();
+    if (!cluster || !cleanTitle || !cleanSummary) return null;
+
+    const now = nowIsoString();
+    const actorName = getActiveActorName(state);
+    const sourceType =
+      payload.kind === 'concept'
+        ? '概念'
+        : payload.kind === 'decision'
+        ? '决策'
+        : '假设';
+
+    const evidenceIds = payload.evidenceItemIds ?? [];
+    const relations = evidenceIds.map((id) => ({
+      targetId: id,
+      label: payload.kind === 'decision' ? '实证依据' : '来源关联',
+    }));
+
+    const newItem: Item = {
+      id: makeId('obj'),
+      title: cleanTitle,
+      category: 'object',
+      kind: payload.kind,
+      domain: cluster.name,
+      axis: payload.axis ?? (payload.kind === 'decision' ? '立场' : '信息'),
+      sourceName: `沉淀自「${cluster.name}」`,
+      sourceType,
+      summary: cleanSummary,
+      content: (payload.content || cleanSummary).trim(),
+      tags: [sourceType, '人工沉淀'],
+      clusterIds: [clusterId],
+      fields: {
+        类型: sourceType,
+        所属项目: cluster.name,
+        核心陈述: cleanSummary,
+        沉淀人: actorName,
+      },
+      relations,
+      evidenceItemIds: evidenceIds,
+      createdAt: now,
+      lastTouchedAt: now,
+      authorId: state.loggedInUserId,
+    };
+
+    const evt: TraceEvent = {
+      id: makeId('evt'),
+      clusterId,
+      itemId: newItem.id,
+      actorId: state.loggedInUserId,
+      actorName,
+      narrative: `${actorName} 在「${cluster.name}」新建${sourceType}对象「${cleanTitle}」`,
+      sourceIcon: payload.kind,
+      createdAt: now,
+    };
+
+    commit({
+      ...state,
+      items: [newItem, ...state.items],
+      events: [evt, ...state.events],
+    });
+    return newItem;
+  },
+
+  updateStructuredObjectSummary(
+    itemId: string,
+    payload: { title?: string; summary?: string; content?: string; axis?: AxisType }
+  ) {
+    const target = state.items.find((i) => i.id === itemId);
+    if (!target) return;
+    const now = nowIsoString();
+    const actorName = getActiveActorName(state);
+    const items = state.items.map((i) => {
+      if (i.id !== itemId) return i;
+      const nextSummary =
+        payload.summary !== undefined ? payload.summary.trim() || i.summary : i.summary;
+      return {
+        ...i,
+        title: payload.title !== undefined ? payload.title.trim() || i.title : i.title,
+        summary: nextSummary,
+        content: payload.content !== undefined ? payload.content.trim() || i.content : i.content,
+        axis: payload.axis ?? i.axis,
+        fields: i.fields
+          ? { ...i.fields, 核心陈述: nextSummary }
+          : { 核心陈述: nextSummary },
+        lastTouchedAt: now,
+      };
+    });
+    const evt: TraceEvent = {
+      id: makeId('evt'),
+      itemId,
+      clusterId: target.clusterIds[0],
+      actorId: state.loggedInUserId,
+      actorName,
+      narrative: `${actorName} 更新了结构化对象「${target.title}」的陈述内容`,
+      sourceIcon: target.kind,
+      createdAt: now,
+    };
+    commit({ ...state, items, events: [evt, ...state.events] });
   },
 
   // --------------------------------------------------------------------------
@@ -2120,5 +2464,38 @@ export const gscActions = {
     const proposals = state.proposals.filter((p) => p.targetItemId !== itemId);
     const items = state.items.filter((i) => i.id !== itemId);
     commit({ ...state, items, clusters, proposals });
+  },
+
+  confirmClusterDrafts(clusterId: string) {
+    const cluster = state.clusters.find((c) => c.id === clusterId);
+    if (!cluster) return;
+    const draftIds = new Set(
+      state.items
+        .filter((i) => cluster.itemIds.includes(i.id) && i.isDraft)
+        .map((i) => i.id)
+    );
+    if (draftIds.size === 0) return;
+    const now = nowIsoString();
+    const actorName = getActiveActorName(state);
+    const items = state.items.map((i) =>
+      draftIds.has(i.id)
+        ? {
+            ...i,
+            isDraft: false,
+            tags: i.tags.filter((t) => t !== '草稿上下文'),
+            lastTouchedAt: now,
+          }
+        : i
+    );
+    const evt: TraceEvent = {
+      id: makeId('evt'),
+      clusterId,
+      actorId: state.loggedInUserId,
+      actorName,
+      narrative: `${actorName} 将「${cluster.name}」内 ${draftIds.size} 份草稿材料批量转为正式上下文`,
+      sourceIcon: 'document',
+      createdAt: now,
+    };
+    commit({ ...state, items, events: [evt, ...state.events] });
   },
 };
