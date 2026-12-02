@@ -97,7 +97,7 @@ export const RawPage: React.FC<RawPageProps> = ({ selectedId }) => {
             value={searchText}
             onChange={(e) => setSearchText(e.target.value)}
             placeholder="搜索标题或正文…"
-            className="w-full h-8 pl-8 pr-2.5 rounded-[8px] bg-[var(--gsc-surface)] text-[12px]"
+            className="cf-input-well w-full h-8 pl-8 pr-2.5 rounded-[6px] bg-[var(--gsc-surface)] border border-[var(--gsc-border)] text-[12px] focus:outline-none focus:border-[var(--cf-orange)]"
           />
         </div>
 
@@ -106,7 +106,7 @@ export const RawPage: React.FC<RawPageProps> = ({ selectedId }) => {
             type="checkbox"
             checked={onlyUngrouped}
             onChange={(e) => setOnlyUngrouped(e.target.checked)}
-            className="h-3.5 w-3.5 accent-[var(--gsc-tau)]"
+            className="h-3.5 w-3.5 accent-[var(--cf-orange)]"
           />
           <span>仅看尚未归组材料</span>
         </label>
@@ -124,10 +124,10 @@ export const RawPage: React.FC<RawPageProps> = ({ selectedId }) => {
                 key={opt.id}
                 type="button"
                 onClick={() => setKindFilter(opt.id as 'all' | RawItemKind)}
-                className={`text-left px-2.5 h-8 rounded-[8px] text-[13px] transition-colors cursor-pointer ${
+                className={`text-left px-2.5 h-8 rounded-[6px] border text-[13px] transition-all duration-75 cursor-pointer ${
                   kindFilter === opt.id
-                    ? 'bg-[var(--gsc-surface)] font-medium text-[var(--gsc-ink-primary)]'
-                    : 'text-[var(--gsc-ink-secondary)] hover:bg-[var(--gsc-surface)]/60'
+                    ? 'bg-[var(--gsc-surface)] border-[var(--cf-orange)] font-medium text-[var(--gsc-ink-primary)] shadow-[var(--shadow-btn-secondary)]'
+                    : 'border-transparent text-[var(--gsc-ink-secondary)] hover:bg-[var(--gsc-surface)]/70'
                 }`}
               >
                 {opt.label}
@@ -142,10 +142,10 @@ export const RawPage: React.FC<RawPageProps> = ({ selectedId }) => {
             <button
               type="button"
               onClick={() => setDomainFilter('all')}
-              className={`text-left px-2.5 h-8 rounded-[8px] text-[13px] cursor-pointer ${
+              className={`text-left px-2.5 h-8 rounded-[6px] border text-[13px] transition-all duration-75 cursor-pointer ${
                 domainFilter === 'all'
-                  ? 'bg-[var(--gsc-surface)] font-medium text-[var(--gsc-ink-primary)]'
-                  : 'text-[var(--gsc-ink-secondary)] hover:bg-[var(--gsc-surface)]/60'
+                  ? 'bg-[var(--gsc-surface)] border-[var(--cf-orange)] font-medium text-[var(--gsc-ink-primary)] shadow-[var(--shadow-btn-secondary)]'
+                  : 'border-transparent text-[var(--gsc-ink-secondary)] hover:bg-[var(--gsc-surface)]/70'
               }`}
             >
               全部领域
@@ -155,10 +155,10 @@ export const RawPage: React.FC<RawPageProps> = ({ selectedId }) => {
                 key={dom}
                 type="button"
                 onClick={() => setDomainFilter(dom)}
-                className={`text-left px-2.5 h-8 rounded-[8px] text-[13px] truncate cursor-pointer ${
+                className={`text-left px-2.5 h-8 rounded-[6px] border text-[13px] truncate transition-all duration-75 cursor-pointer ${
                   domainFilter === dom
-                    ? 'bg-[var(--gsc-surface)] font-medium text-[var(--gsc-ink-primary)]'
-                    : 'text-[var(--gsc-ink-secondary)] hover:bg-[var(--gsc-surface)]/60'
+                    ? 'bg-[var(--gsc-surface)] border-[var(--cf-orange)] font-medium text-[var(--gsc-ink-primary)] shadow-[var(--shadow-btn-secondary)]'
+                    : 'border-transparent text-[var(--gsc-ink-secondary)] hover:bg-[var(--gsc-surface)]/70'
                 }`}
               >
                 {dom}
@@ -179,10 +179,10 @@ export const RawPage: React.FC<RawPageProps> = ({ selectedId }) => {
                 key={opt.id}
                 type="button"
                 onClick={() => setTimeFilter(opt.id as 'all' | '24h' | '7d')}
-                className={`text-left px-2.5 h-8 rounded-[8px] text-[13px] cursor-pointer ${
+                className={`text-left px-2.5 h-8 rounded-[6px] border text-[13px] transition-all duration-75 cursor-pointer ${
                   timeFilter === opt.id
-                    ? 'bg-[var(--gsc-surface)] font-medium text-[var(--gsc-ink-primary)]'
-                    : 'text-[var(--gsc-ink-secondary)] hover:bg-[var(--gsc-surface)]/60'
+                    ? 'bg-[var(--gsc-surface)] border-[var(--cf-orange)] font-medium text-[var(--gsc-ink-primary)] shadow-[var(--shadow-btn-secondary)]'
+                    : 'border-transparent text-[var(--gsc-ink-secondary)] hover:bg-[var(--gsc-surface)]/70'
                 }`}
               >
                 {opt.label}
@@ -213,49 +213,49 @@ export const RawPage: React.FC<RawPageProps> = ({ selectedId }) => {
                 <li key={item.id} className="group relative">
                   {renamingId === item.id ? (
                     <div className="flex h-[44px] items-center gap-2 px-3 bg-[var(--gsc-surface)]">
-                      <input
-                        type="text"
-                        value={renameText}
-                        onChange={(e) => setRenameText(e.target.value)}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter') {
+                        <input
+                          type="text"
+                          value={renameText}
+                          onChange={(e) => setRenameText(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') {
+                              gscActions.renameItem(item.id, renameText);
+                              setRenamingId(null);
+                            } else if (e.key === 'Escape') {
+                              setRenamingId(null);
+                            }
+                          }}
+                          autoFocus
+                          className="cf-input-well flex-1 bg-[var(--gsc-surface-muted)] px-2 py-1 text-[13px] rounded-[6px] border border-[var(--gsc-border)] focus:outline-none focus:border-[var(--cf-orange)]"
+                        />
+                        <ActionButton
+                          size="sm"
+                          variant="cf-primary"
+                          onClick={() => {
                             gscActions.renameItem(item.id, renameText);
                             setRenamingId(null);
-                          } else if (e.key === 'Escape') {
-                            setRenamingId(null);
+                          }}
+                        >
+                          保存
+                        </ActionButton>
+                      </div>
+                    ) : (
+                      <div
+                        role="button"
+                        tabIndex={0}
+                        onClick={() => navigate(`/raw/${item.id}`)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            navigate(`/raw/${item.id}`);
                           }
                         }}
-                        autoFocus
-                        className="flex-1 bg-[var(--gsc-canvas)] px-2 py-1 text-[13px] rounded-[8px] border border-[var(--gsc-border)]"
-                      />
-                      <ActionButton
-                        size="sm"
-                        variant="primary"
-                        onClick={() => {
-                          gscActions.renameItem(item.id, renameText);
-                          setRenamingId(null);
-                        }}
+                        className={`flex min-h-[44px] items-center justify-between gap-3 px-3 py-1.5 rounded-[6px] border transition-all duration-75 cursor-pointer ${
+                          isSelected
+                            ? 'bg-[var(--gsc-surface)] border-[var(--gsc-border)] shadow-[var(--shadow-card)]'
+                            : 'border-transparent hover:bg-[var(--gsc-surface)]/75'
+                        }`}
                       >
-                        保存
-                      </ActionButton>
-                    </div>
-                  ) : (
-                    <div
-                      role="button"
-                      tabIndex={0}
-                      onClick={() => navigate(`/raw/${item.id}`)}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter' || e.key === ' ') {
-                          e.preventDefault();
-                          navigate(`/raw/${item.id}`);
-                        }
-                      }}
-                      className={`flex min-h-[44px] items-center justify-between gap-3 px-3 py-1.5 rounded-[8px] transition-colors cursor-pointer ${
-                        isSelected
-                          ? 'bg-[var(--gsc-surface)]'
-                          : 'hover:bg-[var(--gsc-surface)]/60'
-                      }`}
-                    >
                       <div className="flex items-center gap-3 min-w-0 flex-1">
                         <TypeIcon
                           kind={item.kind}
@@ -284,7 +284,7 @@ export const RawPage: React.FC<RawPageProps> = ({ selectedId }) => {
                           onClick={() =>
                             setGroupingId(groupingId === item.id ? null : item.id)
                           }
-                          className="inline-flex items-center gap-1 rounded-[8px] px-2 h-7 text-[12px] text-[var(--gsc-ink-secondary)] hover:bg-[var(--gsc-canvas)] cursor-pointer"
+                          className="inline-flex items-center gap-1 rounded-[6px] px-2 h-7 text-[12px] text-[var(--gsc-ink-secondary)] hover:bg-[var(--gsc-surface-muted)] cursor-pointer"
                           title="加进项目"
                         >
                           <FolderPlus className="h-3.5 w-3.5" strokeWidth={1.5} />
@@ -296,7 +296,7 @@ export const RawPage: React.FC<RawPageProps> = ({ selectedId }) => {
                             setRenamingId(item.id);
                             setRenameText(item.title);
                           }}
-                          className="inline-flex items-center gap-1 rounded-[8px] px-2 h-7 text-[12px] text-[var(--gsc-ink-secondary)] hover:bg-[var(--gsc-canvas)] cursor-pointer"
+                          className="inline-flex items-center gap-1 rounded-[6px] px-2 h-7 text-[12px] text-[var(--gsc-ink-secondary)] hover:bg-[var(--gsc-surface-muted)] cursor-pointer"
                           title="重命名"
                         >
                           <Pencil className="h-3.5 w-3.5" strokeWidth={1.5} />
@@ -308,7 +308,7 @@ export const RawPage: React.FC<RawPageProps> = ({ selectedId }) => {
 
                   {groupingId === item.id && (
                     <div
-                      className="mt-1 mb-2 ml-8 rounded-[12px] bg-[var(--gsc-surface)] p-3 space-y-2"
+                      className="cf-card mt-1 mb-2 ml-8 p-3 space-y-2"
                       onClick={(e) => e.stopPropagation()}
                     >
                       <div className="text-[12px] text-[var(--gsc-ink-muted)]">
@@ -321,7 +321,7 @@ export const RawPage: React.FC<RawPageProps> = ({ selectedId }) => {
                             <ActionButton
                               key={c.id}
                               size="sm"
-                              variant={alreadyIn ? 'ghost' : 'secondary'}
+                              variant={alreadyIn ? 'ghost' : 'outline'}
                               disabled={alreadyIn}
                               onClick={() => {
                                 gscActions.addMaterialToCluster(c.id, {
@@ -344,7 +344,7 @@ export const RawPage: React.FC<RawPageProps> = ({ selectedId }) => {
         )}
       </section>
 
-      <aside className="rounded-[12px] bg-[var(--gsc-surface)] p-5 h-fit lg:sticky lg:top-6">
+      <aside className="cf-card p-5 h-fit lg:sticky lg:top-6">
         {activeItem ? (
           <div className="space-y-5">
             <div className="space-y-2">
@@ -412,7 +412,7 @@ export const RawPage: React.FC<RawPageProps> = ({ selectedId }) => {
                       <ActionButton
                         key={cid}
                         size="sm"
-                        variant="secondary"
+                        variant="outline"
                         onClick={() => navigate(`/clusters/${cid}`)}
                       >
                         {c.name}
@@ -426,7 +426,7 @@ export const RawPage: React.FC<RawPageProps> = ({ selectedId }) => {
             <div className="pt-3 border-t border-[var(--gsc-border)]">
               <ActionButton
                 size="sm"
-                variant="primary"
+                variant="cf-primary"
                 onClick={() => {
                   const chatId = gscActions.startChatFromPrompt(
                     `围绕「${activeItem.title}」梳理关键依据`,

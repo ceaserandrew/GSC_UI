@@ -85,10 +85,10 @@ export const AppShell: React.FC<AppShellProps> = ({
 
   return (
     <div className="flex h-screen w-full overflow-hidden bg-[var(--gsc-canvas)] text-[var(--gsc-ink-primary)]">
-      {/* 左侧导航栏 */}
-      <aside className="flex w-[212px] shrink-0 flex-col justify-between border-r border-[var(--gsc-border)] bg-[var(--gsc-canvas)] px-3 py-4">
-        <div className="space-y-5 overflow-y-auto">
-          <div className="flex items-center justify-between px-2">
+      {/* 左侧导航栏（保留全部 13 个核心导航入口） */}
+      <aside className="flex w-[216px] shrink-0 flex-col justify-between border-r border-[var(--gsc-border)] bg-[var(--gsc-surface)] px-3 py-3.5 shadow-[1px_0_0_rgba(15,23,42,0.02)]">
+        <div className="space-y-4 overflow-y-auto">
+          <div className="flex items-center justify-between px-2 pb-1">
             <button
               type="button"
               onClick={() => navigate('/')}
@@ -102,7 +102,7 @@ export const AppShell: React.FC<AppShellProps> = ({
           <nav aria-label="主导航" className="space-y-4">
             {NAV_GROUPS.map((group) => (
               <div key={group.label}>
-                <div className="px-2 pb-1 text-[11px] font-medium text-[var(--gsc-ink-muted)]">
+                <div className="px-2 pb-1.5 text-[11px] font-medium text-[var(--gsc-ink-muted)]">
                   {group.label}
                 </div>
                 <ul className="space-y-0.5">
@@ -117,24 +117,24 @@ export const AppShell: React.FC<AppShellProps> = ({
                         <button
                           type="button"
                           onClick={() => navigate(item.to)}
-                          className={`flex w-full items-center justify-between rounded-[8px] px-2.5 h-9 text-[13px] transition-colors duration-150 cursor-pointer ${
+                          className={`relative flex w-full items-center justify-between rounded-[6px] px-2.5 h-8 text-[13px] transition-all duration-75 cursor-pointer border ${
                             active
-                              ? 'bg-[var(--gsc-surface)] font-medium text-[var(--gsc-ink-primary)]'
-                              : 'text-[var(--gsc-ink-secondary)] hover:bg-[var(--gsc-surface)]/70 hover:text-[var(--gsc-ink-primary)]'
+                              ? 'bg-[var(--gsc-surface-muted)] border-[var(--gsc-border)] shadow-[var(--gsc-rim-top)] font-medium text-[var(--gsc-ink-primary)]'
+                              : 'border-transparent text-[var(--gsc-ink-secondary)] hover:bg-[var(--gsc-surface-muted)]/60 hover:text-[var(--gsc-ink-primary)]'
                           }`}
                         >
                           <span className="flex items-center gap-2.5 truncate">
                             <Icon
                               className={`h-4 w-4 shrink-0 ${
-                                active ? 'text-[var(--gsc-ink-primary)]' : 'text-[var(--gsc-ink-muted)]'
+                                active ? 'text-[var(--cf-orange)]' : 'text-[var(--gsc-ink-muted)]'
                               }`}
-                              strokeWidth={1.5}
+                              strokeWidth={1.6}
                             />
                             <span className="truncate">{item.label}</span>
                           </span>
                           {item.base === '/overview' && pendingCount > 0 && (
                             <span
-                              className="text-[11px] font-medium text-[var(--gsc-tau)] tabular-nums"
+                              className="text-[11px] font-semibold text-[var(--gsc-tau)] tabular-nums"
                               title={`${pendingCount} 条待裁决建议`}
                             >
                               {pendingCount}
@@ -151,8 +151,8 @@ export const AppShell: React.FC<AppShellProps> = ({
         </div>
 
         {/* 底部入口快捷 & 主题切换 */}
-        <div className="pt-3 border-t border-[var(--gsc-border)] space-y-1">
-          <div className="flex items-center justify-between px-2 py-1">
+        <div className="pt-3 border-t border-[var(--gsc-border)] space-y-1.5">
+          <div className="flex items-center justify-between px-1.5 py-1 rounded-[6px] hover:bg-[var(--gsc-surface-muted)]/70 transition-colors duration-75">
             <button
               type="button"
               onClick={() => navigate('/settings/account')}
@@ -161,17 +161,19 @@ export const AppShell: React.FC<AppShellProps> = ({
               className="flex items-center gap-2 text-[12px] text-[var(--gsc-ink-secondary)] hover:text-[var(--gsc-ink-primary)] cursor-pointer truncate"
             >
               <span
-                className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[10px] font-medium text-white"
-                style={{ backgroundColor: currentUser?.color ?? '#111' }}
+                className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[10px] font-medium text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.22)]"
+                style={{ backgroundColor: currentUser?.color ?? '#0F172A' }}
               >
                 {currentUser?.initial ?? 'C'}
               </span>
-              <span className="truncate">{currentUser?.name ?? 'Ceaser'}</span>
+              <span className="truncate font-medium text-[var(--gsc-ink-primary)]">
+                {currentUser?.name ?? 'Ceaser'}
+              </span>
             </button>
             <button
               type="button"
               onClick={() => gscActions.toggleTheme()}
-              className="rounded-[8px] p-1.5 text-[var(--gsc-ink-muted)] hover:bg-[var(--gsc-surface)] hover:text-[var(--gsc-ink-primary)] cursor-pointer"
+              className="rounded-[6px] p-1 text-[var(--gsc-ink-muted)] hover:bg-[var(--gsc-surface)] hover:text-[var(--gsc-ink-primary)] hover:shadow-[var(--shadow-btn-secondary)] transition-all duration-75 cursor-pointer"
               title={store.settings.theme === 'light' ? '切换深色模式' : '切换浅色模式'}
               aria-label="切换明暗主题"
             >
@@ -182,11 +184,11 @@ export const AppShell: React.FC<AppShellProps> = ({
               )}
             </button>
           </div>
-          <div className="flex items-center gap-3 px-2 pt-0.5 text-[11px] text-[var(--gsc-ink-muted)]">
+          <div className="flex items-center gap-2.5 px-2 pt-0.5 text-[11px] text-[var(--gsc-ink-muted)]">
             <button
               type="button"
               onClick={() => navigate('/onboarding')}
-              className="hover:text-[var(--gsc-ink-primary)] cursor-pointer"
+              className="hover:text-[var(--cf-blue)] transition-colors duration-75 cursor-pointer"
             >
               重走引导
             </button>
@@ -194,7 +196,7 @@ export const AppShell: React.FC<AppShellProps> = ({
             <button
               type="button"
               onClick={() => gscActions.resetDemoData()}
-              className="hover:text-[var(--gsc-ink-primary)] cursor-pointer"
+              className="hover:text-[var(--cf-blue)] transition-colors duration-75 cursor-pointer"
             >
               重置演示
             </button>
@@ -202,11 +204,11 @@ export const AppShell: React.FC<AppShellProps> = ({
         </div>
       </aside>
 
-      {/* 右侧主区：顶部条 + 视图画布 */}
+      {/* 右侧主区：48px 磨砂玻璃细框顶栏 + 视图画布 */}
       <div className="flex flex-1 min-w-0 flex-col overflow-hidden">
         <header
-          className={`sticky top-0 z-20 flex shrink-0 items-center justify-between gap-8 border-b border-[var(--gsc-border)] bg-[var(--gsc-canvas)] px-6 transition-all duration-150 ${
-            scrolled ? 'h-11' : 'h-13'
+          className={`cf-glass-bar sticky top-0 z-20 flex shrink-0 items-center justify-between gap-8 border-b border-[var(--gsc-border)] px-6 transition-all duration-100 ${
+            scrolled ? 'h-11 shadow-[0_2px_6px_rgba(15,23,42,0.05)]' : 'h-12'
           }`}
         >
           <nav aria-label="面包屑" className="flex items-center gap-2 text-[13px] min-w-0">
@@ -222,7 +224,7 @@ export const AppShell: React.FC<AppShellProps> = ({
                   <span
                     className={`truncate ${
                       isLast
-                        ? 'font-medium text-[var(--gsc-ink-primary)]'
+                        ? 'font-semibold text-[var(--gsc-ink-primary)]'
                         : 'text-[var(--gsc-ink-muted)]'
                     }`}
                   >
@@ -240,7 +242,7 @@ export const AppShell: React.FC<AppShellProps> = ({
 
         <main
           ref={mainRef}
-          className={`flex-1 overflow-y-auto ${fullBleed ? '' : 'px-6 py-6'}`}
+          className={`flex-1 overflow-y-auto bg-[var(--gsc-canvas)] ${fullBleed ? '' : 'px-6 py-6'}`}
         >
           {children}
         </main>

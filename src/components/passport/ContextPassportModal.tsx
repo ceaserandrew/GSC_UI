@@ -65,7 +65,7 @@ export const ContextPassportModal: React.FC<ContextPassportModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/25 px-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 backdrop-blur-[2px] px-4"
       onClick={onClose}
       role="dialog"
       aria-modal="true"
@@ -73,13 +73,13 @@ export const ContextPassportModal: React.FC<ContextPassportModalProps> = ({
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="gsc-page-enter w-full max-w-[660px] rounded-[12px] bg-[var(--gsc-canvas)] border border-[var(--gsc-border)] p-6 space-y-5"
+        className="gsc-page-enter cf-card w-full max-w-[660px] p-6 space-y-5"
         style={{ boxShadow: 'var(--shadow-overlay)' }}
       >
         <div className="flex items-start justify-between gap-4">
           <div className="space-y-1">
             <div className="flex items-center gap-2 text-[16px] font-semibold text-[var(--gsc-ink-primary)]">
-              <IdCard className="h-4 w-4 text-[var(--gsc-tau)]" strokeWidth={1.6} />
+              <IdCard className="h-4 w-4 text-[var(--cf-orange)]" strokeWidth={1.6} />
               <span>Context Passport · 即插即用携带卡</span>
             </div>
             <p className="text-[12px] text-[var(--gsc-ink-muted)] tabular-nums">
@@ -90,7 +90,7 @@ export const ContextPassportModal: React.FC<ContextPassportModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="rounded-[8px] p-1 text-[var(--gsc-ink-muted)] hover:bg-[var(--gsc-surface)] hover:text-[var(--gsc-ink-primary)] cursor-pointer"
+            className="rounded-[6px] p-1 text-[var(--gsc-ink-muted)] hover:bg-[var(--gsc-surface-muted)] hover:text-[var(--gsc-ink-primary)] transition-colors duration-75 cursor-pointer"
             aria-label="关闭"
           >
             <X className="h-4 w-4" strokeWidth={1.5} />
@@ -102,7 +102,7 @@ export const ContextPassportModal: React.FC<ContextPassportModalProps> = ({
             aria-label="选择携带卡项目范围"
             value={scopeClusterId}
             onChange={(e) => setScopeClusterId(e.target.value)}
-            className="h-8 px-2.5 rounded-[8px] bg-[var(--gsc-surface)] text-[12px]"
+            className="cf-input-well h-8 px-2.5 rounded-[6px] border border-[var(--gsc-border)] bg-[var(--gsc-surface-muted)] text-[12px] focus:outline-none"
           >
             <option value="all">全部个人背景与项目（{store.clusters.length}）</option>
             {store.clusters.map((c) => (
@@ -112,7 +112,10 @@ export const ContextPassportModal: React.FC<ContextPassportModalProps> = ({
             ))}
           </select>
 
-          <div className="inline-flex rounded-[8px] bg-[var(--gsc-surface)] p-0.5 text-[12px]">
+          <div
+            className="inline-flex rounded-[6px] border border-[var(--gsc-border)] bg-[var(--gsc-surface-muted)] p-0.5 text-[12px]"
+            style={{ boxShadow: 'var(--gsc-well-inset)' }}
+          >
             {(
               [
                 { id: 'prompt', label: '对话粘贴胶囊' },
@@ -124,10 +127,10 @@ export const ContextPassportModal: React.FC<ContextPassportModalProps> = ({
                 key={opt.id}
                 type="button"
                 onClick={() => setFormat(opt.id)}
-                className={`px-2.5 h-7 rounded-[6px] whitespace-nowrap shrink-0 cursor-pointer ${
+                className={`px-2.5 h-7 rounded-[4px] whitespace-nowrap shrink-0 transition-all duration-75 cursor-pointer ${
                   format === opt.id
-                    ? 'bg-[var(--gsc-canvas)] font-medium text-[var(--gsc-ink-primary)]'
-                    : 'text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)]'
+                    ? 'bg-[var(--gsc-surface)] border border-[var(--gsc-border)] shadow-[var(--shadow-btn-secondary)] font-medium text-[var(--gsc-ink-primary)]'
+                    : 'border border-transparent text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)]'
                 }`}
               >
                 {opt.label}
@@ -136,7 +139,7 @@ export const ContextPassportModal: React.FC<ContextPassportModalProps> = ({
           </div>
         </div>
 
-        <pre className="max-h-[280px] overflow-auto rounded-[8px] bg-[var(--gsc-surface)] p-4 text-[12px] font-mono-tabular text-[var(--gsc-ink-secondary)] whitespace-pre-wrap leading-relaxed">
+        <pre className="cf-panel cf-input-well max-h-[280px] overflow-auto p-4 text-[12px] font-mono-tabular text-[var(--gsc-ink-secondary)] whitespace-pre-wrap leading-relaxed">
           {passport.content}
         </pre>
 
@@ -145,11 +148,11 @@ export const ContextPassportModal: React.FC<ContextPassportModalProps> = ({
             直接粘贴到 Claude / ChatGPT / Cursor，无需重复解释背景。
           </span>
           <div className="flex items-center gap-2">
-            <ActionButton size="sm" variant="secondary" onClick={handleDownload}>
+            <ActionButton size="sm" variant="outline" onClick={handleDownload}>
               <Download className="h-3.5 w-3.5" strokeWidth={1.5} />
               <span>下载文件</span>
             </ActionButton>
-            <ActionButton size="sm" variant="primary" onClick={handleCopy}>
+            <ActionButton size="sm" variant="cf-primary" onClick={handleCopy}>
               {copied ? (
                 <Check className="h-3.5 w-3.5" strokeWidth={1.6} />
               ) : (

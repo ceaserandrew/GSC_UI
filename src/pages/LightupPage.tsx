@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { Check, Plus, Search, X } from 'lucide-react';
+import { CfCornerTicks } from '../components/brand/CloudflareArt';
 import { ActionButton, EmptyState } from '../components/ui/Primitives';
 import { TypeIcon, getKindLabel } from '../components/ui/TypeIcon';
 import { navigate } from '../router';
@@ -117,7 +118,7 @@ export const LightupPage: React.FC = () => {
                   type="checkbox"
                   checked={unclusteredFirst}
                   onChange={(e) => setUnclusteredFirst(e.target.checked)}
-                  className="h-3.5 w-3.5 accent-[var(--gsc-tau)] cursor-pointer"
+                  className="h-3.5 w-3.5 accent-[var(--cf-orange)] cursor-pointer"
                 />
                 <span>未归组材料优先</span>
               </label>
@@ -133,7 +134,7 @@ export const LightupPage: React.FC = () => {
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="筛选待点亮的材料标题或来源…"
-                className="w-full h-8 pl-8 pr-7 rounded-[8px] bg-[var(--gsc-surface)] text-[12px]"
+                className="cf-input-well w-full h-8 pl-8 pr-7 rounded-[6px] border border-[var(--gsc-border)] bg-[var(--gsc-surface)] text-[12px] focus:outline-none focus:border-[var(--cf-orange)]"
               />
               {search && (
                 <button
@@ -147,7 +148,7 @@ export const LightupPage: React.FC = () => {
               )}
             </div>
 
-            <div className="max-h-[260px] overflow-y-auto rounded-[12px] bg-[var(--gsc-surface)] p-2 space-y-1">
+            <div className="cf-card max-h-[260px] overflow-y-auto p-2 space-y-1">
               {candidates.length === 0 ? (
                 <div className="py-6 text-center text-[12px] text-[var(--gsc-ink-muted)]">
                   没有匹配的材料，请调整搜索关键词。
@@ -158,10 +159,10 @@ export const LightupPage: React.FC = () => {
                     key={item.id}
                     type="button"
                     onClick={() => handleSelectItem(item.id)}
-                    className={`flex w-full items-center justify-between gap-2.5 rounded-[8px] px-3 h-10 text-left text-[13px] cursor-pointer ${
+                    className={`flex w-full items-center justify-between gap-2.5 rounded-[6px] border px-3 h-10 text-left text-[13px] transition-all duration-75 cursor-pointer ${
                       selectedItem?.id === item.id
-                        ? 'bg-[var(--gsc-canvas)] font-medium text-[var(--gsc-ink-primary)]'
-                        : 'text-[var(--gsc-ink-secondary)] hover:bg-[var(--gsc-canvas)]/60'
+                        ? 'bg-[var(--gsc-surface-muted)] border-[var(--cf-orange)] font-medium text-[var(--gsc-ink-primary)] shadow-[var(--shadow-btn-secondary)]'
+                        : 'border-transparent text-[var(--gsc-ink-secondary)] hover:bg-[var(--gsc-surface-muted)]/70'
                     }`}
                   >
                     <span className="flex items-center gap-2.5 min-w-0">
@@ -192,7 +193,7 @@ export const LightupPage: React.FC = () => {
                   setCustomTitle(e.target.value);
                   setCompletedBanner(false);
                 }}
-                className="w-full h-10 px-3 rounded-[8px] bg-[var(--gsc-surface)] text-[14px]"
+                className="cf-input-well w-full h-10 px-3 rounded-[6px] border border-[var(--gsc-border)] bg-[var(--gsc-surface)] text-[14px] focus:outline-none focus:border-[var(--cf-orange)]"
               />
             </div>
 
@@ -207,10 +208,10 @@ export const LightupPage: React.FC = () => {
                       setSelectedAxis(ax);
                       setCompletedBanner(false);
                     }}
-                    className={`px-3 h-8 rounded-[8px] text-[12px] cursor-pointer transition-colors ${
+                    className={`px-3 h-8 rounded-[6px] border text-[12px] cursor-pointer transition-all duration-75 ${
                       selectedAxis === ax
-                        ? 'bg-[var(--gsc-ink-primary)] text-[var(--gsc-canvas)] font-medium'
-                        : 'bg-[var(--gsc-surface)] text-[var(--gsc-ink-secondary)] hover:text-[var(--gsc-ink-primary)]'
+                        ? 'bg-[var(--cf-orange-soft)] border-[var(--cf-orange)] text-[var(--gsc-ink-primary)] font-medium shadow-[var(--shadow-btn-secondary)]'
+                        : 'bg-[var(--gsc-surface)] border-[var(--gsc-border)] text-[var(--gsc-ink-secondary)] shadow-[var(--shadow-btn-secondary)] hover:text-[var(--gsc-ink-primary)]'
                     }`}
                   >
                     {ax}
@@ -226,7 +227,7 @@ export const LightupPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setCreatingCluster((v) => !v)}
-                className="inline-flex items-center gap-1 text-[12px] text-[var(--gsc-tau)] hover:underline cursor-pointer"
+                className="inline-flex items-center gap-1 text-[12px] text-[var(--cf-blue)] hover:underline cursor-pointer"
               >
                 <Plus className="h-3.5 w-3.5" strokeWidth={1.5} />
                 <span>新建项目</span>
@@ -234,7 +235,7 @@ export const LightupPage: React.FC = () => {
             </div>
 
             {creatingCluster && (
-              <div className="flex items-center gap-2 rounded-[8px] bg-[var(--gsc-surface)] p-2">
+              <div className="cf-card flex items-center gap-2 p-2.5">
                 <input
                   type="text"
                   value={newClusterName}
@@ -246,11 +247,11 @@ export const LightupPage: React.FC = () => {
                     }
                   }}
                   placeholder="输入新项目名称…"
-                  className="flex-1 h-8 px-2.5 rounded-[8px] bg-[var(--gsc-canvas)] text-[13px]"
+                  className="cf-input-well flex-1 h-8 px-2.5 rounded-[6px] border border-[var(--gsc-border)] bg-[var(--gsc-surface-muted)] text-[13px] focus:outline-none focus:border-[var(--cf-orange)]"
                 />
                 <ActionButton
                   size="sm"
-                  variant="primary"
+                  variant="cf-primary"
                   disabled={!newClusterName.trim()}
                   onClick={handleCreateInlineCluster}
                 >
@@ -278,10 +279,10 @@ export const LightupPage: React.FC = () => {
                     setTargetClusterId(c.id);
                     setCompletedBanner(false);
                   }}
-                  className={`px-3 h-9 rounded-[8px] text-[13px] cursor-pointer transition-colors ${
+                  className={`px-3 h-9 rounded-[6px] border text-[13px] cursor-pointer transition-all duration-75 ${
                     targetCluster?.id === c.id
-                      ? 'bg-[var(--gsc-ink-primary)] text-[var(--gsc-canvas)] font-medium'
-                      : 'bg-[var(--gsc-surface)] text-[var(--gsc-ink-secondary)] hover:text-[var(--gsc-ink-primary)]'
+                      ? 'bg-[var(--cf-orange-soft)] border-[var(--cf-orange)] text-[var(--gsc-ink-primary)] font-medium shadow-[var(--shadow-btn-secondary)]'
+                      : 'bg-[var(--gsc-surface)] border-[var(--gsc-border)] text-[var(--gsc-ink-secondary)] shadow-[var(--shadow-btn-secondary)] hover:text-[var(--gsc-ink-primary)]'
                   }`}
                 >
                   {c.name}
@@ -292,7 +293,7 @@ export const LightupPage: React.FC = () => {
 
           <div className="pt-2 flex items-center gap-3">
             <ActionButton
-              variant="primary"
+              variant="cf-primary"
               disabled={!selectedItem || !targetCluster}
               onClick={handleApply}
             >
@@ -301,7 +302,7 @@ export const LightupPage: React.FC = () => {
             </ActionButton>
             {completedBanner && targetCluster && (
               <ActionButton
-                variant="ghost"
+                variant="outline"
                 onClick={() => navigate(`/clusters/${targetCluster.id}`)}
               >
                 打开「{targetCluster.name}」查看
@@ -310,13 +311,14 @@ export const LightupPage: React.FC = () => {
           </div>
         </div>
 
-        <aside className="rounded-[12px] bg-[var(--gsc-surface)] p-6 space-y-5 h-fit lg:sticky lg:top-6">
+        <aside className="cf-card relative p-6 space-y-5 h-fit lg:sticky lg:top-6">
+          <CfCornerTicks />
           <div className="text-[12px] text-[var(--gsc-ink-muted)]">
             实时预览 · 归类后将变成
           </div>
 
           {selectedItem && targetCluster ? (
-            <div className="rounded-[12px] bg-[var(--gsc-canvas)] p-5 space-y-4">
+            <div className="cf-panel p-5 space-y-4">
               <div className="flex items-center justify-between text-[12px] text-[var(--gsc-ink-muted)]">
                 <span>目标项目：{targetCluster.name}</span>
                 <span>
@@ -330,7 +332,7 @@ export const LightupPage: React.FC = () => {
                 {selectedItem.summary}
               </p>
 
-              <div className="rounded-[8px] bg-[var(--gsc-surface)] px-3 py-2 text-[12px] space-y-1">
+              <div className="rounded-[6px] border border-[var(--gsc-border)] bg-[var(--gsc-surface)] px-3 py-2 text-[12px] space-y-1 shadow-[var(--shadow-card)]">
                 <div className="text-[var(--gsc-ink-muted)]">
                   归属变更前：
                   <span className="text-[var(--gsc-ink-secondary)]">

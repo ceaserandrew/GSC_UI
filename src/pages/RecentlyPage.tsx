@@ -97,12 +97,13 @@ export const RecentlyPage: React.FC = () => {
               value={searchText}
               onChange={(e) => setSearchText(e.target.value)}
               placeholder="筛选最近记录…"
-              className="h-8 w-48 pl-8 pr-3 rounded-[8px] bg-[var(--gsc-surface)] text-[12px]"
+              className="cf-input-well h-8 w-48 pl-8 pr-3 rounded-[6px] border border-[var(--gsc-border)] bg-[var(--gsc-surface)] text-[12px] focus:outline-none focus:border-[var(--cf-orange)]"
             />
           </div>
 
           <div
-            className="inline-flex rounded-[8px] bg-[var(--gsc-surface)] p-0.5"
+            className="inline-flex rounded-[6px] border border-[var(--gsc-border)] bg-[var(--gsc-surface-muted)] p-0.5"
+            style={{ boxShadow: 'var(--gsc-well-inset)' }}
             role="tablist"
             aria-label="最近记录类别筛选"
           >
@@ -118,10 +119,10 @@ export const RecentlyPage: React.FC = () => {
                 role="tab"
                 aria-selected={scope === tab.id}
                 onClick={() => setScope(tab.id as RecentScope)}
-                className={`px-2.5 h-7 rounded-[8px] text-[12px] transition-colors cursor-pointer ${
+                className={`px-2.5 h-7 rounded-[4px] border text-[12px] transition-all duration-75 cursor-pointer ${
                   scope === tab.id
-                    ? 'bg-[var(--gsc-canvas)] font-medium text-[var(--gsc-ink-primary)]'
-                    : 'text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)]'
+                    ? 'bg-[var(--gsc-surface)] border-[var(--gsc-border)] font-medium text-[var(--gsc-ink-primary)] shadow-[var(--shadow-btn-secondary)]'
+                    : 'border-transparent text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)]'
                 }`}
               >
                 {tab.label}
@@ -156,7 +157,7 @@ export const RecentlyPage: React.FC = () => {
                   {recentItems.length} 条
                 </span>
               </div>
-              <ul className="divide-y divide-[var(--gsc-border)]">
+              <ul className="cf-card divide-y divide-[var(--gsc-border)] p-1.5">
                 {recentItems.map((item) => (
                   <li key={item.id} className="group relative">
                     <div
@@ -175,7 +176,7 @@ export const RecentlyPage: React.FC = () => {
                           );
                         }
                       }}
-                      className="flex w-full min-h-[44px] items-center justify-between gap-3 px-2 py-2 text-left rounded-[8px] hover:bg-[var(--gsc-surface)]/60 transition-colors cursor-pointer"
+                      className="flex w-full min-h-[44px] items-center justify-between gap-3 px-2.5 py-2 text-left rounded-[6px] hover:bg-[var(--gsc-surface-muted)]/75 transition-colors duration-75 cursor-pointer"
                     >
                       <div className="flex items-center gap-3 min-w-0 flex-1">
                         <TypeIcon
@@ -208,7 +209,7 @@ export const RecentlyPage: React.FC = () => {
                               item.clusterIds[0]
                             );
                           }}
-                          className="opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 inline-flex items-center gap-1 rounded-[8px] bg-[var(--gsc-canvas)] px-2 h-7 text-[11px] text-[var(--gsc-ink-secondary)] hover:text-[var(--gsc-ink-primary)] border border-[var(--gsc-border)] transition-opacity cursor-pointer"
+                          className="opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 inline-flex items-center gap-1 rounded-[6px] bg-[var(--gsc-surface)] px-2 h-7 text-[11px] text-[var(--gsc-ink-secondary)] hover:text-[var(--gsc-ink-primary)] hover:border-[var(--cf-orange)] border border-[var(--gsc-border)] shadow-[var(--shadow-btn-secondary)] transition-all duration-75 cursor-pointer"
                           title="带着此条目发起对话"
                         >
                           <MessageSquarePlus className="h-3 w-3" strokeWidth={1.5} />
@@ -233,7 +234,7 @@ export const RecentlyPage: React.FC = () => {
                   {recentClusters.length} 个
                 </span>
               </div>
-              <ul className="divide-y divide-[var(--gsc-border)]">
+              <ul className="cf-card divide-y divide-[var(--gsc-border)] p-1.5">
                 {recentClusters.map((c) => (
                   <li key={c.id} className="group relative">
                     <div
@@ -246,7 +247,7 @@ export const RecentlyPage: React.FC = () => {
                           navigate(`/clusters/${c.id}`);
                         }
                       }}
-                      className="flex w-full min-h-[44px] items-center justify-between gap-3 px-2 py-2 text-left rounded-[8px] hover:bg-[var(--gsc-surface)]/60 transition-colors cursor-pointer"
+                      className="flex w-full min-h-[44px] items-center justify-between gap-3 px-2.5 py-2 text-left rounded-[6px] hover:bg-[var(--gsc-surface-muted)]/75 transition-colors duration-75 cursor-pointer"
                     >
                       <div className="flex items-center gap-3 min-w-0 flex-1">
                         <ClusterSymbol symbol={c.symbol} size={16} />
@@ -274,7 +275,7 @@ export const RecentlyPage: React.FC = () => {
                               c.id
                             );
                           }}
-                          className="opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 inline-flex items-center gap-1 rounded-[8px] bg-[var(--gsc-canvas)] px-2 h-7 text-[11px] text-[var(--gsc-ink-secondary)] hover:text-[var(--gsc-ink-primary)] border border-[var(--gsc-border)] transition-opacity cursor-pointer"
+                          className="opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 inline-flex items-center gap-1 rounded-[6px] bg-[var(--gsc-surface)] px-2 h-7 text-[11px] text-[var(--gsc-ink-secondary)] hover:text-[var(--gsc-ink-primary)] hover:border-[var(--cf-orange)] border border-[var(--gsc-border)] shadow-[var(--shadow-btn-secondary)] transition-all duration-75 cursor-pointer"
                           title="带着此项目发起对话"
                         >
                           <MessageSquarePlus className="h-3 w-3" strokeWidth={1.5} />

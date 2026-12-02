@@ -44,7 +44,7 @@ export default function App() {
     case '/':
       breadcrumb = ['GSC', '开始'];
       headerRight = (
-        <ActionButton size="sm" variant="ghost" onClick={() => navigate('/overview')}>
+        <ActionButton size="sm" variant="outline" onClick={() => navigate('/overview')}>
           进入概览
         </ActionButton>
       );
@@ -54,7 +54,7 @@ export default function App() {
     case '/overview':
       breadcrumb = ['工作台', '概览'];
       headerRight = (
-        <ActionButton size="sm" variant="secondary" onClick={() => navigate('/clusters')}>
+        <ActionButton size="sm" variant="outline" onClick={() => navigate('/clusters')}>
           查看全部项目
         </ActionButton>
       );
@@ -75,7 +75,7 @@ export default function App() {
     case '/raw':
       breadcrumb = ['信息库', '原始材料'];
       headerRight = (
-        <ActionButton size="sm" variant="ghost" onClick={() => navigate('/lightup')}>
+        <ActionButton size="sm" variant="outline" onClick={() => navigate('/lightup')}>
           手动点亮
         </ActionButton>
       );
@@ -93,7 +93,7 @@ export default function App() {
         breadcrumb = ['信息库', '项目', target?.name ?? route.paramId];
         fullBleed = true;
         headerRight = (
-          <ActionButton size="sm" variant="ghost" onClick={() => navigate('/clusters')}>
+          <ActionButton size="sm" variant="outline" onClick={() => navigate('/clusters')}>
             返回项目列表
           </ActionButton>
         );

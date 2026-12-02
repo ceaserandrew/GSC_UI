@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { ArrowLeft, Check, Eye, EyeOff, Moon, Sun, X } from 'lucide-react';
+import loginArtwork from '../assets/images/login_edge_adjudication_1796205013215.jpg';
 import { GSCLogo, GammaSpirit, TauSpirit } from '../components/brand/BrandAssets';
+import { CfCornerTicks, CfFramedArtwork } from '../components/brand/CloudflareArt';
 import { ActionButton, PendingMarker } from '../components/ui/Primitives';
 import { navigate } from '../router';
 import { gscActions, useGscStore } from '../store/store';
@@ -125,7 +127,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ initialMode = 'login' }) =
       {/* ==================================================================== */}
       {/* 左栏：GSC 品牌叙事与交互式“待确认 → 裁决”规则标本                       */}
       {/* ==================================================================== */}
-      <aside className="flex flex-col justify-between bg-[var(--gsc-surface)] px-8 py-8 lg:px-12 lg:py-10">
+      <aside className="cf-stage-glow relative flex flex-col justify-between bg-[var(--gsc-surface)] border-b lg:border-b-0 lg:border-r border-[var(--gsc-border)] px-8 py-8 lg:px-12 lg:py-10">
         {/* 顶栏：标志 + 返回 & 明暗切换 */}
         <div className="flex items-center justify-between gap-4">
           <button
@@ -141,7 +143,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ initialMode = 'login' }) =
             <button
               type="button"
               onClick={() => navigate('/')}
-              className="inline-flex h-8 items-center gap-1.5 rounded-[8px] px-2.5 text-[12px] text-[var(--gsc-ink-secondary)] hover:bg-[var(--gsc-canvas)] hover:text-[var(--gsc-ink-primary)] transition-colors cursor-pointer"
+              className="inline-flex h-8 items-center gap-1.5 rounded-[6px] border border-[var(--gsc-border)] bg-[var(--gsc-surface)] shadow-[var(--shadow-btn-secondary)] px-2.5 text-[12px] text-[var(--gsc-ink-secondary)] hover:border-[var(--gsc-border-strong)] hover:text-[var(--gsc-ink-primary)] transition-all duration-75 cursor-pointer"
             >
               <ArrowLeft className="h-3.5 w-3.5" strokeWidth={1.5} />
               <span>回到工作台</span>
@@ -149,7 +151,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ initialMode = 'login' }) =
             <button
               type="button"
               onClick={() => gscActions.toggleTheme()}
-              className="inline-flex h-8 w-8 items-center justify-center rounded-[8px] text-[var(--gsc-ink-muted)] hover:bg-[var(--gsc-canvas)] hover:text-[var(--gsc-ink-primary)] transition-colors cursor-pointer"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-[6px] border border-[var(--gsc-border)] bg-[var(--gsc-surface)] shadow-[var(--shadow-btn-secondary)] text-[var(--gsc-ink-muted)] hover:border-[var(--gsc-border-strong)] hover:text-[var(--gsc-ink-primary)] transition-all duration-75 cursor-pointer"
               aria-label="切换明暗主题"
               title={store.settings.theme === 'light' ? '切换深色模式' : '切换浅色模式'}
             >
@@ -162,12 +164,12 @@ export const LoginPage: React.FC<LoginPageProps> = ({ initialMode = 'login' }) =
           </div>
         </div>
 
-        {/* 中段主焦点：品牌核心信念 + 可直接体验的裁决标本 */}
-        <div className="my-10 max-w-[460px] space-y-8">
-          <div className="space-y-4">
+        {/* 中段主焦点：品牌核心信念 + 高精轴测渲染图 + 可体验标本 */}
+        <div className="my-8 max-w-[460px] space-y-5">
+          <div className="space-y-3.5">
             <div className="flex items-end gap-2">
-              <TauSpirit size={48} />
-              <GammaSpirit size={34} className="opacity-90" />
+              <TauSpirit size={46} />
+              <GammaSpirit size={32} className="opacity-90" />
             </div>
 
             <h1 className="text-[28px] font-semibold tracking-tight leading-snug text-balance">
@@ -179,8 +181,17 @@ export const LoginPage: React.FC<LoginPageProps> = ({ initialMode = 'login' }) =
             </p>
           </div>
 
+          <CfFramedArtwork
+            src={loginArtwork}
+            alt="GSC 边缘裁决架构三维示意图"
+            caption="FRAGMENTED INPUT → QUARANTINE (TAU) → VERIFIED FACT"
+            fallbackVariant="adjudication"
+            className="aspect-[16/9]"
+          />
+
           {/* 单层交互标本卡：展示“待确认 → 采用/不用”核心约定 */}
-          <div className="rounded-[12px] bg-[var(--gsc-canvas)] p-5 space-y-3">
+          <div className="cf-card relative p-5 space-y-3">
+            <CfCornerTicks />
             <div className="flex items-center justify-between gap-2">
               <span className="text-[12px] font-medium text-[var(--gsc-ink-muted)]">
                 工作台核心机制示例
@@ -206,7 +217,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ initialMode = 'login' }) =
               <div className="flex items-center gap-2">
                 <ActionButton
                   size="sm"
-                  variant={demoVerdict === 'accepted' ? 'tau' : 'secondary'}
+                  variant={demoVerdict === 'accepted' ? 'tau' : 'outline'}
                   onClick={() => setDemoVerdict('accepted')}
                 >
                   <Check className="h-3.5 w-3.5" strokeWidth={1.5} />
@@ -214,7 +225,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ initialMode = 'login' }) =
                 </ActionButton>
                 <ActionButton
                   size="sm"
-                  variant="ghost"
+                  variant="outline"
                   onClick={() => setDemoVerdict('rejected')}
                 >
                   <X className="h-3.5 w-3.5" strokeWidth={1.5} />
@@ -225,7 +236,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ initialMode = 'login' }) =
                 <button
                   type="button"
                   onClick={() => setDemoVerdict('pending')}
-                  className="text-[12px] text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)] cursor-pointer"
+                  className="text-[12px] text-[var(--cf-blue)] hover:underline cursor-pointer"
                 >
                   重置示例
                 </button>
@@ -248,7 +259,8 @@ export const LoginPage: React.FC<LoginPageProps> = ({ initialMode = 'login' }) =
           {/* 登录 / 注册分段切换器 */}
           <div className="space-y-4">
             <div
-              className="grid grid-cols-2 rounded-[8px] bg-[var(--gsc-surface)] p-1"
+              className="grid grid-cols-2 rounded-[6px] border border-[var(--gsc-border)] bg-[var(--gsc-surface-muted)] p-1"
+              style={{ boxShadow: 'var(--gsc-well-inset)' }}
               role="tablist"
               aria-label="账户操作模式"
             >
@@ -257,9 +269,9 @@ export const LoginPage: React.FC<LoginPageProps> = ({ initialMode = 'login' }) =
                 role="tab"
                 aria-selected={mode === 'login'}
                 onClick={() => switchMode('login')}
-                className={`h-8 rounded-[8px] text-[13px] transition-colors cursor-pointer ${
+                className={`h-8 rounded-[4px] text-[13px] transition-all duration-75 cursor-pointer ${
                   mode === 'login'
-                    ? 'bg-[var(--gsc-canvas)] font-medium text-[var(--gsc-ink-primary)]'
+                    ? 'bg-[var(--gsc-surface)] border border-[var(--gsc-border)] shadow-[var(--shadow-btn-secondary)] font-medium text-[var(--gsc-ink-primary)]'
                     : 'text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)]'
                 }`}
               >
@@ -270,9 +282,9 @@ export const LoginPage: React.FC<LoginPageProps> = ({ initialMode = 'login' }) =
                 role="tab"
                 aria-selected={mode === 'register'}
                 onClick={() => switchMode('register')}
-                className={`h-8 rounded-[8px] text-[13px] transition-colors cursor-pointer ${
+                className={`h-8 rounded-[4px] text-[13px] transition-all duration-75 cursor-pointer ${
                   mode === 'register'
-                    ? 'bg-[var(--gsc-canvas)] font-medium text-[var(--gsc-ink-primary)]'
+                    ? 'bg-[var(--gsc-surface)] border border-[var(--gsc-border)] shadow-[var(--shadow-btn-secondary)] font-medium text-[var(--gsc-ink-primary)]'
                     : 'text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)]'
                 }`}
               >
@@ -314,14 +326,14 @@ export const LoginPage: React.FC<LoginPageProps> = ({ initialMode = 'login' }) =
                         role="radio"
                         aria-checked={active}
                         onClick={() => setSelectedUserId(u.id)}
-                        className={`flex w-full items-center gap-3.5 rounded-[12px] p-3.5 text-left transition-all cursor-pointer ${
+                        className={`flex w-full items-center gap-3.5 rounded-[8px] border p-3.5 text-left transition-all duration-75 cursor-pointer ${
                           active
-                            ? 'bg-[var(--gsc-surface)] ring-1 ring-[var(--gsc-ink-primary)]'
-                            : 'bg-[var(--gsc-surface)]/55 hover:bg-[var(--gsc-surface)]'
+                            ? 'bg-[var(--gsc-surface)] border-[var(--cf-orange)] shadow-[var(--shadow-card-hover)]'
+                            : 'cf-card-interactive'
                         }`}
                       >
                         <span
-                          className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[13px] font-medium text-white"
+                          className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[13px] font-medium text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.2)]"
                           style={{ backgroundColor: u.color }}
                         >
                           {u.initial}
@@ -335,7 +347,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ initialMode = 'login' }) =
                               </span>
                             </span>
                             {active && (
-                              <span className="text-[11px] font-medium text-[var(--gsc-tau)] shrink-0">
+                              <span className="text-[11px] font-medium text-[var(--cf-orange)] shrink-0">
                                 已选中
                               </span>
                             )}
@@ -350,7 +362,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ initialMode = 'login' }) =
                 </div>
 
                 <ActionButton
-                  variant="primary"
+                  variant="cf-primary"
                   size="md"
                   className="w-full h-10 mt-1"
                   onClick={handleQuickEnter}
@@ -382,7 +394,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ initialMode = 'login' }) =
                         if (loginError) setLoginError(null);
                       }}
                       placeholder="例如 ceaser@gsc.local"
-                      className="w-full h-10 rounded-[8px] bg-[var(--gsc-surface)] px-3 text-[13px] text-[var(--gsc-ink-primary)] placeholder:text-[var(--gsc-ink-muted)]"
+                      className="cf-input-well w-full h-10 rounded-[6px] border border-[var(--gsc-border)] bg-[var(--gsc-surface)] px-3 text-[13px] text-[var(--gsc-ink-primary)] placeholder:text-[var(--gsc-ink-muted)] focus:outline-none"
                     />
                   </div>
 
@@ -403,7 +415,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ initialMode = 'login' }) =
                           if (loginError) setLoginError(null);
                         }}
                         placeholder="输入本地口令（至少 4 位）"
-                        className="w-full h-10 rounded-[8px] bg-[var(--gsc-surface)] pl-3 pr-9 text-[13px] text-[var(--gsc-ink-primary)] placeholder:text-[var(--gsc-ink-muted)]"
+                        className="cf-input-well w-full h-10 rounded-[6px] border border-[var(--gsc-border)] bg-[var(--gsc-surface)] pl-3 pr-9 text-[13px] text-[var(--gsc-ink-primary)] placeholder:text-[var(--gsc-ink-muted)] focus:outline-none"
                       />
                       <button
                         type="button"
@@ -426,7 +438,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ initialMode = 'login' }) =
                     </p>
                   )}
 
-                  <ActionButton type="submit" variant="secondary" className="w-full">
+                  <ActionButton type="submit" variant="outline" className="w-full">
                     验证并进入工作台
                   </ActionButton>
                 </form>
@@ -440,8 +452,8 @@ export const LoginPage: React.FC<LoginPageProps> = ({ initialMode = 'login' }) =
           {mode === 'register' && (
             <form onSubmit={handleRegisterSubmit} className="space-y-4" noValidate>
               {/* 实时身份名片预览 */}
-              <div className="flex items-center gap-3 rounded-[12px] bg-[var(--gsc-surface)] p-3.5">
-                <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--gsc-ink-primary)] text-[var(--gsc-canvas)] text-[14px] font-medium">
+              <div className="cf-card flex items-center gap-3 p-3.5">
+                <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--cf-orange)] text-white text-[14px] font-medium shadow-[inset_0_1px_0_rgba(255,255,255,0.22)]">
                   {previewInitial}
                 </span>
                 <div className="min-w-0">
@@ -474,7 +486,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ initialMode = 'login' }) =
                       if (regError) setRegError(null);
                     }}
                     placeholder="例如 Lin"
-                    className="w-full h-10 rounded-[8px] bg-[var(--gsc-surface)] px-3 text-[13px]"
+                    className="cf-input-well w-full h-10 rounded-[6px] border border-[var(--gsc-border)] bg-[var(--gsc-surface)] px-3 text-[13px] focus:outline-none"
                   />
                 </div>
 
@@ -491,7 +503,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ initialMode = 'login' }) =
                     value={regCompanion}
                     onChange={(e) => setRegCompanion(e.target.value)}
                     placeholder="默认 Tau"
-                    className="w-full h-10 rounded-[8px] bg-[var(--gsc-surface)] px-3 text-[13px]"
+                    className="cf-input-well w-full h-10 rounded-[6px] border border-[var(--gsc-border)] bg-[var(--gsc-surface)] px-3 text-[13px] focus:outline-none"
                   />
                 </div>
               </div>
@@ -512,7 +524,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ initialMode = 'login' }) =
                     if (regError) setRegError(null);
                   }}
                   placeholder="例如 lin@studio.local"
-                  className="w-full h-10 rounded-[8px] bg-[var(--gsc-surface)] px-3 text-[13px]"
+                  className="cf-input-well w-full h-10 rounded-[6px] border border-[var(--gsc-border)] bg-[var(--gsc-surface)] px-3 text-[13px] focus:outline-none"
                 />
               </div>
 
@@ -533,7 +545,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ initialMode = 'login' }) =
                       if (regError) setRegError(null);
                     }}
                     placeholder="留空则默认免密快切"
-                    className="w-full h-10 rounded-[8px] bg-[var(--gsc-surface)] pl-3 pr-9 text-[13px]"
+                    className="cf-input-well w-full h-10 rounded-[6px] border border-[var(--gsc-border)] bg-[var(--gsc-surface)] pl-3 pr-9 text-[13px] focus:outline-none"
                   />
                   <button
                     type="button"
@@ -567,10 +579,10 @@ export const LoginPage: React.FC<LoginPageProps> = ({ initialMode = 'login' }) =
                         role="radio"
                         aria-checked={active}
                         onClick={() => setRegRole(r.id)}
-                        className={`rounded-[8px] p-2.5 text-left transition-all cursor-pointer ${
+                        className={`rounded-[6px] border p-2.5 text-left transition-all duration-75 cursor-pointer ${
                           active
-                            ? 'bg-[var(--gsc-canvas)] ring-1 ring-[var(--gsc-ink-primary)]'
-                            : 'bg-[var(--gsc-surface)] hover:bg-[var(--gsc-surface)]/75'
+                            ? 'bg-[var(--gsc-surface)] border-[var(--cf-orange)] shadow-[var(--shadow-card-hover)]'
+                            : 'cf-card-interactive'
                         }`}
                       >
                         <div className="text-[13px] font-medium text-[var(--gsc-ink-primary)]">
@@ -590,7 +602,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ initialMode = 'login' }) =
                   type="checkbox"
                   checked={runOnboarding}
                   onChange={(e) => setRunOnboarding(e.target.checked)}
-                  className="h-4 w-4 accent-[var(--gsc-tau)] rounded"
+                  className="h-4 w-4 accent-[var(--cf-orange)] rounded"
                 />
                 <span>创建后立即进入 3 步上下文校准引导</span>
               </label>
@@ -601,7 +613,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ initialMode = 'login' }) =
                 </p>
               )}
 
-              <ActionButton type="submit" variant="primary" size="md" className="w-full h-10">
+              <ActionButton type="submit" variant="cf-primary" size="md" className="w-full h-10">
                 创建本地账户并进入
               </ActionButton>
             </form>
@@ -611,3 +623,4 @@ export const LoginPage: React.FC<LoginPageProps> = ({ initialMode = 'login' }) =
     </div>
   );
 };
+

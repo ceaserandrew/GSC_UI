@@ -35,14 +35,14 @@ export const VerdictModal: React.FC<VerdictModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/25 px-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 backdrop-blur-[2px] px-4"
       onClick={onClose}
       role="dialog"
       aria-modal="true"
       aria-label="裁决机器提案"
     >
       <div
-        className="w-full max-w-[520px] rounded-[12px] bg-[var(--gsc-canvas)] p-6 border border-[var(--gsc-border)]"
+        className="gsc-page-enter cf-card w-full max-w-[520px] p-6"
         style={{ boxShadow: 'var(--shadow-overlay)' }}
         onClick={(e) => e.stopPropagation()}
       >
@@ -55,7 +55,7 @@ export const VerdictModal: React.FC<VerdictModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="rounded-[8px] p-1 text-[var(--gsc-ink-muted)] hover:bg-[var(--gsc-surface)] hover:text-[var(--gsc-ink-primary)]"
+            className="rounded-[6px] p-1 text-[var(--gsc-ink-muted)] hover:bg-[var(--gsc-surface-muted)] hover:text-[var(--gsc-ink-primary)] transition-colors duration-75 cursor-pointer"
             aria-label="关闭浮层"
           >
             <X className="h-4 w-4" strokeWidth={1.5} />
@@ -66,7 +66,7 @@ export const VerdictModal: React.FC<VerdictModalProps> = ({
           {proposal.title}
         </h3>
 
-        <div className="mt-4 space-y-3 rounded-[12px] bg-[var(--gsc-surface)] p-4">
+        <div className="cf-panel mt-4 space-y-3 p-4">
           <div>
             <div className="text-[12px] text-[var(--gsc-ink-muted)]">提议理由</div>
             <p className="mt-1 text-[13px] text-[var(--gsc-ink-secondary)]">{proposal.reason}</p>
@@ -83,7 +83,7 @@ export const VerdictModal: React.FC<VerdictModalProps> = ({
               <ul className="mt-1.5 space-y-1 text-[13px] text-[var(--gsc-ink-secondary)]">
                 {proposal.proposedQuestions.map((q) => (
                   <li key={q.id}>
-                    <span className="text-[12px] text-[var(--gsc-ink-muted)] mr-1.5">[{q.axis}]</span>
+                    <span className="text-[12px] font-mono-tabular text-[var(--gsc-ink-muted)] mr-1.5">[{q.axis}]</span>
                     {q.prompt}
                   </li>
                 ))}
@@ -115,7 +115,7 @@ export const VerdictModal: React.FC<VerdictModalProps> = ({
           </span>
           <div className="flex items-center gap-2">
             <ActionButton
-              variant="secondary"
+              variant="outline"
               onClick={() => {
                 onAdjudicate(proposal.id, 'rejected');
                 onClose();

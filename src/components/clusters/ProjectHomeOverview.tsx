@@ -19,6 +19,7 @@ import type {
 } from '../../types/gsc';
 import { ACCENT_META, PRESET_META } from '../../utils/projectHomeStyle';
 import { formatRelativeTime } from '../../utils/time';
+import { CoverageMeter } from '../brand/CloudflareArt';
 import { ActionButton, EmptyState, PendingMarker } from '../ui/Primitives';
 
 interface ProjectHomeOverviewProps {
@@ -101,7 +102,7 @@ export const ProjectHomeOverview: React.FC<ProjectHomeOverviewProps> = ({
 
   const sectionGap = isCompact ? 'space-y-4' : 'space-y-7';
   const cardPad = isCompact ? 'p-4' : 'p-5';
-  const cardRadius = isBlueprint ? 'rounded-[6px]' : 'rounded-[12px]';
+  const cardRadius = isBlueprint ? 'rounded-[6px]' : 'rounded-[8px]';
 
   const decisions = clusterObjects.filter((o) => o.kind === 'decision');
   const conceptsAndHypotheses = clusterObjects.filter((o) => o.kind !== 'decision');
@@ -166,7 +167,7 @@ export const ProjectHomeOverview: React.FC<ProjectHomeOverviewProps> = ({
   const renderBriefSection = (idx: number) => (
     <section
       key="brief"
-      className={`${cardRadius} border border-[var(--gsc-border)] ${cardPad} space-y-4`}
+      className={`${cardRadius} border border-[var(--gsc-border)] shadow-[var(--shadow-card)] ${cardPad} space-y-4`}
       style={{
         ...(blueprintGridBg ?? {}),
         ...(editorialTintBg ?? {}),
@@ -200,13 +201,13 @@ export const ProjectHomeOverview: React.FC<ProjectHomeOverviewProps> = ({
                 rows={2}
                 value={defDraft}
                 onChange={(e) => setDefDraft(e.target.value)}
-                className="w-full p-2.5 rounded-[8px] bg-[var(--gsc-canvas)] text-[14px] border border-[var(--gsc-border)] resize-none"
+                className="cf-input-well w-full p-2.5 rounded-[6px] bg-[var(--gsc-surface-muted)] text-[14px] border border-[var(--gsc-border)] focus:outline-none resize-none"
                 autoFocus
               />
               <div className="flex gap-2">
                 <ActionButton
                   size="sm"
-                  variant="primary"
+                  variant="cf-primary"
                   onClick={() => {
                     gscActions.updateClusterDefinition(cluster.id, defDraft);
                     setEditingDef(false);
@@ -298,13 +299,13 @@ export const ProjectHomeOverview: React.FC<ProjectHomeOverviewProps> = ({
               value={noteDraft}
               onChange={(e) => setNoteDraft(e.target.value)}
               placeholder="用一句话说明目前做到哪一步、进页优先看什么…"
-              className="w-full p-2 rounded-[8px] bg-[var(--gsc-canvas)] text-[12px] border border-[var(--gsc-border)] resize-none"
+              className="cf-input-well w-full p-2 rounded-[6px] bg-[var(--gsc-surface)] text-[12px] border border-[var(--gsc-border)] focus:outline-none resize-none"
               autoFocus
             />
             <div className="flex gap-2">
               <ActionButton
                 size="sm"
-                variant="primary"
+                variant="cf-primary"
                 onClick={() => {
                   gscActions.updateClusterHomeStyle(cluster.id, {
                     ...homeStyle,
@@ -332,6 +333,23 @@ export const ProjectHomeOverview: React.FC<ProjectHomeOverviewProps> = ({
         )}
       </div>
 
+      {/* 实证覆盖度可视化条 */}
+      {cluster.questions.length > 0 && (
+        <div className="space-y-1.5 pt-0.5">
+          <div className="flex items-center justify-between text-[11px] text-[var(--gsc-ink-muted)] tabular-nums">
+            <span>能力问题实证覆盖率</span>
+            <span>
+              {answeredQuestions.length} / {cluster.questions.length} 已实证
+            </span>
+          </div>
+          <CoverageMeter
+            value={answeredQuestions.length}
+            max={cluster.questions.length}
+            accent={homeStyle.accent === 'indigo' ? 'blue' : homeStyle.accent === 'tau' ? 'tau' : homeStyle.accent === 'teal' ? 'emerald' : 'orange'}
+          />
+        </div>
+      )}
+
       {/* 决策简报风格：附带高对比实数速览格 */}
       {isExecutive && (
         <dl className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-1">
@@ -343,7 +361,7 @@ export const ProjectHomeOverview: React.FC<ProjectHomeOverviewProps> = ({
           ].map((stat) => (
             <div
               key={stat.label}
-              className="rounded-[8px] bg-[var(--gsc-canvas)] border border-[var(--gsc-border)] px-3 py-2"
+              className="rounded-[6px] bg-[var(--gsc-surface-muted)] border border-[var(--gsc-border)] shadow-[var(--gsc-rim-top)] px-3 py-2"
             >
               <dt className="text-[11px] text-[var(--gsc-ink-muted)]">{stat.label}</dt>
               <dd className="text-[15px] font-semibold text-[var(--gsc-ink-primary)] tabular-nums mt-0.5">
@@ -356,11 +374,11 @@ export const ProjectHomeOverview: React.FC<ProjectHomeOverviewProps> = ({
 
       {clusterItems.length === 0 && (
         <div className="flex flex-wrap items-center gap-2 pt-1">
-          <ActionButton size="sm" variant="primary" onClick={onOpenAddMaterial}>
+          <ActionButton size="sm" variant="cf-primary" onClick={onOpenAddMaterial}>
             <Plus className="h-3.5 w-3.5" strokeWidth={1.5} />
             <span>导入第一份材料</span>
           </ActionButton>
-          <ActionButton size="sm" variant="secondary" onClick={onOpenCreateQuestion}>
+          <ActionButton size="sm" variant="outline" onClick={onOpenCreateQuestion}>
             <span>先拆一条能力问题</span>
           </ActionButton>
         </div>
@@ -393,10 +411,10 @@ export const ProjectHomeOverview: React.FC<ProjectHomeOverviewProps> = ({
 
         {totalPendingActions === 0 ? (
           <div
-            className={`${cardRadius} bg-[var(--gsc-surface)]/70 border border-[var(--gsc-border)] px-4 py-3 text-[13px] text-[var(--gsc-ink-secondary)] flex flex-wrap items-center justify-between gap-3`}
+            className={`${cardRadius} bg-[var(--gsc-surface)] border border-[var(--gsc-border)] shadow-[var(--shadow-card)] px-4 py-3 text-[13px] text-[var(--gsc-ink-secondary)] flex flex-wrap items-center justify-between gap-3`}
           >
             <span>目前没有阻塞卡点或待裁决提案，可以继续沉淀结构化决策或生成携带卡交接。</span>
-            <ActionButton size="sm" variant="secondary" onClick={onOpenCreateObject}>
+            <ActionButton size="sm" variant="outline" onClick={onOpenCreateObject}>
               <Plus className="h-3.5 w-3.5" strokeWidth={1.5} />
               <span>沉淀新决策</span>
             </ActionButton>
@@ -407,7 +425,7 @@ export const ProjectHomeOverview: React.FC<ProjectHomeOverviewProps> = ({
             {pendingProposals.map((p) => (
               <div
                 key={p.id}
-                className={`${cardRadius} bg-[var(--gsc-surface)] border border-[var(--gsc-border)] ${
+                className={`${cardRadius} bg-[var(--gsc-surface)] border border-[var(--gsc-tau)]/55 shadow-[var(--shadow-card)] ${
                   isCompact ? 'p-3' : 'p-4'
                 } flex flex-wrap items-start justify-between gap-3`}
               >
@@ -441,14 +459,14 @@ export const ProjectHomeOverview: React.FC<ProjectHomeOverviewProps> = ({
                   </ActionButton>
                   <ActionButton
                     size="sm"
-                    variant="ghost"
+                    variant="outline"
                     onClick={() => onAdjudicate(p.id, 'rejected')}
                   >
                     <span>不用</span>
                   </ActionButton>
                   <ActionButton
                     size="sm"
-                    variant="secondary"
+                    variant="outline"
                     onClick={() => onInspectProposal(p)}
                   >
                     <span>详情</span>
@@ -461,7 +479,7 @@ export const ProjectHomeOverview: React.FC<ProjectHomeOverviewProps> = ({
             {openQuestions.map((q) => (
               <div
                 key={q.id}
-                className={`${cardRadius} bg-[var(--gsc-canvas)] border border-[var(--gsc-border)] ${
+                className={`${cardRadius} bg-[var(--gsc-surface)] border border-[var(--gsc-border)] shadow-[var(--shadow-card)] ${
                   isCompact ? 'p-3' : 'p-4'
                 } flex flex-wrap items-center justify-between gap-3`}
               >
@@ -478,7 +496,7 @@ export const ProjectHomeOverview: React.FC<ProjectHomeOverviewProps> = ({
                 <div className="flex items-center gap-1.5 shrink-0">
                   <ActionButton
                     size="sm"
-                    variant="secondary"
+                    variant="outline"
                     onClick={() => onOpenQuestion(q.id)}
                   >
                     <span>挂载材料</span>
@@ -500,7 +518,7 @@ export const ProjectHomeOverview: React.FC<ProjectHomeOverviewProps> = ({
             {/* 3. 待整理随手草稿 */}
             {draftItems.length > 0 && (
               <div
-                className={`${cardRadius} bg-[var(--gsc-canvas)] border border-[var(--gsc-border)] px-4 py-3 flex flex-wrap items-center justify-between gap-3`}
+                className={`${cardRadius} bg-[var(--gsc-surface)] border border-[var(--gsc-border)] shadow-[var(--shadow-card)] px-4 py-3 flex flex-wrap items-center justify-between gap-3`}
               >
                 <div className="text-[13px] text-[var(--gsc-ink-secondary)]">
                   有 <span className="font-semibold text-[var(--gsc-ink-primary)] tabular-nums">{draftItems.length}</span> 份随手投喂的草稿尚未转为正式材料
@@ -508,14 +526,14 @@ export const ProjectHomeOverview: React.FC<ProjectHomeOverviewProps> = ({
                 <div className="flex items-center gap-2 shrink-0">
                   <ActionButton
                     size="sm"
-                    variant="secondary"
+                    variant="outline"
                     onClick={onFilterDrafts}
                   >
                     <span>在左栏查看</span>
                   </ActionButton>
                   <ActionButton
                     size="sm"
-                    variant="primary"
+                    variant="cf-primary"
                     onClick={() => gscActions.confirmClusterDrafts(cluster.id)}
                   >
                     <span>全部转正</span>
@@ -569,7 +587,7 @@ export const ProjectHomeOverview: React.FC<ProjectHomeOverviewProps> = ({
               return (
                 <article
                   key={dec.id}
-                  className={`${cardRadius} bg-[var(--gsc-surface)] border border-[var(--gsc-border)] ${cardPad} space-y-2`}
+                  className={`${cardRadius} bg-[var(--gsc-surface)] border border-[var(--gsc-border)] shadow-[var(--shadow-card)] ${cardPad} space-y-2`}
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-2 text-[11px] text-[var(--gsc-ink-muted)]">
@@ -623,7 +641,7 @@ export const ProjectHomeOverview: React.FC<ProjectHomeOverviewProps> = ({
                             onClick={() =>
                               inCluster ? onOpenSource(mat.id) : onOpenObject(mat.id)
                             }
-                            className="inline-flex items-center gap-1 rounded-[6px] bg-[var(--gsc-canvas)] border border-[var(--gsc-border)] px-2 py-0.5 text-[11px] text-[var(--gsc-ink-secondary)] hover:text-[var(--gsc-ink-primary)] cursor-pointer"
+                            className="inline-flex items-center gap-1 rounded-[6px] bg-[var(--gsc-surface-muted)] border border-[var(--gsc-border)] px-2 py-0.5 text-[11px] text-[var(--gsc-ink-secondary)] hover:text-[var(--gsc-ink-primary)] cursor-pointer"
                           >
                             <FileText className="h-3 w-3 shrink-0" strokeWidth={1.5} />
                             <span>{mat.title}</span>
@@ -640,7 +658,7 @@ export const ProjectHomeOverview: React.FC<ProjectHomeOverviewProps> = ({
             {answeredQuestions.map((q) => (
               <article
                 key={q.id}
-                className={`${cardRadius} bg-[var(--gsc-canvas)] border border-[var(--gsc-border)] ${cardPad} space-y-2`}
+                className={`${cardRadius} bg-[var(--gsc-surface)] border border-[var(--gsc-border)] shadow-[var(--shadow-card)] ${cardPad} space-y-2`}
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2 text-[11px] text-[var(--gsc-ink-muted)]">
@@ -680,7 +698,7 @@ export const ProjectHomeOverview: React.FC<ProjectHomeOverviewProps> = ({
                         key={sid}
                         type="button"
                         onClick={() => onOpenSource(sid)}
-                        className="inline-flex items-center gap-1 rounded-[6px] bg-[var(--gsc-surface)] px-2 py-0.5 text-[11px] text-[var(--gsc-ink-secondary)] hover:text-[var(--gsc-ink-primary)] cursor-pointer"
+                        className="inline-flex items-center gap-1 rounded-[6px] bg-[var(--gsc-surface-muted)] border border-[var(--gsc-border)] px-2 py-0.5 text-[11px] text-[var(--gsc-ink-secondary)] hover:text-[var(--gsc-ink-primary)] cursor-pointer"
                       >
                         <FileText className="h-3 w-3 shrink-0" strokeWidth={1.5} />
                         <span>{mat.title}</span>
@@ -703,7 +721,7 @@ export const ProjectHomeOverview: React.FC<ProjectHomeOverviewProps> = ({
                       key={obj.id}
                       type="button"
                       onClick={() => onOpenObject(obj.id)}
-                      className={`${cardRadius} bg-[var(--gsc-surface)]/70 border border-[var(--gsc-border)] p-3 text-left hover:bg-[var(--gsc-surface)] transition-colors cursor-pointer space-y-1`}
+                      className={`${cardRadius} cf-card-interactive p-3 text-left cursor-pointer space-y-1`}
                     >
                       <div className="flex items-center justify-between gap-2 text-[11px] text-[var(--gsc-ink-muted)]">
                         <span>{obj.sourceType}</span>
@@ -780,7 +798,7 @@ export const ProjectHomeOverview: React.FC<ProjectHomeOverviewProps> = ({
             <ActionButton size="sm" variant="ghost" onClick={onCancelPreviewStyle}>
               取消预览
             </ActionButton>
-            <ActionButton size="sm" variant="primary" onClick={onApplyPreviewStyle}>
+            <ActionButton size="sm" variant="cf-primary" onClick={onApplyPreviewStyle}>
               <Check className="h-3.5 w-3.5" strokeWidth={1.6} />
               <span>应用到此项目</span>
             </ActionButton>

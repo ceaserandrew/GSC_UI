@@ -1,5 +1,6 @@
 import React, { useMemo, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, Check, IdCard, RotateCcw, Trash2, X } from 'lucide-react';
+import { CoverageMeter } from '../components/brand/CloudflareArt';
 import { ContextPassportModal } from '../components/passport/ContextPassportModal';
 import { VerdictModal } from '../components/proposals/VerdictModal';
 import {
@@ -42,7 +43,6 @@ export const OverviewPage: React.FC = () => {
     )[0].lastSyncedAt;
   }, [store.syncSources]);
 
-  // 基于真实 TraceEvent 时间戳聚合近 7 日上下文沉淀趋势
   const sevenDayBars = useMemo(() => {
     const dayMs = 86400000;
     const baseDayStart = new Date(DEMO_BASE_NOW_MS);
@@ -74,8 +74,6 @@ export const OverviewPage: React.FC = () => {
   const maxBarCount = Math.max(8, ...sevenDayBars.map((b) => b.count));
   const todayCount = sevenDayBars[sevenDayBars.length - 1]?.count ?? 0;
 
-  const isDark = store.settings.theme === 'dark';
-
   const scrollStrip = (dir: -1 | 1) => {
     stripRef.current?.scrollBy({ left: dir * 320, behavior: 'smooth' });
   };
@@ -100,8 +98,10 @@ export const OverviewPage: React.FC = () => {
     { type: 'tag', label: '标签与字段建议' },
   ] as const;
 
+  const confirmedCount = store.items.filter((i) => !i.isDraft).length;
+
   return (
-    <div className="gsc-page-enter max-w-[1200px] space-y-8">
+    <div className="gsc-page-enter max-w-[1200px] space-y-7">
       <section className="grid grid-cols-1 lg:grid-cols-[1fr_auto] items-end gap-4">
         <div className="space-y-1">
           <h1 className="text-[28px] font-semibold tracking-tight">
@@ -118,19 +118,19 @@ export const OverviewPage: React.FC = () => {
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2">
           <ActionButton
             size="sm"
-            variant="secondary"
+            variant="cf-primary"
             onClick={() => setPassportOpen(true)}
           >
-            <IdCard className="h-3.5 w-3.5 text-[var(--gsc-tau)]" strokeWidth={1.6} />
+            <IdCard className="h-3.5 w-3.5" strokeWidth={1.6} />
             <span>带走 Context Passport</span>
           </ActionButton>
           <button
             type="button"
             onClick={() => navigate('/sync')}
-            className="rounded-[12px] bg-[var(--gsc-surface)] px-4 py-2 text-[12px] text-[var(--gsc-ink-secondary)] hover:text-[var(--gsc-ink-primary)] transition-colors cursor-pointer whitespace-nowrap tabular-nums"
+            className="h-8 rounded-[6px] border border-[var(--gsc-border)] bg-[var(--gsc-surface)] shadow-[var(--shadow-btn-secondary)] px-3 text-[12px] text-[var(--gsc-ink-secondary)] hover:border-[var(--gsc-border-strong)] hover:text-[var(--gsc-ink-primary)] transition-all duration-75 cursor-pointer whitespace-nowrap tabular-nums"
           >
             已连接 {connectedCount} 个来源 ·{' '}
             {latestSyncIso ? `最后同步 ${formatRelativeTime(latestSyncIso)}` : '等待首次同步'}
@@ -138,54 +138,114 @@ export const OverviewPage: React.FC = () => {
         </div>
       </section>
 
+      {/* Cloudflare 风格 4 格结构化 KPI 标尺 */}
+      <section className="cf-card grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 lg:divide-x divide-[var(--gsc-border)]">
+        <div className="p-4 space-y-1">
+          <div className="text-[12px] text-[var(--gsc-ink-muted)]">待你裁决提案</div>
+          <div className="flex items-baseline justify-between gap-2">
+            <span className="text-[22px] font-semibold font-mono-tabular text-[var(--gsc-tau)]">
+              <AnimatedNumber value={pendingProposals.length} />
+            </span>
+            <span className="text-[11px] text-[var(--gsc-ink-muted)]">机器隔离态</span>
+          </div>
+        </div>
+        <div className="p-4 space-y-1">
+          <div className="text-[12px] text-[var(--gsc-ink-muted)]">活跃项目上下文</div>
+          <div className="flex items-baseline justify-between gap-2">
+            <span className="text-[22px] font-semibold font-mono-tabular text-[var(--gsc-ink-primary)]">
+              <AnimatedNumber value={store.clusters.length} />
+            </span>
+            <span className="text-[11px] text-[var(--cf-orange)] font-medium">运行中</span>
+          </div>
+        </div>
+        <div className="p-4 space-y-1">
+          <div className="text-[12px] text-[var(--gsc-ink-muted)]">已确认事实条目</div>
+          <div className="flex items-baseline justify-between gap-2">
+            <span className="text-[22px] font-semibold font-mono-tabular text-[var(--gsc-ink-primary)]">
+              <AnimatedNumber value={confirmedCount} />
+            </span>
+            <span className="text-[11px] text-[var(--gsc-ink-muted)]">
+              含草稿 {draftItems.length} 条
+            </span>
+          </div>
+        </div>
+        <div className="p-4 space-y-1">
+          <div className="text-[12px] text-[var(--gsc-ink-muted)]">近 24h 上下文变更</div>
+          <div className="flex items-baseline justify-between gap-2">
+            <span className="text-[22px] font-semibold font-mono-tabular text-[var(--cf-orange)]">
+              +{todayCount}
+            </span>
+            <span className="text-[11px] text-[var(--gsc-ink-muted)]">实时轨迹</span>
+          </div>
+        </div>
+      </section>
+
       <section className="grid grid-cols-1 lg:grid-cols-[340px_1fr] gap-6">
-        <div className="rounded-[12px] bg-[var(--gsc-surface)] p-5 flex flex-col justify-between gap-4">
+        <div className="cf-card p-5 flex flex-col justify-between gap-4">
           <div className="flex items-baseline justify-between">
             <span className="text-[14px] font-semibold">近 7 日上下文沉淀</span>
-            <span className="text-[12px] text-[var(--gsc-ink-muted)] tabular-nums">
-              今日 +{todayCount} 条变化
+            <span className="text-[12px] font-mono-tabular text-[var(--cf-orange)]">
+              今日 +{todayCount}
             </span>
           </div>
 
-          <div className="flex items-end justify-between gap-2 h-28 pt-2">
-            {sevenDayBars.map((b) => {
-              const heightPct = Math.round((b.count / maxBarCount) * 100);
-              return (
-                <div
-                  key={b.day}
-                  className="flex flex-1 flex-col items-center gap-1.5 h-full justify-end"
-                >
-                  <span className="text-[11px] text-[var(--gsc-ink-muted)] tabular-nums">
-                    {b.count}
-                  </span>
+          <div className="relative h-28 pt-2 border-b border-[var(--gsc-border)] pb-1">
+            {/* Subtle horizontal dashed baseline reference lines */}
+            <div className="pointer-events-none absolute inset-x-0 top-3 bottom-6 flex flex-col justify-between" aria-hidden="true">
+              <div className="border-t border-dashed border-[var(--gsc-border)]/75" />
+              <div className="border-t border-dashed border-[var(--gsc-border)]/75" />
+              <div className="border-t border-dashed border-[var(--gsc-border)]/75" />
+            </div>
+
+            <div className="relative z-10 flex items-end justify-between gap-2 h-full">
+              {sevenDayBars.map((b) => {
+                const heightPct = Math.round((b.count / maxBarCount) * 100);
+                return (
                   <div
-                    className="w-full rounded-[4px] transition-all duration-200"
-                    style={{
-                      height: `${Math.max(14, Math.round(heightPct * 0.65))}%`,
-                      backgroundColor: b.isToday ? 'var(--gsc-tau)' : 'var(--gsc-border)',
-                    }}
-                  />
-                  <span
-                    className={`text-[11px] tabular-nums ${
-                      b.isToday
-                        ? 'font-medium text-[var(--gsc-ink-primary)]'
-                        : 'text-[var(--gsc-ink-muted)]'
-                    }`}
+                    key={b.day}
+                    className="group flex flex-1 flex-col items-center gap-1.5 h-full justify-end"
                   >
-                    {b.day}
-                  </span>
-                </div>
-              );
-            })}
+                    <span className="text-[11px] font-mono-tabular text-[var(--gsc-ink-muted)] group-hover:text-[var(--gsc-ink-primary)] transition-colors">
+                      {b.count}
+                    </span>
+                    <div
+                      className="w-full rounded-[3px] transition-all duration-150"
+                      style={{
+                        height: `${Math.max(14, Math.round(heightPct * 0.62))}%`,
+                        background: b.isToday
+                          ? 'linear-gradient(180deg, #ff953d 0%, var(--cf-orange) 100%)'
+                          : 'linear-gradient(180deg, var(--gsc-border-strong) 0%, var(--gsc-border) 100%)',
+                        boxShadow: b.isToday
+                          ? 'inset 0 1px 0 rgba(255,255,255,0.34), 0 1px 2px rgba(246,130,31,0.22)'
+                          : 'inset 0 1px 0 rgba(255,255,255,0.2)',
+                      }}
+                    />
+                    <span
+                      className={`text-[11px] font-mono-tabular ${
+                        b.isToday
+                          ? 'font-semibold text-[var(--gsc-ink-primary)]'
+                          : 'text-[var(--gsc-ink-muted)]'
+                      }`}
+                    >
+                      {b.day}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
           </div>
         </div>
 
-        <div className="space-y-3">
+        <div className="cf-card p-5 space-y-3">
           <div className="flex items-center justify-between">
-            <h2 className="text-[16px] font-semibold">今天发生了什么</h2>
-            <ActionButton size="sm" variant="ghost" onClick={() => navigate('/recent')}>
-              最近打开
-            </ActionButton>
+            <h2 className="text-[15px] font-semibold">今天发生了什么</h2>
+            <button
+              type="button"
+              onClick={() => navigate('/recent')}
+              className="text-[12px] font-medium text-[var(--cf-blue)] hover:underline cursor-pointer"
+            >
+              查看最近记录 →
+            </button>
           </div>
 
           {store.events.length === 0 ? (
@@ -202,9 +262,9 @@ export const OverviewPage: React.FC = () => {
                   <li
                     key={evt.id}
                     onClick={() => handleEventClick(evt.clusterId, evt.itemId)}
-                    className={`flex min-h-[44px] items-center justify-between gap-4 py-2 px-2 rounded-[8px] transition-colors ${
+                    className={`flex min-h-[42px] items-center justify-between gap-4 py-2 px-2 rounded-[6px] transition-colors duration-75 ${
                       clickable
-                        ? 'hover:bg-[var(--gsc-surface)]/60 cursor-pointer'
+                        ? 'hover:bg-[var(--gsc-surface-muted)]/75 cursor-pointer'
                         : ''
                     }`}
                   >
@@ -218,7 +278,7 @@ export const OverviewPage: React.FC = () => {
                         {evt.narrative}
                       </span>
                     </div>
-                    <span className="text-[12px] text-[var(--gsc-ink-muted)] shrink-0 tabular-nums">
+                    <span className="text-[12px] font-mono-tabular text-[var(--gsc-ink-muted)] shrink-0">
                       {formatRelativeTime(evt.createdAt)}
                     </span>
                   </li>
@@ -236,18 +296,18 @@ export const OverviewPage: React.FC = () => {
             <button
               type="button"
               onClick={() => scrollStrip(-1)}
-              className="rounded-[8px] p-1.5 text-[var(--gsc-ink-muted)] hover:bg-[var(--gsc-surface)] hover:text-[var(--gsc-ink-primary)] cursor-pointer"
+              className="rounded-[6px] border border-[var(--gsc-border)] bg-[var(--gsc-surface)] shadow-[var(--shadow-btn-secondary)] p-1.5 text-[var(--gsc-ink-muted)] hover:border-[var(--gsc-border-strong)] hover:text-[var(--gsc-ink-primary)] transition-all duration-75 cursor-pointer"
               aria-label="向左滚动项目"
             >
-              <ArrowLeft className="h-4 w-4" strokeWidth={1.5} />
+              <ArrowLeft className="h-3.5 w-3.5" strokeWidth={1.5} />
             </button>
             <button
               type="button"
               onClick={() => scrollStrip(1)}
-              className="rounded-[8px] p-1.5 text-[var(--gsc-ink-muted)] hover:bg-[var(--gsc-surface)] hover:text-[var(--gsc-ink-primary)] cursor-pointer"
+              className="rounded-[6px] border border-[var(--gsc-border)] bg-[var(--gsc-surface)] shadow-[var(--shadow-btn-secondary)] p-1.5 text-[var(--gsc-ink-muted)] hover:border-[var(--gsc-border-strong)] hover:text-[var(--gsc-ink-primary)] transition-all duration-75 cursor-pointer"
               aria-label="向右滚动项目"
             >
-              <ArrowRight className="h-4 w-4" strokeWidth={1.5} />
+              <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.5} />
             </button>
           </div>
         </div>
@@ -260,38 +320,44 @@ export const OverviewPage: React.FC = () => {
               if (e.key === 'ArrowLeft') scrollStrip(-1);
               if (e.key === 'ArrowRight') scrollStrip(1);
             }}
-            className="flex gap-4 overflow-x-auto pb-2 scroll-smooth focus:outline-none"
+            className="flex gap-3.5 overflow-x-auto pb-2 scroll-smooth focus:outline-none"
           >
             {store.clusters.map((cluster) => {
               const answered = cluster.questions.filter(
                 (q) => q.supportingItemIds.length > 0
               ).length;
               const total = cluster.questions.length;
-              const bg = isDark ? cluster.darkTintHex : cluster.tintHex;
               return (
                 <button
                   key={cluster.id}
                   type="button"
                   onClick={() => navigate(`/clusters/${cluster.id}`)}
-                  style={{ backgroundColor: bg }}
-                  className="w-[272px] shrink-0 rounded-[12px] p-4 text-left flex flex-col justify-between min-h-[144px] transition-transform duration-150 hover:-translate-y-0.5 cursor-pointer"
+                  className="cf-card-interactive w-[280px] shrink-0 hover:border-[var(--cf-orange)] p-4 text-left flex flex-col justify-between min-h-[148px] cursor-pointer"
                 >
                   <div className="space-y-2">
-                    <div className="flex items-center gap-2">
-                      <ClusterSymbol symbol={cluster.symbol} size={18} />
-                      <span className="text-[14px] font-semibold truncate">
-                        {cluster.name}
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <ClusterSymbol symbol={cluster.symbol} size={17} />
+                        <span className="text-[14px] font-semibold truncate text-[var(--gsc-ink-primary)]">
+                          {cluster.name}
+                        </span>
+                      </div>
+                      <span className="text-[11px] font-mono-tabular text-[var(--gsc-ink-muted)] shrink-0">
+                        {cluster.itemIds.length} 份
                       </span>
                     </div>
-                    <p className="text-[12px] text-[var(--gsc-ink-secondary)] line-clamp-2">
+                    <p className="text-[12px] text-[var(--gsc-ink-secondary)] line-clamp-2 leading-relaxed">
                       {cluster.definition}
                     </p>
                   </div>
-                  <div className="pt-3 flex items-center justify-between">
-                    <MemberDots members={cluster.members} users={store.users} />
-                    <span className="text-[12px] text-[var(--gsc-ink-muted)] tabular-nums">
-                      {total > 0 ? `已答 ${answered} / ${total}` : '尚无问题'}
-                    </span>
+                  <div className="pt-3 space-y-2">
+                    {total > 0 && <CoverageMeter value={answered} max={total} accent="orange" />}
+                    <div className="flex items-center justify-between">
+                      <MemberDots members={cluster.members} users={store.users} />
+                      <span className="text-[12px] font-mono-tabular text-[var(--gsc-ink-muted)]">
+                        {total > 0 ? `已答 ${answered}/${total}` : '尚无问题'}
+                      </span>
+                    </div>
                   </div>
                 </button>
               );
@@ -308,7 +374,7 @@ export const OverviewPage: React.FC = () => {
       </section>
 
       {draftItems.length > 0 && (
-        <section className="rounded-[12px] bg-[var(--gsc-surface)] p-5 space-y-3">
+        <section className="cf-card p-5 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h2 className="text-[15px] font-semibold">投喂草稿收件箱（可撤回轻确认）</h2>
@@ -316,12 +382,12 @@ export const OverviewPage: React.FC = () => {
                 随手丢入的链接与碎片默认存为草稿，随时一键转正为正式上下文或直接丢弃。
               </p>
             </div>
-            <span className="text-[12px] text-[var(--gsc-ink-muted)] tabular-nums">
+            <span className="text-[12px] font-mono-tabular text-[var(--gsc-ink-muted)]">
               {draftItems.length} 条草稿
             </span>
           </div>
 
-          <ul className="divide-y divide-[var(--gsc-border)]">
+          <ul className="divide-y divide-[var(--gsc-border)] rounded-[6px] border border-[var(--gsc-border)] bg-[var(--gsc-surface-muted)] px-3">
             {draftItems.map((draft) => (
               <li
                 key={draft.id}
@@ -330,21 +396,21 @@ export const OverviewPage: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => navigate(`/raw/${draft.id}`)}
-                  className="flex items-center gap-2.5 min-w-0 text-left hover:underline cursor-pointer"
+                  className="flex items-center gap-2.5 min-w-0 text-left hover:text-[var(--cf-blue)] cursor-pointer"
                 >
                   <TypeIcon kind={draft.kind} size={14} className="text-[var(--gsc-ink-muted)]" />
                   <span className="text-[13px] font-medium truncate">{draft.title}</span>
-                  <span className="text-[12px] text-[var(--gsc-ink-muted)] shrink-0 tabular-nums">
+                  <span className="text-[12px] font-mono-tabular text-[var(--gsc-ink-muted)] shrink-0">
                     {formatRelativeTime(draft.createdAt)}
                   </span>
                 </button>
                 <div className="flex items-center gap-2 shrink-0">
                   <ActionButton
                     size="sm"
-                    variant="secondary"
+                    variant="outline"
                     onClick={() => gscActions.confirmDraftItem(draft.id)}
                   >
-                    <Check className="h-3 w-3" strokeWidth={1.5} />
+                    <Check className="h-3 w-3 text-[var(--gsc-emerald)]" strokeWidth={1.75} />
                     <span>转正</span>
                   </ActionButton>
                   <ActionButton
@@ -370,14 +436,18 @@ export const OverviewPage: React.FC = () => {
               <PendingMarker label={`${pendingProposals.length} 条待确认`} />
             )}
           </div>
-          <ActionButton size="sm" variant="ghost" onClick={() => navigate('/chat/chat_002')}>
-            在对话流中集中裁决
-          </ActionButton>
+          <button
+            type="button"
+            onClick={() => navigate('/chat/chat_002')}
+            className="text-[12px] font-medium text-[var(--cf-blue)] hover:underline cursor-pointer"
+          >
+            在对话流中集中裁决 →
+          </button>
         </div>
 
         {/* 可撤销裁决轻量回退条 */}
         {store.lastVerdict && (
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-[12px] bg-[var(--gsc-surface)] border border-[var(--gsc-border)] px-4 py-2.5 text-[12px]">
+          <div className="cf-card flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 text-[12px]">
             <span className="text-[var(--gsc-ink-secondary)] truncate">
               刚刚已{store.lastVerdict.decision === 'accepted' ? '采纳' : '跳过'}：「
               <span className="font-medium text-[var(--gsc-ink-primary)]">
@@ -388,7 +458,7 @@ export const OverviewPage: React.FC = () => {
             <div className="flex items-center gap-2 shrink-0">
               <ActionButton
                 size="sm"
-                variant="secondary"
+                variant="outline"
                 onClick={() => gscActions.undoLastVerdict()}
               >
                 <RotateCcw className="h-3 w-3" strokeWidth={1.5} />
@@ -420,11 +490,11 @@ export const OverviewPage: React.FC = () => {
               return (
                 <div
                   key={grp.type}
-                  className="rounded-[12px] bg-[var(--gsc-surface)] p-4 space-y-3"
+                  className="cf-card p-4 space-y-3"
                 >
-                  <div className="flex items-center justify-between text-[13px] font-medium">
+                  <div className="flex items-center justify-between text-[13px] font-semibold">
                     <span>{grp.label}</span>
-                    <span className="text-[12px] text-[var(--gsc-tau)] tabular-nums">
+                    <span className="text-[12px] font-mono-tabular text-[var(--gsc-tau)]">
                       {items.length} 条
                     </span>
                   </div>
@@ -433,13 +503,13 @@ export const OverviewPage: React.FC = () => {
                     {items.map((p) => (
                       <li
                         key={p.id}
-                        className="rounded-[8px] bg-[var(--gsc-canvas)] p-3 space-y-2"
+                        className="rounded-[6px] border border-[var(--gsc-border)] bg-[var(--gsc-surface-muted)]/75 hover:bg-[var(--gsc-surface-muted)] p-3 space-y-2 transition-colors duration-75"
                       >
                         <div className="flex items-start justify-between gap-3">
                           <button
                             type="button"
                             onClick={() => setVerdictTarget(p)}
-                            className="text-left text-[13px] font-medium text-[var(--gsc-ink-primary)] hover:underline cursor-pointer"
+                            className="text-left text-[13px] font-medium text-[var(--gsc-ink-primary)] hover:text-[var(--cf-blue)] transition-colors duration-75 cursor-pointer"
                           >
                             {p.title}
                           </button>
@@ -459,7 +529,7 @@ export const OverviewPage: React.FC = () => {
                           </ActionButton>
                           <ActionButton
                             size="sm"
-                            variant="secondary"
+                            variant="outline"
                             onClick={() => gscActions.adjudicateProposal(p.id, 'rejected')}
                           >
                             <X className="h-3 w-3" strokeWidth={1.5} />

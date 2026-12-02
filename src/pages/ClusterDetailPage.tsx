@@ -525,7 +525,7 @@ export const ClusterDetailPage: React.FC<ClusterDetailPageProps> = ({ clusterId 
           <button
             type="button"
             onClick={() => setLeftCollapsed(false)}
-            className="flex w-full lg:w-7 shrink-0 flex-row lg:flex-col items-center justify-between border-b lg:border-b-0 lg:border-r border-[var(--gsc-border)] bg-[var(--gsc-surface)]/50 px-4 py-2 lg:px-0 lg:py-4 text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)] hover:bg-[var(--gsc-surface)] transition-colors cursor-pointer"
+            className="flex w-full lg:w-7 shrink-0 flex-row lg:flex-col items-center justify-between border-b lg:border-b-0 lg:border-r border-[var(--gsc-border)] bg-[var(--gsc-surface)]/80 px-4 py-2 lg:px-0 lg:py-4 text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)] hover:bg-[var(--gsc-surface)] transition-colors cursor-pointer"
             title="展开来源材料栏"
             aria-label="展开来源材料栏"
           >
@@ -559,7 +559,7 @@ export const ClusterDetailPage: React.FC<ClusterDetailPageProps> = ({ clusterId 
                   <button
                     type="button"
                     onClick={() => setShowAddMenu((v) => !v)}
-                    className="rounded-[8px] p-1.5 text-[var(--gsc-ink-secondary)] hover:bg-[var(--gsc-surface)] hover:text-[var(--gsc-ink-primary)] cursor-pointer"
+                    className="rounded-[6px] p-1.5 text-[var(--gsc-ink-secondary)] hover:bg-[var(--gsc-surface)] hover:text-[var(--gsc-ink-primary)] transition-colors duration-75 cursor-pointer"
                     title="导入或关联材料"
                     aria-label="导入或关联材料"
                   >
@@ -568,7 +568,7 @@ export const ClusterDetailPage: React.FC<ClusterDetailPageProps> = ({ clusterId 
                   <button
                     type="button"
                     onClick={() => setLeftCollapsed(true)}
-                    className="rounded-[8px] p-1.5 text-[var(--gsc-ink-muted)] hover:bg-[var(--gsc-surface)] hover:text-[var(--gsc-ink-primary)] cursor-pointer"
+                    className="rounded-[6px] p-1.5 text-[var(--gsc-ink-muted)] hover:bg-[var(--gsc-surface)] hover:text-[var(--gsc-ink-primary)] transition-colors duration-75 cursor-pointer"
                     title="折叠左栏"
                     aria-label="折叠左栏"
                   >
@@ -578,7 +578,7 @@ export const ClusterDetailPage: React.FC<ClusterDetailPageProps> = ({ clusterId 
               </div>
 
               {showAddMenu && (
-                <div className="rounded-[10px] bg-[var(--gsc-surface)] p-3 space-y-2.5 border border-[var(--gsc-border)]">
+                <div className="cf-card p-3 space-y-2.5">
                   <div className="text-[12px] font-medium text-[var(--gsc-ink-primary)]">
                     录入或关联材料（也可直接拖入文件）
                   </div>
@@ -592,14 +592,14 @@ export const ClusterDetailPage: React.FC<ClusterDetailPageProps> = ({ clusterId 
                         handleAddNewMaterial();
                       }
                     }}
-                    className="w-full h-8 px-2.5 rounded-[8px] bg-[var(--gsc-canvas)] text-[12px] border border-[var(--gsc-border)]"
+                    className="cf-input-well w-full h-8 px-2.5 rounded-[6px] bg-[var(--gsc-surface-muted)] text-[12px] border border-[var(--gsc-border)] focus:outline-none focus:border-[var(--cf-orange)] transition-colors duration-75"
                   />
                   <textarea
                     rows={2}
                     value={newMatContent}
                     onChange={(e) => setNewMatContent(e.target.value)}
                     placeholder="可选：粘贴正文摘要或关键原话…"
-                    className="w-full p-2 rounded-[8px] bg-[var(--gsc-canvas)] text-[12px] border border-[var(--gsc-border)] resize-none"
+                    className="cf-input-well w-full p-2 rounded-[6px] bg-[var(--gsc-surface-muted)] text-[12px] border border-[var(--gsc-border)] focus:outline-none focus:border-[var(--cf-orange)] transition-colors duration-75 resize-none"
                   />
                   <div className="flex justify-end gap-1.5">
                     <ActionButton
@@ -611,7 +611,7 @@ export const ClusterDetailPage: React.FC<ClusterDetailPageProps> = ({ clusterId 
                     </ActionButton>
                     <ActionButton
                       size="sm"
-                      variant="primary"
+                      variant="cf-primary"
                       disabled={!newMatTitle.trim()}
                       onClick={handleAddNewMaterial}
                     >
@@ -634,7 +634,7 @@ export const ClusterDetailPage: React.FC<ClusterDetailPageProps> = ({ clusterId 
                               });
                               setShowAddMenu(false);
                             }}
-                            className="block w-full text-left truncate rounded-[6px] px-2 py-1 text-[12px] text-[var(--gsc-ink-secondary)] hover:bg-[var(--gsc-canvas)] cursor-pointer"
+                            className="block w-full text-left truncate rounded-[6px] px-2 py-1 text-[12px] text-[var(--gsc-ink-secondary)] hover:bg-[var(--gsc-canvas)] cursor-pointer transition-colors duration-75"
                           >
                             + {it.title}
                           </button>
@@ -647,7 +647,8 @@ export const ClusterDetailPage: React.FC<ClusterDetailPageProps> = ({ clusterId 
 
               {/* 分段筛选器：全部 / 已选 / 草稿 / 跨项目 */}
               <div
-                className="grid grid-cols-4 gap-0.5 rounded-[8px] bg-[var(--gsc-surface)] p-0.5"
+                className="grid grid-cols-4 gap-0.5 rounded-[6px] bg-[var(--gsc-surface-muted)] p-0.5 border border-[var(--gsc-border)]"
+                style={{ boxShadow: 'var(--gsc-well-inset)' }}
                 role="tablist"
                 aria-label="来源筛选"
               >
@@ -668,10 +669,10 @@ export const ClusterDetailPage: React.FC<ClusterDetailPageProps> = ({ clusterId 
                     role="tab"
                     aria-selected={sourceFilter === tab.id}
                     onClick={() => setSourceFilter(tab.id)}
-                    className={`h-7 rounded-[6px] text-[11px] font-medium whitespace-nowrap cursor-pointer transition-colors ${
+                    className={`h-7 rounded-[4px] text-[11px] font-medium whitespace-nowrap cursor-pointer transition-all duration-75 ${
                       sourceFilter === tab.id
-                        ? 'bg-[var(--gsc-canvas)] text-[var(--gsc-ink-primary)] shadow-xs'
-                        : 'text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)]'
+                        ? 'bg-[var(--gsc-surface)] text-[var(--gsc-ink-primary)] border border-[var(--gsc-border)] shadow-[var(--shadow-btn-secondary)]'
+                        : 'text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)] border border-transparent'
                     }`}
                   >
                     {tab.label}
@@ -690,7 +691,7 @@ export const ClusterDetailPage: React.FC<ClusterDetailPageProps> = ({ clusterId 
                     value={sourceSearch}
                     onChange={(e) => setSourceSearch(e.target.value)}
                     placeholder="搜索标题或内容…"
-                    className="w-full h-8 pl-8 pr-2.5 rounded-[8px] bg-[var(--gsc-surface)] text-[12px]"
+                    className="cf-input-well w-full h-8 pl-8 pr-2.5 rounded-[6px] bg-[var(--gsc-surface)] border border-[var(--gsc-border)] text-[12px] focus:outline-none focus:border-[var(--cf-orange)] transition-colors duration-75"
                   />
                 </div>
                 <button
@@ -710,7 +711,7 @@ export const ClusterDetailPage: React.FC<ClusterDetailPageProps> = ({ clusterId 
                   <button
                     type="button"
                     onClick={() => gscActions.confirmClusterDrafts(cluster.id)}
-                    className="font-medium text-[var(--gsc-tau)] hover:underline cursor-pointer"
+                    className="font-medium text-[var(--cf-orange)] hover:underline cursor-pointer"
                   >
                     全部转正
                   </button>
@@ -718,7 +719,7 @@ export const ClusterDetailPage: React.FC<ClusterDetailPageProps> = ({ clusterId 
               )}
             </div>
 
-            <div className="flex-1 overflow-y-auto p-2 space-y-0.5">
+            <div className="flex-1 overflow-y-auto p-2 space-y-1">
               {filteredSources.length === 0 ? (
                 <div className="p-3">
                   <EmptyState
@@ -749,12 +750,12 @@ export const ClusterDetailPage: React.FC<ClusterDetailPageProps> = ({ clusterId 
                   return (
                     <div
                       key={item.id}
-                      className={`group flex min-h-[44px] items-start gap-2 rounded-[8px] px-2.5 py-2 transition-colors ${
+                      className={`group flex min-h-[44px] items-start gap-2 rounded-[6px] border px-2.5 py-2 transition-all duration-75 ${
                         isFocused
-                          ? 'bg-[var(--gsc-tau-soft)]/50'
+                          ? 'bg-[var(--gsc-tau-soft)]/45 border-[var(--gsc-tau)]/55 shadow-[var(--shadow-card)]'
                           : checked
-                          ? 'bg-[var(--gsc-surface)]/85'
-                          : 'hover:bg-[var(--gsc-surface)]/45'
+                          ? 'bg-[var(--gsc-surface)] border-[var(--gsc-border)] shadow-[var(--shadow-btn-secondary)]'
+                          : 'border-transparent hover:bg-[var(--gsc-surface)]/65'
                       }`}
                     >
                       <label className="flex items-start gap-2.5 flex-1 min-w-0 cursor-pointer">
@@ -856,9 +857,10 @@ export const ClusterDetailPage: React.FC<ClusterDetailPageProps> = ({ clusterId 
           )}
 
           {/* 中栏顶部：四标签切换条（默认项目概览 + 三大精细工作台） */}
-          <div className="shrink-0 flex flex-wrap items-center justify-between gap-3 border-b border-[var(--gsc-border)] px-5 lg:px-7 py-2.5">
+          <div className="cf-glass-bar shrink-0 flex flex-wrap items-center justify-between gap-3 border-b border-[var(--gsc-border)] px-5 lg:px-7 py-2.5">
             <div
-              className="inline-flex items-center gap-1 rounded-[8px] bg-[var(--gsc-surface)] p-1 overflow-x-auto max-w-full"
+              className="inline-flex items-center gap-1 rounded-[6px] bg-[var(--gsc-surface-muted)] border border-[var(--gsc-border)] p-0.5 overflow-x-auto max-w-full"
+              style={{ boxShadow: 'var(--gsc-well-inset)' }}
               role="tablist"
               aria-label="项目工作台视图"
             >
@@ -878,10 +880,10 @@ export const ClusterDetailPage: React.FC<ClusterDetailPageProps> = ({ clusterId 
                     role="tab"
                     aria-selected={active}
                     onClick={() => setActiveTab(tab.id)}
-                    className={`px-3 h-7 rounded-[6px] text-[12px] font-medium whitespace-nowrap shrink-0 cursor-pointer transition-colors tabular-nums ${
+                    className={`px-3 h-7 rounded-[4px] text-[12px] font-medium whitespace-nowrap shrink-0 cursor-pointer transition-all duration-75 tabular-nums ${
                       active
-                        ? 'bg-[var(--gsc-canvas)] text-[var(--gsc-ink-primary)] shadow-xs'
-                        : 'text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)]'
+                        ? 'bg-[var(--gsc-surface)] text-[var(--gsc-ink-primary)] border border-[var(--gsc-border)] shadow-[var(--shadow-btn-secondary)]'
+                        : 'text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)] border border-transparent'
                     }`}
                   >
                     {tab.count === null ? tab.label : `${tab.label} (${tab.count})`}
@@ -907,7 +909,7 @@ export const ClusterDetailPage: React.FC<ClusterDetailPageProps> = ({ clusterId 
               {activeTab === 'questions' && (
                 <ActionButton
                   size="sm"
-                  variant="secondary"
+                  variant="outline"
                   onClick={() => setShowAddCqForm((v) => !v)}
                 >
                   <Plus className="h-3.5 w-3.5" strokeWidth={1.5} />
@@ -917,7 +919,7 @@ export const ClusterDetailPage: React.FC<ClusterDetailPageProps> = ({ clusterId 
               {activeTab === 'objects' && (
                 <ActionButton
                   size="sm"
-                  variant="secondary"
+                  variant="outline"
                   onClick={() => setShowAddObjForm((v) => !v)}
                 >
                   <Plus className="h-3.5 w-3.5" strokeWidth={1.5} />
@@ -1013,10 +1015,10 @@ export const ClusterDetailPage: React.FC<ClusterDetailPageProps> = ({ clusterId 
                         key={axis}
                         type="button"
                         onClick={() => setAxisFilter(axis)}
-                        className={`px-2.5 h-7 rounded-[6px] text-[12px] whitespace-nowrap cursor-pointer transition-colors ${
+                        className={`px-2.5 h-7 rounded-[6px] text-[12px] whitespace-nowrap cursor-pointer transition-all ${
                           axisFilter === axis
-                            ? 'bg-[var(--gsc-surface)] font-medium text-[var(--gsc-ink-primary)]'
-                            : 'text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)]'
+                            ? 'bg-[var(--gsc-surface)] border border-[var(--gsc-border)] font-medium text-[var(--gsc-ink-primary)] shadow-[var(--shadow-btn-secondary)]'
+                            : 'border border-transparent text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)]'
                         }`}
                       >
                         {axis === 'all' ? '全部维度' : axis}
@@ -1050,7 +1052,7 @@ export const ClusterDetailPage: React.FC<ClusterDetailPageProps> = ({ clusterId 
                 {showAddCqForm && (
                   <form
                     onSubmit={handleCreateQuestion}
-                    className="rounded-[12px] bg-[var(--gsc-surface)] p-4 space-y-3 border border-[var(--gsc-border)]"
+                    className="cf-card p-4 space-y-3"
                   >
                     <div className="flex items-center justify-between">
                       <span className="text-[13px] font-semibold">手动新增能力问题</span>
@@ -1071,10 +1073,10 @@ export const ClusterDetailPage: React.FC<ClusterDetailPageProps> = ({ clusterId 
                           key={ax}
                           type="button"
                           onClick={() => setNewCqAxis(ax)}
-                          className={`px-2.5 h-7 rounded-[6px] text-[12px] cursor-pointer ${
+                          className={`px-2.5 h-7 rounded-[6px] text-[12px] border cursor-pointer transition-all duration-75 ${
                             newCqAxis === ax
-                              ? 'bg-[var(--gsc-ink-primary)] text-[var(--gsc-canvas)] font-medium'
-                              : 'bg-[var(--gsc-canvas)] text-[var(--gsc-ink-secondary)]'
+                              ? 'bg-[var(--cf-orange)] border-[var(--cf-orange)] text-white font-medium shadow-[var(--shadow-btn-primary)]'
+                              : 'bg-[var(--gsc-surface-muted)] border-[var(--gsc-border)] text-[var(--gsc-ink-secondary)] hover:border-[var(--gsc-border-strong)]'
                           }`}
                         >
                           {ax}
@@ -1087,7 +1089,7 @@ export const ClusterDetailPage: React.FC<ClusterDetailPageProps> = ({ clusterId 
                       value={newCqPrompt}
                       onChange={(e) => setNewCqPrompt(e.target.value)}
                       placeholder="输入必须被该项目回答的核心问题，例如：目标用户为什么愿意放弃旧方案？"
-                      className="w-full h-9 px-3 rounded-[8px] bg-[var(--gsc-canvas)] text-[13px] border border-[var(--gsc-border)]"
+                      className="cf-input-well w-full h-9 px-3 rounded-[6px] bg-[var(--gsc-surface-muted)] text-[13px] border border-[var(--gsc-border)] focus:outline-none focus:border-[var(--cf-orange)] transition-colors duration-75"
                       autoFocus
                     />
 
@@ -1096,7 +1098,7 @@ export const ClusterDetailPage: React.FC<ClusterDetailPageProps> = ({ clusterId 
                       value={newCqSummary}
                       onChange={(e) => setNewCqSummary(e.target.value)}
                       placeholder="可选：先写下目前的初步判断或结论摘要…"
-                      className="w-full p-2.5 rounded-[8px] bg-[var(--gsc-canvas)] text-[12px] border border-[var(--gsc-border)] resize-none"
+                      className="cf-input-well w-full p-2.5 rounded-[6px] bg-[var(--gsc-surface-muted)] text-[12px] border border-[var(--gsc-border)] focus:outline-none focus:border-[var(--cf-orange)] transition-colors duration-75 resize-none"
                     />
 
                     <div className="flex justify-end gap-2">
@@ -1110,7 +1112,7 @@ export const ClusterDetailPage: React.FC<ClusterDetailPageProps> = ({ clusterId 
                       <ActionButton
                         type="submit"
                         size="sm"
-                        variant="primary"
+                        variant="cf-primary"
                         disabled={!newCqPrompt.trim()}
                       >
                         添加到项目
@@ -1181,7 +1183,7 @@ export const ClusterDetailPage: React.FC<ClusterDetailPageProps> = ({ clusterId 
                           )}
 
                           {isOpen && (
-                            <div className="mt-3 ml-0 sm:ml-11 rounded-[12px] bg-[var(--gsc-surface)] p-4 space-y-3.5">
+                            <div className="cf-card mt-3 ml-0 sm:ml-11 p-4 space-y-3.5">
                               <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[var(--gsc-ink-muted)]">
                                 <span>
                                   维度说明：
@@ -1245,10 +1247,10 @@ export const ClusterDetailPage: React.FC<ClusterDetailPageProps> = ({ clusterId 
                                         key={ax}
                                         type="button"
                                         onClick={() => setCqAxisDraft(ax)}
-                                        className={`px-2.5 h-6 rounded-[6px] text-[11px] cursor-pointer ${
+                                        className={`px-2.5 h-6 rounded-[6px] text-[11px] border cursor-pointer transition-all duration-75 ${
                                           cqAxisDraft === ax
-                                            ? 'bg-[var(--gsc-ink-primary)] text-[var(--gsc-canvas)] font-medium'
-                                            : 'bg-[var(--gsc-canvas)] text-[var(--gsc-ink-secondary)]'
+                                            ? 'bg-[var(--cf-orange)] border-[var(--cf-orange)] text-white font-medium shadow-[var(--shadow-btn-primary)]'
+                                            : 'bg-[var(--gsc-surface-muted)] border-[var(--gsc-border)] text-[var(--gsc-ink-secondary)] hover:border-[var(--gsc-border-strong)]'
                                         }`}
                                       >
                                         {ax}
@@ -1259,20 +1261,20 @@ export const ClusterDetailPage: React.FC<ClusterDetailPageProps> = ({ clusterId 
                                     type="text"
                                     value={cqPromptDraft}
                                     onChange={(e) => setCqPromptDraft(e.target.value)}
-                                    className="w-full h-8 px-2.5 rounded-[8px] bg-[var(--gsc-canvas)] text-[13px] border border-[var(--gsc-border)]"
+                                    className="cf-input-well w-full h-8 px-2.5 rounded-[6px] bg-[var(--gsc-surface-muted)] text-[13px] border border-[var(--gsc-border)] focus:outline-none focus:border-[var(--cf-orange)] transition-colors duration-75"
                                   />
                                   <textarea
                                     rows={2}
                                     value={cqSummaryDraft}
                                     onChange={(e) => setCqSummaryDraft(e.target.value)}
                                     placeholder="用一两句话概括该能力问题当前的结论依据…"
-                                    className="w-full p-2.5 rounded-[8px] bg-[var(--gsc-canvas)] text-[12px] border border-[var(--gsc-border)] resize-none"
+                                    className="cf-input-well w-full p-2.5 rounded-[6px] bg-[var(--gsc-surface-muted)] text-[12px] border border-[var(--gsc-border)] focus:outline-none focus:border-[var(--cf-orange)] transition-colors duration-75 resize-none"
                                     autoFocus
                                   />
                                   <div className="flex gap-2">
                                     <ActionButton
                                       size="sm"
-                                      variant="primary"
+                                      variant="cf-primary"
                                       onClick={() => {
                                         gscActions.updateCapabilityQuestion(
                                           cluster.id,
@@ -1319,7 +1321,7 @@ export const ClusterDetailPage: React.FC<ClusterDetailPageProps> = ({ clusterId 
                                       return (
                                         <li
                                           key={sid}
-                                          className="flex items-center justify-between gap-2 text-[13px] bg-[var(--gsc-canvas)] px-3 py-1.5 rounded-[8px]"
+                                          className="cf-panel flex items-center justify-between gap-2 text-[13px] px-3 py-1.5"
                                         >
                                           <button
                                             type="button"
@@ -1358,7 +1360,7 @@ export const ClusterDetailPage: React.FC<ClusterDetailPageProps> = ({ clusterId 
                                       <ActionButton
                                         key={mat.id}
                                         size="sm"
-                                        variant="secondary"
+                                        variant="outline"
                                         onClick={() =>
                                           gscActions.attachEvidenceToCQ(
                                             cluster.id,
@@ -1405,10 +1407,10 @@ export const ClusterDetailPage: React.FC<ClusterDetailPageProps> = ({ clusterId 
                         key={opt.id}
                         type="button"
                         onClick={() => setObjKindFilter(opt.id)}
-                        className={`px-2.5 h-7 rounded-[6px] text-[12px] whitespace-nowrap cursor-pointer transition-colors ${
+                        className={`px-2.5 h-7 rounded-[6px] text-[12px] whitespace-nowrap cursor-pointer transition-all ${
                           objKindFilter === opt.id
-                            ? 'bg-[var(--gsc-surface)] font-medium text-[var(--gsc-ink-primary)]'
-                            : 'text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)]'
+                            ? 'bg-[var(--gsc-surface)] border border-[var(--gsc-border)] font-medium text-[var(--gsc-ink-primary)] shadow-[var(--shadow-btn-secondary)]'
+                            : 'border border-transparent text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)]'
                         }`}
                       >
                         {opt.label}
@@ -1430,7 +1432,7 @@ export const ClusterDetailPage: React.FC<ClusterDetailPageProps> = ({ clusterId 
                 {showAddObjForm && (
                   <form
                     onSubmit={handleCreateObject}
-                    className="rounded-[12px] bg-[var(--gsc-surface)] p-4 space-y-3 border border-[var(--gsc-border)]"
+                    className="cf-card p-4 space-y-3"
                   >
                     <div className="flex items-center justify-between">
                       <span className="text-[13px] font-semibold">
@@ -1460,10 +1462,10 @@ export const ClusterDetailPage: React.FC<ClusterDetailPageProps> = ({ clusterId 
                             key={k.id}
                             type="button"
                             onClick={() => setNewObjKind(k.id)}
-                            className={`px-2.5 h-7 rounded-[6px] text-[12px] cursor-pointer ${
+                            className={`px-2.5 h-7 rounded-[6px] text-[12px] border cursor-pointer transition-all duration-75 ${
                               newObjKind === k.id
-                                ? 'bg-[var(--gsc-ink-primary)] text-[var(--gsc-canvas)] font-medium'
-                                : 'bg-[var(--gsc-canvas)] text-[var(--gsc-ink-secondary)]'
+                                ? 'bg-[var(--cf-orange)] border-[var(--cf-orange)] text-white font-medium shadow-[var(--shadow-btn-primary)]'
+                                : 'bg-[var(--gsc-surface-muted)] border-[var(--gsc-border)] text-[var(--gsc-ink-secondary)] hover:border-[var(--gsc-border-strong)]'
                             }`}
                           >
                             {k.label}
@@ -1478,10 +1480,10 @@ export const ClusterDetailPage: React.FC<ClusterDetailPageProps> = ({ clusterId 
                             key={ax}
                             type="button"
                             onClick={() => setNewObjAxis(ax)}
-                            className={`px-2 h-7 rounded-[6px] text-[11px] cursor-pointer ${
+                            className={`px-2 h-7 rounded-[6px] text-[11px] border cursor-pointer transition-all duration-75 ${
                               newObjAxis === ax
-                                ? 'bg-[var(--gsc-ink-primary)] text-[var(--gsc-canvas)] font-medium'
-                                : 'bg-[var(--gsc-canvas)] text-[var(--gsc-ink-secondary)]'
+                                ? 'bg-[var(--cf-orange)] border-[var(--cf-orange)] text-white font-medium shadow-[var(--shadow-btn-primary)]'
+                                : 'bg-[var(--gsc-surface-muted)] border-[var(--gsc-border)] text-[var(--gsc-ink-secondary)] hover:border-[var(--gsc-border-strong)]'
                             }`}
                           >
                             {ax}
@@ -1495,7 +1497,7 @@ export const ClusterDetailPage: React.FC<ClusterDetailPageProps> = ({ clusterId 
                       value={newObjTitle}
                       onChange={(e) => setNewObjTitle(e.target.value)}
                       placeholder="对象标题（如：首版只做分体薄垫、不碰整床替换）"
-                      className="w-full h-9 px-3 rounded-[8px] bg-[var(--gsc-canvas)] text-[13px] border border-[var(--gsc-border)]"
+                      className="cf-input-well w-full h-9 px-3 rounded-[6px] bg-[var(--gsc-surface-muted)] text-[13px] border border-[var(--gsc-border)] focus:outline-none focus:border-[var(--cf-orange)] transition-colors duration-75"
                       autoFocus
                     />
 
@@ -1504,7 +1506,7 @@ export const ClusterDetailPage: React.FC<ClusterDetailPageProps> = ({ clusterId 
                       value={newObjSummary}
                       onChange={(e) => setNewObjSummary(e.target.value)}
                       placeholder="写下该对象确立的核心陈述或判断依据…"
-                      className="w-full p-2.5 rounded-[8px] bg-[var(--gsc-canvas)] text-[12px] border border-[var(--gsc-border)] resize-none"
+                      className="cf-input-well w-full p-2.5 rounded-[6px] bg-[var(--gsc-surface-muted)] text-[12px] border border-[var(--gsc-border)] focus:outline-none focus:border-[var(--cf-orange)] transition-colors duration-75 resize-none"
                     />
 
                     {clusterItems.length > 0 && (
@@ -1526,10 +1528,10 @@ export const ClusterDetailPage: React.FC<ClusterDetailPageProps> = ({ clusterId 
                                       : [...prev, mat.id]
                                   )
                                 }
-                                className={`px-2.5 py-1 rounded-[6px] text-[11px] truncate max-w-[210px] cursor-pointer transition-colors ${
+                                className={`px-2.5 py-1 rounded-[6px] border text-[11px] truncate max-w-[210px] cursor-pointer transition-colors duration-75 ${
                                   active
-                                    ? 'bg-[var(--gsc-tau-soft)] text-[var(--gsc-ink-primary)] font-medium'
-                                    : 'bg-[var(--gsc-canvas)] text-[var(--gsc-ink-secondary)] hover:text-[var(--gsc-ink-primary)]'
+                                    ? 'bg-[var(--cf-orange-soft)] border-[var(--cf-orange)] text-[var(--gsc-ink-primary)] font-medium'
+                                    : 'bg-[var(--gsc-surface-muted)] border-[var(--gsc-border)] text-[var(--gsc-ink-secondary)] hover:text-[var(--gsc-ink-primary)]'
                                 }`}
                               >
                                 {active ? '✓ ' : '+ '}
@@ -1552,7 +1554,7 @@ export const ClusterDetailPage: React.FC<ClusterDetailPageProps> = ({ clusterId 
                       <ActionButton
                         type="submit"
                         size="sm"
-                        variant="primary"
+                        variant="cf-primary"
                         disabled={!newObjTitle.trim() || !newObjSummary.trim()}
                       >
                         沉淀到项目
@@ -1593,7 +1595,9 @@ export const ClusterDetailPage: React.FC<ClusterDetailPageProps> = ({ clusterId 
                         <article
                           key={obj.id}
                           className={`py-4 space-y-2.5 transition-colors rounded-[8px] ${
-                            isHighlighted ? 'bg-[var(--gsc-tau-soft)]/35 px-3 -mx-3' : ''
+                            isHighlighted
+                              ? 'bg-[var(--gsc-tau-soft)]/35 border border-[var(--gsc-tau)]/40 px-3 -mx-3'
+                              : ''
                           }`}
                         >
                           <div className="flex items-start justify-between gap-3">
@@ -1644,23 +1648,23 @@ export const ClusterDetailPage: React.FC<ClusterDetailPageProps> = ({ clusterId 
                           </div>
 
                           {isEditing ? (
-                            <div className="space-y-2 rounded-[10px] bg-[var(--gsc-surface)] p-3">
+                            <div className="cf-card p-3 space-y-2">
                               <input
                                 type="text"
                                 value={objTitleDraft}
                                 onChange={(e) => setObjTitleDraft(e.target.value)}
-                                className="w-full h-8 px-2.5 rounded-[8px] bg-[var(--gsc-canvas)] text-[13px] border border-[var(--gsc-border)]"
+                                className="cf-input-well w-full h-8 px-2.5 rounded-[6px] bg-[var(--gsc-surface-muted)] text-[13px] border border-[var(--gsc-border)] focus:outline-none focus:border-[var(--cf-orange)] transition-colors duration-75"
                               />
                               <textarea
                                 rows={2}
                                 value={objSummaryDraft}
                                 onChange={(e) => setObjSummaryDraft(e.target.value)}
-                                className="w-full p-2.5 rounded-[8px] bg-[var(--gsc-canvas)] text-[12px] border border-[var(--gsc-border)] resize-none"
+                                className="cf-input-well w-full p-2.5 rounded-[6px] bg-[var(--gsc-surface-muted)] text-[12px] border border-[var(--gsc-border)] focus:outline-none focus:border-[var(--cf-orange)] transition-colors duration-75 resize-none"
                               />
                               <div className="flex gap-2">
                                 <ActionButton
                                   size="sm"
-                                  variant="primary"
+                                  variant="cf-primary"
                                   onClick={() => {
                                     gscActions.updateStructuredObjectSummary(obj.id, {
                                       title: objTitleDraft,
@@ -1687,7 +1691,7 @@ export const ClusterDetailPage: React.FC<ClusterDetailPageProps> = ({ clusterId 
                           )}
 
                           {obj.fields && Object.keys(obj.fields).length > 0 && (
-                            <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-1 rounded-[10px] bg-[var(--gsc-surface)]/75 px-3.5 py-2.5 text-[12px]">
+                            <dl className="cf-panel grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-1 px-3.5 py-2.5 text-[12px]">
                               {Object.entries(obj.fields).slice(0, 4).map(([k, v]) => (
                                 <div key={k} className="flex items-baseline gap-2 min-w-0">
                                   <dt className="text-[var(--gsc-ink-muted)] shrink-0">{k}：</dt>
@@ -1717,7 +1721,7 @@ export const ClusterDetailPage: React.FC<ClusterDetailPageProps> = ({ clusterId 
                                               : `/raw/${linked.id}`
                                           )
                                     }
-                                    className="inline-flex items-center gap-1 rounded-[6px] bg-[var(--gsc-surface)] px-2 py-0.5 text-[var(--gsc-ink-secondary)] hover:text-[var(--gsc-ink-primary)] cursor-pointer"
+                                    className="inline-flex items-center gap-1 rounded-[6px] bg-[var(--gsc-surface)] border border-[var(--gsc-border)] px-2 py-0.5 text-[var(--gsc-ink-secondary)] shadow-[var(--shadow-btn-secondary)] hover:border-[var(--gsc-border-strong)] hover:text-[var(--gsc-ink-primary)] cursor-pointer transition-all"
                                   >
                                     <FileText className="h-3 w-3 shrink-0" strokeWidth={1.5} />
                                     <span className="max-w-[180px] truncate">{linked.title}</span>
@@ -1759,10 +1763,10 @@ export const ClusterDetailPage: React.FC<ClusterDetailPageProps> = ({ clusterId 
                             key={it.id}
                             type="button"
                             onClick={() => setFocusedSourceId(it.id)}
-                            className={`inline-flex items-center gap-1.5 px-2.5 h-8 rounded-[8px] text-[12px] whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                            className={`inline-flex items-center gap-1.5 px-2.5 h-8 rounded-[6px] border text-[12px] whitespace-nowrap shrink-0 cursor-pointer transition-all duration-75 ${
                               active
-                                ? 'bg-[var(--gsc-ink-primary)] text-[var(--gsc-canvas)] font-medium'
-                                : 'bg-[var(--gsc-surface)] text-[var(--gsc-ink-secondary)] hover:text-[var(--gsc-ink-primary)]'
+                                ? 'bg-[var(--gsc-surface)] border-[var(--cf-orange)] text-[var(--gsc-ink-primary)] font-medium shadow-[var(--shadow-btn-secondary)]'
+                                : 'bg-[var(--gsc-surface-muted)] border-[var(--gsc-border)] text-[var(--gsc-ink-secondary)] hover:text-[var(--gsc-ink-primary)]'
                             }`}
                           >
                             <TypeIcon kind={it.kind} size={12} />
@@ -1774,7 +1778,7 @@ export const ClusterDetailPage: React.FC<ClusterDetailPageProps> = ({ clusterId 
                     </div>
 
                     {resolvedFocusedSource && (
-                      <div className="rounded-[12px] bg-[var(--gsc-surface)] p-5 space-y-4">
+                      <div className="cf-card p-5 space-y-4">
                         <div className="flex flex-wrap items-start justify-between gap-3">
                           <div className="space-y-1 min-w-0">
                             <div className="flex items-center gap-2">
@@ -1811,7 +1815,7 @@ export const ClusterDetailPage: React.FC<ClusterDetailPageProps> = ({ clusterId 
                               variant={
                                 cluster.selectedSourceIds.includes(resolvedFocusedSource.id)
                                   ? 'tau'
-                                  : 'secondary'
+                                  : 'outline'
                               }
                               onClick={() =>
                                 gscActions.toggleClusterSource(
@@ -1832,7 +1836,7 @@ export const ClusterDetailPage: React.FC<ClusterDetailPageProps> = ({ clusterId 
                               <>
                                 <ActionButton
                                   size="sm"
-                                  variant="primary"
+                                  variant="cf-primary"
                                   onClick={() =>
                                     gscActions.confirmDraftItem(resolvedFocusedSource.id)
                                   }
@@ -1867,7 +1871,7 @@ export const ClusterDetailPage: React.FC<ClusterDetailPageProps> = ({ clusterId 
                           </div>
                         </div>
 
-                        <div className="rounded-[10px] bg-[var(--gsc-canvas)] border border-[var(--gsc-border)] p-4 text-[13px] text-[var(--gsc-ink-primary)] leading-relaxed whitespace-pre-wrap">
+                        <div className="cf-panel cf-input-well p-4 text-[13px] text-[var(--gsc-ink-primary)] leading-relaxed whitespace-pre-wrap">
                           {resolvedFocusedSource.content}
                         </div>
 
@@ -1980,7 +1984,7 @@ export const ClusterDetailPage: React.FC<ClusterDetailPageProps> = ({ clusterId 
           />
 
           {/* 底部 @ 引用指令栏 */}
-          <div className="shrink-0 border-t border-[var(--gsc-border)] bg-[var(--gsc-canvas)] px-5 lg:px-7 py-3">
+          <div className="cf-glass-bar shrink-0 border-t border-[var(--gsc-border)] px-5 lg:px-7 py-3">
             <MentionInputBar
               value={bottomPrompt}
               onChange={setBottomPrompt}
@@ -1999,7 +2003,7 @@ export const ClusterDetailPage: React.FC<ClusterDetailPageProps> = ({ clusterId 
                 <ActionButton
                   type="submit"
                   size="sm"
-                  variant="primary"
+                  variant="cf-primary"
                   disabled={!bottomPrompt.trim() && bottomMentions.length === 0}
                   aria-label="发送项目指令"
                 >
@@ -2030,7 +2034,7 @@ export const ClusterDetailPage: React.FC<ClusterDetailPageProps> = ({ clusterId 
               return (
                 <div
                   key={p.id}
-                  className={`rounded-[12px] bg-[var(--gsc-surface)] p-3.5 space-y-2 transition-all duration-200 ${
+                  className={`cf-card border-[var(--gsc-tau)]/55 p-3.5 space-y-2 transition-all duration-150 ${
                     isFading ? 'opacity-30 scale-[0.98]' : 'opacity-100'
                   }`}
                 >
@@ -2054,14 +2058,14 @@ export const ClusterDetailPage: React.FC<ClusterDetailPageProps> = ({ clusterId 
                     <button
                       type="button"
                       onClick={() => setVerdictTarget(p)}
-                      className="text-[11px] text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)] cursor-pointer"
+                      className="text-[11px] text-[var(--cf-blue)] hover:underline cursor-pointer"
                     >
                       查看影响范围
                     </button>
                     <div className="flex items-center gap-1.5">
                       <ActionButton
                         size="sm"
-                        variant="ghost"
+                        variant="outline"
                         onClick={() => handleAdjudicate(p.id, 'rejected')}
                       >
                         不用
@@ -2082,7 +2086,7 @@ export const ClusterDetailPage: React.FC<ClusterDetailPageProps> = ({ clusterId 
             {acceptedProposals.slice(0, 2).map((p) => (
               <div
                 key={p.id}
-                className="rounded-[12px] bg-[var(--gsc-surface)]/55 p-3 opacity-80"
+                className="cf-panel p-3 opacity-85"
               >
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-[12px] font-medium text-[var(--gsc-ink-secondary)] truncate">
@@ -2096,7 +2100,7 @@ export const ClusterDetailPage: React.FC<ClusterDetailPageProps> = ({ clusterId 
             ))}
 
             {/* 导出与交接 */}
-            <div className="rounded-[12px] bg-[var(--gsc-surface)] p-3.5 space-y-2.5">
+            <div className="cf-card p-3.5 space-y-2.5">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-[13px] font-medium text-[var(--gsc-ink-primary)]">
                   导出与交接
@@ -2107,7 +2111,7 @@ export const ClusterDetailPage: React.FC<ClusterDetailPageProps> = ({ clusterId 
                 含项目定义、{answeredCount} 条已答问题及 {clusterObjects.length} 项结构化对象
               </p>
               <div className="flex flex-wrap items-center gap-2">
-                <ActionButton size="sm" variant="secondary" onClick={handleCopyHandoff}>
+                <ActionButton size="sm" variant="outline" onClick={handleCopyHandoff}>
                   {copiedHandoff ? (
                     <>
                       <Check className="h-3 w-3" strokeWidth={1.5} />
@@ -2122,10 +2126,10 @@ export const ClusterDetailPage: React.FC<ClusterDetailPageProps> = ({ clusterId 
                 </ActionButton>
                 <ActionButton
                   size="sm"
-                  variant="secondary"
+                  variant="outline"
                   onClick={() => setPassportOpen(true)}
                 >
-                  <IdCard className="h-3 w-3 text-[var(--gsc-tau)]" strokeWidth={1.6} />
+                  <IdCard className="h-3 w-3 text-[var(--cf-orange)]" strokeWidth={1.6} />
                   <span>携带卡</span>
                 </ActionButton>
                 <ActionButton
@@ -2159,7 +2163,7 @@ export const ClusterDetailPage: React.FC<ClusterDetailPageProps> = ({ clusterId 
                         setNewMemberId(availableUsersToAdd[0].id);
                       }
                     }}
-                    className="p-1.5 rounded-[8px] text-[var(--gsc-ink-muted)] hover:bg-[var(--gsc-surface)] hover:text-[var(--gsc-ink-primary)] cursor-pointer"
+                    className="p-1.5 rounded-[6px] text-[var(--gsc-ink-muted)] hover:bg-[var(--gsc-surface)] hover:text-[var(--gsc-ink-primary)] transition-colors duration-75 cursor-pointer"
                     title="添加协作者"
                     aria-label="添加协作者"
                   >
@@ -2177,13 +2181,13 @@ export const ClusterDetailPage: React.FC<ClusterDetailPageProps> = ({ clusterId 
             </div>
 
             {showAddMember && availableUsersToAdd.length > 0 && (
-              <div className="rounded-[10px] bg-[var(--gsc-surface)] p-2.5 space-y-2 border border-[var(--gsc-border)]">
+              <div className="cf-card p-2.5 space-y-2">
                 <div className="flex items-center gap-1.5">
                   <select
                     aria-label="选择成员"
                     value={newMemberId || availableUsersToAdd[0]?.id}
                     onChange={(e) => setNewMemberId(e.target.value)}
-                    className="flex-1 h-8 px-2 rounded-[6px] bg-[var(--gsc-canvas)] text-[12px] border border-[var(--gsc-border)]"
+                    className="cf-input-well flex-1 h-8 px-2 rounded-[6px] bg-[var(--gsc-surface-muted)] text-[12px] border border-[var(--gsc-border)] focus:outline-none focus:border-[var(--cf-orange)]"
                   >
                     {availableUsersToAdd.map((u) => (
                       <option key={u.id} value={u.id}>
@@ -2197,7 +2201,7 @@ export const ClusterDetailPage: React.FC<ClusterDetailPageProps> = ({ clusterId 
                     onChange={(e) =>
                       setNewMemberRole(e.target.value as 'editor' | 'viewer')
                     }
-                    className="h-8 px-2 rounded-[6px] bg-[var(--gsc-canvas)] text-[12px] border border-[var(--gsc-border)]"
+                    className="cf-input-well h-8 px-2 rounded-[6px] bg-[var(--gsc-surface-muted)] text-[12px] border border-[var(--gsc-border)] focus:outline-none focus:border-[var(--cf-orange)]"
                   >
                     <option value="editor">协作者</option>
                     <option value="viewer">只读</option>
@@ -2213,7 +2217,7 @@ export const ClusterDetailPage: React.FC<ClusterDetailPageProps> = ({ clusterId 
                   </ActionButton>
                   <ActionButton
                     size="sm"
-                    variant="primary"
+                    variant="cf-primary"
                     onClick={() => {
                       const targetId = newMemberId || availableUsersToAdd[0]?.id;
                       if (targetId) {
@@ -2265,7 +2269,7 @@ export const ClusterDetailPage: React.FC<ClusterDetailPageProps> = ({ clusterId 
                               e.target.value as 'editor' | 'viewer'
                             )
                           }
-                          className="h-6 px-1.5 rounded-[6px] bg-[var(--gsc-surface)] text-[11px] text-[var(--gsc-ink-secondary)] cursor-pointer"
+                          className="cf-input-well h-6 px-1.5 rounded-[6px] bg-[var(--gsc-surface)] border border-[var(--gsc-border)] text-[11px] text-[var(--gsc-ink-secondary)] cursor-pointer focus:outline-none focus:border-[var(--cf-orange)]"
                         >
                           <option value="editor">协作者</option>
                           <option value="viewer">只读</option>

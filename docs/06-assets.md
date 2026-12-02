@@ -8,7 +8,7 @@
 | **伴灵 Tau（主）** | 粉色笔画状小生物，一对黑眼睛。用于引导、空态、思考态。**禁止做拟人化表情包**。 |
 | **伴灵 Gamma（备）** | 黄色蜷曲小生物。用于“另一个视角”的场景，不与人设冲突。 |
 
-> *待确认*：仓库目前未提供独立的 Logo/Tau/Gamma SVG 文件，将依据规格 PDF 第 12 页资产图例以高精度纯矢量内联 SVG 还原（或待用户补充官方矢量源文件）。
+> 已从 `public/assets/aistudio/GSC_UI_SPEC_FOR_GEMINI_ea97b915.pdf` 提取并整理真实品牌资产至 `src/assets/brand/` 与 `public/assets/brand/`（包含去底透明 PNG 版本的 `tau-spirit.png`、`gamma-spirit.png`，以及 1:1 几何矢量化 `gsc-logo.svg`、`gsc-favicon.svg`）。
 
 ---
 

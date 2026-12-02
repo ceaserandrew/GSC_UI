@@ -65,13 +65,16 @@ const ToggleRow: React.FC<{
       role="switch"
       aria-checked={checked}
       onClick={onToggle}
-      className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors duration-150 cursor-pointer ${
-        checked ? 'bg-[var(--gsc-tau)]' : 'bg-[var(--gsc-border)]'
+      className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-all duration-75 cursor-pointer ${
+        checked
+          ? 'bg-[var(--cf-orange)] border-[var(--cf-orange)] shadow-[var(--shadow-btn-primary)]'
+          : 'bg-[var(--gsc-surface-muted)] border-[var(--gsc-border-strong)]'
       }`}
+      style={!checked ? { boxShadow: 'var(--gsc-well-inset)' } : undefined}
     >
       <span
-        className={`inline-block h-4 w-4 rounded-full bg-white transition-transform duration-150 ${
-          checked ? 'translate-x-6' : 'translate-x-1'
+        className={`inline-block h-4 w-4 rounded-full bg-white shadow-sm transition-transform duration-75 ${
+          checked ? 'translate-x-6' : 'translate-x-0.5'
         }`}
       />
     </button>
@@ -202,8 +205,8 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
           </p>
         </div>
         {savedNotice && (
-          <div className="inline-flex items-center gap-1.5 rounded-[8px] bg-[var(--gsc-surface)] px-3 py-1.5 text-[12px] font-medium text-[var(--gsc-ink-primary)]">
-            <Check className="h-3.5 w-3.5 text-[var(--gsc-tau)]" strokeWidth={1.75} />
+          <div className="cf-card inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-medium text-[var(--gsc-ink-primary)]">
+            <Check className="h-3.5 w-3.5 text-[var(--cf-orange)]" strokeWidth={1.75} />
             <span>{savedNotice}</span>
           </div>
         )}
@@ -217,10 +220,10 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
               key={sec.id}
               type="button"
               onClick={() => setActiveSection(sec.id)}
-              className={`block w-full text-left px-3 h-9 rounded-[8px] text-[13px] transition-colors cursor-pointer ${
+              className={`block w-full text-left px-3 h-9 rounded-[6px] border text-[13px] transition-all duration-75 cursor-pointer ${
                 activeSection === sec.id
-                  ? 'bg-[var(--gsc-surface)] font-medium text-[var(--gsc-ink-primary)]'
-                  : 'text-[var(--gsc-ink-secondary)] hover:bg-[var(--gsc-surface)]/60'
+                  ? 'bg-[var(--gsc-surface)] border-[var(--cf-orange)] font-medium text-[var(--gsc-ink-primary)] shadow-[var(--shadow-btn-secondary)]'
+                  : 'border-transparent text-[var(--gsc-ink-secondary)] hover:bg-[var(--gsc-surface)]/70'
               }`}
             >
               {sec.label}
@@ -235,10 +238,10 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
           {/* ============================================================== */}
           {activeSection === 'model' && (
             <div className="space-y-6">
-              {/* ① 顶部状态总览带（无边框浅底条） */}
-              <section className="rounded-[12px] bg-[var(--gsc-surface)] px-5 py-4 flex flex-wrap items-center justify-between gap-4">
+              {/* ① 顶部状态总览带 */}
+              <section className="cf-card px-5 py-4 flex flex-wrap items-center justify-between gap-4">
                 <div className="flex items-center gap-3.5 min-w-0">
-                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[8px] bg-[var(--gsc-canvas)] text-[var(--gsc-ink-primary)]">
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[6px] border border-[var(--gsc-border)] bg-[var(--gsc-surface-muted)] text-[var(--gsc-ink-primary)] shadow-[var(--shadow-btn-secondary)]">
                     <ProviderLogo id={savedProviderMeta.id} size={22} />
                   </div>
                   <div className="space-y-0.5 min-w-0">
@@ -302,7 +305,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
 
                   <ActionButton
                     size="sm"
-                    variant="primary"
+                    variant="cf-primary"
                     disabled={s.probeStatus === 'probing'}
                     onClick={() => gscActions.probeModelConnection(true)}
                   >
@@ -338,26 +341,26 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                         role="radio"
                         aria-checked={active}
                         onClick={() => handleSelectProvider(p.id)}
-                        className={`group flex flex-col justify-between rounded-[12px] p-3.5 text-left transition-all cursor-pointer ${
+                        className={`cf-card-interactive group flex flex-col justify-between p-3.5 text-left cursor-pointer ${
                           active
-                            ? 'bg-[var(--gsc-canvas)] ring-1 ring-[var(--gsc-ink-primary)]'
-                            : 'bg-[var(--gsc-surface)] hover:bg-[var(--gsc-surface)]/75'
+                            ? 'border-[var(--cf-orange)] ring-1 ring-[var(--cf-orange)]/25'
+                            : 'hover:border-[var(--gsc-border-strong)]'
                         }`}
                       >
                         <div className="flex items-center justify-between gap-2 mb-2.5">
                           <span
-                            className={`inline-flex h-8 w-8 items-center justify-center rounded-[8px] transition-colors ${
+                            className={`inline-flex h-8 w-8 items-center justify-center rounded-[6px] border transition-colors duration-75 ${
                               active
-                                ? 'bg-[var(--gsc-surface)] text-[var(--gsc-ink-primary)]'
-                                : 'bg-[var(--gsc-canvas)] text-[var(--gsc-ink-secondary)] group-hover:text-[var(--gsc-ink-primary)]'
+                                ? 'bg-[var(--cf-orange-soft)] border-[var(--cf-orange)]/40 text-[var(--cf-orange)]'
+                                : 'bg-[var(--gsc-surface-muted)] border-[var(--gsc-border)] text-[var(--gsc-ink-secondary)] group-hover:text-[var(--gsc-ink-primary)]'
                             }`}
                           >
                             <ProviderLogo id={p.id} size={18} />
                           </span>
                           {active && (
-                            <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[var(--gsc-tau)]">
+                            <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[var(--cf-orange)]">
                               <span
-                                className="h-1.5 w-1.5 rounded-full bg-[var(--gsc-tau)]"
+                                className="h-1.5 w-1.5 rounded-full bg-[var(--cf-orange)]"
                                 aria-hidden="true"
                               />
                               <span>当前</span>
@@ -386,7 +389,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                     onSecondaryAction={() => handleSelectProvider('local_demo')}
                   />
                 ) : (
-                  <div className="rounded-[12px] bg-[var(--gsc-surface)] p-5 space-y-4">
+                  <div className="cf-card p-5 space-y-4">
                     <form onSubmit={handleSaveCredentials} className="space-y-3">
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <div className="space-y-1.5">
@@ -400,7 +403,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                             id="model-select"
                             value={draftModelName}
                             onChange={(e) => setDraftModelName(e.target.value)}
-                            className="w-full h-9 px-3 rounded-[8px] bg-[var(--gsc-canvas)] text-[13px] font-mono-tabular"
+                            className="cf-input-well w-full h-9 px-3 rounded-[6px] border border-[var(--gsc-border)] bg-[var(--gsc-surface-muted)] text-[13px] font-mono-tabular focus:outline-none focus:border-[var(--cf-orange)]"
                           >
                             {activeProviderMeta.models.map((m) => (
                               <option key={m} value={m}>
@@ -422,7 +425,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                             type="text"
                             value={draftBaseUrl}
                             onChange={(e) => setDraftBaseUrl(e.target.value)}
-                            className="w-full h-9 px-3 rounded-[8px] bg-[var(--gsc-canvas)] text-[12px] font-mono-tabular"
+                            className="cf-input-well w-full h-9 px-3 rounded-[6px] border border-[var(--gsc-border)] bg-[var(--gsc-surface-muted)] text-[12px] font-mono-tabular focus:outline-none focus:border-[var(--cf-orange)]"
                           />
                         </div>
                       </div>
@@ -447,7 +450,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                                     ? `当前已保存：${s.apiKeyMasked}（留空保持不变）`
                                     : '输入新的服务商密钥…'
                                 }
-                                className="w-full h-9 pl-3 pr-9 rounded-[8px] bg-[var(--gsc-canvas)] text-[13px] font-mono-tabular"
+                                className="cf-input-well w-full h-9 pl-3 pr-9 rounded-[6px] border border-[var(--gsc-border)] bg-[var(--gsc-surface-muted)] text-[13px] font-mono-tabular focus:outline-none focus:border-[var(--cf-orange)]"
                               />
                               <button
                                 type="button"
@@ -468,12 +471,12 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
 
                       <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
                         <div className="flex flex-wrap items-center gap-2">
-                          <ActionButton type="submit" size="sm" variant="primary">
+                          <ActionButton type="submit" size="sm" variant="cf-primary">
                             保存配置
                           </ActionButton>
                           <ActionButton
                             size="sm"
-                            variant="secondary"
+                            variant="outline"
                             disabled={s.probeStatus === 'probing'}
                             onClick={() => gscActions.probeModelConnection(false)}
                           >
@@ -526,13 +529,13 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                   </span>
                 </div>
 
-                <div className="overflow-x-auto">
+                <div className="cf-card overflow-x-auto overflow-hidden">
                   <table className="w-full text-left border-collapse">
                     <thead>
-                      <tr className="border-b border-[var(--gsc-border)] text-[12px] text-[var(--gsc-ink-muted)]">
-                        <th className="py-2 font-medium">工作台任务</th>
-                        <th className="py-2 font-medium">绑定模型</th>
-                        <th className="py-2 font-medium text-right">推演策略</th>
+                      <tr className="border-b border-[var(--gsc-border)] bg-[var(--gsc-surface-muted)] text-[12px] text-[var(--gsc-ink-muted)]">
+                        <th className="py-2.5 px-4 font-medium">工作台任务</th>
+                        <th className="py-2.5 px-3 font-medium">绑定模型</th>
+                        <th className="py-2.5 px-4 font-medium text-right">推演策略</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-[var(--gsc-border)] text-[13px]">
@@ -558,7 +561,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                         const cfg = s.taskRoutes[row.key];
                         return (
                           <tr key={row.key} className="h-[44px]">
-                            <td className="py-2.5 pr-4">
+                            <td className="py-2.5 pl-4 pr-4">
                               <div className="font-medium text-[var(--gsc-ink-primary)]">
                                 {row.label}
                               </div>
@@ -566,10 +569,10 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                                 {row.hint}
                               </div>
                             </td>
-                            <td className="py-2.5 pr-4">
+                            <td className="py-2.5 px-3">
                               <div className="inline-flex items-center gap-2">
                                 <span
-                                  className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-[8px] bg-[var(--gsc-surface)] text-[var(--gsc-ink-secondary)]"
+                                  className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-[6px] border border-[var(--gsc-border)] bg-[var(--gsc-surface-muted)] text-[var(--gsc-ink-secondary)]"
                                   aria-hidden="true"
                                 >
                                   <ProviderLogo id={findProviderByModel(cfg.model)} size={14} />
@@ -582,7 +585,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                                       model: e.target.value,
                                     })
                                   }
-                                  className="h-8 px-2.5 rounded-[8px] bg-[var(--gsc-surface)] text-[12px] font-mono-tabular"
+                                  className="cf-input-well h-8 px-2.5 rounded-[6px] border border-[var(--gsc-border)] bg-[var(--gsc-surface-muted)] text-[12px] font-mono-tabular focus:outline-none focus:border-[var(--cf-orange)]"
                                 >
                                   {ALL_ROUTE_MODELS.map((item) => (
                                     <option key={item.model} value={item.model}>
@@ -592,7 +595,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                                 </select>
                               </div>
                             </td>
-                            <td className="py-2.5 text-right">
+                            <td className="py-2.5 pr-4 text-right">
                               <select
                                 aria-label={`${row.label}推演策略`}
                                 value={cfg.stance}
@@ -601,7 +604,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                                     stance: e.target.value as TaskRouteConfig['stance'],
                                   })
                                 }
-                                className="h-8 px-2.5 rounded-[8px] bg-[var(--gsc-surface)] text-[12px]"
+                                className="cf-input-well h-8 px-2.5 rounded-[6px] border border-[var(--gsc-border)] bg-[var(--gsc-surface-muted)] text-[12px] focus:outline-none focus:border-[var(--cf-orange)]"
                               >
                                 {STANCE_OPTIONS.map((st) => (
                                   <option key={st} value={st}>
@@ -624,7 +627,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
 
               {/* ④ 模型切换提案（体现机器只提议、人裁决才生效） */}
               {s.modelSuggestion.status === 'pending' && (
-                <section className="rounded-[12px] bg-[var(--gsc-canvas)] border border-[var(--gsc-tau)]/50 p-4 space-y-2.5">
+                <section className="cf-card border-[var(--gsc-tau)]/55 p-4 space-y-2.5">
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-[12px] font-medium text-[var(--gsc-ink-muted)]">
                       路由优化建议
@@ -648,7 +651,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                     </ActionButton>
                     <ActionButton
                       size="sm"
-                      variant="secondary"
+                      variant="outline"
                       onClick={() => gscActions.adjudicateModelSuggestion('rejected')}
                     >
                       <X className="h-3.5 w-3.5" strokeWidth={1.5} />
@@ -665,7 +668,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
           {/* ============================================================== */}
           {activeSection === 'tags' && (
             <div className="space-y-6">
-              <section className="rounded-[12px] bg-[var(--gsc-surface)] p-6 space-y-5">
+              <section className="cf-card p-6 space-y-5">
                 <div className="space-y-1">
                   <h2 className="text-[16px] font-semibold">标签体系（定义列表）</h2>
                   <p className="text-[12px] text-[var(--gsc-ink-muted)]">
@@ -684,7 +687,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                           {group.values.map((val) => (
                             <span
                               key={val}
-                              className="inline-flex items-center gap-1.5 rounded-[8px] bg-[var(--gsc-canvas)] px-2.5 py-1 text-[12px] text-[var(--gsc-ink-primary)]"
+                              className="inline-flex items-center gap-1.5 rounded-[6px] border border-[var(--gsc-border)] bg-[var(--gsc-surface-muted)] px-2.5 py-1 text-[12px] text-[var(--gsc-ink-primary)]"
                             >
                               <span>{val}</span>
                               {group.key !== '四轴维度' && (
@@ -723,11 +726,11 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                                 }
                               }}
                               placeholder={`为「${group.key}」新增词条…`}
-                              className="flex-1 h-8 px-2.5 rounded-[8px] bg-[var(--gsc-canvas)] text-[12px]"
+                              className="cf-input-well flex-1 h-8 px-2.5 rounded-[6px] border border-[var(--gsc-border)] bg-[var(--gsc-surface-muted)] text-[12px] focus:outline-none focus:border-[var(--cf-orange)]"
                             />
                             <ActionButton
                               size="sm"
-                              variant="secondary"
+                              variant="outline"
                               onClick={() => {
                                 gscActions.addTagValue(
                                   group.key,
@@ -747,7 +750,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                 </dl>
               </section>
 
-              <section className="rounded-[12px] bg-[var(--gsc-surface)] px-6 py-4">
+              <section className="cf-card px-6 py-4">
                 <ToggleRow
                   title="导入材料时自动起草标签建议"
                   description="开启后新导入的材料会生成“待确认”标签提案，依然需要你点击采用。"
@@ -761,35 +764,38 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
           )}
 
           {/* ============================================================== */}
-          {/* 3. 工作台偏好（新增丰富选项：外观、动效、默认落点、防误触） */}
+          {/* 3. 工作台偏好（外观、动效、默认落点、防误触） */}
           {/* ============================================================== */}
           {activeSection === 'preferences' && (
             <div className="space-y-6">
-              <section className="rounded-[12px] bg-[var(--gsc-surface)] p-6 space-y-4">
+              <section className="cf-card p-6 space-y-4">
                 <h2 className="text-[16px] font-semibold">外观与动效</h2>
 
                 <div className="flex items-center justify-between gap-4 py-1">
                   <div>
                     <div className="text-[14px] font-medium">界面主题</div>
                     <div className="text-[12px] text-[var(--gsc-ink-muted)]">
-                      保持 95% 无彩纸墨对比度与伴灵粉强调纪律
+                      Cloudflare 纯白浅色与深邃冷黑双主题，保留伴灵提案识别色
                     </div>
                   </div>
-                  <div className="inline-flex rounded-[8px] bg-[var(--gsc-canvas)] p-1">
+                  <div
+                    className="inline-flex rounded-[6px] border border-[var(--gsc-border)] bg-[var(--gsc-surface-muted)] p-0.5"
+                    style={{ boxShadow: 'var(--gsc-well-inset)' }}
+                  >
                     {(
                       [
                         { id: 'light', label: '浅色纸墨' },
-                        { id: 'dark', label: '深色炭墨' },
+                        { id: 'dark', label: '深邃冷黑' },
                       ] as const
                     ).map((opt) => (
                       <button
                         key={opt.id}
                         type="button"
                         onClick={() => gscActions.updateSettings({ theme: opt.id })}
-                        className={`px-3 h-7 rounded-[8px] text-[12px] cursor-pointer ${
+                        className={`px-3 h-7 rounded-[4px] text-[12px] cursor-pointer transition-all duration-75 ${
                           s.theme === opt.id
-                            ? 'bg-[var(--gsc-ink-primary)] text-[var(--gsc-canvas)] font-medium'
-                            : 'text-[var(--gsc-ink-muted)]'
+                            ? 'bg-[var(--cf-orange)] text-white font-medium shadow-[var(--shadow-btn-primary)]'
+                            : 'text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)]'
                         }`}
                       >
                         {opt.label}
@@ -824,7 +830,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                         });
                         flashSaved();
                       }}
-                      className="h-8 px-3 rounded-[8px] bg-[var(--gsc-canvas)] text-[12px]"
+                      className="cf-input-well h-8 px-3 rounded-[6px] border border-[var(--gsc-border)] bg-[var(--gsc-surface-muted)] text-[12px] focus:outline-none focus:border-[var(--cf-orange)]"
                     >
                       <option value="/">开始（一句话 + 输入框）</option>
                       <option value="/overview">概览（今日动态 + 待裁决）</option>
@@ -834,7 +840,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                 </div>
               </section>
 
-              <section className="rounded-[12px] bg-[var(--gsc-surface)] p-6 space-y-2">
+              <section className="cf-card p-6 space-y-2">
                 <h2 className="text-[16px] font-semibold pb-2">人机裁决与工作流保护</h2>
                 <div className="divide-y divide-[var(--gsc-border)]">
                   <div className="flex flex-wrap min-h-[44px] items-center justify-between gap-4 py-3">
@@ -846,7 +852,10 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                         分级治理下，随手投喂的碎片先存为可撤回草稿；仅修改项目定义或对外共享时触发严格待确认。
                       </div>
                     </div>
-                    <div className="inline-flex rounded-[8px] bg-[var(--gsc-canvas)] p-1 shrink-0">
+                    <div
+                      className="inline-flex rounded-[6px] border border-[var(--gsc-border)] bg-[var(--gsc-surface-muted)] p-0.5 shrink-0"
+                      style={{ boxShadow: 'var(--gsc-well-inset)' }}
+                    >
                       {(
                         [
                           { id: 'tiered', label: '分级治理（推荐）' },
@@ -860,9 +869,9 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                             gscActions.updateSettings({ governanceMode: opt.id });
                             flashSaved(`已切至「${opt.label}」`);
                           }}
-                          className={`px-3 h-7 rounded-[8px] text-[12px] whitespace-nowrap shrink-0 cursor-pointer ${
+                          className={`px-3 h-7 rounded-[4px] text-[12px] whitespace-nowrap shrink-0 cursor-pointer transition-all duration-75 ${
                             s.governanceMode === opt.id
-                              ? 'bg-[var(--gsc-ink-primary)] text-[var(--gsc-canvas)] font-medium'
+                              ? 'bg-[var(--cf-orange)] text-white font-medium shadow-[var(--shadow-btn-primary)]'
                               : 'text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)]'
                           }`}
                         >
@@ -913,7 +922,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
           {/* 4. 账户与伴灵 */}
           {/* ============================================================== */}
           {activeSection === 'account' && (
-            <section className="rounded-[12px] bg-[var(--gsc-surface)] p-6 space-y-6">
+            <section className="cf-card p-6 space-y-6">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="space-y-1">
                   <h2 className="text-[16px] font-semibold">账户与伴灵</h2>
@@ -923,7 +932,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                 </div>
                 <ActionButton
                   size="sm"
-                  variant="secondary"
+                  variant="outline"
                   onClick={() => navigate('/login')}
                 >
                   切换 / 注册本地账户
@@ -942,7 +951,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                     onChange={(e) =>
                       gscActions.updateSettings({ localAccountName: e.target.value })
                     }
-                    className="w-full h-9 px-3 rounded-[8px] bg-[var(--gsc-canvas)] text-[13px]"
+                    className="cf-input-well w-full h-9 px-3 rounded-[6px] border border-[var(--gsc-border)] bg-[var(--gsc-surface-muted)] text-[13px] focus:outline-none focus:border-[var(--cf-orange)]"
                   />
                 </div>
                 <div className="space-y-1.5">
@@ -956,13 +965,13 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                     onChange={(e) =>
                       gscActions.updateSettings({ companionName: e.target.value })
                     }
-                    className="w-full h-9 px-3 rounded-[8px] bg-[var(--gsc-canvas)] text-[13px]"
+                    className="cf-input-well w-full h-9 px-3 rounded-[6px] border border-[var(--gsc-border)] bg-[var(--gsc-surface-muted)] text-[13px] focus:outline-none focus:border-[var(--cf-orange)]"
                   />
                 </div>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-[var(--gsc-border)]">
-                <div className="rounded-[12px] bg-[var(--gsc-canvas)] p-4 flex items-start gap-3">
+                <div className="cf-panel p-4 flex items-start gap-3">
                   <TauSpirit size={40} className="shrink-0" />
                   <div className="space-y-1">
                     <div className="text-[13px] font-semibold">
@@ -973,7 +982,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                     </p>
                   </div>
                 </div>
-                <div className="rounded-[12px] bg-[var(--gsc-canvas)] p-4 flex items-start gap-3">
+                <div className="cf-panel p-4 flex items-start gap-3">
                   <GammaSpirit size={40} className="shrink-0" />
                   <div className="space-y-1">
                     <div className="text-[13px] font-semibold">伴灵 Gamma（备）</div>
@@ -1000,11 +1009,11 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
           )}
 
           {/* ============================================================== */}
-          {/* 5. 快捷键与存储（新增分区） */}
+          {/* 5. 快捷键与存储 */}
           {/* ============================================================== */}
           {activeSection === 'storage' && (
             <div className="space-y-6">
-              <section className="rounded-[12px] bg-[var(--gsc-surface)] p-6 space-y-4">
+              <section className="cf-card p-6 space-y-4">
                 <h2 className="text-[16px] font-semibold">键盘快捷键</h2>
                 <dl className="divide-y divide-[var(--gsc-border)] text-[13px]">
                   {[
@@ -1014,7 +1023,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                     { key: '鼠标滚轮', desc: '在「用户画像」画布中平滑缩放 L0–L3 四个层级' },
                   ].map((item) => (
                     <div key={item.key} className="flex items-center justify-between gap-4 py-2.5">
-                      <dt className="font-mono-tabular text-[12px] font-medium px-2 py-0.5 rounded-[6px] bg-[var(--gsc-canvas)]">
+                      <dt className="font-mono-tabular text-[12px] font-medium px-2 py-0.5 rounded-[4px] border border-[var(--gsc-border)] bg-[var(--gsc-surface-muted)] shadow-[var(--shadow-btn-secondary)]">
                         {item.key}
                       </dt>
                       <dd className="text-[var(--gsc-ink-secondary)] text-right">
@@ -1025,7 +1034,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                 </dl>
               </section>
 
-              <section className="rounded-[12px] bg-[var(--gsc-surface)] p-6 space-y-4">
+              <section className="cf-card p-6 space-y-4">
                 <div className="flex items-center justify-between">
                   <div>
                     <h2 className="text-[16px] font-semibold">本地存储快照</h2>
@@ -1033,7 +1042,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                       当前浏览器 localStorage 占用约 {storageSizeKb} KB · 共 {store.items.length} 条目 / {store.clusters.length} 项目
                     </p>
                   </div>
-                  <ActionButton size="sm" variant="secondary" onClick={handleExportSettingsSnapshot}>
+                  <ActionButton size="sm" variant="outline" onClick={handleExportSettingsSnapshot}>
                     <Download className="h-3.5 w-3.5" strokeWidth={1.5} />
                     <span>导出设置快照</span>
                   </ActionButton>
@@ -1049,7 +1058,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
           {/* 6. 危险区 */}
           {/* ============================================================== */}
           {activeSection === 'danger' && (
-            <section className="rounded-[12px] bg-[var(--gsc-crimson-soft)] p-6 space-y-4">
+            <section className="rounded-[8px] border border-[var(--gsc-crimson)]/40 bg-[var(--gsc-crimson-soft)] p-6 space-y-4 shadow-[var(--shadow-card)]">
               <div className="flex items-center gap-2 text-[var(--gsc-crimson)]">
                 <AlertTriangle className="h-4 w-4" strokeWidth={1.5} />
                 <h2 className="text-[16px] font-semibold">危险区</h2>
@@ -1067,7 +1076,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                   清空全部数据
                 </ActionButton>
                 <ActionButton
-                  variant="secondary"
+                  variant="outline"
                   size="sm"
                   onClick={() => gscActions.resetDemoData()}
                 >
@@ -1076,7 +1085,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
               </div>
 
               {confirmClearOpen && (
-                <div className="rounded-[12px] bg-[var(--gsc-canvas)] p-4 space-y-3 border border-[var(--gsc-crimson)]/40">
+                <div className="cf-card p-4 space-y-3 border-[var(--gsc-crimson)]/50">
                   <div className="text-[13px] font-medium">
                     二次确认：请输入 <span className="font-mono-tabular font-semibold">GSC</span> 以清空全部本地数据
                   </div>
@@ -1086,7 +1095,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                       value={confirmText}
                       onChange={(e) => setConfirmText(e.target.value)}
                       placeholder="输入 GSC"
-                      className="h-9 px-3 rounded-[8px] bg-[var(--gsc-surface)] text-[13px]"
+                      className="cf-input-well h-9 px-3 rounded-[6px] border border-[var(--gsc-border)] bg-[var(--gsc-surface-muted)] text-[13px] focus:outline-none focus:border-[var(--gsc-crimson)]"
                     />
                     <ActionButton
                       variant="danger"

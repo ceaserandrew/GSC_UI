@@ -15,6 +15,11 @@
     text-rendering: optimizeLegibility;
   }
 
+  /* Optical weight/letter-spacing compensation on dark canvas */
+  .dark body {
+    letter-spacing: 0.008em;
+  }
+
   .font-mono-tabular {
     font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
     font-variant-numeric: tabular-nums;
@@ -24,18 +29,104 @@
     font-variant-numeric: tabular-nums;
   }
 
-  /* Focus ring always visible on keyboard navigation */
+  /* Crisp Cloudflare focus ring */
   :focus-visible {
-    outline: 2px solid var(--gsc-tau);
+    outline: 2px solid var(--cf-blue);
     outline-offset: 2px;
   }
+}
+
+/* Subtle Architectural Dot-Matrix Backdrop */
+.cf-dot-grid {
+  background-image: radial-gradient(rgba(15, 23, 42, 0.09) 1px, transparent 1px);
+  background-size: 24px 24px;
+  background-repeat: repeat;
+}
+
+.dark .cf-dot-grid {
+  background-image: radial-gradient(rgba(244, 244, 245, 0.075) 1px, transparent 1px);
+  background-size: 24px 24px;
+  background-repeat: repeat;
+}
+
+/* Whisper-Quiet Single-Source Top Illumination (never tiles) */
+.cf-stage-glow {
+  background-image: radial-gradient(75% 50% at 50% 0%, var(--cf-stage-wash) 0%, transparent 72%);
+  background-size: 100% 100%;
+  background-repeat: no-repeat;
+}
+
+.cf-dot-grid.cf-stage-glow {
+  background-image:
+    radial-gradient(75% 50% at 50% 0%, var(--cf-stage-wash) 0%, transparent 72%),
+    radial-gradient(rgba(15, 23, 42, 0.09) 1px, transparent 1px);
+  background-size: 100% 100%, 24px 24px;
+  background-repeat: no-repeat, repeat;
+}
+
+.dark .cf-dot-grid.cf-stage-glow {
+  background-image:
+    radial-gradient(75% 50% at 50% 0%, var(--cf-stage-wash) 0%, transparent 72%),
+    radial-gradient(rgba(244, 244, 245, 0.075) 1px, transparent 1px);
+  background-size: 100% 100%, 24px 24px;
+  background-repeat: no-repeat, repeat;
+}
+
+/* Translucent Frosted Chrome Bar & Overlay */
+.cf-glass-bar {
+  background-color: var(--gsc-surface-glass);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+/* Machined Hairline Elevated Card & Subtle Panel Utilities */
+.cf-card {
+  background-color: var(--gsc-surface);
+  border: 1px solid var(--gsc-border);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card);
+}
+
+.cf-card-interactive {
+  background-color: var(--gsc-surface);
+  border: 1px solid var(--gsc-border);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card);
+  transition: border-color var(--dur-snap) var(--ease-gsc),
+    box-shadow var(--dur-fast) var(--ease-gsc),
+    background-color var(--dur-snap) var(--ease-gsc);
+}
+
+.cf-card-interactive:hover {
+  border-color: var(--gsc-border-strong);
+  box-shadow: var(--shadow-card-hover);
+}
+
+.cf-panel {
+  background-color: var(--gsc-surface-muted);
+  border: 1px solid var(--gsc-border);
+  border-radius: var(--radius-card);
+  box-shadow: var(--gsc-rim-top);
+}
+
+/* Machined Input Well */
+.cf-input-well {
+  box-shadow: var(--gsc-well-inset);
+  transition: border-color var(--dur-snap) var(--ease-gsc),
+    box-shadow var(--dur-snap) var(--ease-gsc);
+}
+
+.cf-input-well:focus,
+.cf-input-well:focus-within {
+  border-color: var(--cf-orange);
+  box-shadow: var(--gsc-well-inset), 0 0 0 3px var(--cf-orange-soft);
 }
 
 /* Spatial Continuity Page Enter Transition */
 @keyframes gsc-page-enter {
   from {
     opacity: 0;
-    transform: translate3d(0, 6px, 0);
+    transform: translate3d(0, 4px, 0);
   }
   to {
     opacity: 1;
@@ -124,6 +215,6 @@
 }
 
 ::-webkit-scrollbar-thumb {
-  background: var(--gsc-border);
+  background: var(--gsc-border-strong);
   border-radius: 3px;
 }

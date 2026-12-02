@@ -1,6 +1,7 @@
 import React, { useMemo, useRef, useState } from 'react';
 import { Plus, RotateCcw, Trash2, X } from 'lucide-react';
 import { GammaSpirit, TauSpirit } from '../components/brand/BrandAssets';
+import { CfCornerTicks } from '../components/brand/CloudflareArt';
 import { ActionButton } from '../components/ui/Primitives';
 import { navigate } from '../router';
 import { gscActions, useGscStore } from '../store/store';
@@ -195,11 +196,11 @@ export const UserCanvasPage: React.FC = () => {
 
   return (
     <div className="gsc-page-enter flex flex-col h-[calc(100vh-52px)] w-full overflow-hidden">
-      <div className="shrink-0 flex flex-wrap items-center justify-between gap-3 border-b border-[var(--gsc-border)] px-6 py-3">
+      <div className="cf-glass-bar shrink-0 flex flex-wrap items-center justify-between gap-3 border-b border-[var(--gsc-border)] px-6 py-3">
         <div className="flex items-center gap-3">
           <h1 className="text-[16px] font-semibold">用户画像画布</h1>
           <span className="text-[var(--gsc-ink-muted)]" aria-hidden="true">/</span>
-          <span className="text-[13px] font-medium text-[var(--gsc-tau)]">
+          <span className="text-[13px] font-medium text-[var(--cf-orange)]">
             {level.label}
           </span>
           <span className="text-[12px] text-[var(--gsc-ink-muted)] hidden md:inline">
@@ -209,16 +210,19 @@ export const UserCanvasPage: React.FC = () => {
 
         <div className="flex flex-wrap items-center gap-2">
           {/* 顶栏显式 L0-L3 切换 */}
-          <div className="inline-flex rounded-[8px] bg-[var(--gsc-surface)] p-0.5 text-[12px]">
+          <div
+            className="inline-flex rounded-[6px] border border-[var(--gsc-border)] bg-[var(--gsc-surface-muted)] p-0.5 text-[12px]"
+            style={{ boxShadow: 'var(--gsc-well-inset)' }}
+          >
             {ZOOM_PRESETS.map((preset) => (
               <button
                 key={preset.label}
                 type="button"
                 onClick={() => setZoom(preset.z)}
-                className={`px-2.5 h-7 rounded-[6px] cursor-pointer transition-colors ${
+                className={`px-2.5 h-7 rounded-[4px] border cursor-pointer transition-all duration-75 ${
                   level.code === preset.label
-                    ? 'bg-[var(--gsc-canvas)] font-medium text-[var(--gsc-ink-primary)]'
-                    : 'text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)]'
+                    ? 'bg-[var(--gsc-surface)] border-[var(--gsc-border)] font-medium text-[var(--gsc-ink-primary)] shadow-[var(--shadow-btn-secondary)]'
+                    : 'border-transparent text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)]'
                 }`}
               >
                 {preset.label}
@@ -226,14 +230,14 @@ export const UserCanvasPage: React.FC = () => {
             ))}
           </div>
 
-          <ActionButton size="sm" variant="secondary" onClick={handleResetView}>
+          <ActionButton size="sm" variant="outline" onClick={handleResetView}>
             <RotateCcw className="h-3.5 w-3.5" strokeWidth={1.5} />
             <span>视角归位</span>
           </ActionButton>
 
           <ActionButton
             size="sm"
-            variant="primary"
+            variant="cf-primary"
             onClick={() => setAddingAssertion((v) => !v)}
           >
             <Plus className="h-3.5 w-3.5" strokeWidth={1.5} />
@@ -248,7 +252,7 @@ export const UserCanvasPage: React.FC = () => {
         onPointerDown={handlePointerDownCanvas}
         onPointerMove={handlePointerMoveCanvas}
         onPointerUp={handlePointerUpCanvas}
-        className={`relative flex-1 overflow-hidden bg-[var(--gsc-surface)]/40 select-none ${
+        className={`relative flex-1 overflow-hidden bg-[var(--gsc-canvas)] cf-dot-grid select-none ${
           level.code === 'L2' || level.code === 'L3'
             ? panning
               ? 'cursor-grabbing'
@@ -256,9 +260,6 @@ export const UserCanvasPage: React.FC = () => {
             : ''
         }`}
         style={{
-          backgroundImage:
-            'radial-gradient(var(--gsc-border) 1px, transparent 1px)',
-          backgroundSize: '24px 24px',
           backgroundPosition: `${panOffset.x}px ${panOffset.y}px`,
         }}
       >
@@ -267,7 +268,7 @@ export const UserCanvasPage: React.FC = () => {
           <form
             onSubmit={handleCreateAssertion}
             onPointerDown={(e) => e.stopPropagation()}
-            className="absolute left-6 top-5 z-30 w-[340px] rounded-[12px] bg-[var(--gsc-canvas)] border border-[var(--gsc-border)] p-4 space-y-3"
+            className="cf-card absolute left-6 top-5 z-30 w-[340px] p-4 space-y-3"
             style={{ boxShadow: 'var(--shadow-overlay)' }}
           >
             <div className="flex items-center justify-between">
@@ -289,7 +290,7 @@ export const UserCanvasPage: React.FC = () => {
                 value={newClusterLabel}
                 onChange={(e) => setNewClusterLabel(e.target.value)}
                 list="canvas-cluster-options"
-                className="w-full h-8 px-2.5 rounded-[8px] bg-[var(--gsc-surface)] text-[12px]"
+                className="cf-input-well w-full h-8 px-2.5 rounded-[6px] border border-[var(--gsc-border)] bg-[var(--gsc-surface-muted)] text-[12px] focus:outline-none focus:border-[var(--cf-orange)]"
               />
               <datalist id="canvas-cluster-options">
                 {store.clusters.map((c) => (
@@ -305,7 +306,7 @@ export const UserCanvasPage: React.FC = () => {
                 value={newAssertionText}
                 onChange={(e) => setNewAssertionText(e.target.value)}
                 placeholder="例如：面对高风险变更时坚持先保留对比快照…"
-                className="w-full px-2.5 py-2 rounded-[8px] bg-[var(--gsc-surface)] text-[12px] resize-none"
+                className="cf-input-well w-full px-2.5 py-2 rounded-[6px] border border-[var(--gsc-border)] bg-[var(--gsc-surface-muted)] text-[12px] resize-none focus:outline-none focus:border-[var(--cf-orange)]"
               />
             </div>
 
@@ -316,7 +317,7 @@ export const UserCanvasPage: React.FC = () => {
               <select
                 value={newEvidenceId}
                 onChange={(e) => setNewEvidenceId(e.target.value)}
-                className="w-full h-8 px-2.5 rounded-[8px] bg-[var(--gsc-surface)] text-[12px]"
+                className="cf-input-well w-full h-8 px-2.5 rounded-[6px] border border-[var(--gsc-border)] bg-[var(--gsc-surface-muted)] text-[12px] focus:outline-none focus:border-[var(--cf-orange)]"
               >
                 <option value="">暂不绑定原始材料</option>
                 {rawItems.map((it) => (
@@ -338,7 +339,7 @@ export const UserCanvasPage: React.FC = () => {
               <ActionButton
                 type="submit"
                 size="sm"
-                variant="primary"
+                variant="cf-primary"
                 disabled={!newAssertionText.trim()}
               >
                 添加到画布
@@ -352,17 +353,31 @@ export const UserCanvasPage: React.FC = () => {
           className="absolute inset-0 flex items-center justify-center transition-opacity duration-250 pointer-events-none"
           style={{ opacity: level.code === 'L0' ? 1 : 0 }}
         >
-          <div className="flex flex-col items-center gap-6 pointer-events-auto">
+          <div className="cf-card relative flex flex-col items-center gap-6 pointer-events-auto px-10 py-8">
+            <CfCornerTicks />
             <div className="flex items-center gap-6">
               <TauSpirit size={64} />
               <GammaSpirit size={56} />
             </div>
             <svg width="360" height="220" viewBox="0 0 360 220" aria-label="画像覆盖率轮廓">
+              <defs>
+                <radialGradient id="canvas-radar-halo" cx="50%" cy="50%" r="50%">
+                  <stop offset="0%" stopColor="var(--cf-orange)" stopOpacity="0.22" />
+                  <stop offset="100%" stopColor="var(--cf-orange)" stopOpacity="0" />
+                </radialGradient>
+                <linearGradient id="canvas-radar-fill" x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0%" stopColor="var(--cf-orange)" stopOpacity="0.30" />
+                  <stop offset="100%" stopColor="var(--gsc-tau)" stopOpacity="0.16" />
+                </linearGradient>
+              </defs>
+              <circle cx="180" cy="110" r="88" fill="url(#canvas-radar-halo)" />
+              <line x1="180" y1="24" x2="180" y2="196" stroke="var(--gsc-border-strong)" strokeDasharray="3 3" strokeWidth="1" />
+              <line x1="44" y1="110" x2="316" y2="110" stroke="var(--gsc-border-strong)" strokeDasharray="3 3" strokeWidth="1" />
               <polygon
-                points={polygonPoints}
-                fill="var(--gsc-tau-soft)"
-                stroke="var(--gsc-tau)"
-                strokeWidth="1.5"
+                points="180,24 316,110 180,196 44,110"
+                fill="none"
+                stroke="var(--gsc-border-strong)"
+                strokeWidth="1"
               />
               <polygon
                 points="180,58 265,110 180,165 95,110"
@@ -371,16 +386,33 @@ export const UserCanvasPage: React.FC = () => {
                 strokeDasharray="4 4"
                 strokeWidth="1"
               />
-              <text x="180" y="16" textAnchor="middle" fill="var(--gsc-ink-primary)" fontSize="12">
+              <polygon
+                points="180,84 222,110 180,136 138,110"
+                fill="none"
+                stroke="var(--gsc-border)"
+                strokeDasharray="2 3"
+                strokeWidth="0.9"
+              />
+              <polygon
+                points={polygonPoints}
+                fill="url(#canvas-radar-fill)"
+                stroke="var(--cf-orange)"
+                strokeWidth="1.75"
+              />
+              <circle cx="180" cy={Math.round(110 - (axisMetrics.info / 100) * 86)} r="3.5" fill="var(--cf-orange)" stroke="var(--gsc-surface)" strokeWidth="1.5" />
+              <circle cx={Math.round(180 + (axisMetrics.trajectory / 100) * 136)} cy="110" r="3.5" fill="var(--cf-orange)" stroke="var(--gsc-surface)" strokeWidth="1.5" />
+              <circle cx="180" cy={Math.round(110 + (axisMetrics.stance / 100) * 86)} r="3.5" fill="var(--gsc-tau)" stroke="var(--gsc-surface)" strokeWidth="1.5" />
+              <circle cx={Math.round(180 - (axisMetrics.direction / 100) * 136)} cy="110" r="3.5" fill="var(--cf-blue)" stroke="var(--gsc-surface)" strokeWidth="1.5" />
+              <text x="180" y="16" textAnchor="middle" fill="var(--gsc-ink-primary)" fontSize="12" className="font-mono-tabular">
                 信息 · {axisMetrics.info}%
               </text>
-              <text x="332" y="114" textAnchor="start" fill="var(--gsc-ink-primary)" fontSize="12">
+              <text x="322" y="114" textAnchor="start" fill="var(--gsc-ink-primary)" fontSize="12" className="font-mono-tabular">
                 轨迹 · {axisMetrics.trajectory}%
               </text>
-              <text x="180" y="214" textAnchor="middle" fill="var(--gsc-ink-primary)" fontSize="12">
+              <text x="180" y="214" textAnchor="middle" fill="var(--gsc-ink-primary)" fontSize="12" className="font-mono-tabular">
                 立场 · {axisMetrics.stance}%
               </text>
-              <text x="28" y="114" textAnchor="end" fill="var(--gsc-ink-primary)" fontSize="12">
+              <text x="38" y="114" textAnchor="end" fill="var(--gsc-ink-primary)" fontSize="12" className="font-mono-tabular">
                 方向 · {axisMetrics.direction}%
               </text>
             </svg>
@@ -399,7 +431,7 @@ export const UserCanvasPage: React.FC = () => {
           {groupedL1.map(([clusterLabel, frags]) => (
             <div
               key={clusterLabel}
-              className="w-[300px] rounded-[12px] bg-[var(--gsc-canvas)] p-4 border border-[var(--gsc-border)] space-y-2.5"
+              className="cf-card w-[300px] p-4 space-y-2.5"
             >
               <div className="flex items-center justify-between text-[13px] font-semibold">
                 <span>{clusterLabel}</span>
@@ -440,10 +472,10 @@ export const UserCanvasPage: React.FC = () => {
                 style={{
                   transform: `translate3d(${frag.x + panOffset.x}px, ${frag.y + panOffset.y}px, 0)`,
                 }}
-                className={`group absolute top-0 left-0 w-[260px] rounded-[12px] p-4 transition-shadow cursor-grab active:cursor-grabbing ${
+                className={`group absolute top-0 left-0 w-[260px] p-4 cursor-grab active:cursor-grabbing ${
                   frag.isPlaceholder
-                    ? 'border border-dashed border-[var(--gsc-border)] bg-[var(--gsc-canvas)]/75'
-                    : 'bg-[var(--gsc-canvas)] border border-[var(--gsc-border)]'
+                    ? 'rounded-[8px] border border-dashed border-[var(--gsc-border-strong)] bg-[var(--gsc-surface-muted)]/85 backdrop-blur-[4px]'
+                    : 'cf-card-interactive hover:border-[var(--cf-orange)]/70'
                 }`}
               >
                 <div className="flex items-center justify-between gap-2">
@@ -480,7 +512,7 @@ export const UserCanvasPage: React.FC = () => {
                   <div className="mt-3">
                     <ActionButton
                       size="sm"
-                      variant="secondary"
+                      variant="outline"
                       onPointerDown={(e) => e.stopPropagation()}
                       onClick={(e) => {
                         e.stopPropagation();
@@ -502,7 +534,7 @@ export const UserCanvasPage: React.FC = () => {
                       level.code === 'L3' ? 'opacity-100' : 'opacity-0 hidden'
                     }`}
                   >
-                    <div className="text-[11px] text-[var(--gsc-tau)] font-medium">
+                    <div className="text-[11px] text-[var(--cf-blue)] font-medium">
                       L3 原始材料：{evidence.title}
                     </div>
                     <p className="text-[11px] text-[var(--gsc-ink-secondary)] line-clamp-3">
@@ -515,7 +547,7 @@ export const UserCanvasPage: React.FC = () => {
                         e.stopPropagation();
                         navigate(`/raw/${evidence.id}`);
                       }}
-                      className="text-[11px] text-[var(--gsc-ink-primary)] underline cursor-pointer"
+                      className="text-[11px] text-[var(--cf-blue)] hover:underline cursor-pointer"
                     >
                       查看原始材料
                     </button>
@@ -529,10 +561,13 @@ export const UserCanvasPage: React.FC = () => {
         {/* 右下角迷你导航图 */}
         <div
           onPointerDown={(e) => e.stopPropagation()}
-          className="absolute right-5 bottom-5 rounded-[12px] bg-[var(--gsc-canvas)] border border-[var(--gsc-border)] p-3 w-[220px] space-y-2.5"
+          className="cf-card cf-glass-bar absolute right-5 bottom-5 p-3 w-[220px] space-y-2.5"
           style={{ boxShadow: 'var(--shadow-overlay)' }}
         >
-          <div className="relative h-20 w-full rounded-[8px] bg-[var(--gsc-surface)] overflow-hidden">
+          <div
+            className="relative h-20 w-full rounded-[6px] border border-[var(--gsc-border)] bg-[var(--gsc-surface-muted)] overflow-hidden"
+            style={{ boxShadow: 'var(--gsc-well-inset)' }}
+          >
             {store.canvasFragments.map((f) => (
               <span
                 key={f.id}
@@ -540,23 +575,26 @@ export const UserCanvasPage: React.FC = () => {
                 style={{
                   left: `${Math.max(2, Math.min(90, Math.round(((f.x + panOffset.x) / 960) * 100)))}%`,
                   top: `${Math.max(2, Math.min(85, Math.round(((f.y + panOffset.y) / 560) * 100)))}%`,
-                  backgroundColor: f.isPlaceholder ? 'var(--gsc-border)' : 'var(--gsc-tau)',
+                  backgroundColor: f.isPlaceholder ? 'var(--gsc-border-strong)' : 'var(--cf-orange)',
                 }}
               />
             ))}
           </div>
 
           <div className="flex items-center justify-between gap-2 text-[11px]">
-            <div className="flex gap-1">
+            <div
+              className="flex gap-0.5 rounded-[5px] border border-[var(--gsc-border)] bg-[var(--gsc-surface-muted)] p-0.5"
+              style={{ boxShadow: 'var(--gsc-well-inset)' }}
+            >
               {ZOOM_PRESETS.map((preset) => (
                 <button
                   key={preset.label}
                   type="button"
                   onClick={() => setZoom(preset.z)}
-                  className={`px-1.5 py-0.5 rounded-[4px] cursor-pointer ${
+                  className={`px-1.5 py-0.5 rounded-[4px] border cursor-pointer transition-all duration-75 ${
                     level.code === preset.label
-                      ? 'bg-[var(--gsc-ink-primary)] text-[var(--gsc-canvas)] font-medium'
-                      : 'text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)]'
+                      ? 'bg-[var(--cf-orange)] border-[var(--cf-orange)] text-white font-medium shadow-[var(--shadow-btn-primary)]'
+                      : 'border-transparent text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)]'
                   }`}
                 >
                   {preset.label}
@@ -575,7 +613,7 @@ export const UserCanvasPage: React.FC = () => {
             value={zoom}
             onChange={(e) => setZoom(Number(e.target.value))}
             aria-label="画布缩放比例"
-            className="w-full accent-[var(--gsc-tau)] cursor-pointer"
+            className="w-full accent-[var(--cf-orange)] cursor-pointer"
           />
         </div>
       </div>

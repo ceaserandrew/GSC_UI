@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { LayoutGrid, List, Plus, Rows3, Search, X } from 'lucide-react';
+import { CoverageMeter } from '../components/brand/CloudflareArt';
 import { ActionButton, EmptyState, MemberDots } from '../components/ui/Primitives';
 import { ClusterSymbol } from '../components/ui/TypeIcon';
 import { navigate } from '../router';
@@ -48,16 +49,6 @@ const CLUSTER_TEMPLATES: Array<{
 type ViewMode = 'wall' | 'grid' | 'table';
 type SortMode = 'recent' | 'pending' | 'items';
 
-function getClusterSemanticTint(id: string, isDark: boolean): string {
-  const lightTints = ['#F5F2EE', '#EFF2F5', '#F3F4F0', '#F4F1F5', '#F5F4EE'];
-  const darkTints = ['#201E1B', '#1B1F23', '#1D1E1B', '#1F1C21', '#201F1A'];
-  let hash = 0;
-  for (let i = 0; i < id.length; i += 1) {
-    hash = (hash * 31 + id.charCodeAt(i)) % lightTints.length;
-  }
-  return isDark ? darkTints[hash] : lightTints[hash];
-}
-
 export const ClustersPage: React.FC = () => {
   const store = useGscStore();
   const [viewMode, setViewMode] = useState<ViewMode>('wall');
@@ -78,8 +69,6 @@ export const ClustersPage: React.FC = () => {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [showCreate]);
-
-  const isDark = store.settings.theme === 'dark';
 
   const getPendingCount = (clusterId: string) =>
     store.proposals.filter(
@@ -146,7 +135,8 @@ export const ClustersPage: React.FC = () => {
 
         <div className="flex flex-wrap items-center gap-3">
           <div
-            className="inline-flex items-center rounded-[8px] bg-[var(--gsc-surface)] p-1"
+            className="inline-flex items-center rounded-[6px] border border-[var(--gsc-border)] bg-[var(--gsc-surface-muted)] p-0.5"
+            style={{ boxShadow: 'var(--gsc-well-inset)' }}
             role="tablist"
             aria-label="项目视图切换"
           >
@@ -164,10 +154,10 @@ export const ClustersPage: React.FC = () => {
                   role="tab"
                   aria-selected={active}
                   onClick={() => setViewMode(tab.id as ViewMode)}
-                  className={`inline-flex items-center gap-1.5 rounded-[8px] px-3 h-7 text-[12px] transition-colors cursor-pointer ${
+                  className={`inline-flex items-center gap-1.5 rounded-[4px] px-3 h-7 text-[12px] transition-all duration-75 cursor-pointer ${
                     active
-                      ? 'bg-[var(--gsc-canvas)] font-medium text-[var(--gsc-ink-primary)]'
-                      : 'text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)]'
+                      ? 'bg-[var(--gsc-surface)] border border-[var(--gsc-border)] font-medium text-[var(--gsc-ink-primary)] shadow-[var(--shadow-btn-secondary)]'
+                      : 'border border-transparent text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)]'
                   }`}
                 >
                   <Icon className="h-3.5 w-3.5" strokeWidth={1.5} />
@@ -177,7 +167,7 @@ export const ClustersPage: React.FC = () => {
             })}
           </div>
 
-          <ActionButton variant="primary" size="sm" onClick={() => setShowCreate(true)}>
+          <ActionButton variant="cf-primary" size="sm" onClick={() => setShowCreate(true)}>
             <Plus className="h-3.5 w-3.5" strokeWidth={1.5} />
             <span>新建项目</span>
           </ActionButton>
@@ -197,17 +187,17 @@ export const ClustersPage: React.FC = () => {
                 value={searchText}
                 onChange={(e) => setSearchText(e.target.value)}
                 placeholder="筛选项目名称或定义…"
-                className="h-8 w-56 pl-8 pr-3 rounded-[8px] bg-[var(--gsc-surface)] text-[12px]"
+                className="cf-input-well h-8 w-56 pl-8 pr-3 rounded-[6px] border border-[var(--gsc-border)] bg-[var(--gsc-surface)] text-[12px] focus:outline-none focus:border-[var(--cf-orange)]"
               />
             </div>
 
             <button
               type="button"
               onClick={() => setOnlyPending((v) => !v)}
-              className={`h-8 px-3 rounded-[8px] text-[12px] transition-colors cursor-pointer ${
+              className={`h-8 px-3 rounded-[6px] border text-[12px] transition-all duration-75 cursor-pointer ${
                 onlyPending
-                  ? 'bg-[var(--gsc-tau-soft)] text-[var(--gsc-tau)] font-medium'
-                  : 'bg-[var(--gsc-surface)] text-[var(--gsc-ink-secondary)] hover:text-[var(--gsc-ink-primary)]'
+                  ? 'bg-[var(--gsc-tau-soft)] border-[var(--gsc-tau)]/45 text-[var(--gsc-tau)] font-medium shadow-[var(--shadow-btn-secondary)]'
+                  : 'bg-[var(--gsc-surface)] border-[var(--gsc-border)] text-[var(--gsc-ink-secondary)] shadow-[var(--shadow-btn-secondary)] hover:border-[var(--gsc-border-strong)] hover:text-[var(--gsc-ink-primary)]'
               }`}
             >
               仅看待裁决项目
@@ -220,7 +210,7 @@ export const ClustersPage: React.FC = () => {
               aria-label="项目排序方式"
               value={sortMode}
               onChange={(e) => setSortMode(e.target.value as SortMode)}
-              className="h-8 px-2.5 rounded-[8px] bg-[var(--gsc-surface)] text-[12px] text-[var(--gsc-ink-primary)]"
+              className="cf-input-well h-8 px-2.5 rounded-[6px] border border-[var(--gsc-border)] bg-[var(--gsc-surface)] text-[12px] text-[var(--gsc-ink-primary)] focus:outline-none focus:border-[var(--cf-orange)]"
             >
               <option value="recent">最近更新</option>
               <option value="pending">待裁决数量优先</option>
@@ -250,19 +240,17 @@ export const ClustersPage: React.FC = () => {
           {visibleClusters.map((cluster) => {
             const pending = getPendingCount(cluster.id);
             const cov = getCoverage(cluster.questions);
-            const tint = getClusterSemanticTint(cluster.id, isDark);
             return (
               <button
                 key={cluster.id}
                 type="button"
                 onClick={() => navigate(`/clusters/${cluster.id}`)}
-                style={{ backgroundColor: tint }}
-                className="group relative flex flex-col justify-between rounded-[12px] p-5 min-h-[216px] text-left transition-transform duration-150 hover:-translate-y-0.5 cursor-pointer"
+                className="cf-card-interactive group relative flex flex-col justify-between hover:border-[var(--cf-orange)] p-5 min-h-[212px] text-left cursor-pointer"
               >
                 <div className="space-y-3">
                   <div className="flex items-center justify-between">
-                    <span className="text-[var(--gsc-ink-primary)]">
-                      <ClusterSymbol symbol={cluster.symbol} size={22} />
+                    <span className="text-[var(--gsc-ink-primary)] group-hover:text-[var(--cf-orange)] transition-colors duration-75">
+                      <ClusterSymbol symbol={cluster.symbol} size={20} />
                     </span>
                     <span className="text-[12px] text-[var(--gsc-ink-muted)] tabular-nums">
                       {cluster.itemIds.length} 份材料
@@ -278,12 +266,11 @@ export const ClustersPage: React.FC = () => {
 
                 <div className="pt-4 space-y-2.5">
                   {cov.total > 0 && (
-                    <div className="h-1 w-full rounded-full bg-[var(--gsc-border)]/60 overflow-hidden">
-                      <div
-                        className="h-full rounded-full bg-[var(--gsc-ink-primary)]/70 transition-all duration-200"
-                        style={{ width: `${cov.pct}%` }}
-                      />
-                    </div>
+                    <CoverageMeter
+                      value={cov.answered}
+                      max={cov.total}
+                      accent={pending > 0 ? 'tau' : 'orange'}
+                    />
                   )}
 
                   <div className="flex items-center justify-between gap-2">
@@ -299,14 +286,12 @@ export const ClustersPage: React.FC = () => {
                         className="text-[12px] font-medium text-[var(--gsc-tau)] tabular-nums"
                         title={`${pending} 条待裁决建议`}
                       >
-                        {pending}
+                        {pending} 待确认
                       </span>
                     ) : (
-                      <span
-                        className="h-2 w-2 rounded-full bg-[var(--gsc-border)]"
-                        title="当前没有待裁决建议"
-                        aria-label="当前没有待裁决建议"
-                      />
+                      <span className="text-[11px] text-[var(--gsc-ink-muted)] tabular-nums">
+                        {formatRelativeTime(cluster.lastTouchedAt)}
+                      </span>
                     )}
                   </div>
                 </div>
@@ -317,7 +302,7 @@ export const ClustersPage: React.FC = () => {
           <button
             type="button"
             onClick={() => setShowCreate(true)}
-            className="flex flex-col items-center justify-center gap-2 rounded-[12px] border border-dashed border-[var(--gsc-border)] min-h-[216px] p-5 text-[13px] text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)] hover:bg-[var(--gsc-surface)]/50 transition-colors cursor-pointer"
+            className="flex flex-col items-center justify-center gap-2 rounded-[8px] border border-dashed border-[var(--gsc-border-strong)] bg-[var(--gsc-surface-muted)]/55 min-h-[212px] p-5 text-[13px] text-[var(--gsc-ink-muted)] hover:border-[var(--cf-orange)] hover:text-[var(--cf-orange)] hover:bg-[var(--gsc-surface)] transition-all duration-75 cursor-pointer"
           >
             <Plus className="h-5 w-5" strokeWidth={1.5} />
             <span>新建项目</span>
@@ -328,24 +313,31 @@ export const ClustersPage: React.FC = () => {
           {visibleClusters.map((cluster) => {
             const pending = getPendingCount(cluster.id);
             const cov = getCoverage(cluster.questions);
-            const tint = getClusterSemanticTint(cluster.id, isDark);
             return (
               <button
                 key={cluster.id}
                 type="button"
                 onClick={() => navigate(`/clusters/${cluster.id}`)}
-                style={{ backgroundColor: tint }}
-                className="flex items-start justify-between gap-4 rounded-[12px] p-4 text-left transition-transform duration-150 hover:-translate-y-0.5 cursor-pointer"
+                className="cf-card-interactive group flex items-start justify-between gap-4 hover:border-[var(--cf-orange)] p-4 text-left cursor-pointer"
               >
-                <div className="space-y-1.5 min-w-0 flex-1">
+                <div className="space-y-2 min-w-0 flex-1">
                   <div className="flex items-center gap-2">
-                    <ClusterSymbol symbol={cluster.symbol} size={18} />
+                    <span className="group-hover:text-[var(--cf-orange)] transition-colors duration-75">
+                      <ClusterSymbol symbol={cluster.symbol} size={18} />
+                    </span>
                     <span className="text-[15px] font-semibold truncate">{cluster.name}</span>
                   </div>
                   <p className="text-[13px] text-[var(--gsc-ink-secondary)] line-clamp-2">
                     {cluster.definition}
                   </p>
-                  <div className="pt-2 flex items-center gap-3 text-[12px] text-[var(--gsc-ink-muted)] tabular-nums">
+                  {cov.total > 0 && (
+                    <CoverageMeter
+                      value={cov.answered}
+                      max={cov.total}
+                      accent={pending > 0 ? 'tau' : 'blue'}
+                    />
+                  )}
+                  <div className="pt-1 flex items-center gap-3 text-[12px] text-[var(--gsc-ink-muted)] tabular-nums">
                     <MemberDots members={cluster.members} users={store.users} />
                     <span>{cov.label}</span>
                     <span>·</span>
@@ -366,16 +358,16 @@ export const ClustersPage: React.FC = () => {
           })}
         </div>
       ) : (
-        <div className="overflow-x-auto">
+        <div className="cf-card overflow-x-auto overflow-hidden">
           <table className="w-full text-left border-collapse">
             <thead>
-              <tr className="border-b border-[var(--gsc-border)] text-[12px] text-[var(--gsc-ink-muted)]">
-                <th className="py-2.5 font-medium">项目</th>
-                <th className="py-2.5 font-medium">成员</th>
-                <th className="py-2.5 font-medium">材料</th>
-                <th className="py-2.5 font-medium">覆盖率</th>
-                <th className="py-2.5 font-medium text-right">待裁决</th>
-                <th className="py-2.5 font-medium text-right">最近更新</th>
+              <tr className="border-b border-[var(--gsc-border)] bg-[var(--gsc-surface-muted)] text-[12px] text-[var(--gsc-ink-muted)]">
+                <th className="py-2.5 pl-4 pr-4 font-medium">项目</th>
+                <th className="py-2.5 pr-4 font-medium">成员</th>
+                <th className="py-2.5 pr-4 font-medium">材料</th>
+                <th className="py-2.5 pr-4 font-medium">覆盖率</th>
+                <th className="py-2.5 pr-4 font-medium text-right">待裁决</th>
+                <th className="py-2.5 pl-4 pr-4 font-medium text-right">最近更新</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[var(--gsc-border)] text-[13px]">
@@ -386,9 +378,9 @@ export const ClustersPage: React.FC = () => {
                   <tr
                     key={cluster.id}
                     onClick={() => navigate(`/clusters/${cluster.id}`)}
-                    className="h-[44px] hover:bg-[var(--gsc-surface)]/70 transition-colors cursor-pointer"
+                    className="h-[44px] hover:bg-[var(--gsc-surface-muted)]/60 transition-colors duration-75 cursor-pointer"
                   >
-                    <td className="py-2 pr-4 font-medium">
+                    <td className="py-2 pl-4 pr-4 font-medium">
                       <span className="inline-flex items-center gap-2">
                         <ClusterSymbol symbol={cluster.symbol} size={16} />
                         <span>{cluster.name}</span>
@@ -410,7 +402,7 @@ export const ClustersPage: React.FC = () => {
                         <span className="inline-block h-2 w-2 rounded-full bg-[var(--gsc-border)]" />
                       )}
                     </td>
-                    <td className="py-2 text-right tabular-nums text-[var(--gsc-ink-muted)]">
+                    <td className="py-2 pl-4 pr-4 text-right tabular-nums text-[var(--gsc-ink-muted)]">
                       {formatRelativeTime(cluster.lastTouchedAt)}
                     </td>
                   </tr>
@@ -424,7 +416,7 @@ export const ClustersPage: React.FC = () => {
       {/* 新建项目弹层 */}
       {showCreate && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/25 px-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 backdrop-blur-[2px] px-4"
           onClick={() => setShowCreate(false)}
           role="dialog"
           aria-modal="true"
@@ -433,7 +425,7 @@ export const ClustersPage: React.FC = () => {
           <form
             onSubmit={handleCreate}
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-[440px] rounded-[12px] bg-[var(--gsc-canvas)] p-6 space-y-4 border border-[var(--gsc-border)]"
+            className="cf-card w-full max-w-[440px] p-6 space-y-4"
             style={{ boxShadow: 'var(--shadow-overlay)' }}
           >
             <div className="flex items-center justify-between">
@@ -441,7 +433,7 @@ export const ClustersPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setShowCreate(false)}
-                className="rounded-[8px] p-1 text-[var(--gsc-ink-muted)] hover:bg-[var(--gsc-surface)]"
+                className="rounded-[6px] p-1 text-[var(--gsc-ink-muted)] hover:bg-[var(--gsc-surface-muted)] cursor-pointer"
                 aria-label="关闭"
               >
                 <X className="h-4 w-4" strokeWidth={1.5} />
@@ -458,7 +450,7 @@ export const ClustersPage: React.FC = () => {
                 onChange={(e) => setNewName(e.target.value)}
                 placeholder="例如：Q4 渠道调研与定价实验"
                 autoFocus
-                className="w-full h-9 px-3 rounded-[8px] bg-[var(--gsc-surface)] text-[13px]"
+                className="cf-input-well w-full h-9 px-3 rounded-[6px] border border-[var(--gsc-border)] bg-[var(--gsc-surface-muted)] text-[13px] focus:outline-none focus:border-[var(--cf-orange)]"
               />
             </div>
             <div className="space-y-1.5">
@@ -471,10 +463,10 @@ export const ClustersPage: React.FC = () => {
                       key={tpl.id}
                       type="button"
                       onClick={() => setTemplateId(tpl.id)}
-                      className={`rounded-[8px] px-2.5 py-2 text-left transition-colors cursor-pointer ${
+                      className={`rounded-[6px] border px-2.5 py-2 text-left transition-all duration-75 cursor-pointer ${
                         active
-                          ? 'bg-[var(--gsc-ink-primary)] text-[var(--gsc-canvas)]'
-                          : 'bg-[var(--gsc-surface)] text-[var(--gsc-ink-secondary)] hover:text-[var(--gsc-ink-primary)]'
+                          ? 'bg-[var(--cf-orange)] border-[var(--cf-orange)] text-white shadow-[var(--shadow-btn-primary)]'
+                          : 'bg-[var(--gsc-surface-muted)] border-[var(--gsc-border)] text-[var(--gsc-ink-secondary)] hover:border-[var(--gsc-border-strong)] hover:text-[var(--gsc-ink-primary)]'
                       }`}
                     >
                       <div className="text-[12px] font-medium">{tpl.label}</div>
@@ -498,14 +490,14 @@ export const ClustersPage: React.FC = () => {
                 placeholder={
                   CLUSTER_TEMPLATES.find((t) => t.id === templateId)?.defPlaceholder
                 }
-                className="w-full p-3 rounded-[8px] bg-[var(--gsc-surface)] text-[13px] resize-none"
+                className="cf-input-well w-full p-3 rounded-[6px] border border-[var(--gsc-border)] bg-[var(--gsc-surface-muted)] text-[13px] resize-none focus:outline-none focus:border-[var(--cf-orange)]"
               />
             </div>
             <div className="flex justify-end gap-2 pt-2">
-              <ActionButton variant="ghost" onClick={() => setShowCreate(false)}>
+              <ActionButton variant="outline" onClick={() => setShowCreate(false)}>
                 暂不创建
               </ActionButton>
-              <ActionButton type="submit" variant="primary" disabled={!newName.trim()}>
+              <ActionButton type="submit" variant="cf-primary" disabled={!newName.trim()}>
                 创建项目
               </ActionButton>
             </div>
@@ -515,3 +507,4 @@ export const ClustersPage: React.FC = () => {
     </div>
   );
 };
+

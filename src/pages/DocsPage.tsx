@@ -1,5 +1,7 @@
 import React from 'react';
+import docsArtwork from '../assets/images/docs_governance_arch_1796205014124.jpg';
 import { GSCLogo, GammaSpirit, TauSpirit } from '../components/brand/BrandAssets';
+import { CfCornerTicks, CfFramedArtwork } from '../components/brand/CloudflareArt';
 import { ActionButton } from '../components/ui/Primitives';
 import { navigate } from '../router';
 import { useGscStore } from '../store/store';
@@ -34,7 +36,8 @@ export const DocsPage: React.FC = () => {
         </p>
 
         {/* 实时工作台契约摘要 */}
-        <div className="rounded-[12px] bg-[var(--gsc-surface)] px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-[12px]">
+        <div className="cf-card relative px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-[12px]">
+          <CfCornerTicks />
           <div className="flex flex-wrap items-center gap-3 text-[var(--gsc-ink-secondary)] tabular-nums">
             <span>
               当前引擎：<strong className="text-[var(--gsc-ink-primary)] font-medium">{store.settings.provider}</strong> · {store.settings.modelName}（{probeLabel}）
@@ -58,7 +61,7 @@ export const DocsPage: React.FC = () => {
                 key={sec.id}
                 type="button"
                 onClick={() => jumpTo(sec.id)}
-                className="px-2 py-1 rounded-[6px] bg-[var(--gsc-canvas)] text-[11px] text-[var(--gsc-ink-secondary)] hover:text-[var(--gsc-ink-primary)] cursor-pointer"
+                className="px-2 py-1 rounded-[6px] border border-[var(--gsc-border)] bg-[var(--gsc-surface-muted)] shadow-[var(--shadow-btn-secondary)] text-[11px] text-[var(--cf-blue)] hover:bg-[var(--gsc-surface)] hover:border-[var(--cf-blue)] transition-all duration-75 cursor-pointer"
               >
                 {sec.label}
               </button>
@@ -66,6 +69,14 @@ export const DocsPage: React.FC = () => {
           </div>
         </div>
       </header>
+
+      <CfFramedArtwork
+        src={docsArtwork}
+        alt="GSC 人机共治边界与事实棱镜剖面图"
+        caption="BOUNDARY CALIBRATION · PROPOSALS ISOLATED UNTIL HUMAN VERDICT"
+        fallbackVariant="adjudication"
+        className="aspect-[16/9] max-h-[280px] w-full"
+      />
 
       <section id="doc-sec-1" className="space-y-2.5 scroll-mt-6">
         <h2 className="text-[16px] font-semibold">1. 这是什么</h2>
@@ -94,7 +105,8 @@ export const DocsPage: React.FC = () => {
 
       <section id="doc-sec-3" className="space-y-3 scroll-mt-6">
         <h2 className="text-[16px] font-semibold">3. 实体与 Agent 写回约定</h2>
-        <div className="rounded-[12px] bg-[var(--gsc-surface)] p-4 font-mono-tabular text-[12px] text-[var(--gsc-ink-secondary)] space-y-1.5 overflow-x-auto">
+        <div className="cf-panel cf-input-well relative p-4 font-mono-tabular text-[12px] text-[var(--gsc-ink-secondary)] space-y-1.5 overflow-x-auto">
+          <CfCornerTicks />
           <div>Item       ::= Raw(document | conversation | file) | Object(concept | decision | hypothesis | cq)</div>
           <div>Cluster    ::= &#123; id, definition, selectedSourceIds[], questions[3], members[], sharedPublic &#125;</div>
           <div>Proposal   ::= &#123; id, type(group|rename|tag|definition), status(pending|accepted|rejected) &#125;</div>
@@ -108,7 +120,8 @@ export const DocsPage: React.FC = () => {
       <section id="doc-sec-4" className="space-y-3 scroll-mt-6">
         <h2 className="text-[16px] font-semibold">4. 伴灵角色分工</h2>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div className="rounded-[12px] bg-[var(--gsc-surface)] p-4 flex items-start gap-3">
+          <div className="cf-card relative p-4 flex items-start gap-3">
+            <CfCornerTicks />
             <TauSpirit size={40} className="shrink-0" />
             <div>
               <div className="text-[14px] font-medium">伴灵 {store.settings.companionName}（主）</div>
@@ -117,7 +130,8 @@ export const DocsPage: React.FC = () => {
               </p>
             </div>
           </div>
-          <div className="rounded-[12px] bg-[var(--gsc-surface)] p-4 flex items-start gap-3">
+          <div className="cf-card relative p-4 flex items-start gap-3">
+            <CfCornerTicks />
             <GammaSpirit size={40} className="shrink-0" />
             <div>
               <div className="text-[14px] font-medium">伴灵 Gamma（备）</div>
@@ -130,10 +144,10 @@ export const DocsPage: React.FC = () => {
       </section>
 
       <div className="pt-4 border-t border-[var(--gsc-border)] flex gap-3">
-        <ActionButton variant="primary" onClick={() => navigate('/clusters/cluster_001')}>
+        <ActionButton variant="cf-primary" onClick={() => navigate('/clusters/cluster_001')}>
           打开核心项目示例
         </ActionButton>
-        <ActionButton variant="secondary" onClick={() => navigate('/chat/chat_002')}>
+        <ActionButton variant="outline" onClick={() => navigate('/chat/chat_002')}>
           前往对话裁决演示
         </ActionButton>
       </div>

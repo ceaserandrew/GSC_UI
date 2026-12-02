@@ -79,7 +79,7 @@ export const ProjectStyleDrawer: React.FC<ProjectStyleDrawerProps> = ({
     <div
       role="region"
       aria-label="伴灵定制项目主页视觉风格"
-      className="shrink-0 border-b border-[var(--gsc-border)] bg-[var(--gsc-surface)]/90 px-5 lg:px-7 py-4 space-y-4"
+      className="shrink-0 border-b border-[var(--gsc-border)] bg-[var(--gsc-surface)] shadow-[var(--shadow-card)] px-5 lg:px-7 py-4 space-y-4"
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="space-y-0.5">
@@ -88,7 +88,7 @@ export const ProjectStyleDrawer: React.FC<ProjectStyleDrawerProps> = ({
               定制「{cluster.name}」主页视觉风格
             </span>
             {isDirty && (
-              <span className="text-[11px] font-medium text-[var(--gsc-tau)]">
+              <span className="text-[11px] font-medium text-[var(--cf-orange)]">
                 实时预览中
               </span>
             )}
@@ -105,7 +105,7 @@ export const ProjectStyleDrawer: React.FC<ProjectStyleDrawerProps> = ({
           </ActionButton>
           <ActionButton
             size="sm"
-            variant="primary"
+            variant="cf-primary"
             disabled={!isDirty}
             onClick={onApply}
           >
@@ -115,7 +115,7 @@ export const ProjectStyleDrawer: React.FC<ProjectStyleDrawerProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-[8px] text-[var(--gsc-ink-muted)] hover:bg-[var(--gsc-canvas)] hover:text-[var(--gsc-ink-primary)] cursor-pointer"
+            className="p-1.5 rounded-[6px] text-[var(--gsc-ink-muted)] hover:bg-[var(--gsc-surface-muted)] hover:text-[var(--gsc-ink-primary)] cursor-pointer transition-colors duration-75"
             aria-label="关闭视觉风格面板"
           >
             <X className="h-4 w-4" strokeWidth={1.5} />
@@ -129,8 +129,8 @@ export const ProjectStyleDrawer: React.FC<ProjectStyleDrawerProps> = ({
           type="text"
           value={promptText}
           onChange={(e) => setPromptText(e.target.value)}
-          placeholder={`告诉 ${companionName} 你想要的主页气质（如：改成工程蓝图风，把已拍板共识置顶，用靛蓝点缀）…`}
-          className="flex-1 min-w-[240px] h-9 px-3 rounded-[8px] bg-[var(--gsc-canvas)] text-[12px] border border-[var(--gsc-border)]"
+          placeholder={`告诉 ${companionName} 你想要的主页气质（如：改成工程蓝图风，把已拍板共识置顶，用深海蓝点缀）…`}
+          className="cf-input-well flex-1 min-w-[240px] h-9 px-3 rounded-[6px] bg-[var(--gsc-surface-muted)] text-[12px] border border-[var(--gsc-border)] focus:outline-none"
         />
         <ActionButton
           type="submit"
@@ -143,7 +143,7 @@ export const ProjectStyleDrawer: React.FC<ProjectStyleDrawerProps> = ({
         </ActionButton>
         <ActionButton
           size="sm"
-          variant="secondary"
+          variant="outline"
           onClick={() => {
             setPromptText('');
             const auto = generateAgentHomeStyle(
@@ -177,10 +177,10 @@ export const ProjectStyleDrawer: React.FC<ProjectStyleDrawerProps> = ({
                   key={pid}
                   type="button"
                   onClick={() => onDraftChange({ ...draftStyle, preset: pid })}
-                  className={`rounded-[8px] border px-2.5 py-2 text-left cursor-pointer transition-colors ${
+                  className={`rounded-[6px] border px-2.5 py-2 text-left cursor-pointer transition-all duration-75 ${
                     active
-                      ? 'bg-[var(--gsc-canvas)] border-[var(--gsc-ink-primary)]'
-                      : 'bg-[var(--gsc-canvas)]/55 border-[var(--gsc-border)] hover:bg-[var(--gsc-canvas)]'
+                      ? 'bg-[var(--gsc-surface)] border-[var(--cf-orange)] shadow-[var(--shadow-card-hover)]'
+                      : 'bg-[var(--gsc-surface-muted)]/75 border-[var(--gsc-border)] hover:bg-[var(--gsc-surface)] hover:border-[var(--gsc-border-strong)]'
                   }`}
                 >
                   <div className="text-[12px] font-medium text-[var(--gsc-ink-primary)]">
@@ -201,7 +201,10 @@ export const ProjectStyleDrawer: React.FC<ProjectStyleDrawerProps> = ({
             <div className="text-[11px] font-medium text-[var(--gsc-ink-muted)]">
               阅读密度
             </div>
-            <div className="grid grid-cols-2 gap-1 rounded-[8px] bg-[var(--gsc-canvas)] p-1 border border-[var(--gsc-border)]">
+            <div
+              className="grid grid-cols-2 gap-1 rounded-[6px] bg-[var(--gsc-surface-muted)] p-1 border border-[var(--gsc-border)]"
+              style={{ boxShadow: 'var(--gsc-well-inset)' }}
+            >
               {(
                 [
                   { id: 'airy', label: '舒展阅读' },
@@ -212,9 +215,9 @@ export const ProjectStyleDrawer: React.FC<ProjectStyleDrawerProps> = ({
                   key={d.id}
                   type="button"
                   onClick={() => onDraftChange({ ...draftStyle, density: d.id })}
-                  className={`h-7 rounded-[6px] text-[12px] cursor-pointer transition-colors ${
+                  className={`h-7 rounded-[4px] text-[12px] cursor-pointer transition-all duration-75 ${
                     draftStyle.density === d.id
-                      ? 'bg-[var(--gsc-ink-primary)] text-[var(--gsc-canvas)] font-medium'
+                      ? 'bg-[var(--cf-orange)] text-white font-medium shadow-[var(--shadow-btn-primary)]'
                       : 'text-[var(--gsc-ink-secondary)] hover:text-[var(--gsc-ink-primary)]'
                   }`}
                 >
@@ -240,10 +243,10 @@ export const ProjectStyleDrawer: React.FC<ProjectStyleDrawerProps> = ({
                     onClick={() => onDraftChange({ ...draftStyle, accent: aid })}
                     title={a.label}
                     aria-label={`强调色 ${a.label}`}
-                    className={`inline-flex items-center gap-1.5 px-2 h-7 rounded-[6px] border text-[11px] cursor-pointer ${
+                    className={`inline-flex items-center gap-1.5 px-2 h-7 rounded-[6px] border text-[11px] cursor-pointer transition-all duration-75 ${
                       active
-                        ? 'bg-[var(--gsc-canvas)] border-[var(--gsc-ink-primary)] font-medium text-[var(--gsc-ink-primary)]'
-                        : 'bg-[var(--gsc-canvas)]/60 border-[var(--gsc-border)] text-[var(--gsc-ink-secondary)]'
+                        ? 'bg-[var(--gsc-surface)] border-[var(--cf-orange)] shadow-[var(--shadow-btn-secondary)] font-medium text-[var(--gsc-ink-primary)]'
+                        : 'bg-[var(--gsc-surface-muted)]/75 border-[var(--gsc-border)] text-[var(--gsc-ink-secondary)] hover:bg-[var(--gsc-surface)] hover:border-[var(--gsc-border-strong)]'
                     }`}
                   >
                     <span
@@ -270,7 +273,7 @@ export const ProjectStyleDrawer: React.FC<ProjectStyleDrawerProps> = ({
             ).map((secId: ProjectHomeSectionId, idx) => (
               <li
                 key={secId}
-                className="flex items-center justify-between gap-2 rounded-[6px] bg-[var(--gsc-canvas)] border border-[var(--gsc-border)] px-2.5 py-1 text-[12px]"
+                className="flex items-center justify-between gap-2 rounded-[6px] bg-[var(--gsc-surface-muted)] border border-[var(--gsc-border)] px-2.5 py-1 text-[12px]"
               >
                 <span className="text-[var(--gsc-ink-primary)]">
                   <span className="text-[11px] font-mono-tabular text-[var(--gsc-ink-muted)] mr-1.5">

@@ -81,7 +81,7 @@ export const ProjectTopBar: React.FC<ProjectTopBarProps> = ({
   return (
     <header
       aria-label="项目识别顶栏"
-      className="shrink-0 flex flex-wrap items-center justify-between gap-4 border-b border-[var(--gsc-border)] bg-[var(--gsc-canvas)] px-5 lg:px-7 py-2.5"
+      className="cf-glass-bar shrink-0 flex flex-wrap items-center justify-between gap-4 border-b border-[var(--gsc-border)] px-5 lg:px-7 py-2.5"
     >
       {/* 左：徽标 + 项目切换 + 紧凑无胶囊元数据 */}
       <div className="flex flex-wrap items-center gap-3 min-w-0">
@@ -107,7 +107,10 @@ export const ProjectTopBar: React.FC<ProjectTopBarProps> = ({
           </button>
 
           {switcherOpen && (
-            <div className="absolute left-0 top-full mt-1.5 z-40 w-[260px] rounded-[10px] border border-[var(--gsc-border)] bg-[var(--gsc-canvas)] py-1.5 shadow-sm">
+            <div
+              className="cf-card absolute left-0 top-full mt-1.5 z-40 w-[260px] py-1.5"
+              style={{ boxShadow: 'var(--shadow-overlay)' }}
+            >
               <div className="px-3 py-1 text-[11px] font-medium text-[var(--gsc-ink-muted)]">
                 切换项目工作台
               </div>
@@ -122,10 +125,10 @@ export const ProjectTopBar: React.FC<ProjectTopBarProps> = ({
                         setSwitcherOpen(false);
                         navigate(`/clusters/${c.id}`);
                       }}
-                      className={`flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-[13px] cursor-pointer ${
+                      className={`flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-[13px] cursor-pointer transition-colors duration-75 ${
                         active
-                          ? 'bg-[var(--gsc-surface)] font-medium text-[var(--gsc-ink-primary)]'
-                          : 'text-[var(--gsc-ink-secondary)] hover:bg-[var(--gsc-surface)]/70 hover:text-[var(--gsc-ink-primary)]'
+                          ? 'bg-[var(--gsc-surface-muted)] font-medium text-[var(--gsc-ink-primary)]'
+                          : 'text-[var(--gsc-ink-secondary)] hover:bg-[var(--gsc-surface-muted)]/60 hover:text-[var(--gsc-ink-primary)]'
                       }`}
                     >
                       <span className="flex items-center gap-2 min-w-0">
@@ -134,7 +137,7 @@ export const ProjectTopBar: React.FC<ProjectTopBarProps> = ({
                       </span>
                       {active && (
                         <Check
-                          className="h-3.5 w-3.5 text-[var(--gsc-tau)] shrink-0"
+                          className="h-3.5 w-3.5 text-[var(--cf-orange)] shrink-0"
                           strokeWidth={1.6}
                         />
                       )}
@@ -192,7 +195,7 @@ export const ProjectTopBar: React.FC<ProjectTopBarProps> = ({
       <div className="flex items-center gap-2 shrink-0">
         <ActionButton
           size="sm"
-          variant={styleDrawerOpen ? 'primary' : 'secondary'}
+          variant={styleDrawerOpen ? 'cf-primary' : 'outline'}
           onClick={onToggleStyleDrawer}
         >
           <Palette
@@ -202,13 +205,13 @@ export const ProjectTopBar: React.FC<ProjectTopBarProps> = ({
           />
           <span>{presetLabel}</span>
         </ActionButton>
-        <ActionButton size="sm" variant="secondary" onClick={onOpenPassport}>
-          <IdCard className="h-3.5 w-3.5 text-[var(--gsc-tau)]" strokeWidth={1.6} />
+        <ActionButton size="sm" variant="outline" onClick={onOpenPassport}>
+          <IdCard className="h-3.5 w-3.5 text-[var(--cf-orange)]" strokeWidth={1.6} />
           <span>携带卡</span>
         </ActionButton>
         <ActionButton
           size="sm"
-          variant="secondary"
+          variant="outline"
           onClick={() => gscActions.draftClusterDefinition(cluster.id)}
         >
           <Sparkles className="h-3.5 w-3.5 text-[var(--gsc-tau)]" strokeWidth={1.5} />

@@ -181,7 +181,7 @@ export const ObjectsPage: React.FC<ObjectsPageProps> = ({ selectedId }) => {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="搜索对象标题或字段…"
-            className="w-full h-8 pl-8 pr-7 rounded-[8px] bg-[var(--gsc-surface)] text-[12px]"
+            className="cf-input-well w-full h-8 pl-8 pr-7 rounded-[6px] bg-[var(--gsc-surface)] border border-[var(--gsc-border)] text-[12px] focus:outline-none focus:border-[var(--cf-orange)]"
           />
           {search && (
             <button
@@ -204,10 +204,10 @@ export const ObjectsPage: React.FC<ObjectsPageProps> = ({ selectedId }) => {
               setGroupFilter('all');
               setEditingFields(false);
             }}
-            className={`flex w-full items-center justify-between px-2.5 h-8 rounded-[8px] text-[13px] cursor-pointer ${
+            className={`flex w-full items-center justify-between px-2.5 h-8 rounded-[6px] border text-[13px] transition-all duration-75 cursor-pointer ${
               groupFilter === 'all'
-                ? 'bg-[var(--gsc-surface)] font-medium text-[var(--gsc-ink-primary)]'
-                : 'text-[var(--gsc-ink-secondary)] hover:bg-[var(--gsc-surface)]/60'
+                ? 'bg-[var(--gsc-surface)] border-[var(--cf-orange)] font-medium text-[var(--gsc-ink-primary)] shadow-[var(--shadow-btn-secondary)]'
+                : 'border-transparent text-[var(--gsc-ink-secondary)] hover:bg-[var(--gsc-surface)]/70'
             }`}
           >
             <span>全部对象</span>
@@ -225,10 +225,10 @@ export const ObjectsPage: React.FC<ObjectsPageProps> = ({ selectedId }) => {
                   setGroupFilter(g.kind);
                   setEditingFields(false);
                 }}
-                className={`flex w-full items-center justify-between px-2.5 h-8 rounded-[8px] text-[13px] cursor-pointer ${
+                className={`flex w-full items-center justify-between px-2.5 h-8 rounded-[6px] border text-[13px] transition-all duration-75 cursor-pointer ${
                   groupFilter === g.kind
-                    ? 'bg-[var(--gsc-surface)] font-medium text-[var(--gsc-ink-primary)]'
-                    : 'text-[var(--gsc-ink-secondary)] hover:bg-[var(--gsc-surface)]/60'
+                    ? 'bg-[var(--gsc-surface)] border-[var(--cf-orange)] font-medium text-[var(--gsc-ink-primary)] shadow-[var(--shadow-btn-secondary)]'
+                    : 'border-transparent text-[var(--gsc-ink-secondary)] hover:bg-[var(--gsc-surface)]/70'
                 }`}
               >
                 <span className="flex items-center gap-2">
@@ -252,10 +252,10 @@ export const ObjectsPage: React.FC<ObjectsPageProps> = ({ selectedId }) => {
                 key={ax}
                 type="button"
                 onClick={() => setAxisFilter(ax)}
-                className={`px-2.5 h-7 rounded-[8px] text-[12px] cursor-pointer transition-colors ${
+                className={`px-2.5 h-7 rounded-[6px] border text-[12px] cursor-pointer transition-all duration-75 ${
                   axisFilter === ax
-                    ? 'bg-[var(--gsc-ink-primary)] text-[var(--gsc-canvas)] font-medium'
-                    : 'bg-[var(--gsc-surface)] text-[var(--gsc-ink-secondary)] hover:text-[var(--gsc-ink-primary)]'
+                    ? 'bg-[var(--cf-orange)] border-[var(--cf-orange)] text-white font-medium shadow-[var(--shadow-btn-primary)]'
+                    : 'bg-[var(--gsc-surface)] border-[var(--gsc-border)] text-[var(--gsc-ink-secondary)] shadow-[var(--shadow-btn-secondary)] hover:text-[var(--gsc-ink-primary)]'
                 }`}
               >
                 {ax === 'all' ? '全部' : ax}
@@ -270,7 +270,7 @@ export const ObjectsPage: React.FC<ObjectsPageProps> = ({ selectedId }) => {
             type="checkbox"
             checked={onlyPending}
             onChange={(e) => setOnlyPending(e.target.checked)}
-            className="h-3.5 w-3.5 accent-[var(--gsc-tau)] cursor-pointer"
+            className="h-3.5 w-3.5 accent-[var(--cf-orange)] cursor-pointer"
           />
           <span>仅看含待裁决建议</span>
         </label>
@@ -278,7 +278,7 @@ export const ObjectsPage: React.FC<ObjectsPageProps> = ({ selectedId }) => {
 
       <section className="space-y-6 min-w-0">
         {store.lastVerdict && (
-          <div className="flex items-center justify-between gap-3 rounded-[12px] bg-[var(--gsc-surface)] px-4 py-2.5 text-[12px]">
+          <div className="cf-card flex items-center justify-between gap-3 px-4 py-2.5 text-[12px]">
             <span className="text-[var(--gsc-ink-secondary)]">
               已{store.lastVerdict.decision === 'accepted' ? '采用' : '跳过'}「
               {store.lastVerdict.proposalTitle}」
@@ -338,10 +338,10 @@ export const ObjectsPage: React.FC<ObjectsPageProps> = ({ selectedId }) => {
                             setEditingFields(false);
                             navigate(`/objects/${obj.id}`);
                           }}
-                          className={`flex w-full min-h-[44px] items-center justify-between gap-3 px-3 py-2 text-left rounded-[8px] transition-colors cursor-pointer ${
+                          className={`flex w-full min-h-[44px] items-center justify-between gap-3 px-3 py-2 text-left rounded-[8px] border transition-all duration-75 cursor-pointer ${
                             isSelected
-                              ? 'bg-[var(--gsc-surface)]'
-                              : 'hover:bg-[var(--gsc-surface)]/60'
+                              ? 'bg-[var(--gsc-surface)] border-[var(--gsc-border)] shadow-[var(--shadow-card)]'
+                              : 'border-transparent hover:bg-[var(--gsc-surface)]/75'
                           }`}
                         >
                           <div className="flex items-center gap-3 min-w-0">
@@ -372,7 +372,7 @@ export const ObjectsPage: React.FC<ObjectsPageProps> = ({ selectedId }) => {
         )}
       </section>
 
-      <aside className="rounded-[12px] bg-[var(--gsc-surface)] p-5 h-fit lg:sticky lg:top-6">
+      <aside className="cf-card p-5 h-fit lg:sticky lg:top-6">
         {activeObj ? (
           <div className="space-y-5">
             <div>
@@ -387,7 +387,7 @@ export const ObjectsPage: React.FC<ObjectsPageProps> = ({ selectedId }) => {
                     </>
                   )}
                 </div>
-                <ActionButton size="sm" variant="secondary" onClick={handleCiteInChat}>
+                <ActionButton size="sm" variant="outline" onClick={handleCiteInChat}>
                   <MessageSquarePlus className="h-3.5 w-3.5" strokeWidth={1.5} />
                   <span>在对话中引用</span>
                 </ActionButton>
@@ -405,7 +405,7 @@ export const ObjectsPage: React.FC<ObjectsPageProps> = ({ selectedId }) => {
                 <div className="text-[12px] font-medium text-[var(--gsc-ink-muted)]">1 · 字段</div>
                 {editingFields ? (
                   <div className="flex items-center gap-1.5">
-                    <ActionButton size="sm" variant="primary" onClick={handleSaveFields}>
+                    <ActionButton size="sm" variant="cf-primary" onClick={handleSaveFields}>
                       保存字段
                     </ActionButton>
                     <ActionButton
@@ -441,7 +441,7 @@ export const ObjectsPage: React.FC<ObjectsPageProps> = ({ selectedId }) => {
                           )
                         }
                         placeholder="字段名"
-                        className="w-[105px] h-8 px-2 rounded-[8px] bg-[var(--gsc-canvas)] text-[12px]"
+                        className="cf-input-well w-[105px] h-8 px-2 rounded-[6px] bg-[var(--gsc-surface-muted)] border border-[var(--gsc-border)] text-[12px] focus:outline-none focus:border-[var(--cf-orange)]"
                       />
                       <input
                         type="text"
@@ -452,7 +452,7 @@ export const ObjectsPage: React.FC<ObjectsPageProps> = ({ selectedId }) => {
                           )
                         }
                         placeholder="字段值"
-                        className="flex-1 min-w-0 h-8 px-2 rounded-[8px] bg-[var(--gsc-canvas)] text-[12px]"
+                        className="cf-input-well flex-1 min-w-0 h-8 px-2 rounded-[6px] bg-[var(--gsc-surface-muted)] border border-[var(--gsc-border)] text-[12px] focus:outline-none focus:border-[var(--cf-orange)]"
                       />
                       <button
                         type="button"
@@ -472,14 +472,14 @@ export const ObjectsPage: React.FC<ObjectsPageProps> = ({ selectedId }) => {
                       value={newFieldKey}
                       onChange={(e) => setNewFieldKey(e.target.value)}
                       placeholder="新字段名"
-                      className="w-[105px] h-8 px-2 rounded-[8px] bg-[var(--gsc-canvas)] text-[12px]"
+                      className="cf-input-well w-[105px] h-8 px-2 rounded-[6px] bg-[var(--gsc-surface-muted)] border border-[var(--gsc-border)] text-[12px] focus:outline-none focus:border-[var(--cf-orange)]"
                     />
                     <input
                       type="text"
                       value={newFieldVal}
                       onChange={(e) => setNewFieldVal(e.target.value)}
                       placeholder="输入字段值…"
-                      className="flex-1 min-w-0 h-8 px-2 rounded-[8px] bg-[var(--gsc-canvas)] text-[12px]"
+                      className="cf-input-well flex-1 min-w-0 h-8 px-2 rounded-[6px] bg-[var(--gsc-surface-muted)] border border-[var(--gsc-border)] text-[12px] focus:outline-none focus:border-[var(--cf-orange)]"
                     />
                     <button
                       type="button"
@@ -492,7 +492,7 @@ export const ObjectsPage: React.FC<ObjectsPageProps> = ({ selectedId }) => {
                         setNewFieldKey('');
                         setNewFieldVal('');
                       }}
-                      className="inline-flex h-8 w-8 items-center justify-center rounded-[8px] bg-[var(--gsc-canvas)] text-[var(--gsc-ink-primary)] disabled:opacity-40 cursor-pointer"
+                      className="inline-flex h-8 w-8 items-center justify-center rounded-[6px] border border-[var(--gsc-border)] bg-[var(--gsc-surface-muted)] text-[var(--gsc-ink-primary)] shadow-[var(--shadow-btn-secondary)] disabled:opacity-40 cursor-pointer"
                       aria-label="追加字段"
                     >
                       <Plus className="h-3.5 w-3.5" strokeWidth={1.5} />
@@ -585,7 +585,7 @@ export const ObjectsPage: React.FC<ObjectsPageProps> = ({ selectedId }) => {
                   {relatedProposals.map((p) => (
                     <div
                       key={p.id}
-                      className="rounded-[8px] bg-[var(--gsc-canvas)] p-3 space-y-2 border border-[var(--gsc-border)]"
+                      className="cf-panel p-3 space-y-2 border-[var(--gsc-tau)]/45"
                     >
                       <div className="flex items-center justify-between">
                         <PendingMarker label={`${p.typeLabel}建议`} />
@@ -610,7 +610,7 @@ export const ObjectsPage: React.FC<ObjectsPageProps> = ({ selectedId }) => {
                         </ActionButton>
                         <ActionButton
                           size="sm"
-                          variant="secondary"
+                          variant="outline"
                           onClick={() => gscActions.adjudicateProposal(p.id, 'rejected')}
                         >
                           <X className="h-3.5 w-3.5" strokeWidth={1.5} />
@@ -640,7 +640,7 @@ export const ObjectsPage: React.FC<ObjectsPageProps> = ({ selectedId }) => {
                       <ActionButton
                         key={cid}
                         size="sm"
-                        variant="secondary"
+                        variant="outline"
                         onClick={() => navigate(`/clusters/${cid}`)}
                       >
                         {cl.name}

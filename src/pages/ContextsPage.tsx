@@ -19,7 +19,7 @@ function renderHighlighted(text: string, query: string): React.ReactNode {
   return (
     <>
       {text.slice(0, idx)}
-      <mark className="bg-[var(--gsc-tau-soft)] text-[var(--gsc-ink-primary)] rounded-[2px] px-0.5">
+      <mark className="bg-[var(--cf-orange-soft)] text-[var(--gsc-ink-primary)] rounded-[2px] px-0.5">
         {text.slice(idx, idx + q.length)}
       </mark>
       {text.slice(idx + q.length)}
@@ -109,27 +109,30 @@ export const ContextsPage: React.FC<ContextsPageProps> = ({ initialQuery = '' })
         </div>
 
         {matched.length > 0 && (
-          <ActionButton variant="primary" size="sm" onClick={handleStartChatFromResults}>
+          <ActionButton variant="cf-primary" size="sm" onClick={handleStartChatFromResults}>
             <MessageSquarePlus className="h-3.5 w-3.5" strokeWidth={1.5} />
             <span>基于当前结果起会话（前 {Math.min(5, matched.length)} 项）</span>
           </ActionButton>
         )}
       </div>
 
-      <div className="rounded-[12px] bg-[var(--gsc-surface)] px-4 py-3 space-y-3">
+      <div className="cf-card px-4 py-3 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2 text-[13px]">
             <span className="text-[12px] text-[var(--gsc-ink-muted)]">四轴：</span>
-            <div className="flex items-center gap-1">
+            <div
+              className="inline-flex items-center gap-0.5 rounded-[6px] border border-[var(--gsc-border)] bg-[var(--gsc-surface-muted)] p-0.5"
+              style={{ boxShadow: 'var(--gsc-well-inset)' }}
+            >
               {(['all', '信息', '轨迹', '方向', '立场'] as const).map((ax) => (
                 <button
                   key={ax}
                   type="button"
                   onClick={() => setAxisFilter(ax)}
-                  className={`px-2.5 h-7 rounded-[8px] text-[12px] cursor-pointer ${
+                  className={`px-2.5 h-6 rounded-[4px] border text-[12px] transition-all duration-75 cursor-pointer ${
                     axisFilter === ax
-                      ? 'bg-[var(--gsc-canvas)] font-medium text-[var(--gsc-ink-primary)]'
-                      : 'text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)]'
+                      ? 'bg-[var(--gsc-surface)] border-[var(--gsc-border)] font-medium text-[var(--gsc-ink-primary)] shadow-[var(--shadow-btn-secondary)]'
+                      : 'border-transparent text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)]'
                   }`}
                 >
                   {ax === 'all' ? '全部四轴' : ax}
@@ -140,7 +143,10 @@ export const ContextsPage: React.FC<ContextsPageProps> = ({ initialQuery = '' })
             <span className="text-[var(--gsc-border)] px-1" aria-hidden="true">|</span>
 
             <span className="text-[12px] text-[var(--gsc-ink-muted)]">类别：</span>
-            <div className="flex items-center gap-1">
+            <div
+              className="inline-flex items-center gap-0.5 rounded-[6px] border border-[var(--gsc-border)] bg-[var(--gsc-surface-muted)] p-0.5"
+              style={{ boxShadow: 'var(--gsc-well-inset)' }}
+            >
               {(
                 [
                   { id: 'all', label: '全部' },
@@ -152,10 +158,10 @@ export const ContextsPage: React.FC<ContextsPageProps> = ({ initialQuery = '' })
                   key={cat.id}
                   type="button"
                   onClick={() => setCategoryFilter(cat.id)}
-                  className={`px-2.5 h-7 rounded-[8px] text-[12px] cursor-pointer ${
+                  className={`px-2.5 h-6 rounded-[4px] border text-[12px] transition-all duration-75 cursor-pointer ${
                     categoryFilter === cat.id
-                      ? 'bg-[var(--gsc-canvas)] font-medium text-[var(--gsc-ink-primary)]'
-                      : 'text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)]'
+                      ? 'bg-[var(--gsc-surface)] border-[var(--gsc-border)] font-medium text-[var(--gsc-ink-primary)] shadow-[var(--shadow-btn-secondary)]'
+                      : 'border-transparent text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)]'
                   }`}
                 >
                   {cat.label}
@@ -169,7 +175,7 @@ export const ContextsPage: React.FC<ContextsPageProps> = ({ initialQuery = '' })
               aria-label="按所属项目筛选"
               value={clusterFilter}
               onChange={(e) => setClusterFilter(e.target.value)}
-              className="h-8 px-2.5 rounded-[8px] bg-[var(--gsc-canvas)] text-[12px]"
+              className="cf-input-well h-8 px-2.5 rounded-[6px] border border-[var(--gsc-border)] bg-[var(--gsc-surface-muted)] text-[12px] focus:outline-none focus:border-[var(--cf-orange)]"
             >
               <option value="all">全部项目范围</option>
               {store.clusters.map((c) => (
@@ -189,7 +195,7 @@ export const ContextsPage: React.FC<ContextsPageProps> = ({ initialQuery = '' })
                 value={queryText}
                 onChange={(e) => setQueryText(e.target.value)}
                 placeholder="输入关键词收窄上下文…"
-                className="h-8 w-52 rounded-[8px] bg-[var(--gsc-canvas)] pl-8 pr-7 text-[12px]"
+                className="cf-input-well h-8 w-52 rounded-[6px] border border-[var(--gsc-border)] bg-[var(--gsc-surface-muted)] pl-8 pr-7 text-[12px] focus:outline-none focus:border-[var(--cf-orange)]"
               />
               {queryText && (
                 <button
@@ -220,10 +226,10 @@ export const ContextsPage: React.FC<ContextsPageProps> = ({ initialQuery = '' })
                 <button
                   type="button"
                   onClick={() => setSelectedId(item.id)}
-                  className={`flex w-full min-h-[44px] items-center justify-between gap-3 px-3 py-2 text-left rounded-[8px] transition-colors cursor-pointer ${
+                  className={`flex w-full min-h-[44px] items-center justify-between gap-3 px-3 py-2 text-left rounded-[6px] border transition-all duration-75 cursor-pointer ${
                     activeItem?.id === item.id
-                      ? 'bg-[var(--gsc-surface)]'
-                      : 'hover:bg-[var(--gsc-surface)]/60'
+                      ? 'bg-[var(--gsc-surface)] border-[var(--gsc-border)] shadow-[var(--shadow-card)]'
+                      : 'border-transparent hover:bg-[var(--gsc-surface)]/75'
                   }`}
                 >
                   <div className="flex items-center gap-3 min-w-0">
@@ -246,7 +252,7 @@ export const ContextsPage: React.FC<ContextsPageProps> = ({ initialQuery = '' })
           </ul>
 
           {activeItem && (
-            <aside className="rounded-[12px] bg-[var(--gsc-surface)] p-5 h-fit lg:sticky lg:top-6 space-y-4">
+            <aside className="cf-card p-5 h-fit lg:sticky lg:top-6 space-y-4">
               <div className="text-[12px] text-[var(--gsc-ink-muted)]">
                 {getKindLabel(activeItem.kind)} · {activeItem.domain}
                 {activeItem.axis ? ` · ${activeItem.axis}轴` : ''}
@@ -260,7 +266,7 @@ export const ContextsPage: React.FC<ContextsPageProps> = ({ initialQuery = '' })
               <div className="pt-3 border-t border-[var(--gsc-border)] flex flex-wrap gap-2">
                 <ActionButton
                   size="sm"
-                  variant="primary"
+                  variant="cf-primary"
                   onClick={() =>
                     navigate(
                       activeItem.category === 'raw'
@@ -271,7 +277,7 @@ export const ContextsPage: React.FC<ContextsPageProps> = ({ initialQuery = '' })
                 >
                   打开完整条目
                 </ActionButton>
-                <ActionButton size="sm" variant="secondary" onClick={handleCiteSingleItem}>
+                <ActionButton size="sm" variant="outline" onClick={handleCiteSingleItem}>
                   <MessageSquarePlus className="h-3.5 w-3.5" strokeWidth={1.5} />
                   <span>引用此条目起对话</span>
                 </ActionButton>

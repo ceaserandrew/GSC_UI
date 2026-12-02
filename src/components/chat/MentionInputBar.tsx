@@ -91,10 +91,10 @@ export const MentionChipBadge: React.FC<{
   variant?: 'composer' | 'message';
 }> = ({ mention, clusters = [], onRemove, onClick, variant = 'composer' }) => {
   const isSemanticTau = mention.kind === 'proposal' || mention.id === 'comp_tau';
-  const baseClass = `inline-flex h-7 items-center gap-1.5 rounded-[8px] px-2 text-[12px] transition-colors ${
+  const baseClass = `inline-flex h-7 items-center gap-1.5 rounded-[6px] border border-[var(--gsc-border)] px-2 text-[12px] shadow-[var(--gsc-rim-top)] transition-all duration-75 ${
     variant === 'composer'
-      ? 'bg-[var(--gsc-canvas)] text-[var(--gsc-ink-primary)]'
-      : 'bg-[var(--gsc-canvas)] text-[var(--gsc-ink-secondary)] hover:text-[var(--gsc-ink-primary)]'
+      ? 'bg-[var(--gsc-surface-muted)] text-[var(--gsc-ink-primary)]'
+      : 'bg-[var(--gsc-surface)] text-[var(--gsc-ink-secondary)] hover:border-[var(--cf-blue)] hover:text-[var(--gsc-ink-primary)]'
   }`;
 
   const content = (
@@ -115,7 +115,7 @@ export const MentionChipBadge: React.FC<{
       <button
         type="button"
         onClick={onClick}
-        className={`${baseClass} cursor-pointer border border-[var(--gsc-border)]`}
+        className={`${baseClass} cursor-pointer`}
       >
         {content}
       </button>
@@ -169,7 +169,7 @@ export const MentionInputBar: React.FC<MentionInputBarProps> = ({
   submitSlot,
   inputRef: externalRef,
   inputClassName = 'h-9 text-[13px]',
-  formClassName = 'rounded-[12px] bg-[var(--gsc-surface)] p-2.5 space-y-2',
+  formClassName = 'cf-card cf-input-well p-2.5 space-y-2',
   ariaLabel = '指令输入框',
 }) => {
   const store = useGscStore();
@@ -455,7 +455,7 @@ export const MentionInputBar: React.FC<MentionInputBarProps> = ({
       {/* 行内 @ 浮层：贴合在输入框上方，不抢输入框焦点 */}
       {isOpen && (
         <div
-          className="absolute bottom-full left-0 mb-2 w-full max-w-[540px] rounded-[12px] bg-[var(--gsc-canvas)] border border-[var(--gsc-border)] p-2 z-40 transition-opacity duration-150"
+          className="cf-card absolute bottom-full left-0 mb-2 w-full max-w-[540px] p-2 z-40 transition-opacity duration-150"
           style={{ boxShadow: 'var(--shadow-overlay)' }}
           role="dialog"
           aria-label="引用上下文菜单"
@@ -473,10 +473,10 @@ export const MentionInputBar: React.FC<MentionInputBarProps> = ({
                     aria-selected={active}
                     onMouseDown={(e) => e.preventDefault()}
                     onClick={() => setActiveTab(tab.id)}
-                    className={`px-2.5 h-6 rounded-[8px] text-[11px] whitespace-nowrap transition-colors cursor-pointer ${
+                    className={`px-2.5 h-6 rounded-[6px] text-[11px] whitespace-nowrap transition-all duration-75 cursor-pointer border ${
                       active
-                        ? 'bg-[var(--gsc-surface)] font-medium text-[var(--gsc-ink-primary)]'
-                        : 'text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)]'
+                        ? 'bg-[var(--gsc-surface-muted)] border-[var(--gsc-border)] shadow-[var(--gsc-rim-top)] font-medium text-[var(--gsc-ink-primary)]'
+                        : 'border-transparent text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)]'
                     }`}
                   >
                     {tab.label}
@@ -484,7 +484,7 @@ export const MentionInputBar: React.FC<MentionInputBarProps> = ({
                 );
               })}
             </div>
-            <span className="text-[11px] text-[var(--gsc-ink-muted)] whitespace-nowrap hidden sm:inline">
+            <span className="text-[11px] font-mono-tabular text-[var(--gsc-ink-muted)] whitespace-nowrap hidden sm:inline">
               ↑↓ 选择 · Enter 插入
             </span>
           </div>
@@ -515,14 +515,14 @@ export const MentionInputBar: React.FC<MentionInputBarProps> = ({
                         selectCandidate(item);
                       }}
                       onMouseEnter={() => setHighlightIndex(idx)}
-                      className={`flex min-h-[44px] w-full items-center justify-between gap-3 rounded-[8px] px-2.5 py-2 text-left transition-colors cursor-pointer ${
+                      className={`flex min-h-[44px] w-full items-center justify-between gap-3 rounded-[6px] px-2.5 py-2 text-left transition-colors duration-75 cursor-pointer ${
                         isActive
-                          ? 'bg-[var(--gsc-surface)] text-[var(--gsc-ink-primary)]'
-                          : 'text-[var(--gsc-ink-secondary)] hover:bg-[var(--gsc-surface)]/60'
+                          ? 'bg-[var(--gsc-surface-muted)] text-[var(--gsc-ink-primary)]'
+                          : 'text-[var(--gsc-ink-secondary)] hover:bg-[var(--gsc-surface-muted)]/60'
                       }`}
                     >
                       <div className="flex items-center gap-2.5 min-w-0">
-                        <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-[8px] bg-[var(--gsc-surface)] text-[var(--gsc-ink-primary)]">
+                        <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-[6px] border border-[var(--gsc-border)] bg-[var(--gsc-surface)] shadow-[var(--gsc-rim-top)] text-[var(--gsc-ink-primary)]">
                           <MentionGlyph mention={item} clusters={store.clusters} size={15} />
                         </span>
                         <div className="min-w-0">
@@ -544,7 +544,7 @@ export const MentionInputBar: React.FC<MentionInputBarProps> = ({
                             className={
                               item.kind === 'proposal'
                                 ? 'text-[var(--gsc-tau)] font-medium'
-                                : 'text-[var(--gsc-ink-secondary)]'
+                                : 'text-[var(--cf-orange)] font-medium'
                             }
                           >
                             {item.badgeText} ·
@@ -597,10 +597,10 @@ export const MentionInputBar: React.FC<MentionInputBarProps> = ({
           <button
             type="button"
             onClick={handleToggleAtButton}
-            className={`rounded-[8px] p-1.5 transition-colors cursor-pointer ${
+            className={`rounded-[6px] p-1.5 transition-colors cursor-pointer ${
               isOpen
-                ? 'bg-[var(--gsc-canvas)] text-[var(--gsc-tau)]'
-                : 'text-[var(--gsc-ink-muted)] hover:bg-[var(--gsc-canvas)] hover:text-[var(--gsc-ink-primary)]'
+                ? 'bg-[var(--gsc-surface-muted)] text-[var(--gsc-tau)]'
+                : 'text-[var(--gsc-ink-muted)] hover:bg-[var(--gsc-surface-muted)] hover:text-[var(--gsc-ink-primary)]'
             }`}
             title="键入 @ 引用项目、材料、对象、提案或伴灵"
             aria-label="插入 @ 引用"

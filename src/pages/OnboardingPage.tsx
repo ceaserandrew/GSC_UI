@@ -21,6 +21,7 @@ import {
   TauSpirit,
   ThinkingOrbs,
 } from '../components/brand/BrandAssets';
+import { CfCornerTicks, CfTechIllustration } from '../components/brand/CloudflareArt';
 import { ActionButton, PendingMarker } from '../components/ui/Primitives';
 import { navigate } from '../router';
 import { gscActions, useGscStore } from '../store/store';
@@ -125,16 +126,16 @@ const PlatformLogo: React.FC<{ id: SourcePlatform['id']; size?: number }> = ({
       return (
         <svg {...common}>
           <path
-            d="M7.5 22.5 14 13.5l5.5 7 9-12"
+            d="M15.5 8.5 8.2 15.8a4.2 4.2 0 0 0 6 6l8.6-8.6"
             stroke="currentColor"
-            strokeWidth="2.4"
+            strokeWidth="2.8"
             strokeLinecap="round"
             strokeLinejoin="round"
           />
           <path
-            d="M11 27.5 17 20l4.5 5.5 7.5-9.5"
+            d="m20.5 27.5 7.3-7.3a4.2 4.2 0 0 0-6-6l-8.6 8.6"
             stroke="currentColor"
-            strokeWidth="2.4"
+            strokeWidth="2.8"
             strokeLinecap="round"
             strokeLinejoin="round"
           />
@@ -416,7 +417,7 @@ export const OnboardingPage: React.FC = () => {
 
   return (
     <div
-      className="gsc-page-enter relative min-h-screen flex flex-col justify-between bg-[var(--gsc-canvas)] text-[var(--gsc-ink-primary)] px-6 py-7 sm:px-10"
+      className="gsc-page-enter cf-stage-glow relative min-h-screen flex flex-col justify-between bg-[var(--gsc-canvas)] text-[var(--gsc-ink-primary)] px-6 py-7 sm:px-10"
       onWheel={(e) => {
         if (stage === 'welcome_finale' && e.deltaY > 24) {
           finishAndEnterWorkspace();
@@ -439,13 +440,13 @@ export const OnboardingPage: React.FC = () => {
         <GSCLogo height={22} />
 
         <div className="flex items-center gap-3">
-          <div className="hidden sm:flex items-center gap-1.5 text-[12px] text-[var(--gsc-ink-muted)] tabular-nums">
+          <div className="hidden sm:flex items-center gap-1.5 text-[12px] font-mono-tabular text-[var(--gsc-ink-muted)] tabular-nums">
             <span>0{stageIndex} / 04</span>
           </div>
           <button
             type="button"
             onClick={() => gscActions.toggleTheme()}
-            className="inline-flex h-8 w-8 items-center justify-center rounded-[8px] text-[var(--gsc-ink-muted)] hover:bg-[var(--gsc-surface)] hover:text-[var(--gsc-ink-primary)] transition-colors cursor-pointer"
+            className="inline-flex h-8 w-8 items-center justify-center rounded-[6px] border border-[var(--gsc-border)] bg-[var(--gsc-surface)] shadow-[var(--shadow-btn-secondary)] text-[var(--gsc-ink-muted)] hover:border-[var(--gsc-border-strong)] hover:text-[var(--gsc-ink-primary)] transition-all duration-75 cursor-pointer"
             aria-label="切换明暗主题"
           >
             {store.settings.theme === 'light' ? (
@@ -476,7 +477,7 @@ export const OnboardingPage: React.FC = () => {
         {/* ------------------------------------------------------------------ */}
         {stage === 'connect' && (
           <div className="gsc-page-enter w-full max-w-[620px] flex flex-col items-center space-y-8">
-            <div className="text-center space-y-2">
+            <div className="text-center space-y-2.5">
               <h1 className="text-[28px] sm:text-[32px] font-semibold tracking-tight leading-tight text-balance">
                 {currentUser?.name ?? 'Ceaser'},
                 <br />
@@ -488,7 +489,7 @@ export const OnboardingPage: React.FC = () => {
             </div>
 
             {/* 2×2 第三方数据源 Logo 矩阵 */}
-            <div className="grid grid-cols-2 gap-4 sm:gap-5 w-full max-w-[340px]">
+            <div className="grid grid-cols-2 gap-3.5 sm:gap-4 w-full max-w-[360px]">
               {SOURCE_PLATFORMS.map((plat) => {
                 const connectedVal = connectedMap[plat.id];
                 const isSelected = authorizingId === plat.id;
@@ -497,19 +498,19 @@ export const OnboardingPage: React.FC = () => {
                     key={plat.id}
                     type="button"
                     onClick={() => handleOpenAuth(plat)}
-                    className={`group relative flex flex-col items-center justify-center rounded-[12px] p-5 transition-all cursor-pointer ${
+                    className={`group relative flex flex-col items-center justify-center rounded-[8px] border p-5 transition-all duration-75 cursor-pointer ${
                       isSelected
-                        ? 'bg-[var(--gsc-surface)] ring-1 ring-[var(--gsc-ink-primary)]'
+                        ? 'bg-[var(--gsc-surface)] border-[var(--cf-orange)] shadow-[var(--shadow-card-hover)]'
                         : connectedVal
-                        ? 'bg-[var(--gsc-surface)]/70 hover:bg-[var(--gsc-surface)]'
-                        : 'bg-[var(--gsc-surface)]/40 hover:bg-[var(--gsc-surface)]'
+                        ? 'cf-card-interactive border-[var(--gsc-border-strong)] hover:border-[var(--cf-orange)]'
+                        : 'cf-card-interactive'
                     }`}
                   >
                     <div className="relative flex h-12 w-12 items-center justify-center text-[var(--gsc-ink-primary)]">
                       <PlatformLogo id={plat.id} size={34} />
                       {connectedVal && (
                         <span
-                          className="absolute -bottom-0.5 -right-1 inline-flex h-5 w-5 items-center justify-center rounded-full text-white"
+                          className="absolute -bottom-0.5 -right-1 inline-flex h-5 w-5 items-center justify-center rounded-full text-white shadow-[0_1px_2px_rgba(0,0,0,0.2)]"
                           style={{ backgroundColor: 'var(--gsc-emerald)' }}
                           title={`已添加：${connectedVal}`}
                         >
@@ -532,17 +533,17 @@ export const OnboardingPage: React.FC = () => {
             {authorizingMeta && (
               <form
                 onSubmit={handleConfirmPlatform}
-                className="gsc-page-enter w-full rounded-[12px] bg-[var(--gsc-surface)] p-4 space-y-3"
+                className="gsc-page-enter cf-card w-full p-4 space-y-3"
               >
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2 text-[13px] font-medium">
-                    <Link2 className="h-4 w-4 text-[var(--gsc-ink-muted)]" strokeWidth={1.5} />
+                    <Link2 className="h-4 w-4 text-[var(--cf-blue)]" strokeWidth={1.5} />
                     <span>链接并授权 {authorizingMeta.name}</span>
                   </div>
                   <button
                     type="button"
                     onClick={() => setAuthorizingId(null)}
-                    className="p-1 text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)] cursor-pointer"
+                    className="p-1 rounded-[6px] text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)] cursor-pointer"
                     aria-label="收起授权面板"
                   >
                     <X className="h-4 w-4" strokeWidth={1.5} />
@@ -555,17 +556,17 @@ export const OnboardingPage: React.FC = () => {
                     value={authDraft}
                     onChange={(e) => setAuthDraft(e.target.value)}
                     placeholder={authorizingMeta.placeholder}
-                    className="flex-1 h-9 rounded-[8px] bg-[var(--gsc-canvas)] px-3 text-[13px]"
+                    className="cf-input-well flex-1 h-9 rounded-[6px] border border-[var(--gsc-border)] bg-[var(--gsc-surface-muted)] px-3 text-[13px] focus:outline-none"
                     autoFocus
                   />
                   <div className="flex items-center gap-2">
-                    <ActionButton type="submit" size="sm" variant="primary">
+                    <ActionButton type="submit" size="sm" variant="cf-primary">
                       确认添加
                     </ActionButton>
                     {connectedMap[authorizingMeta.id] && (
                       <ActionButton
                         size="sm"
-                        variant="ghost"
+                        variant="outline"
                         onClick={() => handleDisconnectPlatform(authorizingMeta.id)}
                       >
                         移除
@@ -580,7 +581,7 @@ export const OnboardingPage: React.FC = () => {
             <div className="w-full relative">
               {showAttachMenu && (
                 <div
-                  className="absolute bottom-full left-0 mb-2 w-full max-w-[380px] rounded-[12px] bg-[var(--gsc-canvas)] border border-[var(--gsc-border)] p-1.5 z-30"
+                  className="cf-card absolute bottom-full left-0 mb-2 w-full max-w-[380px] p-1.5 z-30"
                   style={{ boxShadow: 'var(--shadow-overlay)' }}
                 >
                   {QUICK_ATTACH_PRESETS.map((preset) => (
@@ -591,7 +592,7 @@ export const OnboardingPage: React.FC = () => {
                         setCoordinates(preset.value);
                         setShowAttachMenu(false);
                       }}
-                      className="flex w-full items-center justify-between rounded-[8px] px-3 py-2 text-left text-[12px] text-[var(--gsc-ink-secondary)] hover:bg-[var(--gsc-surface)] hover:text-[var(--gsc-ink-primary)] cursor-pointer"
+                      className="flex w-full items-center justify-between rounded-[6px] px-3 py-2 text-left text-[12px] text-[var(--gsc-ink-secondary)] hover:bg-[var(--gsc-surface-muted)] hover:text-[var(--gsc-ink-primary)] transition-colors duration-75 cursor-pointer"
                     >
                       <span className="truncate">{preset.label}</span>
                     </button>
@@ -604,7 +605,7 @@ export const OnboardingPage: React.FC = () => {
                   e.preventDefault();
                   handleStartSynthesis();
                 }}
-                className="rounded-[12px] bg-[var(--gsc-surface)] p-3.5 space-y-3"
+                className="cf-card cf-input-well p-3.5 space-y-3"
               >
                 <input
                   type="text"
@@ -620,7 +621,7 @@ export const OnboardingPage: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => setShowAttachMenu((v) => !v)}
-                      className="inline-flex h-8 w-8 items-center justify-center rounded-[8px] text-[var(--gsc-ink-secondary)] hover:bg-[var(--gsc-canvas)] hover:text-[var(--gsc-ink-primary)] transition-colors cursor-pointer"
+                      className="inline-flex h-8 w-8 items-center justify-center rounded-[6px] border border-[var(--gsc-border)] text-[var(--gsc-ink-secondary)] hover:bg-[var(--gsc-surface)] hover:text-[var(--gsc-ink-primary)] transition-colors duration-75 cursor-pointer"
                       aria-label="附加样本或链接"
                       title="附加样本或常用坐标"
                     >
@@ -629,15 +630,15 @@ export const OnboardingPage: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => setDeepThink((v) => !v)}
-                      className={`inline-flex h-8 items-center gap-1.5 rounded-[8px] px-2.5 text-[12px] transition-colors cursor-pointer ${
+                      className={`inline-flex h-8 items-center gap-1.5 rounded-[6px] border px-2.5 text-[12px] transition-colors duration-75 cursor-pointer ${
                         deepThink
-                          ? 'bg-[var(--gsc-canvas)] text-[var(--gsc-ink-primary)] font-medium'
-                          : 'text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)]'
+                          ? 'bg-[var(--gsc-surface)] border-[var(--gsc-border-strong)] text-[var(--gsc-ink-primary)] font-medium'
+                          : 'border-transparent text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)]'
                       }`}
                     >
                       <Lightbulb
                         className={`h-3.5 w-3.5 ${
-                          deepThink ? 'text-[var(--gsc-tau)]' : ''
+                          deepThink ? 'text-[var(--cf-orange)]' : ''
                         }`}
                         strokeWidth={1.5}
                       />
@@ -649,10 +650,10 @@ export const OnboardingPage: React.FC = () => {
                     <button
                       type="button"
                       onClick={handleSimulateVoice}
-                      className={`inline-flex h-8 items-center gap-1 rounded-[8px] px-2 text-[12px] transition-colors cursor-pointer ${
+                      className={`inline-flex h-8 items-center gap-1 rounded-[6px] border px-2 text-[12px] transition-colors duration-75 cursor-pointer ${
                         listeningVoice
-                          ? 'bg-[var(--gsc-tau-soft)] text-[var(--gsc-tau)]'
-                          : 'text-[var(--gsc-ink-muted)] hover:bg-[var(--gsc-canvas)] hover:text-[var(--gsc-ink-primary)]'
+                          ? 'bg-[var(--gsc-tau-soft)] border-[var(--gsc-tau)]/40 text-[var(--gsc-tau)]'
+                          : 'border-transparent text-[var(--gsc-ink-muted)] hover:bg-[var(--gsc-surface)] hover:text-[var(--gsc-ink-primary)]'
                       }`}
                       aria-label="语音输入坐标"
                       title="模拟语音录入坐标"
@@ -663,7 +664,7 @@ export const OnboardingPage: React.FC = () => {
 
                     <button
                       type="submit"
-                      className="inline-flex h-9 items-center gap-1.5 rounded-[8px] bg-[var(--gsc-ink-primary)] px-3.5 text-[13px] font-medium text-[var(--gsc-canvas)] hover:opacity-90 transition-opacity cursor-pointer"
+                      className="inline-flex h-9 items-center gap-1.5 rounded-[6px] bg-[var(--cf-orange)] px-3.5 text-[13px] font-medium text-white hover:bg-[var(--cf-orange-hover)] transition-colors duration-75 cursor-pointer"
                       aria-label="开始生成初始画像"
                     >
                       <AudioWaveform className="h-4 w-4" strokeWidth={1.6} />
@@ -685,9 +686,11 @@ export const OnboardingPage: React.FC = () => {
         {/* STAGE 2A: 过渡动画（连接解析 → 合成 Meta User Profile）              */}
         {/* ------------------------------------------------------------------ */}
         {stage === 'synthesizing' && (
-          <div className="gsc-page-enter w-full max-w-[460px] flex flex-col items-center text-center space-y-6">
-            <div className="relative flex items-center justify-center">
+          <div className="gsc-page-enter cf-card relative w-full max-w-[460px] p-8 flex flex-col items-center text-center space-y-6">
+            <CfCornerTicks />
+            <div className="flex flex-col items-center gap-4">
               <TauSpirit size={64} />
+              <CfTechIllustration variant="onboarding" />
             </div>
 
             <div className="space-y-2">
@@ -699,10 +702,17 @@ export const OnboardingPage: React.FC = () => {
               </div>
             </div>
 
-            <div className="w-full max-w-[280px] h-1 rounded-full bg-[var(--gsc-surface)] overflow-hidden">
+            <div
+              className="w-full max-w-[280px] h-2 rounded-[3px] bg-[var(--gsc-surface-muted)] border border-[var(--gsc-border)] overflow-hidden"
+              style={{ boxShadow: 'var(--gsc-well-inset)' }}
+            >
               <div
-                className="h-full bg-[var(--gsc-tau)] transition-all duration-500"
-                style={{ width: `${Math.min(100, synthStep * 33 + 1)}%` }}
+                className="h-full transition-all duration-500"
+                style={{
+                  width: `${Math.min(100, synthStep * 33 + 1)}%`,
+                  background: 'linear-gradient(90deg, #ff8f36 0%, var(--cf-orange) 100%)',
+                  boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.32)',
+                }}
               />
             </div>
           </div>
@@ -713,16 +723,16 @@ export const OnboardingPage: React.FC = () => {
         {/* ------------------------------------------------------------------ */}
         {stage === 'profile_reveal' && (
           <div className="gsc-page-enter w-full max-w-[560px] space-y-6">
-            {/* 依次展示的进程胶囊/条 */}
+            {/* 依次展示的进程条 */}
             <div className="space-y-2">
-              <div className="gsc-page-enter inline-flex items-center gap-2 rounded-[8px] bg-[var(--gsc-surface)] px-3 py-1.5 text-[13px] text-[var(--gsc-ink-secondary)]">
+              <div className="gsc-page-enter cf-card inline-flex items-center gap-2 px-3 py-1.5 text-[13px] text-[var(--gsc-ink-secondary)]">
                 <ThinkingOrbs label="正在构建你的初始用户画像" />
               </div>
 
               {revealStep >= 2 && (
                 <div className="block">
                   <div
-                    className="gsc-page-enter inline-flex items-center gap-2 rounded-[8px] bg-[var(--gsc-surface)] px-3 py-1.5 text-[13px] font-medium"
+                    className="gsc-page-enter cf-card inline-flex items-center gap-2 px-3 py-1.5 text-[13px] font-medium"
                     style={{ color: 'var(--gsc-emerald)' }}
                   >
                     <Check className="h-3.5 w-3.5" strokeWidth={2} />
@@ -733,7 +743,7 @@ export const OnboardingPage: React.FC = () => {
 
               {revealStep >= 3 && (
                 <div className="block">
-                  <div className="gsc-page-enter inline-flex items-center rounded-[8px] bg-[var(--gsc-surface)] px-3.5 py-2 text-[14px] font-medium text-[var(--gsc-ink-primary)]">
+                  <div className="gsc-page-enter cf-card inline-flex items-center px-3.5 py-2 text-[14px] font-medium text-[var(--gsc-ink-primary)]">
                     容我向你介绍你的新伙伴——
                   </div>
                 </div>
@@ -743,7 +753,8 @@ export const OnboardingPage: React.FC = () => {
             {/* 主角 Tau 登场 + 实时命名 */}
             {revealStep >= 4 && (
               <div className="gsc-page-enter space-y-6 pt-2">
-                <div className="flex flex-col sm:flex-row sm:items-center gap-6 rounded-[12px] bg-[var(--gsc-surface)] p-6">
+                <div className="cf-card relative flex flex-col sm:flex-row sm:items-center gap-6 p-6">
+                  <CfCornerTicks />
                   <TauSpirit size={84} className="shrink-0" />
                   <div className="space-y-3 min-w-0">
                     <div className="text-[28px] font-semibold tracking-tight text-[var(--gsc-tau)]">
@@ -766,7 +777,7 @@ export const OnboardingPage: React.FC = () => {
                 </div>
 
                 {/* 生成的 Meta User Profile & Meta Tag Pipeline 摘要 */}
-                <div className="rounded-[12px] bg-[var(--gsc-surface)]/65 p-5 space-y-2.5">
+                <div className="cf-panel p-5 space-y-2.5">
                   <div className="flex items-center justify-between text-[12px] text-[var(--gsc-ink-muted)]">
                     <span>Meta Tag Pipeline 初步产出</span>
                     <span>已关联 {connectedKeys.length} 个来源</span>
@@ -789,7 +800,7 @@ export const OnboardingPage: React.FC = () => {
                   </button>
 
                   <ActionButton
-                    variant="primary"
+                    variant="cf-primary"
                     size="md"
                     onClick={() => setStage('tau_guide')}
                   >
@@ -808,7 +819,7 @@ export const OnboardingPage: React.FC = () => {
         {stage === 'tau_guide' && (
           <div className="gsc-page-enter w-full max-w-[680px] space-y-6">
             {/* Tau 语音播报头部 */}
-            <div className="flex items-start justify-between gap-4 rounded-[12px] bg-[var(--gsc-surface)] p-5">
+            <div className="cf-card flex items-start justify-between gap-4 p-5">
               <div className="flex items-start gap-4 min-w-0">
                 <TauSpirit size={52} className="shrink-0" />
                 <div className="space-y-1.5 min-w-0">
@@ -832,7 +843,7 @@ export const OnboardingPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setVoiceActive((v) => !v)}
-                className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-[8px] bg-[var(--gsc-canvas)] px-2.5 text-[12px] text-[var(--gsc-ink-secondary)] hover:text-[var(--gsc-ink-primary)] cursor-pointer"
+                className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-[6px] border border-[var(--gsc-border)] bg-[var(--gsc-surface-muted)] shadow-[var(--shadow-btn-secondary)] px-2.5 text-[12px] text-[var(--gsc-ink-secondary)] hover:text-[var(--gsc-ink-primary)] cursor-pointer"
                 title={voiceActive ? '关闭语音播报' : '开启语音播报'}
               >
                 {voiceActive ? (
@@ -861,10 +872,10 @@ export const OnboardingPage: React.FC = () => {
                 return (
                   <div
                     key={inf.id}
-                    className={`rounded-[12px] p-4 transition-colors ${
+                    className={`cf-card p-4 transition-all duration-75 ${
                       state
-                        ? 'bg-[var(--gsc-surface)]/55'
-                        : 'bg-[var(--gsc-surface)]'
+                        ? 'opacity-90'
+                        : 'border-[var(--gsc-border-strong)]'
                     }`}
                   >
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -880,7 +891,7 @@ export const OnboardingPage: React.FC = () => {
                       <div className="flex items-center gap-1.5 shrink-0">
                         <ActionButton
                           size="sm"
-                          variant={state === 'accepted' ? 'tau' : 'secondary'}
+                          variant={state === 'accepted' ? 'tau' : 'outline'}
                           onClick={() =>
                             setVerdicts((prev) => ({ ...prev, [inf.id]: 'accepted' }))
                           }
@@ -890,7 +901,7 @@ export const OnboardingPage: React.FC = () => {
                         </ActionButton>
                         <ActionButton
                           size="sm"
-                          variant={state === 'rejected' ? 'primary' : 'ghost'}
+                          variant={state === 'rejected' ? 'primary' : 'outline'}
                           onClick={() =>
                             setVerdicts((prev) => ({ ...prev, [inf.id]: 'rejected' }))
                           }
@@ -906,7 +917,7 @@ export const OnboardingPage: React.FC = () => {
             </div>
 
             {/* Meta Tag 关注领域微调 */}
-            <div className="rounded-[12px] bg-[var(--gsc-surface)]/65 p-4 space-y-2.5">
+            <div className="cf-panel p-4 space-y-2.5">
               <div className="text-[12px] text-[var(--gsc-ink-muted)]">
                 保留你关注的初始 Meta Tags（可点击增减）：
               </div>
@@ -924,10 +935,10 @@ export const OnboardingPage: React.FC = () => {
                       key={tag}
                       type="button"
                       onClick={() => toggleMetaTag(tag)}
-                      className={`h-7 rounded-[8px] px-2.5 text-[12px] transition-colors cursor-pointer ${
+                      className={`h-7 rounded-[6px] border px-2.5 text-[12px] transition-all duration-75 cursor-pointer ${
                         active
-                          ? 'bg-[var(--gsc-ink-primary)] text-[var(--gsc-canvas)] font-medium'
-                          : 'bg-[var(--gsc-canvas)] text-[var(--gsc-ink-secondary)] hover:text-[var(--gsc-ink-primary)]'
+                          ? 'bg-[var(--cf-orange)] border-[var(--cf-orange)] shadow-[var(--shadow-btn-primary)] text-white font-medium'
+                          : 'bg-[var(--gsc-surface)] border-[var(--gsc-border)] shadow-[var(--shadow-btn-secondary)] text-[var(--gsc-ink-secondary)] hover:border-[var(--gsc-border-strong)] hover:text-[var(--gsc-ink-primary)]'
                       }`}
                     >
                       {tag}
@@ -939,7 +950,7 @@ export const OnboardingPage: React.FC = () => {
 
             <div className="flex items-center justify-between pt-2">
               <ActionButton
-                variant="ghost"
+                variant="outline"
                 size="sm"
                 onClick={() => setStage('profile_reveal')}
               >
@@ -947,7 +958,7 @@ export const OnboardingPage: React.FC = () => {
               </ActionButton>
 
               <ActionButton
-                variant={allInferencesDecided ? 'tau' : 'primary'}
+                variant={allInferencesDecided ? 'tau' : 'cf-primary'}
                 size="md"
                 onClick={() => setStage('welcome_finale')}
               >
@@ -965,10 +976,11 @@ export const OnboardingPage: React.FC = () => {
         {/* ------------------------------------------------------------------ */}
         {stage === 'welcome_finale' && (
           <div className="gsc-page-enter relative w-full max-w-[820px] min-h-[60vh] flex flex-col items-center justify-center text-center px-4">
-            <div className="flex flex-col sm:flex-row items-center gap-6 max-w-[680px]">
+            <div className="cf-card relative p-8 flex flex-col sm:flex-row items-center gap-6 max-w-[680px]">
+              <CfCornerTicks />
               <TauSpirit size={80} className="shrink-0" />
               <div className="space-y-3 sm:text-left">
-                <h1 className="text-[28px] sm:text-[32px] font-semibold tracking-tight leading-snug text-balance">
+                <h1 className="text-[26px] sm:text-[30px] font-semibold tracking-tight leading-snug text-balance">
                   无论您走到哪里，连接上 GSC，
                   <br />
                   就会瞬间感到宾至如归
@@ -980,14 +992,14 @@ export const OnboardingPage: React.FC = () => {
             </div>
 
             {/* 刚完成校准即可一键带走的 Context Passport */}
-            <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
+            <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
               <ActionButton
                 size="md"
-                variant="secondary"
+                variant="cf-primary"
                 onClick={handleCopyInitialPassport}
               >
                 {copiedPassport ? (
-                  <Check className="h-4 w-4 text-[var(--gsc-tau)]" strokeWidth={1.6} />
+                  <Check className="h-4 w-4" strokeWidth={1.6} />
                 ) : (
                   <Copy className="h-4 w-4" strokeWidth={1.5} />
                 )}
@@ -1000,11 +1012,11 @@ export const OnboardingPage: React.FC = () => {
             </div>
 
             {/* 底部提示 Scroll Down 进入工作台 */}
-            <div className="mt-10 flex flex-col items-center gap-3">
+            <div className="mt-9 flex flex-col items-center gap-3">
               <button
                 type="button"
                 onClick={finishAndEnterWorkspace}
-                className="group inline-flex flex-col items-center gap-1.5 text-[13px] text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)] transition-colors cursor-pointer"
+                className="group inline-flex flex-col items-center gap-1.5 text-[13px] text-[var(--cf-blue)] hover:underline cursor-pointer"
               >
                 <span>向下滚动或点击进入工作台</span>
                 <ChevronDown
@@ -1033,3 +1045,4 @@ export const OnboardingPage: React.FC = () => {
     </div>
   );
 };
+

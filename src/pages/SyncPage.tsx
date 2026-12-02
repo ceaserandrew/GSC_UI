@@ -1,5 +1,7 @@
 import React, { useMemo, useRef, useState } from 'react';
 import { Check, Copy, Download, FileUp, Plus, RefreshCw, X } from 'lucide-react';
+import syncArtwork from '../assets/images/sync_topology_hero_1796205014535.jpg';
+import { CfCornerTicks, CfFramedArtwork } from '../components/brand/CloudflareArt';
 import { ActionButton } from '../components/ui/Primitives';
 import { navigate } from '../router';
 import { gscActions, useGscStore } from '../store/store';
@@ -139,22 +141,34 @@ export const SyncPage: React.FC = () => {
 
   return (
     <div className="gsc-page-enter max-w-[920px] space-y-8 pb-12">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-[28px] font-semibold tracking-tight">同步与导出</h1>
-          <p className="mt-1 text-[13px] text-[var(--gsc-ink-muted)]">
-            检查外部来源连接状态，接入本地文件片段，或按当前视图导出可执行上下文。
-          </p>
-        </div>
+      <div className="cf-card relative overflow-hidden p-5 sm:p-6">
+        <CfCornerTicks />
+        <div className="relative flex flex-col md:flex-row md:items-center justify-between gap-5">
+          <div className="space-y-3 min-w-0 flex-1">
+            <div>
+              <h1 className="text-[28px] font-semibold tracking-tight">同步与导出</h1>
+              <p className="mt-1 text-[13px] text-[var(--gsc-ink-muted)] leading-relaxed">
+                检查外部来源连接状态，接入本地文件片段，或按当前视图导出可执行上下文。
+              </p>
+            </div>
+            <ActionButton
+              variant="outline"
+              size="sm"
+              onClick={() => setImportOpen((v) => !v)}
+            >
+              <Plus className="h-3.5 w-3.5" strokeWidth={1.5} />
+              <span>接入本地文件或文本</span>
+            </ActionButton>
+          </div>
 
-        <ActionButton
-          variant="secondary"
-          size="sm"
-          onClick={() => setImportOpen((v) => !v)}
-        >
-          <Plus className="h-3.5 w-3.5" strokeWidth={1.5} />
-          <span>接入本地文件或文本</span>
-        </ActionButton>
+          <CfFramedArtwork
+            src={syncArtwork}
+            alt="边缘同步与可携带上下文拓扑图"
+            caption="EDGE CONNECTORS → GSC ROUTER → PORTABLE PASSPORT"
+            fallbackVariant="sync"
+            className="w-full md:w-[300px] aspect-[16/9] shrink-0"
+          />
+        </div>
       </div>
 
       {/* 本地接入面板 */}
@@ -166,7 +180,7 @@ export const SyncPage: React.FC = () => {
             e.preventDefault();
             handleFilePick(e.dataTransfer.files?.[0]);
           }}
-          className="rounded-[12px] bg-[var(--gsc-surface)] p-5 space-y-4 border border-[var(--gsc-border)]"
+          className="cf-card p-5 space-y-4"
         >
           <div className="flex items-center justify-between">
             <div className="text-[14px] font-semibold">导入本地文件或文本片段</div>
@@ -180,7 +194,10 @@ export const SyncPage: React.FC = () => {
             </button>
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-[8px] border border-dashed border-[var(--gsc-border)] bg-[var(--gsc-canvas)] px-4 py-3 text-[12px] text-[var(--gsc-ink-secondary)]">
+          <div
+            className="flex flex-wrap items-center justify-between gap-3 rounded-[6px] border border-dashed border-[var(--gsc-border-strong)] bg-[var(--gsc-surface-muted)] px-4 py-3 text-[12px] text-[var(--gsc-ink-secondary)]"
+            style={{ boxShadow: 'var(--gsc-well-inset)' }}
+          >
             <span>拖入 .md / .txt / .csv 文件到这里，或直接从本机选取</span>
             <input
               ref={fileInputRef}
@@ -192,7 +209,7 @@ export const SyncPage: React.FC = () => {
             <ActionButton
               type="button"
               size="sm"
-              variant="secondary"
+              variant="outline"
               onClick={() => fileInputRef.current?.click()}
             >
               <FileUp className="h-3.5 w-3.5" strokeWidth={1.5} />
@@ -208,7 +225,7 @@ export const SyncPage: React.FC = () => {
                 value={sourceName}
                 onChange={(e) => setSourceName(e.target.value)}
                 list="sync-source-names"
-                className="w-full h-9 px-3 rounded-[8px] bg-[var(--gsc-canvas)] text-[13px]"
+                className="cf-input-well w-full h-9 px-3 rounded-[6px] border border-[var(--gsc-border)] bg-[var(--gsc-surface-muted)] text-[13px] focus:outline-none focus:border-[var(--cf-orange)]"
               />
               <datalist id="sync-source-names">
                 {store.syncSources.map((s) => (
@@ -223,7 +240,7 @@ export const SyncPage: React.FC = () => {
                 value={itemTitle}
                 onChange={(e) => setItemTitle(e.target.value)}
                 placeholder="例如：Q4 供应链复盘要点"
-                className="w-full h-9 px-3 rounded-[8px] bg-[var(--gsc-canvas)] text-[13px]"
+                className="cf-input-well w-full h-9 px-3 rounded-[6px] border border-[var(--gsc-border)] bg-[var(--gsc-surface-muted)] text-[13px] focus:outline-none focus:border-[var(--cf-orange)]"
               />
             </div>
           </div>
@@ -235,7 +252,7 @@ export const SyncPage: React.FC = () => {
               value={itemContent}
               onChange={(e) => setItemContent(e.target.value)}
               placeholder="粘贴会议纪要、访谈摘录或研究正文…"
-              className="w-full px-3 py-2 rounded-[8px] bg-[var(--gsc-canvas)] text-[13px] resize-y"
+              className="cf-input-well w-full px-3 py-2 rounded-[6px] border border-[var(--gsc-border)] bg-[var(--gsc-surface-muted)] text-[13px] resize-y focus:outline-none focus:border-[var(--cf-orange)]"
             />
           </div>
 
@@ -246,7 +263,7 @@ export const SyncPage: React.FC = () => {
             <ActionButton
               type="submit"
               size="sm"
-              variant="primary"
+              variant="cf-primary"
               disabled={!itemTitle.trim() && !itemContent.trim()}
             >
               写入工作台材料库
@@ -256,9 +273,9 @@ export const SyncPage: React.FC = () => {
       )}
 
       {importNotice && (
-        <div className="flex items-center justify-between gap-3 rounded-[12px] bg-[var(--gsc-surface)] px-4 py-2.5 text-[12px]">
+        <div className="cf-card flex items-center justify-between gap-3 px-4 py-2.5 text-[12px]">
           <span className="text-[var(--gsc-ink-primary)]">{importNotice}</span>
-          <ActionButton size="sm" variant="secondary" onClick={() => navigate('/raw')}>
+          <ActionButton size="sm" variant="outline" onClick={() => navigate('/raw')}>
             前往材料库查看
           </ActionButton>
         </div>
@@ -267,7 +284,7 @@ export const SyncPage: React.FC = () => {
       {/* 上半部：来源行 */}
       <section className="space-y-3">
         <h2 className="text-[16px] font-semibold">已接入来源</h2>
-        <div className="divide-y divide-[var(--gsc-border)] rounded-[12px] bg-[var(--gsc-surface)] px-4">
+        <div className="cf-card divide-y divide-[var(--gsc-border)] px-4">
           {store.syncSources.map((src) => {
             const dotColor =
               src.status === 'connected'
@@ -308,7 +325,7 @@ export const SyncPage: React.FC = () => {
                   </span>
                   <ActionButton
                     size="sm"
-                    variant="secondary"
+                    variant="outline"
                     disabled={src.status === 'syncing'}
                     onClick={() => gscActions.syncSourceNow(src.id)}
                   >
@@ -326,7 +343,7 @@ export const SyncPage: React.FC = () => {
       </section>
 
       {/* 下半部：导出（范围筛选 + 实时预览 + 一键复制/下载） */}
-      <section className="rounded-[12px] bg-[var(--gsc-surface)] p-6 space-y-4">
+      <section className="cf-card p-6 space-y-4">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="space-y-1">
             <h2 className="text-[16px] font-semibold">导出项目上下文</h2>
@@ -340,7 +357,7 @@ export const SyncPage: React.FC = () => {
               aria-label="选择导出范围"
               value={exportClusterId}
               onChange={(e) => setExportClusterId(e.target.value)}
-              className="h-8 px-2.5 rounded-[8px] bg-[var(--gsc-canvas)] text-[12px]"
+              className="cf-input-well h-8 px-2.5 rounded-[6px] border border-[var(--gsc-border)] bg-[var(--gsc-surface-muted)] text-[12px] focus:outline-none focus:border-[var(--cf-orange)]"
             >
               <option value="all">全部项目（{store.clusters.length}）</option>
               {store.clusters.map((c) => (
@@ -350,7 +367,10 @@ export const SyncPage: React.FC = () => {
               ))}
             </select>
 
-            <div className="inline-flex rounded-[8px] bg-[var(--gsc-canvas)] p-0.5 text-[12px]">
+            <div
+              className="inline-flex rounded-[6px] border border-[var(--gsc-border)] bg-[var(--gsc-surface-muted)] p-0.5 text-[12px]"
+              style={{ boxShadow: 'var(--gsc-well-inset)' }}
+            >
               {(
                 [
                   { id: 'markdown', label: 'Markdown' },
@@ -362,9 +382,9 @@ export const SyncPage: React.FC = () => {
                   key={fmt.id}
                   type="button"
                   onClick={() => setExportFormat(fmt.id)}
-                  className={`px-2.5 h-7 rounded-[6px] whitespace-nowrap shrink-0 cursor-pointer ${
+                  className={`px-2.5 h-7 rounded-[4px] whitespace-nowrap shrink-0 cursor-pointer transition-all duration-75 ${
                     exportFormat === fmt.id
-                      ? 'bg-[var(--gsc-ink-primary)] text-[var(--gsc-canvas)] font-medium'
+                      ? 'bg-[var(--cf-orange)] text-white font-medium shadow-[var(--shadow-btn-primary)]'
                       : 'text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)]'
                   }`}
                 >
@@ -375,12 +395,12 @@ export const SyncPage: React.FC = () => {
           </div>
         </div>
 
-        <pre className="max-h-[240px] overflow-auto rounded-[8px] bg-[var(--gsc-canvas)] p-4 text-[12px] font-mono-tabular text-[var(--gsc-ink-secondary)] whitespace-pre-wrap leading-relaxed border border-[var(--gsc-border)]">
+        <pre className="cf-panel cf-input-well max-h-[240px] overflow-auto p-4 text-[12px] font-mono-tabular text-[var(--gsc-ink-secondary)] whitespace-pre-wrap leading-relaxed">
           {exportContent}
         </pre>
 
         <div className="flex flex-wrap items-center gap-3">
-          <ActionButton variant="primary" onClick={handleDownloadExport}>
+          <ActionButton variant="cf-primary" onClick={handleDownloadExport}>
             <Download className="h-4 w-4" strokeWidth={1.5} />
             <span>
               下载{' '}
@@ -392,7 +412,7 @@ export const SyncPage: React.FC = () => {
               文件
             </span>
           </ActionButton>
-          <ActionButton variant="secondary" onClick={handleCopyExport}>
+          <ActionButton variant="outline" onClick={handleCopyExport}>
             {copied ? (
               <Check className="h-4 w-4" strokeWidth={1.5} />
             ) : (

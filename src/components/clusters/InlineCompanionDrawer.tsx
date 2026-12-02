@@ -41,7 +41,7 @@ export const InlineCompanionDrawer: React.FC<InlineCompanionDrawerProps> = ({
     <div
       role="region"
       aria-label="伴灵即时回应抽屉"
-      className="shrink-0 border-t border-[var(--gsc-border)] bg-[var(--gsc-surface)]/95 px-5 lg:px-7 py-3.5 space-y-3 max-h-[300px] overflow-y-auto"
+      className="shrink-0 border-t border-[var(--gsc-border)] bg-[var(--gsc-surface)] shadow-[0_-4px_16px_rgba(15,23,42,0.06)] px-5 lg:px-7 py-3.5 space-y-3 max-h-[300px] overflow-y-auto"
     >
       {/* 抽屉顶栏 */}
       <div className="flex items-center justify-between gap-3">
@@ -62,18 +62,18 @@ export const InlineCompanionDrawer: React.FC<InlineCompanionDrawerProps> = ({
         </div>
 
         <div className="flex items-center gap-1.5 shrink-0">
-          <ActionButton
-            size="sm"
-            variant="ghost"
+          <button
+            type="button"
             onClick={() => navigate(`/chat/${chat.id}`)}
+            className="inline-flex items-center gap-1 rounded-[6px] px-2.5 h-7 text-[12px] font-medium text-[var(--cf-blue)] hover:bg-[var(--gsc-surface-muted)] transition-colors duration-75 cursor-pointer whitespace-nowrap"
           >
             <span>转入完整对话页</span>
             <ArrowUpRight className="h-3.5 w-3.5" strokeWidth={1.5} />
-          </ActionButton>
+          </button>
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-[8px] text-[var(--gsc-ink-muted)] hover:bg-[var(--gsc-canvas)] hover:text-[var(--gsc-ink-primary)] cursor-pointer"
+            className="p-1.5 rounded-[6px] text-[var(--gsc-ink-muted)] hover:bg-[var(--gsc-surface-muted)] hover:text-[var(--gsc-ink-primary)] cursor-pointer transition-colors duration-75"
             title="收起即时回应"
             aria-label="收起即时回应"
           >
@@ -92,7 +92,7 @@ export const InlineCompanionDrawer: React.FC<InlineCompanionDrawerProps> = ({
       {/* 计划与来源依据 */}
       {chat.status !== 'thinking' && planBlock && (
         <div className="space-y-2.5">
-          <div className="rounded-[10px] bg-[var(--gsc-canvas)] border border-[var(--gsc-border)] p-3 space-y-2">
+          <div className="cf-panel p-3 space-y-2">
             <div className="text-[12px] font-medium text-[var(--gsc-ink-primary)]">
               {planBlock.planTitle}
             </div>
@@ -127,7 +127,7 @@ export const InlineCompanionDrawer: React.FC<InlineCompanionDrawerProps> = ({
                     key={src.itemId}
                     type="button"
                     onClick={() => onOpenSourceItem(src.itemId)}
-                    className="inline-flex items-center gap-1 rounded-[6px] bg-[var(--gsc-surface)] px-2 py-0.5 text-[11px] text-[var(--gsc-ink-secondary)] hover:text-[var(--gsc-ink-primary)] cursor-pointer"
+                    className="inline-flex items-center gap-1 rounded-[6px] border border-[var(--gsc-border)] bg-[var(--gsc-surface)] shadow-[var(--shadow-btn-secondary)] px-2 py-0.5 text-[11px] text-[var(--gsc-ink-secondary)] hover:border-[var(--cf-orange)] hover:text-[var(--gsc-ink-primary)] transition-all duration-75 cursor-pointer"
                   >
                     <FileText className="h-3 w-3 shrink-0" strokeWidth={1.5} />
                     <span className="max-w-[160px] truncate">{src.title}</span>
@@ -139,7 +139,7 @@ export const InlineCompanionDrawer: React.FC<InlineCompanionDrawerProps> = ({
 
           {/* 生成提案：就地裁决 */}
           {linkedProposal && (
-            <div className="rounded-[10px] bg-[var(--gsc-canvas)] border border-[var(--gsc-border)] p-3 flex flex-wrap items-center justify-between gap-3">
+            <div className="cf-card border-[var(--gsc-tau)]/55 p-3 flex flex-wrap items-center justify-between gap-3">
               <div className="min-w-0 flex-1 space-y-0.5">
                 <div className="flex items-center gap-2">
                   <span className="text-[12px] font-medium text-[var(--gsc-ink-primary)] truncate">
@@ -164,7 +164,7 @@ export const InlineCompanionDrawer: React.FC<InlineCompanionDrawerProps> = ({
                     {linkedProposal.proposedHomeStyle && onPreviewHomeStyle && (
                       <ActionButton
                         size="sm"
-                        variant="secondary"
+                        variant="outline"
                         onClick={() => onPreviewHomeStyle(linkedProposal.proposedHomeStyle!)}
                       >
                         <span>先预览</span>
@@ -180,14 +180,14 @@ export const InlineCompanionDrawer: React.FC<InlineCompanionDrawerProps> = ({
                     </ActionButton>
                     <ActionButton
                       size="sm"
-                      variant="ghost"
+                      variant="outline"
                       onClick={() => onQuickAdjudicate(linkedProposal.id, 'rejected')}
                     >
                       <span>不用</span>
                     </ActionButton>
                     <ActionButton
                       size="sm"
-                      variant="secondary"
+                      variant="outline"
                       onClick={() => onInspectProposal(linkedProposal)}
                     >
                       <span>详情</span>
@@ -196,7 +196,7 @@ export const InlineCompanionDrawer: React.FC<InlineCompanionDrawerProps> = ({
                 ) : (
                   <ActionButton
                     size="sm"
-                    variant="secondary"
+                    variant="outline"
                     onClick={() => navigate(`/chat/${chat.id}`)}
                   >
                     <span>继续追问</span>
@@ -207,7 +207,7 @@ export const InlineCompanionDrawer: React.FC<InlineCompanionDrawerProps> = ({
           )}
 
           {!linkedProposal && resultBlock && (
-            <div className="rounded-[10px] bg-[var(--gsc-canvas)] border border-[var(--gsc-border)] p-3 text-[12px] text-[var(--gsc-ink-secondary)]">
+            <div className="cf-panel p-3 text-[12px] text-[var(--gsc-ink-secondary)]">
               <span className="font-medium text-[var(--gsc-ink-primary)]">
                 {resultBlock.resultTitle}：
               </span>

@@ -1,13 +1,14 @@
 import React, { useEffect, useRef, useState } from 'react';
 import type { ClusterMember, User } from '../../types/gsc';
+import { CfCornerTicks, CfTechIllustration } from '../brand/CloudflareArt';
 
 interface ActionButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
-  variant?: 'primary' | 'secondary' | 'ghost' | 'tau' | 'danger';
+  variant?: 'cf-primary' | 'primary' | 'secondary' | 'outline' | 'ghost' | 'tau' | 'danger';
   size?: 'sm' | 'md';
 }
 
 /**
- * 统一按钮原语：全站统一 8px 圆角，动词文案，150-200ms 过渡
+ * 统一按钮原语：Cloudflare 6px 利落圆角 + 顶部微高光倒角 + 按压微沉触感
  */
 export const ActionButton: React.FC<ActionButtonProps> = ({
   variant = 'secondary',
@@ -20,20 +21,24 @@ export const ActionButton: React.FC<ActionButtonProps> = ({
     size === 'sm' ? 'h-8 px-3 text-[12px]' : 'h-9 px-4 text-[13px]';
 
   const variantClass =
-    variant === 'primary'
-      ? 'bg-[var(--gsc-ink-primary)] text-[var(--gsc-canvas)] hover:opacity-90'
+    variant === 'cf-primary'
+      ? 'bg-gradient-to-b from-[#ff8f33] to-[var(--cf-orange)] text-white hover:brightness-[1.04] border border-[var(--cf-orange-hover)]/40 shadow-[var(--shadow-btn-primary)]'
+      : variant === 'primary'
+      ? 'bg-[var(--gsc-ink-primary)] text-[var(--gsc-canvas)] hover:opacity-92 border border-transparent shadow-[var(--shadow-btn-secondary)]'
       : variant === 'tau'
-      ? 'bg-[var(--gsc-tau)] text-white hover:bg-[var(--gsc-tau-hover)]'
+      ? 'bg-gradient-to-b from-[#ea6da0] to-[var(--gsc-tau)] text-white hover:brightness-[1.04] border border-[var(--gsc-tau-hover)]/40 shadow-[var(--shadow-btn-tau)]'
       : variant === 'danger'
-      ? 'bg-[var(--gsc-crimson)] text-white hover:opacity-90'
+      ? 'bg-[var(--gsc-crimson)] text-white hover:opacity-92 border border-transparent shadow-[var(--shadow-btn-secondary)]'
       : variant === 'ghost'
-      ? 'bg-transparent text-[var(--gsc-ink-secondary)] hover:bg-[var(--gsc-surface)] hover:text-[var(--gsc-ink-primary)]'
-      : 'bg-[var(--gsc-surface)] text-[var(--gsc-ink-primary)] hover:bg-[var(--gsc-border)]/45';
+      ? 'bg-transparent text-[var(--gsc-ink-secondary)] hover:bg-[var(--gsc-surface-muted)] hover:text-[var(--gsc-ink-primary)] border border-transparent'
+      : variant === 'outline'
+      ? 'bg-[var(--gsc-surface)] text-[var(--gsc-ink-primary)] border border-[var(--gsc-border)] hover:border-[var(--gsc-border-strong)] hover:bg-[var(--gsc-surface-muted)]/60 shadow-[var(--shadow-btn-secondary)]'
+      : 'bg-[var(--gsc-surface-muted)] text-[var(--gsc-ink-primary)] border border-[var(--gsc-border)] hover:border-[var(--gsc-border-strong)] shadow-[var(--shadow-btn-secondary)]';
 
   return (
     <button
       type="button"
-      className={`inline-flex items-center justify-center gap-1.5 rounded-[8px] font-medium whitespace-nowrap shrink-0 transition-all duration-150 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${sizeClass} ${variantClass} ${className}`}
+      className={`inline-flex items-center justify-center gap-1.5 rounded-[6px] font-medium whitespace-nowrap shrink-0 transition-all duration-75 active:translate-y-[0.5px] cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed disabled:active:translate-y-0 ${sizeClass} ${variantClass} ${className}`}
       {...props}
     >
       {children}
@@ -42,7 +47,7 @@ export const ActionButton: React.FC<ActionButtonProps> = ({
 };
 
 /**
- * “待确认”伴灵粉标牌（仅在机器待裁决处出现）
+ * “待确认”伴灵粉标牌（仅在机器待裁决处出现，严格遵循 Zero-Pill 无胶囊规范）
  */
 export const PendingMarker: React.FC<{ label?: string }> = ({ label = '待确认' }) => (
   <span className="inline-flex items-center gap-1.5 text-[12px] font-medium text-[var(--gsc-tau)] whitespace-nowrap shrink-0">
@@ -110,13 +115,13 @@ export const MemberDots: React.FC<{
       {visible.map((m, idx) => {
         const u = users.find((user) => user.id === m.userId);
         const initial = u?.initial ?? m.userId.replace('user_', '').slice(0, 1).toUpperCase();
-        const bg = u?.color ?? '#6B7280';
+        const bg = u?.color ?? '#475569';
         const title = u ? `${u.name}（${u.roleLabel}）` : m.userId;
         return (
           <span
             key={`${m.userId}-${idx}`}
             title={title}
-            className="inline-flex h-5 w-5 items-center justify-center rounded-full text-[10px] font-medium text-white ring-2 ring-[var(--gsc-canvas)]"
+            className="inline-flex h-5 w-5 items-center justify-center rounded-full text-[10px] font-medium text-white ring-2 ring-[var(--gsc-surface)]"
             style={{ backgroundColor: bg }}
           >
             {initial}
@@ -124,7 +129,7 @@ export const MemberDots: React.FC<{
         );
       })}
       {overflow > 0 && (
-        <span className="inline-flex h-5 px-1.5 items-center justify-center rounded-full bg-[var(--gsc-surface)] text-[10px] font-medium text-[var(--gsc-ink-secondary)] ring-2 ring-[var(--gsc-canvas)] tabular-nums">
+        <span className="inline-flex h-5 px-1.5 items-center justify-center rounded-full bg-[var(--gsc-surface-muted)] border border-[var(--gsc-border)] text-[10px] font-medium text-[var(--gsc-ink-secondary)] ring-2 ring-[var(--gsc-surface)] tabular-nums">
           +{overflow}
         </span>
       )}
@@ -133,7 +138,7 @@ export const MemberDots: React.FC<{
 };
 
 /**
- * 空态规范组件：一句说明 + 一个可执行动作（严禁“暂无数据”）
+ * 空态规范组件：高精等距线框插画 + 工程角标准星 + 可执行动词动作
  */
 export const EmptyState: React.FC<{
   description: string;
@@ -142,17 +147,21 @@ export const EmptyState: React.FC<{
   secondaryLabel?: string;
   onSecondaryAction?: () => void;
 }> = ({ description, actionLabel, onAction, secondaryLabel, onSecondaryAction }) => (
-  <div className="flex flex-col items-start justify-center rounded-[12px] bg-[var(--gsc-surface)] p-6 gap-3">
-    <p className="text-[14px] text-[var(--gsc-ink-secondary)]">{description}</p>
-    <div className="flex items-center gap-2">
-      <ActionButton variant="primary" size="sm" onClick={onAction}>
-        {actionLabel}
-      </ActionButton>
-      {secondaryLabel && onSecondaryAction && (
-        <ActionButton variant="ghost" size="sm" onClick={onSecondaryAction}>
-          {secondaryLabel}
+  <div className="relative flex flex-col sm:flex-row sm:items-center justify-between cf-card p-6 gap-5">
+    <CfCornerTicks />
+    <div className="space-y-3 min-w-0 relative z-10">
+      <p className="text-[14px] text-[var(--gsc-ink-secondary)] leading-relaxed">{description}</p>
+      <div className="flex flex-wrap items-center gap-2">
+        <ActionButton variant="cf-primary" size="sm" onClick={onAction}>
+          {actionLabel}
         </ActionButton>
-      )}
+        {secondaryLabel && onSecondaryAction && (
+          <ActionButton variant="outline" size="sm" onClick={onSecondaryAction}>
+            {secondaryLabel}
+          </ActionButton>
+        )}
+      </div>
     </div>
+    <CfTechIllustration variant="empty" className="hidden sm:block relative z-10" />
   </div>
 );

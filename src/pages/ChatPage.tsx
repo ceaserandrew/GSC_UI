@@ -135,7 +135,7 @@ export const ChatPage: React.FC<ChatPageProps> = ({ chatId }) => {
                 activeSourcePreview?.itemId === src.itemId ? null : src
               )
             }
-            className="inline-flex items-center gap-1 rounded-[8px] bg-[var(--gsc-canvas)] px-2 py-0.5 text-[11px] text-[var(--gsc-ink-secondary)] hover:text-[var(--gsc-ink-primary)] cursor-pointer border border-[var(--gsc-border)]"
+            className="inline-flex items-center gap-1 rounded-[6px] bg-[var(--gsc-surface-muted)] px-2 py-0.5 text-[11px] text-[var(--gsc-ink-secondary)] hover:text-[var(--gsc-ink-primary)] hover:border-[var(--gsc-border-strong)] cursor-pointer border border-[var(--gsc-border)] transition-colors duration-75"
           >
             <span className="max-w-[180px] truncate">{src.title}</span>
           </button>
@@ -173,7 +173,10 @@ export const ChatPage: React.FC<ChatPageProps> = ({ chatId }) => {
             <span>新会话</span>
           </ActionButton>
         </div>
-        <div className="flex items-center gap-1 text-[11px]">
+        <div
+          className="inline-flex items-center gap-0.5 rounded-[6px] border border-[var(--gsc-border)] bg-[var(--gsc-surface-muted)] p-0.5 text-[11px]"
+          style={{ boxShadow: 'var(--gsc-well-inset)' }}
+        >
           {[
             { id: 'all', label: '全部' },
             { id: 'awaiting_verdict', label: '待裁决' },
@@ -183,10 +186,10 @@ export const ChatPage: React.FC<ChatPageProps> = ({ chatId }) => {
               key={tab.id}
               type="button"
               onClick={() => setSessionFilter(tab.id as SessionFilter)}
-              className={`px-2 h-6 rounded-[6px] transition-colors cursor-pointer ${
+              className={`px-2.5 h-6 rounded-[4px] border transition-all duration-75 cursor-pointer ${
                 sessionFilter === tab.id
-                  ? 'bg-[var(--gsc-surface)] font-medium text-[var(--gsc-ink-primary)]'
-                  : 'text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)]'
+                  ? 'bg-[var(--gsc-surface)] border-[var(--gsc-border)] font-medium text-[var(--gsc-ink-primary)] shadow-[var(--shadow-btn-secondary)]'
+                  : 'border-transparent text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)]'
               }`}
             >
               {tab.label}
@@ -217,10 +220,10 @@ export const ChatPage: React.FC<ChatPageProps> = ({ chatId }) => {
                           setShowSessionsMobile(false);
                           navigate(`/chat/${chat.id}`);
                         }}
-                        className={`w-full rounded-[8px] px-2.5 pr-8 py-2 text-left transition-colors cursor-pointer ${
+                        className={`w-full rounded-[6px] border px-2.5 pr-8 py-2 text-left transition-all duration-75 cursor-pointer ${
                           isActive
-                            ? 'bg-[var(--gsc-surface)] text-[var(--gsc-ink-primary)]'
-                            : 'text-[var(--gsc-ink-secondary)] hover:bg-[var(--gsc-surface)]/60'
+                            ? 'bg-[var(--gsc-surface-muted)] border-[var(--cf-orange)] text-[var(--gsc-ink-primary)] shadow-[var(--shadow-card)]'
+                            : 'border-transparent text-[var(--gsc-ink-secondary)] hover:bg-[var(--gsc-surface-muted)]/70'
                         }`}
                       >
                         <div className="text-[13px] font-medium line-clamp-1">
@@ -247,7 +250,7 @@ export const ChatPage: React.FC<ChatPageProps> = ({ chatId }) => {
                           e.stopPropagation();
                           handleDeleteChat(chat.id);
                         }}
-                        className="absolute right-1.5 top-2 rounded-[6px] p-1 text-[var(--gsc-ink-muted)] opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 hover:bg-[var(--gsc-canvas)] hover:text-[var(--gsc-crimson)] transition-opacity cursor-pointer"
+                        className="absolute right-1.5 top-2 rounded-[6px] p-1 text-[var(--gsc-ink-muted)] opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 hover:bg-[var(--gsc-surface)] hover:text-[var(--gsc-crimson)] transition-opacity cursor-pointer"
                         aria-label={`删除会话 ${chat.title}`}
                         title="删除会话"
                       >
@@ -267,17 +270,18 @@ export const ChatPage: React.FC<ChatPageProps> = ({ chatId }) => {
   return (
     <div className="gsc-page-enter relative flex h-[calc(100vh-52px)] w-full overflow-hidden">
       {/* 左栏：按项目分组的会话列表（桌面固定 + 窄屏抽屉） */}
-      <aside className="hidden lg:flex w-[264px] shrink-0 border-r border-[var(--gsc-border)] bg-[var(--gsc-canvas)] flex-col">
+      <aside className="hidden lg:flex w-[264px] shrink-0 border-r border-[var(--gsc-border)] bg-[var(--gsc-surface)] flex-col">
         {renderSessionsBody()}
       </aside>
 
       {showSessionsMobile && (
         <div
-          className="fixed inset-0 z-40 flex lg:hidden bg-black/25"
+          className="fixed inset-0 z-40 flex lg:hidden bg-black/35 backdrop-blur-[2px]"
           onClick={() => setShowSessionsMobile(false)}
         >
           <aside
-            className="flex w-[272px] h-full flex-col border-r border-[var(--gsc-border)] bg-[var(--gsc-canvas)]"
+            className="flex w-[272px] h-full flex-col border-r border-[var(--gsc-border)] bg-[var(--gsc-surface)]"
+            style={{ boxShadow: 'var(--shadow-overlay)' }}
             onClick={(e) => e.stopPropagation()}
           >
             {renderSessionsBody()}
@@ -300,12 +304,12 @@ export const ChatPage: React.FC<ChatPageProps> = ({ chatId }) => {
         ) : (
           <>
             {/* 会话顶部条 */}
-            <div className="shrink-0 flex items-center justify-between gap-4 border-b border-[var(--gsc-border)] px-5 lg:px-6 py-3">
+            <div className="cf-glass-bar shrink-0 flex items-center justify-between gap-4 border-b border-[var(--gsc-border)] px-5 lg:px-6 py-3">
               <div className="flex items-center gap-3 min-w-0">
                 <button
                   type="button"
                   onClick={() => setShowSessionsMobile(true)}
-                  className="lg:hidden rounded-[8px] p-1.5 text-[var(--gsc-ink-secondary)] hover:bg-[var(--gsc-surface)] cursor-pointer shrink-0"
+                  className="lg:hidden rounded-[8px] p-1.5 text-[var(--gsc-ink-secondary)] hover:bg-[var(--gsc-surface-muted)] cursor-pointer shrink-0"
                   aria-label="展开会话列表"
                 >
                   <PanelLeft className="h-4 w-4" strokeWidth={1.5} />
@@ -331,14 +335,14 @@ export const ChatPage: React.FC<ChatPageProps> = ({ chatId }) => {
                 <button
                   type="button"
                   onClick={() => setShowHeaderMenu((v) => !v)}
-                  className="rounded-[8px] p-1.5 text-[var(--gsc-ink-muted)] hover:bg-[var(--gsc-surface)] hover:text-[var(--gsc-ink-primary)] cursor-pointer"
+                  className="rounded-[6px] p-1.5 text-[var(--gsc-ink-muted)] hover:bg-[var(--gsc-surface-muted)] hover:text-[var(--gsc-ink-primary)] transition-colors duration-75 cursor-pointer"
                   aria-label="更多会话操作"
                 >
                   <MoreHorizontal className="h-4 w-4" strokeWidth={1.5} />
                 </button>
                 {showHeaderMenu && (
                   <div
-                    className="absolute right-0 top-9 z-30 w-44 rounded-[12px] border border-[var(--gsc-border)] bg-[var(--gsc-canvas)] p-1.5 space-y-0.5"
+                    className="cf-card absolute right-0 top-9 z-30 w-44 p-1 space-y-0.5"
                     style={{ boxShadow: 'var(--shadow-overlay)' }}
                   >
                     {activeChat.clusterId && (
@@ -348,7 +352,7 @@ export const ChatPage: React.FC<ChatPageProps> = ({ chatId }) => {
                           setShowHeaderMenu(false);
                           navigate(`/clusters/${activeChat.clusterId}`);
                         }}
-                        className="flex w-full items-center rounded-[8px] px-2.5 h-8 text-[12px] text-[var(--gsc-ink-secondary)] hover:bg-[var(--gsc-surface)] hover:text-[var(--gsc-ink-primary)] cursor-pointer"
+                        className="flex w-full items-center rounded-[6px] px-2.5 h-8 text-[12px] text-[var(--gsc-ink-secondary)] hover:bg-[var(--gsc-surface-muted)] hover:text-[var(--gsc-ink-primary)] transition-colors duration-75 cursor-pointer"
                       >
                         打开所属项目
                       </button>
@@ -359,7 +363,7 @@ export const ChatPage: React.FC<ChatPageProps> = ({ chatId }) => {
                         setShowHeaderMenu(false);
                         gscActions.triggerFailureDemo(activeChat.id);
                       }}
-                      className="flex w-full items-center rounded-[8px] px-2.5 h-8 text-[12px] text-[var(--gsc-ink-secondary)] hover:bg-[var(--gsc-surface)] hover:text-[var(--gsc-ink-primary)] cursor-pointer"
+                      className="flex w-full items-center rounded-[6px] px-2.5 h-8 text-[12px] text-[var(--gsc-ink-secondary)] hover:bg-[var(--gsc-surface)] hover:text-[var(--gsc-ink-primary)] transition-colors duration-75 cursor-pointer"
                     >
                       演示失败中断态
                     </button>
@@ -369,7 +373,7 @@ export const ChatPage: React.FC<ChatPageProps> = ({ chatId }) => {
                         setShowHeaderMenu(false);
                         handleDeleteChat(activeChat.id);
                       }}
-                      className="flex w-full items-center rounded-[8px] px-2.5 h-8 text-[12px] text-[var(--gsc-crimson)] hover:bg-[var(--gsc-crimson-soft)] cursor-pointer"
+                      className="flex w-full items-center rounded-[6px] px-2.5 h-8 text-[12px] text-[var(--gsc-crimson)] hover:bg-[var(--gsc-crimson-soft)] transition-colors duration-75 cursor-pointer"
                     >
                       删除当前会话
                     </button>
@@ -454,7 +458,7 @@ export const ChatPage: React.FC<ChatPageProps> = ({ chatId }) => {
                 if (blk.type === 'user') {
                   return (
                     <div key={blk.id} className="flex justify-end">
-                      <div className="max-w-[78%] lg:max-w-[72%] rounded-[12px] bg-[var(--gsc-surface)] px-4 py-3 space-y-2">
+                      <div className="cf-panel max-w-[78%] lg:max-w-[72%] px-4 py-3 space-y-2">
                         <div className="flex items-center justify-between gap-4 text-[11px] text-[var(--gsc-ink-muted)]">
                           <span>{currentUser?.name ?? 'Ceaser'} 的指令</span>
                           <span className="tabular-nums">{formatRelativeTime(blk.createdAt)}</span>
@@ -487,7 +491,7 @@ export const ChatPage: React.FC<ChatPageProps> = ({ chatId }) => {
                   return (
                     <div
                       key={blk.id}
-                      className="max-w-[680px] rounded-[12px] bg-[var(--gsc-surface)]/75 p-4 border border-[var(--gsc-border)]"
+                      className="cf-card max-w-[680px] p-4"
                     >
                       {renderSourcesBar(blk.sources, blk.noSourceReason)}
 
@@ -520,13 +524,13 @@ export const ChatPage: React.FC<ChatPageProps> = ({ chatId }) => {
                         {steps.map((s) => (
                           <div
                             key={s.id}
-                            className="h-1 flex-1 rounded-full transition-colors"
+                            className="h-1 flex-1 rounded-[2px] transition-colors"
                             style={{
                               backgroundColor:
                                 s.status === 'active'
                                   ? 'var(--gsc-tau)'
                                   : s.status === 'done'
-                                  ? 'var(--gsc-ink-primary)'
+                                  ? 'var(--cf-orange)'
                                   : 'var(--gsc-border)',
                             }}
                           />
@@ -538,9 +542,9 @@ export const ChatPage: React.FC<ChatPageProps> = ({ chatId }) => {
                           {steps.map((s, idx) => (
                             <li
                               key={s.id}
-                              className={`flex items-start justify-between gap-3 rounded-[8px] px-3 py-2 text-[13px] ${
+                              className={`flex items-start justify-between gap-3 rounded-[6px] px-3 py-2 text-[13px] ${
                                 s.status === 'active'
-                                  ? 'bg-[var(--gsc-canvas)]'
+                                  ? 'bg-[var(--gsc-surface-muted)] border border-[var(--gsc-border)]'
                                   : 'bg-transparent'
                               }`}
                             >
@@ -593,7 +597,7 @@ export const ChatPage: React.FC<ChatPageProps> = ({ chatId }) => {
                   return (
                     <div
                       key={blk.id}
-                      className="max-w-[680px] rounded-[12px] bg-[var(--gsc-canvas)] p-5 border border-[var(--gsc-tau)]/55 space-y-3"
+                      className="cf-card max-w-[680px] p-5 border-[var(--gsc-tau)]/60 space-y-3"
                     >
                       {renderSourcesBar(blk.sources, blk.noSourceReason)}
 
@@ -612,7 +616,7 @@ export const ChatPage: React.FC<ChatPageProps> = ({ chatId }) => {
                         {prop.title}
                       </h3>
 
-                      <div className="rounded-[8px] bg-[var(--gsc-surface)] p-3 space-y-1 text-[12px]">
+                      <div className="cf-panel p-3 space-y-1 text-[12px]">
                         <div className="text-[var(--gsc-ink-secondary)]">
                           <span className="text-[var(--gsc-ink-muted)] mr-1.5">理由：</span>
                           {prop.reason}
@@ -639,7 +643,7 @@ export const ChatPage: React.FC<ChatPageProps> = ({ chatId }) => {
                         </ActionButton>
                         <ActionButton
                           size="sm"
-                          variant="secondary"
+                          variant="outline"
                           onClick={() =>
                             gscActions.adjudicateProposal(prop.id, 'rejected', {
                               chatId: activeChat.id,
@@ -660,10 +664,8 @@ export const ChatPage: React.FC<ChatPageProps> = ({ chatId }) => {
                   return (
                     <div
                       key={blk.id}
-                      className={`max-w-[680px] rounded-[12px] p-4 ${
-                        isSkipped
-                          ? 'bg-[var(--gsc-surface)]/50'
-                          : 'bg-[var(--gsc-surface)]'
+                      className={`max-w-[680px] p-4 ${
+                        isSkipped ? 'cf-panel opacity-85' : 'cf-card'
                       }`}
                     >
                       {renderSourcesBar(blk.sources, blk.noSourceReason)}
@@ -683,7 +685,7 @@ export const ChatPage: React.FC<ChatPageProps> = ({ chatId }) => {
                         {blk.targetRoute && !isSkipped && (
                           <ActionButton
                             size="sm"
-                            variant="secondary"
+                            variant="outline"
                             onClick={() => navigate(blk.targetRoute!)}
                           >
                             <span>打开对象</span>
@@ -699,7 +701,7 @@ export const ChatPage: React.FC<ChatPageProps> = ({ chatId }) => {
                   return (
                     <div
                       key={blk.id}
-                      className="max-w-[680px] rounded-[8px] bg-[var(--gsc-surface)] px-4 py-2.5 text-[12px] text-[var(--gsc-ink-secondary)] flex items-center gap-2"
+                      className="cf-panel max-w-[680px] px-4 py-2.5 text-[12px] text-[var(--gsc-ink-secondary)] flex items-center gap-2"
                     >
                       <RotateCcw className="h-3.5 w-3.5 text-[var(--gsc-ink-muted)]" strokeWidth={1.5} />
                       <span>{blk.text}</span>
@@ -711,7 +713,7 @@ export const ChatPage: React.FC<ChatPageProps> = ({ chatId }) => {
                   return (
                     <div
                       key={blk.id}
-                      className="max-w-[680px] rounded-[12px] bg-[var(--gsc-crimson-soft)] p-4 space-y-2 border border-[var(--gsc-crimson)]/40"
+                      className="max-w-[680px] rounded-[8px] bg-[var(--gsc-crimson-soft)] p-4 space-y-2 border border-[var(--gsc-crimson)]/45 shadow-[var(--shadow-card)]"
                     >
                       <div className="flex items-center gap-2 text-[13px] font-semibold text-[var(--gsc-crimson)]">
                         <AlertTriangle className="h-4 w-4" strokeWidth={1.5} />
@@ -726,7 +728,7 @@ export const ChatPage: React.FC<ChatPageProps> = ({ chatId }) => {
                       <div className="pt-1 flex gap-2">
                         <ActionButton
                           size="sm"
-                          variant="secondary"
+                          variant="outline"
                           onClick={() => navigate('/settings')}
                         >
                           检查模型设置
@@ -747,13 +749,13 @@ export const ChatPage: React.FC<ChatPageProps> = ({ chatId }) => {
               })}
 
               {activeChat.status === 'thinking' && (
-                <div className="max-w-[680px] rounded-[12px] bg-[var(--gsc-surface)]/50 px-4 py-3">
+                <div className="cf-card max-w-[680px] px-4 py-3">
                   <ThinkingOrbs />
                 </div>
               )}
             </div>
 
-            <div className="shrink-0 border-t border-[var(--gsc-border)] bg-[var(--gsc-canvas)] px-5 lg:px-7 py-3.5">
+            <div className="cf-glass-bar shrink-0 border-t border-[var(--gsc-border)] px-5 lg:px-7 py-3.5">
               <MentionInputBar
                 value={input}
                 onChange={setInput}
@@ -767,7 +769,7 @@ export const ChatPage: React.FC<ChatPageProps> = ({ chatId }) => {
                   <ActionButton
                     type="submit"
                     size="sm"
-                    variant="primary"
+                    variant="cf-primary"
                     disabled={!input.trim() && mentions.length === 0}
                     aria-label="发送指令"
                   >
