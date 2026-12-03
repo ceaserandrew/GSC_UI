@@ -19,7 +19,7 @@ export const LightupPage: React.FC = () => {
   const candidates = useMemo(() => {
     const q = search.trim().toLowerCase();
     const list = store.items
-      .filter((i) => i.category === 'raw')
+      .filter((i) => i.category === 'raw' && i.storageMode !== 'ephemeral_pending_purge')
       .filter((i) => {
         if (!q) return true;
         return (
@@ -54,7 +54,11 @@ export const LightupPage: React.FC = () => {
 
   const targetCluster = store.clusters.find((c) => c.id === targetClusterId) ?? store.clusters[0];
 
-  if (store.items.filter((i) => i.category === 'raw').length === 0 || store.clusters.length === 0) {
+  if (
+    store.items.filter((i) => i.category === 'raw' && i.storageMode !== 'ephemeral_pending_purge')
+      .length === 0 ||
+    store.clusters.length === 0
+  ) {
     return (
       <div className="gsc-page-enter max-w-[960px]">
         <h1 className="text-[28px] font-semibold tracking-tight mb-6">手动点亮</h1>

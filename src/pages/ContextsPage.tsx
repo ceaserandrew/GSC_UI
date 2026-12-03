@@ -38,6 +38,7 @@ export const ContextsPage: React.FC<ContextsPageProps> = ({ initialQuery = '' })
   const matched = useMemo(() => {
     const q = queryText.trim().toLowerCase();
     return store.items.filter((item) => {
+      if (item.storageMode === 'ephemeral_pending_purge') return false;
       if (axisFilter !== 'all' && item.axis !== axisFilter) return false;
       if (categoryFilter !== 'all' && item.category !== categoryFilter) return false;
       if (clusterFilter !== 'all' && !item.clusterIds.includes(clusterFilter)) return false;

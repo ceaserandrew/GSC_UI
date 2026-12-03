@@ -3,7 +3,7 @@ import { ArrowUp, IdCard, Search } from 'lucide-react';
 import { TauSpirit } from '../components/brand/BrandAssets';
 import { MentionInputBar } from '../components/chat/MentionInputBar';
 import { ContextPassportModal } from '../components/passport/ContextPassportModal';
-import { ActionButton } from '../components/ui/Primitives';
+import { ActionButton, SegmentedControl } from '../components/ui/Primitives';
 import { navigate } from '../router';
 import { gscActions } from '../store/store';
 import type { ChatMentionRef } from '../types/gsc';
@@ -71,39 +71,16 @@ export const StartPage: React.FC = () => {
 
   const modeHeaderSlot = (
     <div className="flex items-center px-1">
-      <div
-        className="inline-flex rounded-[6px] border border-[var(--gsc-border)] bg-[var(--gsc-surface-muted)] p-0.5"
-        style={{ boxShadow: 'var(--gsc-well-inset)' }}
-        role="tablist"
-        aria-label="Agent 或 Ask 模式"
-      >
-        <button
-          type="button"
-          role="tab"
-          aria-selected={mode === 'agent'}
-          onClick={() => setMode('agent')}
-          className={`px-3 h-7 rounded-[4px] text-[12px] whitespace-nowrap shrink-0 transition-all duration-75 cursor-pointer ${
-            mode === 'agent'
-              ? 'bg-[var(--cf-orange)] text-white font-medium shadow-[var(--shadow-btn-primary)]'
-              : 'text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)]'
-          }`}
-        >
-          Agent
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={mode === 'ask'}
-          onClick={() => setMode('ask')}
-          className={`px-3 h-7 rounded-[4px] text-[12px] whitespace-nowrap shrink-0 transition-all duration-75 cursor-pointer ${
-            mode === 'ask'
-              ? 'bg-[var(--gsc-surface)] border border-[var(--gsc-border)] text-[var(--gsc-ink-primary)] font-medium shadow-[var(--shadow-btn-secondary)]'
-              : 'text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)]'
-          }`}
-        >
-          Ask
-        </button>
-      </div>
+      <SegmentedControl<'agent' | 'ask'>
+        ariaLabel="Agent 或 Ask 模式"
+        tone="orange"
+        value={mode}
+        onChange={setMode}
+        options={[
+          { id: 'agent', label: 'Agent' },
+          { id: 'ask', label: 'Ask' },
+        ]}
+      />
     </div>
   );
 

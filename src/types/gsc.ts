@@ -21,6 +21,38 @@ export interface ItemRelation {
   label: string;
 }
 
+export type MaterialStorageMode =
+  | 'standard_raw'
+  | 'cloud_visual'
+  | 'canonical_doc'
+  | 'ephemeral_pending_purge';
+
+export type PipelinePresetId =
+  | 'fact_brief'
+  | 'interview_evidence'
+  | 'product_decision'
+  | 'data_digest';
+
+export interface CloudAssetMeta {
+  uri: string;
+  previewDataUrl?: string;
+  mimeType: string;
+  fileSizeBytes: number;
+  width?: number;
+  height?: number;
+  originalFileName: string;
+  isSvg?: boolean;
+}
+
+export interface PipelineTransformMeta {
+  pipelineId: PipelinePresetId;
+  pipelineName: string;
+  canonicalTemplate: string;
+  originalFileName: string;
+  originalSizeBytes: number;
+  purgedRawAt?: string;
+}
+
 export interface Item {
   id: string;
   title: string;
@@ -44,6 +76,10 @@ export interface Item {
   authorId: string;
   /** Tiered governance: lightweight auto-captured or quick-dropped draft */
   isDraft?: boolean;
+  /** Dual-track intake storage classification */
+  storageMode?: MaterialStorageMode;
+  cloudAsset?: CloudAssetMeta;
+  pipelineMeta?: PipelineTransformMeta;
 }
 
 export type ClusterTemplateId = 'research' | 'takeover' | 'handoff' | 'contrast' | 'blank';
@@ -93,8 +129,31 @@ export interface Cluster {
   homeStyle?: ProjectHomeStyle;
 }
 
-export type ProposalType = 'group' | 'rename' | 'tag' | 'definition' | 'style';
+export type ProposalType =
+  | 'group'
+  | 'rename'
+  | 'tag'
+  | 'definition'
+  | 'style'
+  | 'pipeline_doc';
 export type ProposalStatus = 'pending' | 'accepted' | 'rejected';
+
+export interface ProposedCanonicalDocPayload {
+  title: string;
+  summary: string;
+  content: string;
+  domain: string;
+  axis: AxisType;
+  kind: ItemKind;
+  tags: string[];
+  fields: Record<string, string>;
+  pipelineId: PipelinePresetId;
+  pipelineName: string;
+  canonicalTemplate: string;
+  ephemeralRawItemId: string;
+  originalFileName: string;
+  originalSizeBytes: number;
+}
 
 export interface Proposal {
   id: string;
@@ -110,6 +169,8 @@ export interface Proposal {
   proposedQuestions?: CapabilityQuestion[];
   /** Optional proposed project home visual style */
   proposedHomeStyle?: ProjectHomeStyle;
+  /** Optional canonical structured doc produced by normalization pipeline (purges raw on accept) */
+  proposedCanonicalDoc?: ProposedCanonicalDocPayload;
   /** Optional field-level suggestion details for Objects view */
   fieldKey?: string;
   status: ProposalStatus;

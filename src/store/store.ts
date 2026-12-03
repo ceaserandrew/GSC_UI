@@ -17,6 +17,7 @@ import type {
   Item,
   ItemKind,
   LastVerdictSnapshot,
+  PipelinePresetId,
   ProjectHomeStyle,
   Proposal,
   RawItemKind,
@@ -25,6 +26,11 @@ import type {
   User,
   UserCanvasFragment,
 } from '../types/gsc';
+import {
+  formatBytes,
+  getPipelinePreset,
+  runCanonicalPipeline,
+} from '../utils/materialPipeline';
 import {
   generateAgentHomeStyle,
   PRESET_META,
@@ -46,6 +52,9 @@ export interface GscState {
   onboardingCompleted: boolean;
   loggedInUserId: string;
   lastVerdict: LastVerdictSnapshot | null;
+  addMaterialModalOpen: boolean;
+  addMaterialDefaultClusterId?: string;
+  addMaterialPendingFiles?: File[];
 }
 
 const DEFAULT_SYNC_SOURCES: SyncSource[] = [
@@ -180,6 +189,9 @@ function createDefaultState(): GscState {
     onboardingCompleted: true,
     loggedInUserId: 'user_ceaser',
     lastVerdict: null,
+    addMaterialModalOpen: false,
+    addMaterialDefaultClusterId: undefined,
+    addMaterialPendingFiles: undefined,
   };
 }
 
@@ -210,6 +222,9 @@ function loadState(): GscState {
       clusters: mergedClusters,
       settings: mergedSettings,
       lastVerdict: null,
+      addMaterialModalOpen: false,
+      addMaterialDefaultClusterId: undefined,
+      addMaterialPendingFiles: undefined,
     };
   } catch {
     return createDefaultState();
@@ -232,7 +247,13 @@ function commit(next: GscState) {
   state = next;
   applyRootClasses(state.settings);
   try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    const persistable = {
+      ...state,
+      addMaterialModalOpen: false,
+      addMaterialDefaultClusterId: undefined,
+      addMaterialPendingFiles: undefined,
+    };
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(persistable));
   } catch {
     // Ignore quota errors in sandboxed iframes
   }
@@ -1733,7 +1754,70 @@ export const gscActions = {
             : c
         );
         resultRoute = `/clusters/${prop.targetClusterId}`;
+      } else if (prop.type === 'pipeline_doc' && prop.proposedCanonicalDoc) {
+        const doc = prop.proposedCanonicalDoc;
+        const newCanonicalId = makeId('obj');
+        const canonicalItem: Item = {
+          id: newCanonicalId,
+          title: doc.title,
+          category: 'object',
+          kind: doc.kind,
+          domain: doc.domain,
+          axis: doc.axis,
+          sourceName: `${doc.pipelineName}（原件已销毁）`,
+          sourceType: '口径化文档',
+          summary: doc.summary,
+          content: doc.content,
+          tags: doc.tags,
+          clusterIds: prop.targetClusterId ? [prop.targetClusterId] : [],
+          fields: doc.fields,
+          createdAt: now,
+          lastTouchedAt: now,
+          authorId: state.loggedInUserId,
+          storageMode: 'canonical_doc',
+          pipelineMeta: {
+            pipelineId: doc.pipelineId,
+            pipelineName: doc.pipelineName,
+            canonicalTemplate: doc.canonicalTemplate,
+            originalFileName: doc.originalFileName,
+            originalSizeBytes: doc.originalSizeBytes,
+            purgedRawAt: now,
+          },
+        };
+
+        // 写入口径化文档并永久丢弃对应的暂存原始文档
+        nextItems = [
+          canonicalItem,
+          ...nextItems.filter((i) => i.id !== doc.ephemeralRawItemId),
+        ];
+
+        nextClusters = nextClusters.map((c) => {
+          const cleanItemIds = c.itemIds.filter((id) => id !== doc.ephemeralRawItemId);
+          const cleanSelected = c.selectedSourceIds.filter(
+            (id) => id !== doc.ephemeralRawItemId
+          );
+          if (c.id === prop.targetClusterId) {
+            return {
+              ...c,
+              itemIds: [newCanonicalId, ...cleanItemIds],
+              selectedSourceIds: [newCanonicalId, ...cleanSelected],
+              lastTouchedAt: now,
+            };
+          }
+          return { ...c, itemIds: cleanItemIds, selectedSourceIds: cleanSelected };
+        });
+
+        resultRoute = `/objects/${newCanonicalId}`;
       }
+    } else if (prop.type === 'pipeline_doc' && prop.proposedCanonicalDoc) {
+      // 拒绝该口径化提案时同步清理暂存的待销毁原始文档，避免孤儿数据残留
+      const ephId = prop.proposedCanonicalDoc.ephemeralRawItemId;
+      nextItems = nextItems.filter((i) => i.id !== ephId);
+      nextClusters = nextClusters.map((c) => ({
+        ...c,
+        itemIds: c.itemIds.filter((id) => id !== ephId),
+        selectedSourceIds: c.selectedSourceIds.filter((id) => id !== ephId),
+      }));
     }
 
     const nextProposals = state.proposals.map((p) =>
@@ -1748,10 +1832,15 @@ export const gscActions = {
       actorId: state.loggedInUserId,
       actorName,
       narrative:
-        decision === 'accepted'
+        prop.type === 'pipeline_doc' && prop.proposedCanonicalDoc
+          ? decision === 'accepted'
+            ? `${actorName} 采纳口径化文档「${prop.proposedCanonicalDoc.title}」，并已销毁原始文档「${prop.proposedCanonicalDoc.originalFileName}」`
+            : `${actorName} 拒绝了口径化文档提案，并清理暂存原件「${prop.proposedCanonicalDoc.originalFileName}」`
+          : decision === 'accepted'
           ? `${actorName} 采纳了建议：${prop.title}`
           : `${actorName} 拒绝并跳过了建议：${prop.title}`,
-      sourceIcon: prop.type === 'definition' ? 'concept' : 'decision',
+      sourceIcon:
+        prop.type === 'definition' || prop.type === 'pipeline_doc' ? 'concept' : 'decision',
       createdAt: now,
     };
 
@@ -2979,5 +3068,247 @@ export const gscActions = {
       createdAt: now,
     };
     commit({ ...state, items, events: [evt, ...state.events] });
+  },
+
+  confirmAllDraftItems() {
+    const draftIds = new Set(
+      state.items
+        .filter((i) => i.isDraft && i.storageMode !== 'ephemeral_pending_purge')
+        .map((i) => i.id)
+    );
+    if (draftIds.size === 0) return;
+    const now = nowIsoString();
+    const actorName = getActiveActorName(state);
+    const items = state.items.map((i) =>
+      draftIds.has(i.id)
+        ? {
+            ...i,
+            isDraft: false,
+            tags: i.tags.filter((t) => t !== '草稿上下文'),
+            lastTouchedAt: now,
+          }
+        : i
+    );
+    const evt: TraceEvent = {
+      id: makeId('evt'),
+      actorId: state.loggedInUserId,
+      actorName,
+      narrative: `${actorName} 将工作台全部 ${draftIds.size} 条草稿材料一键转正为正式上下文`,
+      sourceIcon: 'document',
+      createdAt: now,
+    };
+    commit({ ...state, items, events: [evt, ...state.events] });
+  },
+
+  // --------------------------------------------------------------------------
+  // Global Add Material Modal & Dual-Track Ingestion
+  // --------------------------------------------------------------------------
+  openAddMaterialModal(defaultClusterId?: string, initialFiles?: File[]) {
+    commit({
+      ...state,
+      addMaterialModalOpen: true,
+      addMaterialDefaultClusterId: defaultClusterId,
+      addMaterialPendingFiles:
+        initialFiles && initialFiles.length > 0 ? initialFiles : undefined,
+    });
+  },
+
+  consumeAddMaterialPendingFiles() {
+    if (!state.addMaterialPendingFiles) return;
+    commit({
+      ...state,
+      addMaterialPendingFiles: undefined,
+    });
+  },
+
+  closeAddMaterialModal() {
+    if (!state.addMaterialModalOpen && !state.addMaterialPendingFiles) return;
+    commit({
+      ...state,
+      addMaterialModalOpen: false,
+      addMaterialPendingFiles: undefined,
+    });
+  },
+
+  ingestCloudVisualAsset(payload: {
+    fileName: string;
+    mimeType: string;
+    fileSizeBytes: number;
+    previewDataUrl?: string;
+    width?: number;
+    height?: number;
+    isSvg?: boolean;
+    clusterId?: string;
+    note?: string;
+  }): Item {
+    const now = nowIsoString();
+    const actorName = getActiveActorName(state);
+    const id = makeId('item');
+    const cleanTitle = payload.fileName.replace(/\.[^/.]+$/, '').trim() || payload.fileName;
+    const ext = payload.fileName.includes('.')
+      ? payload.fileName.split('.').pop()?.toLowerCase() ?? 'bin'
+      : 'bin';
+    const safeSlug = cleanTitle
+      .toLowerCase()
+      .replace(/[^a-z0-9\u4e00-\u9fa5_-]+/g, '-')
+      .replace(/^-+|-+$/g, '')
+      .slice(0, 32) || 'asset';
+    const shortHash = id.slice(-6);
+    const cloudUri = `gsc://cloud/visual-assets/${safeSlug}-${shortHash}.${ext}`;
+    const dimText =
+      payload.width && payload.height ? `${payload.width}×${payload.height} px` : '原始尺寸保留';
+
+    const newItem: Item = {
+      id,
+      title: cleanTitle,
+      category: 'raw',
+      kind: 'file',
+      domain: '视觉与品牌资产',
+      sourceName: '云端视觉托管',
+      sourceType: payload.isSvg ? '矢量 SVG（云端保留）' : '视觉图像（云端保留）',
+      summary:
+        payload.note?.trim() ||
+        `云端保留原件「${payload.fileName}」（${dimText} · ${formatBytes(payload.fileSizeBytes)}），用于保持 Logo 与关键视觉元素高保真可引用。`,
+      content: [
+        `云端持久化地址：${cloudUri}`,
+        `原始文件名：${payload.fileName}`,
+        `规格：${payload.mimeType} · ${dimText} · ${formatBytes(payload.fileSizeBytes)}`,
+        payload.note?.trim() ? `补充说明：${payload.note.trim()}` : '',
+      ]
+        .filter(Boolean)
+        .join('\n'),
+      tags: ['云端文件', '视觉保留'],
+      clusterIds: payload.clusterId ? [payload.clusterId] : [],
+      createdAt: now,
+      lastTouchedAt: now,
+      authorId: state.loggedInUserId,
+      storageMode: 'cloud_visual',
+      cloudAsset: {
+        uri: cloudUri,
+        previewDataUrl: payload.previewDataUrl,
+        mimeType: payload.mimeType,
+        fileSizeBytes: payload.fileSizeBytes,
+        width: payload.width,
+        height: payload.height,
+        originalFileName: payload.fileName,
+        isSvg: payload.isSvg,
+      },
+    };
+
+    const nextClusters = payload.clusterId
+      ? state.clusters.map((c) =>
+          c.id === payload.clusterId
+            ? {
+                ...c,
+                itemIds: [id, ...c.itemIds],
+                selectedSourceIds: [id, ...c.selectedSourceIds],
+                lastTouchedAt: now,
+              }
+            : c
+        )
+      : state.clusters;
+
+    const evt: TraceEvent = {
+      id: makeId('evt'),
+      itemId: id,
+      clusterId: payload.clusterId,
+      actorId: state.loggedInUserId,
+      actorName,
+      narrative: `${actorName} 上传视觉资产「${payload.fileName}」至云端并生成永久引用`,
+      sourceIcon: 'file',
+      createdAt: now,
+    };
+
+    commit({
+      ...state,
+      items: [newItem, ...state.items],
+      clusters: nextClusters,
+      events: [evt, ...state.events],
+    });
+
+    return newItem;
+  },
+
+  submitFileToCanonicalPipeline(payload: {
+    fileName: string;
+    fileSizeBytes: number;
+    rawText: string;
+    pipelineId: PipelinePresetId;
+    clusterId?: string;
+  }): { proposal: Proposal; ephemeralItem: Item } {
+    const now = nowIsoString();
+    const actorName = getActiveActorName(state);
+    const cluster = payload.clusterId
+      ? state.clusters.find((c) => c.id === payload.clusterId)
+      : undefined;
+    const preset = getPipelinePreset(payload.pipelineId);
+    const canonical = runCanonicalPipeline({
+      fileName: payload.fileName,
+      fileSizeBytes: payload.fileSizeBytes,
+      rawText: payload.rawText,
+      pipelineId: payload.pipelineId,
+      clusterName: cluster?.name,
+    });
+
+    const ephemeralId = makeId('eph');
+    const ephemeralItem: Item = {
+      id: ephemeralId,
+      title: `${payload.fileName}（待裁决后销毁）`,
+      category: 'raw',
+      kind: 'document',
+      domain: canonical.domain,
+      sourceName: '流水线隔离暂存区',
+      sourceType: `原始文档（待 ${preset.name} 裁决）`,
+      summary: `已通过「${preset.name}」生成结构化提案，待采纳后永久销毁此原始文档。`,
+      content: payload.rawText.slice(0, 6000),
+      tags: ['待销毁原件'],
+      clusterIds: payload.clusterId ? [payload.clusterId] : [],
+      createdAt: now,
+      lastTouchedAt: now,
+      authorId: state.loggedInUserId,
+      storageMode: 'ephemeral_pending_purge',
+    };
+
+    const proposalId = makeId('prop');
+    const proposal: Proposal = {
+      id: proposalId,
+      type: 'pipeline_doc',
+      typeLabel: '口径化文档',
+      title: `采纳「${canonical.title}」并丢弃原文档`,
+      reason: `原始文档「${payload.fileName}」已通过「${preset.name}」流水线完成降噪与术语对齐，转化为口径统一的结构化文档（${preset.templateLabel}）。`,
+      impactScope: `写入结构化文档「${canonical.title}」${
+        cluster ? `至「${cluster.name}」` : ''
+      }，同时永久销毁原始文档「${payload.fileName}」（${formatBytes(payload.fileSizeBytes)}）。`,
+      targetClusterId: payload.clusterId,
+      targetItemId: ephemeralId,
+      proposedValue: canonical.title,
+      proposedCanonicalDoc: {
+        ...canonical,
+        ephemeralRawItemId: ephemeralId,
+        originalFileName: payload.fileName,
+        originalSizeBytes: payload.fileSizeBytes,
+      },
+      status: 'pending',
+      createdAt: now,
+    };
+
+    const evt: TraceEvent = {
+      id: makeId('evt'),
+      clusterId: payload.clusterId,
+      actorId: state.loggedInUserId,
+      actorName,
+      narrative: `${actorName} 将「${payload.fileName}」送入「${preset.name}」提炼口径化文档，等待裁决后丢弃原件`,
+      sourceIcon: 'concept',
+      createdAt: now,
+    };
+
+    commit({
+      ...state,
+      items: [ephemeralItem, ...state.items],
+      proposals: [proposal, ...state.proposals],
+      events: [evt, ...state.events],
+    });
+
+    return { proposal, ephemeralItem };
   },
 };

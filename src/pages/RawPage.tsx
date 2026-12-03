@@ -1,10 +1,11 @@
 import React, { useMemo, useState } from 'react';
-import { FolderPlus, MessageSquarePlus, Pencil, Search } from 'lucide-react';
+import { Check, Cloud, Copy, FolderPlus, MessageSquarePlus, Pencil, Search } from 'lucide-react';
 import { EmptyState, ActionButton } from '../components/ui/Primitives';
 import { TypeIcon, getKindLabel } from '../components/ui/TypeIcon';
 import { navigate } from '../router';
 import { gscActions, useGscStore } from '../store/store';
 import type { Item, RawItemKind } from '../types/gsc';
+import { formatBytes } from '../utils/materialPipeline';
 import { DEMO_BASE_NOW_MS, formatRelativeTime } from '../utils/time';
 
 interface RawPageProps {
@@ -13,11 +14,13 @@ interface RawPageProps {
 
 export const RawPage: React.FC<RawPageProps> = ({ selectedId }) => {
   const store = useGscStore();
-  const [kindFilter, setKindFilter] = useState<'all' | RawItemKind>('all');
+  const [kindFilter, setKindFilter] = useState<'all' | RawItemKind | 'cloud_visual'>('all');
   const [domainFilter, setDomainFilter] = useState<string>('all');
   const [timeFilter, setTimeFilter] = useState<'all' | '24h' | '7d'>('all');
   const [searchText, setSearchText] = useState('');
   const [onlyUngrouped, setOnlyUngrouped] = useState(false);
+  const [previewSurfaceDark, setPreviewSurfaceDark] = useState(false);
+  const [copiedUri, setCopiedUri] = useState(false);
 
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [renameText, setRenameText] = useState('');
@@ -26,7 +29,9 @@ export const RawPage: React.FC<RawPageProps> = ({ selectedId }) => {
   const rawItems = useMemo(
     () =>
       store.items
-        .filter((i) => i.category === 'raw')
+        .filter(
+          (i) => i.category === 'raw' && i.storageMode !== 'ephemeral_pending_purge'
+        )
         .sort((a, b) => b.lastTouchedAt.localeCompare(a.lastTouchedAt)),
     [store.items]
   );
@@ -39,7 +44,11 @@ export const RawPage: React.FC<RawPageProps> = ({ selectedId }) => {
   const filtered = useMemo(() => {
     const q = searchText.trim().toLowerCase();
     return rawItems.filter((item) => {
-      if (kindFilter !== 'all' && item.kind !== kindFilter) return false;
+      if (kindFilter === 'cloud_visual') {
+        if (item.storageMode !== 'cloud_visual') return false;
+      } else if (kindFilter !== 'all' && item.kind !== kindFilter) {
+        return false;
+      }
       if (domainFilter !== 'all' && item.domain !== domainFilter) return false;
       if (onlyUngrouped && item.clusterIds.length > 0) return false;
       if (timeFilter === '24h') {
@@ -116,6 +125,7 @@ export const RawPage: React.FC<RawPageProps> = ({ selectedId }) => {
           <div className="flex flex-col gap-1">
             {[
               { id: 'all', label: '全部类型' },
+              { id: 'cloud_visual', label: '云端视觉资产' },
               { id: 'document', label: '文档' },
               { id: 'conversation', label: '对话' },
               { id: 'file', label: '文件' },
@@ -123,7 +133,9 @@ export const RawPage: React.FC<RawPageProps> = ({ selectedId }) => {
               <button
                 key={opt.id}
                 type="button"
-                onClick={() => setKindFilter(opt.id as 'all' | RawItemKind)}
+                onClick={() =>
+                  setKindFilter(opt.id as 'all' | RawItemKind | 'cloud_visual')
+                }
                 className={`text-left px-2.5 h-8 rounded-[6px] border text-[13px] transition-all duration-75 cursor-pointer ${
                   kindFilter === opt.id
                     ? 'bg-[var(--gsc-surface)] border-[var(--cf-orange)] font-medium text-[var(--gsc-ink-primary)] shadow-[var(--shadow-btn-secondary)]'
@@ -257,16 +269,41 @@ export const RawPage: React.FC<RawPageProps> = ({ selectedId }) => {
                         }`}
                       >
                       <div className="flex items-center gap-3 min-w-0 flex-1">
-                        <TypeIcon
-                          kind={item.kind}
-                          className="text-[var(--gsc-ink-muted)]"
-                        />
+                        {item.cloudAsset?.previewDataUrl ? (
+                          <div
+                            className="h-9 w-9 shrink-0 rounded-[6px] border border-[var(--gsc-border)] flex items-center justify-center overflow-hidden p-1"
+                            style={{
+                              backgroundImage:
+                                'repeating-conic-gradient(var(--gsc-surface-muted) 0% 25%, transparent 0% 50%)',
+                              backgroundSize: '8px 8px',
+                            }}
+                          >
+                            <img
+                              src={item.cloudAsset.previewDataUrl}
+                              alt={item.title}
+                              className="max-h-full max-w-full object-contain"
+                            />
+                          </div>
+                        ) : (
+                          <TypeIcon
+                            kind={item.kind}
+                            className="text-[var(--gsc-ink-muted)]"
+                          />
+                        )}
                         <div className="min-w-0 flex-1">
                           <div className="text-[14px] font-medium text-[var(--gsc-ink-primary)] line-clamp-2 leading-snug">
                             {item.title}
                           </div>
                           <div className="text-[12px] text-[var(--gsc-ink-muted)] truncate">
-                            {getKindLabel(item.kind)} · {item.sourceName} ·{' '}
+                            {item.storageMode === 'cloud_visual' ? '云端视觉原件' : getKindLabel(item.kind)} ·{' '}
+                            {item.cloudAsset ? (
+                              <span className="font-mono-tabular">
+                                {formatBytes(item.cloudAsset.fileSizeBytes)}
+                              </span>
+                            ) : (
+                              item.sourceName
+                            )}{' '}
+                            ·{' '}
                             <span className="tabular-nums">
                               {formatRelativeTime(item.lastTouchedAt)}
                             </span>
@@ -349,8 +386,16 @@ export const RawPage: React.FC<RawPageProps> = ({ selectedId }) => {
           <div className="space-y-5">
             <div className="space-y-2">
               <div className="flex items-center gap-2 text-[12px] text-[var(--gsc-ink-muted)]">
-                <TypeIcon kind={activeItem.kind} size={14} />
-                <span>{getKindLabel(activeItem.kind)}</span>
+                {activeItem.storageMode === 'cloud_visual' ? (
+                  <Cloud className="h-3.5 w-3.5 text-[var(--cf-blue)]" strokeWidth={1.6} />
+                ) : (
+                  <TypeIcon kind={activeItem.kind} size={14} />
+                )}
+                <span>
+                  {activeItem.storageMode === 'cloud_visual'
+                    ? '云端视觉资产'
+                    : getKindLabel(activeItem.kind)}
+                </span>
                 <span aria-hidden="true">·</span>
                 <span>{activeItem.domain}</span>
                 {activeItem.axis && (
@@ -364,6 +409,63 @@ export const RawPage: React.FC<RawPageProps> = ({ selectedId }) => {
                 {activeItem.title}
               </h2>
             </div>
+
+            {activeItem.cloudAsset && (
+              <div className="space-y-2.5">
+                <div className="flex items-center justify-between text-[11.5px] text-[var(--gsc-ink-muted)]">
+                  <span>视觉高保真预览</span>
+                  <button
+                    type="button"
+                    onClick={() => setPreviewSurfaceDark((v) => !v)}
+                    className="rounded-[4px] border border-[var(--gsc-border)] bg-[var(--gsc-surface-muted)] px-2 py-0.5 text-[11px] text-[var(--gsc-ink-secondary)] hover:text-[var(--gsc-ink-primary)] cursor-pointer"
+                  >
+                    {previewSurfaceDark ? '切换浅色底板' : '切换深色底板'}
+                  </button>
+                </div>
+
+                {activeItem.cloudAsset.previewDataUrl && (
+                  <div
+                    className={`flex min-h-[168px] max-h-[240px] items-center justify-center rounded-[8px] border border-[var(--gsc-border)] p-4 overflow-hidden ${
+                      previewSurfaceDark ? 'bg-[#09090B]' : 'bg-[#F8FAFC]'
+                    }`}
+                    style={{
+                      backgroundImage: previewSurfaceDark
+                        ? 'radial-gradient(rgba(244,244,245,0.08) 1px, transparent 1px)'
+                        : 'radial-gradient(rgba(15,23,42,0.08) 1px, transparent 1px)',
+                      backgroundSize: '14px 14px',
+                    }}
+                  >
+                    <img
+                      src={activeItem.cloudAsset.previewDataUrl}
+                      alt={activeItem.title}
+                      className="max-h-[200px] max-w-full object-contain"
+                    />
+                  </div>
+                )}
+
+                <div className="cf-panel p-2.5 flex items-center justify-between gap-2">
+                  <span className="font-mono-tabular text-[11.5px] text-[var(--gsc-ink-secondary)] truncate">
+                    {activeItem.cloudAsset.uri}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      navigator.clipboard?.writeText(activeItem.cloudAsset!.uri).catch(() => {});
+                      setCopiedUri(true);
+                      window.setTimeout(() => setCopiedUri(false), 1600);
+                    }}
+                    className="inline-flex items-center gap-1 rounded-[5px] border border-[var(--gsc-border)] bg-[var(--gsc-surface)] px-2 h-6 text-[11px] text-[var(--gsc-ink-primary)] hover:border-[var(--gsc-border-strong)] shrink-0 cursor-pointer"
+                  >
+                    {copiedUri ? (
+                      <Check className="h-3 w-3 text-[var(--cf-orange)]" />
+                    ) : (
+                      <Copy className="h-3 w-3" />
+                    )}
+                    <span>{copiedUri ? '已复制' : '复制地址'}</span>
+                  </button>
+                </div>
+              </div>
+            )}
 
             <div className="text-[13px] text-[var(--gsc-ink-secondary)] leading-relaxed whitespace-pre-line">
               {activeItem.content}
@@ -380,6 +482,17 @@ export const RawPage: React.FC<RawPageProps> = ({ selectedId }) => {
                 <span>来源</span>
                 <span className="text-[var(--gsc-ink-primary)]">{activeItem.sourceName}</span>
               </div>
+              {activeItem.cloudAsset && (
+                <div className="flex justify-between text-[var(--gsc-ink-muted)]">
+                  <span>规格与体积</span>
+                  <span className="font-mono-tabular text-[var(--gsc-ink-primary)]">
+                    {activeItem.cloudAsset.width && activeItem.cloudAsset.height
+                      ? `${activeItem.cloudAsset.width}×${activeItem.cloudAsset.height} · `
+                      : ''}
+                    {formatBytes(activeItem.cloudAsset.fileSizeBytes)}
+                  </span>
+                </div>
+              )}
               <div className="flex justify-between text-[var(--gsc-ink-muted)]">
                 <span>最后更新</span>
                 <span className="text-[var(--gsc-ink-primary)] tabular-nums">

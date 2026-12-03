@@ -98,7 +98,10 @@ export const UserCanvasPage: React.FC = () => {
   }, [store.clusters]);
 
   const rawItems = useMemo(
-    () => store.items.filter((i) => i.category === 'raw'),
+    () =>
+      store.items.filter(
+        (i) => i.category === 'raw' && i.storageMode !== 'ephemeral_pending_purge'
+      ),
     [store.items]
   );
 

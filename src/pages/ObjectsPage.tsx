@@ -398,6 +398,18 @@ export const ObjectsPage: React.FC<ObjectsPageProps> = ({ selectedId }) => {
               <p className="mt-2 text-[13px] text-[var(--gsc-ink-secondary)] leading-relaxed">
                 {activeObj.summary}
               </p>
+
+              {activeObj.storageMode === 'canonical_doc' && activeObj.pipelineMeta && (
+                <div className="mt-3 space-y-2">
+                  <div className="text-[11.5px] text-[var(--cf-orange)] font-medium">
+                    已由「{activeObj.pipelineMeta.pipelineName}」统一口径 · 原件「
+                    {activeObj.pipelineMeta.originalFileName}」已销毁
+                  </div>
+                  <div className="cf-panel p-3 text-[12.5px] leading-relaxed text-[var(--gsc-ink-secondary)] whitespace-pre-line">
+                    {activeObj.content}
+                  </div>
+                </div>
+              )}
             </div>
 
             <div className="pt-4 border-t border-[var(--gsc-border)] space-y-2.5">

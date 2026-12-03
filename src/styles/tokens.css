@@ -53,22 +53,33 @@
   --radius-control: 6px;
   --row-height: 44px;
 
-  /* Motion (Snappy 80ms hover snaps, 160ms drawer/page transitions) */
-  --ease-gsc: cubic-bezier(0.16, 1, 0.3, 1);
-  --dur-snap: 80ms;
-  --dur-fast: 120ms;
-  --dur-base: 160ms;
-  --dur-slow: 220ms;
+  /* Motion (Calibrated Hardware Detent, Viscous Delayed Takeoff & Long Damping Tail) */
+  --ease-gsc: cubic-bezier(0.24, 0.08, 0.14, 1);
+  --ease-detent: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-glide: cubic-bezier(0.26, 0.06, 0.14, 1);
+  --ease-glide-lag: cubic-bezier(0.30, 0.04, 0.12, 1);
+  --ease-press: cubic-bezier(0.2, 0, 0, 1);
+  --ease-exit: cubic-bezier(0.4, 0, 0.6, 1);
+  --dur-snap: 110ms;
+  --dur-fast: 150ms;
+  --dur-base: 240ms;
+  --dur-slow: 380ms;
+  --dur-glide: 480ms;
+  --dur-glide-slow: 580ms;
 
-  /* Optical Depth, Specular Rims & Tactile Control Shadows */
+  /* Optical Depth, Specular Rims & Tactile Hardware Keycap Shadows */
   --gsc-rim-top: inset 0 1px 0 rgba(255, 255, 255, 0.92);
   --gsc-well-inset: inset 0 1px 2px rgba(15, 23, 42, 0.055);
-  --shadow-card: 0 1px 2px rgba(15, 23, 42, 0.045), 0 4px 12px -2px rgba(15, 23, 42, 0.025);
-  --shadow-card-hover: 0 2px 6px rgba(15, 23, 42, 0.065), 0 10px 22px -4px rgba(15, 23, 42, 0.05);
-  --shadow-btn-primary: 0 1px 2px rgba(243, 128, 32, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.28);
-  --shadow-btn-tau: 0 1px 2px rgba(227, 93, 148, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.26);
-  --shadow-btn-secondary: 0 1px 1.5px rgba(15, 23, 42, 0.045), inset 0 1px 0 rgba(255, 255, 255, 0.9);
-  --shadow-overlay: 0 14px 34px -4px rgba(15, 23, 42, 0.14), 0 2px 6px rgba(15, 23, 42, 0.06);
+  --shadow-card: 0 1px 2px rgba(15, 23, 42, 0.05), 0 4px 12px -2px rgba(15, 23, 42, 0.03);
+  --shadow-card-hover: 0 3px 8px rgba(15, 23, 42, 0.075), 0 12px 24px -4px rgba(15, 23, 42, 0.06);
+  --shadow-card-press: 0 0 0 1px rgba(15, 23, 42, 0.05), inset 0 1.5px 3px rgba(15, 23, 42, 0.06);
+  --shadow-btn-primary: 0 2px 0 #c95f08, 0 3px 6px rgba(243, 128, 32, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.34);
+  --shadow-btn-primary-press: 0 0 0 #c95f08, inset 0 1.5px 3px rgba(124, 45, 18, 0.28);
+  --shadow-btn-tau: 0 2px 0 #b83d70, 0 3px 6px rgba(227, 93, 148, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.3);
+  --shadow-btn-tau-press: 0 0 0 #b83d70, inset 0 1.5px 3px rgba(131, 24, 67, 0.28);
+  --shadow-btn-secondary: 0 1.5px 0 #cbd5e1, 0 2px 4px rgba(15, 23, 42, 0.05), inset 0 1px 0 rgba(255, 255, 255, 0.92);
+  --shadow-btn-secondary-press: 0 0 0 #cbd5e1, inset 0 1.5px 2.5px rgba(15, 23, 42, 0.09);
+  --shadow-overlay: 0 18px 42px -4px rgba(15, 23, 42, 0.16), 0 2px 6px rgba(15, 23, 42, 0.07);
 }
 
 .dark {
@@ -111,9 +122,13 @@
   --gsc-rim-top: inset 0 1px 0 rgba(255, 255, 255, 0.065);
   --gsc-well-inset: inset 0 1px 2px rgba(0, 0, 0, 0.45);
   --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.45), 0 6px 16px -4px rgba(0, 0, 0, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.055);
-  --shadow-card-hover: 0 4px 12px rgba(0, 0, 0, 0.56), 0 10px 24px -4px rgba(0, 0, 0, 0.46), inset 0 1px 0 rgba(255, 255, 255, 0.09);
-  --shadow-btn-primary: 0 1px 3px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.24);
-  --shadow-btn-tau: 0 1px 3px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.24);
-  --shadow-btn-secondary: 0 1px 2px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.07);
-  --shadow-overlay: 0 18px 42px -4px rgba(0, 0, 0, 0.72), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  --shadow-card-hover: 0 5px 14px rgba(0, 0, 0, 0.6), 0 12px 28px -4px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.09);
+  --shadow-card-press: 0 0 0 1px rgba(0, 0, 0, 0.55), inset 0 2px 4px rgba(0, 0, 0, 0.65);
+  --shadow-btn-primary: 0 2px 0 #9a4708, 0 3px 6px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.26);
+  --shadow-btn-primary-press: 0 0 0 #9a4708, inset 0 2px 4px rgba(0, 0, 0, 0.52);
+  --shadow-btn-tau: 0 2px 0 #942c57, 0 3px 6px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.26);
+  --shadow-btn-tau-press: 0 0 0 #942c57, inset 0 2px 4px rgba(0, 0, 0, 0.52);
+  --shadow-btn-secondary: 0 1.5px 0 #09090b, 0 2px 4px rgba(0, 0, 0, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  --shadow-btn-secondary-press: 0 0 0 #09090b, inset 0 1.5px 3px rgba(0, 0, 0, 0.58);
+  --shadow-overlay: 0 22px 48px -4px rgba(0, 0, 0, 0.78), inset 0 1px 0 rgba(255, 255, 255, 0.08);
 }

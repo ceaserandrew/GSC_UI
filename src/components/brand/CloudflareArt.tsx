@@ -434,7 +434,7 @@ export const CoverageMeter: React.FC<{
       aria-valuemax={safeMax}
     >
       <div
-        className="h-full rounded-[2px] transition-all duration-150 relative"
+        className="h-full rounded-[2px] transition-[width] duration-[480ms] [transition-timing-function:var(--ease-glide-lag)] relative"
         style={{
           width: `${pct}%`,
           backgroundColor: value > 0 ? fillVar : 'transparent',

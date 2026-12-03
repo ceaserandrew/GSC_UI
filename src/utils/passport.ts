@@ -29,6 +29,7 @@ export function buildContextPassport(
     (i) =>
       i.category === 'object' &&
       !i.isDraft &&
+      i.storageMode !== 'ephemeral_pending_purge' &&
       (options.scopeClusterId && options.scopeClusterId !== 'all'
         ? i.clusterIds.includes(options.scopeClusterId)
         : true)
@@ -37,6 +38,7 @@ export function buildContextPassport(
   const confirmedMaterialsCount = state.items.filter(
     (i) =>
       !i.isDraft &&
+      i.storageMode !== 'ephemeral_pending_purge' &&
       (options.scopeClusterId && options.scopeClusterId !== 'all'
         ? i.clusterIds.includes(options.scopeClusterId)
         : true)

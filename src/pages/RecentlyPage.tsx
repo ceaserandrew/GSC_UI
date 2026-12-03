@@ -20,6 +20,7 @@ export const RecentlyPage: React.FC = () => {
     () =>
       [...store.items]
         .filter((i) => {
+          if (i.storageMode === 'ephemeral_pending_purge') return false;
           if (scope === 'raw' && i.category !== 'raw') return false;
           if (scope === 'object' && i.category !== 'object') return false;
           if (scope === 'cluster') return false;

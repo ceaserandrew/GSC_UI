@@ -18,7 +18,7 @@ import { StartPage } from './pages/StartPage';
 import { SyncPage } from './pages/SyncPage';
 import { UserCanvasPage } from './pages/UserCanvasPage';
 import { navigate, useRouter } from './router';
-import { useGscStore } from './store/store';
+import { gscActions, useGscStore } from './store/store';
 
 export default function App() {
   const { route } = useRouter();
@@ -75,9 +75,22 @@ export default function App() {
     case '/raw':
       breadcrumb = ['信息库', '原始材料'];
       headerRight = (
-        <ActionButton size="sm" variant="outline" onClick={() => navigate('/lightup')}>
-          手动点亮
-        </ActionButton>
+        <div className="flex items-center gap-2">
+          <ActionButton
+            size="sm"
+            variant="outline"
+            onClick={() => navigate('/lightup')}
+          >
+            手动点亮
+          </ActionButton>
+          <ActionButton
+            size="sm"
+            variant="cf-primary"
+            onClick={() => gscActions.openAddMaterialModal()}
+          >
+            添加资料
+          </ActionButton>
+        </div>
       );
       content = <RawPage selectedId={route.paramId} />;
       break;

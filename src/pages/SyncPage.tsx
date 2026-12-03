@@ -151,14 +151,24 @@ export const SyncPage: React.FC = () => {
                 检查外部来源连接状态，接入本地文件片段，或按当前视图导出可执行上下文。
               </p>
             </div>
-            <ActionButton
-              variant="outline"
-              size="sm"
-              onClick={() => setImportOpen((v) => !v)}
-            >
-              <Plus className="h-3.5 w-3.5" strokeWidth={1.5} />
-              <span>接入本地文件或文本</span>
-            </ActionButton>
+            <div className="flex flex-wrap items-center gap-2">
+              <ActionButton
+                variant="cf-primary"
+                size="sm"
+                onClick={() => gscActions.openAddMaterialModal()}
+              >
+                <FileUp className="h-3.5 w-3.5" strokeWidth={1.6} />
+                <span>打开添加资料（双轨分流）</span>
+              </ActionButton>
+              <ActionButton
+                variant="outline"
+                size="sm"
+                onClick={() => setImportOpen((v) => !v)}
+              >
+                <Plus className="h-3.5 w-3.5" strokeWidth={1.5} />
+                <span>接入本地文本片段</span>
+              </ActionButton>
+            </div>
           </div>
 
           <CfFramedArtwork

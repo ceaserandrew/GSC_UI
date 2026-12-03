@@ -161,7 +161,10 @@ export const ClusterDetailPage: React.FC<ClusterDetailPageProps> = ({ clusterId 
     () =>
       cluster.itemIds
         .map((id) => store.items.find((i) => i.id === id))
-        .filter((i): i is Item => Boolean(i)),
+        .filter(
+          (i): i is Item =>
+            i !== undefined && i.storageMode !== 'ephemeral_pending_purge'
+        ),
     [cluster.itemIds, store.items]
   );
 
@@ -200,7 +203,13 @@ export const ClusterDetailPage: React.FC<ClusterDetailPageProps> = ({ clusterId 
   }, [clusterItems, sourceFilter, sourceSearch, cluster.selectedSourceIds]);
 
   const unattachedGlobalItems = useMemo(
-    () => store.items.filter((i) => i.category === 'raw' && !cluster.itemIds.includes(i.id)),
+    () =>
+      store.items.filter(
+        (i) =>
+          i.category === 'raw' &&
+          i.storageMode !== 'ephemeral_pending_purge' &&
+          !cluster.itemIds.includes(i.id)
+      ),
     [store.items, cluster.itemIds]
   );
 
@@ -558,10 +567,18 @@ export const ClusterDetailPage: React.FC<ClusterDetailPageProps> = ({ clusterId 
                 <div className="flex items-center gap-1">
                   <button
                     type="button"
+                    onClick={() => gscActions.openAddMaterialModal(cluster.id)}
+                    className="rounded-[6px] px-2 h-7 text-[11.5px] font-medium text-[var(--cf-orange)] hover:bg-[var(--cf-orange-soft)] transition-colors duration-75 cursor-pointer whitespace-nowrap"
+                    title="上传文件并智能分流（云端保留或 Pipeline 口径化）"
+                  >
+                    + 添加资料
+                  </button>
+                  <button
+                    type="button"
                     onClick={() => setShowAddMenu((v) => !v)}
                     className="rounded-[6px] p-1.5 text-[var(--gsc-ink-secondary)] hover:bg-[var(--gsc-surface)] hover:text-[var(--gsc-ink-primary)] transition-colors duration-75 cursor-pointer"
-                    title="导入或关联材料"
-                    aria-label="导入或关联材料"
+                    title="快速文本录入或关联已有材料"
+                    aria-label="快速文本录入或关联已有材料"
                   >
                     <Plus className="h-4 w-4" strokeWidth={1.5} />
                   </button>
@@ -767,23 +784,47 @@ export const ClusterDetailPage: React.FC<ClusterDetailPageProps> = ({ clusterId 
                           }
                           className="mt-1 h-3.5 w-3.5 accent-[var(--gsc-tau)] cursor-pointer shrink-0"
                         />
-                        <div className="min-w-0 flex-1">
-                          <div className="text-[13px] font-medium text-[var(--gsc-ink-primary)] line-clamp-1">
-                            {item.title}
-                          </div>
-                          <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-[var(--gsc-ink-muted)] mt-0.5">
-                            <TypeIcon kind={item.kind} size={12} />
-                            <span>{item.sourceType}</span>
-                            <span aria-hidden="true">·</span>
-                            <span>{sharedAcross ? '跨项目' : '本项目'}</span>
-                            {item.isDraft && (
-                              <>
-                                <span aria-hidden="true">·</span>
-                                <span className="text-[var(--gsc-tau)] font-medium">
-                                  草稿
-                                </span>
-                              </>
-                            )}
+                        <div className="min-w-0 flex-1 flex items-start gap-2">
+                          {item.cloudAsset?.previewDataUrl && (
+                            <div
+                              className="mt-0.5 h-7 w-7 shrink-0 rounded-[4px] border border-[var(--gsc-border)] flex items-center justify-center overflow-hidden p-0.5"
+                              style={{
+                                backgroundImage:
+                                  'repeating-conic-gradient(var(--gsc-surface-muted) 0% 25%, transparent 0% 50%)',
+                                backgroundSize: '8px 8px',
+                              }}
+                            >
+                              <img
+                                src={item.cloudAsset.previewDataUrl}
+                                alt={item.title}
+                                className="max-h-full max-w-full object-contain"
+                              />
+                            </div>
+                          )}
+                          <div className="min-w-0 flex-1">
+                            <div className="text-[13px] font-medium text-[var(--gsc-ink-primary)] line-clamp-1">
+                              {item.title}
+                            </div>
+                            <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-[var(--gsc-ink-muted)] mt-0.5">
+                              <TypeIcon kind={item.kind} size={12} />
+                              <span>
+                                {item.storageMode === 'cloud_visual'
+                                  ? '云端视觉文件'
+                                  : item.storageMode === 'canonical_doc'
+                                  ? '口径化文档（原件已销毁）'
+                                  : item.sourceType}
+                              </span>
+                              <span aria-hidden="true">·</span>
+                              <span>{sharedAcross ? '跨项目' : '本项目'}</span>
+                              {item.isDraft && (
+                                <>
+                                  <span aria-hidden="true">·</span>
+                                  <span className="text-[var(--gsc-tau)] font-medium">
+                                    草稿
+                                  </span>
+                                </>
+                              )}
+                            </div>
                           </div>
                         </div>
                       </label>

@@ -1,6 +1,11 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Check, Copy, Download, IdCard, X } from 'lucide-react';
-import { ActionButton } from '../ui/Primitives';
+import {
+  ActionButton,
+  emitTactileToast,
+  SegmentedControl,
+  useOverlayLifecycle,
+} from '../ui/Primitives';
 import { useGscStore } from '../../store/store';
 import { buildContextPassport, type PassportFormat } from '../../utils/passport';
 
@@ -38,12 +43,15 @@ export const ContextPassportModal: React.FC<ContextPassportModalProps> = ({
     [store, scopeClusterId, format]
   );
 
-  if (!open) return null;
+  const { mounted, visible } = useOverlayLifecycle(open, 280);
+
+  if (!mounted) return null;
 
   const handleCopy = async () => {
     try {
       await navigator.clipboard.writeText(passport.content);
       setCopied(true);
+      emitTactileToast('Context Passport 已复制到剪贴板', 'success');
       window.setTimeout(() => setCopied(false), 1800);
     } catch {
       // Clipboard fallback handled via manual select
@@ -61,11 +69,14 @@ export const ContextPassportModal: React.FC<ContextPassportModalProps> = ({
     a.download = `gsc-context-passport.${ext}`;
     a.click();
     URL.revokeObjectURL(url);
+    emitTactileToast(`已导出 gsc-context-passport.${ext}`, 'success');
   };
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 backdrop-blur-[2px] px-4"
+      className={`fixed inset-0 z-50 flex items-center justify-center bg-black/35 backdrop-blur-[2px] px-4 transition-opacity duration-[340ms] [transition-timing-function:var(--ease-glide)] ${
+        visible ? 'opacity-100' : 'opacity-0'
+      }`}
       onClick={onClose}
       role="dialog"
       aria-modal="true"
@@ -73,7 +84,11 @@ export const ContextPassportModal: React.FC<ContextPassportModalProps> = ({
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="gsc-page-enter cf-card w-full max-w-[660px] p-6 space-y-5"
+        className={`cf-card w-full max-w-[660px] p-6 space-y-5 transition-all duration-[460ms] [transition-timing-function:var(--ease-glide-lag)] will-change-transform ${
+          visible
+            ? 'opacity-100 translate-y-0 scale-100'
+            : 'opacity-0 translate-y-7 scale-[0.96]'
+        }`}
         style={{ boxShadow: 'var(--shadow-overlay)' }}
       >
         <div className="flex items-start justify-between gap-4">
@@ -112,34 +127,22 @@ export const ContextPassportModal: React.FC<ContextPassportModalProps> = ({
             ))}
           </select>
 
-          <div
-            className="inline-flex rounded-[6px] border border-[var(--gsc-border)] bg-[var(--gsc-surface-muted)] p-0.5 text-[12px]"
-            style={{ boxShadow: 'var(--gsc-well-inset)' }}
-          >
-            {(
-              [
-                { id: 'prompt', label: '对话粘贴胶囊' },
-                { id: 'markdown', label: 'Markdown' },
-                { id: 'mcp', label: 'Agent MCP JSON' },
-              ] as const
-            ).map((opt) => (
-              <button
-                key={opt.id}
-                type="button"
-                onClick={() => setFormat(opt.id)}
-                className={`px-2.5 h-7 rounded-[4px] whitespace-nowrap shrink-0 transition-all duration-75 cursor-pointer ${
-                  format === opt.id
-                    ? 'bg-[var(--gsc-surface)] border border-[var(--gsc-border)] shadow-[var(--shadow-btn-secondary)] font-medium text-[var(--gsc-ink-primary)]'
-                    : 'border border-transparent text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)]'
-                }`}
-              >
-                {opt.label}
-              </button>
-            ))}
-          </div>
+          <SegmentedControl<PassportFormat>
+            ariaLabel="携带卡格式切换"
+            value={format}
+            onChange={setFormat}
+            options={[
+              { id: 'prompt', label: '对话粘贴胶囊' },
+              { id: 'markdown', label: 'Markdown' },
+              { id: 'mcp', label: 'Agent MCP JSON' },
+            ]}
+          />
         </div>
 
-        <pre className="cf-panel cf-input-well max-h-[280px] overflow-auto p-4 text-[12px] font-mono-tabular text-[var(--gsc-ink-secondary)] whitespace-pre-wrap leading-relaxed">
+        <pre
+          key={`${format}-${scopeClusterId}`}
+          className="gsc-tab-glide cf-panel cf-input-well max-h-[280px] overflow-auto p-4 text-[12px] font-mono-tabular text-[var(--gsc-ink-secondary)] whitespace-pre-wrap leading-relaxed"
+        >
           {passport.content}
         </pre>
 

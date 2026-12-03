@@ -251,7 +251,9 @@ export const MentionInputBar: React.FC<MentionInputBarProps> = ({
     }));
 
     const rawItems: ChatMentionRef[] = store.items
-      .filter((i) => i.category === 'raw')
+      .filter(
+        (i) => i.category === 'raw' && i.storageMode !== 'ephemeral_pending_purge'
+      )
       .map((i) => {
         const inPreferred = Boolean(
           preferredClusterId && i.clusterIds.includes(preferredClusterId)
@@ -261,7 +263,10 @@ export const MentionInputBar: React.FC<MentionInputBarProps> = ({
           label: i.title,
           kind: 'raw',
           itemKind: i.kind,
-          subLabel: `${i.sourceType} · ${i.domain}`,
+          subLabel:
+            i.storageMode === 'cloud_visual'
+              ? `云端视觉资产 · ${i.cloudAsset?.uri ?? i.domain}`
+              : `${i.sourceType} · ${i.domain}`,
           badgeText: inPreferred ? '当前项目' : undefined,
           clusterId: i.clusterIds[0],
         };
@@ -278,7 +283,10 @@ export const MentionInputBar: React.FC<MentionInputBarProps> = ({
           label: i.title,
           kind: 'object',
           itemKind: i.kind,
-          subLabel: `${getKindLabel(i.kind)} · ${i.domain}`,
+          subLabel:
+            i.storageMode === 'canonical_doc'
+              ? `口径化文档 · ${i.pipelineMeta?.pipelineName ?? i.domain}`
+              : `${getKindLabel(i.kind)} · ${i.domain}`,
           badgeText: inPreferred ? '当前项目' : undefined,
           clusterId: i.clusterIds[0],
         };

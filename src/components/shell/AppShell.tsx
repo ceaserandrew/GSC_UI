@@ -1,8 +1,9 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   BookOpen,
   Compass,
   Clock,
+  FilePlus2,
   FileText,
   FolderKanban,
   Filter,
@@ -17,6 +18,8 @@ import {
   Wand2,
 } from 'lucide-react';
 import { GSCLogo } from '../brand/BrandAssets';
+import { GlobalAddMaterialModal } from '../materials/GlobalAddMaterialModal';
+import { TactileToastHost, useInertialScroll } from '../ui/Primitives';
 import { navigate } from '../../router';
 import { gscActions, useGscStore } from '../../store/store';
 
@@ -70,7 +73,44 @@ export const AppShell: React.FC<AppShellProps> = ({
   const store = useGscStore();
   const pendingCount = store.proposals.filter((p) => p.status === 'pending').length;
   const mainRef = useRef<HTMLDivElement>(null);
+  const navRef = useRef<HTMLElement>(null);
+  const navBtnRefs = useRef<Record<string, HTMLButtonElement | null>>({});
   const [scrolled, setScrolled] = useState(false);
+  const [navIndicator, setNavIndicator] = useState<{
+    top: number;
+    height: number;
+    ready: boolean;
+  }>({ top: 0, height: 32, ready: false });
+
+  useInertialScroll(mainRef, { axis: 'y', damping: 5.0 });
+
+  const measureNavIndicator = useCallback(() => {
+    const navEl = navRef.current;
+    const activeBtn = navBtnRefs.current[currentBase];
+    if (!navEl || !activeBtn) {
+      setNavIndicator((prev) => (prev.ready ? { ...prev, ready: false } : prev));
+      return;
+    }
+    const navRect = navEl.getBoundingClientRect();
+    const btnRect = activeBtn.getBoundingClientRect();
+    setNavIndicator({
+      top: btnRect.top - navRect.top,
+      height: btnRect.height,
+      ready: true,
+    });
+  }, [currentBase]);
+
+  useLayoutEffect(() => {
+    measureNavIndicator();
+  }, [measureNavIndicator]);
+
+  useEffect(() => {
+    const navEl = navRef.current;
+    if (!navEl || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(() => measureNavIndicator());
+    ro.observe(navEl);
+    return () => ro.disconnect();
+  }, [measureNavIndicator]);
 
   useEffect(() => {
     const el = mainRef.current;
@@ -85,7 +125,7 @@ export const AppShell: React.FC<AppShellProps> = ({
 
   return (
     <div className="flex h-screen w-full overflow-hidden bg-[var(--gsc-canvas)] text-[var(--gsc-ink-primary)]">
-      {/* 左侧导航栏（保留全部 13 个核心导航入口） */}
+      {/* 左侧导航栏（保留全部 13 个核心导航入口 + 阻尼滑动激活座） */}
       <aside className="flex w-[216px] shrink-0 flex-col justify-between border-r border-[var(--gsc-border)] bg-[var(--gsc-surface)] px-3 py-3.5 shadow-[1px_0_0_rgba(15,23,42,0.02)]">
         <div className="space-y-4 overflow-y-auto">
           <div className="flex items-center justify-between px-2 pb-1">
@@ -99,7 +139,40 @@ export const AppShell: React.FC<AppShellProps> = ({
             </button>
           </div>
 
-          <nav aria-label="主导航" className="space-y-4">
+          <div className="px-0.5">
+            <button
+              type="button"
+              onClick={() => gscActions.openAddMaterialModal()}
+              className="cf-keycap cf-keycap-secondary flex w-full items-center justify-center gap-2 rounded-[6px] border border-[var(--gsc-border)] bg-[var(--gsc-surface-muted)] px-2.5 h-8 text-[12.5px] font-medium text-[var(--gsc-ink-primary)] hover:border-[var(--cf-orange)] hover:bg-[var(--cf-orange-soft)] cursor-pointer whitespace-nowrap"
+            >
+              <FilePlus2 className="h-3.5 w-3.5 text-[var(--cf-orange)] shrink-0" strokeWidth={1.7} />
+              <span>添加资料</span>
+            </button>
+          </div>
+
+          <nav ref={navRef} aria-label="主导航" className="relative space-y-4">
+            {navIndicator.ready && (
+              <>
+                {/* 阻尼拖尾伴随座：比主滑块晚 180ms 归位，切换导航时可见拖尾滑移 */}
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute left-0 right-0 top-0 rounded-[6px] bg-[var(--cf-orange)]/16 transition-[transform,height] duration-[620ms] [transition-timing-function:var(--ease-glide-lag)] will-change-transform"
+                  style={{
+                    height: `${navIndicator.height}px`,
+                    transform: `translate3d(0, ${navIndicator.top}px, 0)`,
+                  }}
+                />
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute left-0 right-0 top-0 rounded-[6px] bg-[var(--gsc-surface-muted)] border border-[var(--gsc-border)] shadow-[var(--gsc-rim-top)] transition-[transform,height] duration-[440ms] [transition-timing-function:var(--ease-glide)] will-change-transform"
+                  style={{
+                    height: `${navIndicator.height}px`,
+                    transform: `translate3d(0, ${navIndicator.top}px, 0)`,
+                  }}
+                />
+              </>
+            )}
+
             {NAV_GROUPS.map((group) => (
               <div key={group.label}>
                 <div className="px-2 pb-1.5 text-[11px] font-medium text-[var(--gsc-ink-muted)]">
@@ -115,17 +188,20 @@ export const AppShell: React.FC<AppShellProps> = ({
                     return (
                       <li key={item.to}>
                         <button
+                          ref={(node) => {
+                            navBtnRefs.current[item.base] = node;
+                          }}
                           type="button"
                           onClick={() => navigate(item.to)}
-                          className={`relative flex w-full items-center justify-between rounded-[6px] px-2.5 h-8 text-[13px] transition-all duration-75 cursor-pointer border ${
+                          className={`cf-keycap relative z-10 flex w-full items-center justify-between rounded-[6px] px-2.5 h-8 text-[13px] cursor-pointer border border-transparent transition-colors duration-200 ${
                             active
-                              ? 'bg-[var(--gsc-surface-muted)] border-[var(--gsc-border)] shadow-[var(--gsc-rim-top)] font-medium text-[var(--gsc-ink-primary)]'
-                              : 'border-transparent text-[var(--gsc-ink-secondary)] hover:bg-[var(--gsc-surface-muted)]/60 hover:text-[var(--gsc-ink-primary)]'
+                              ? 'font-medium text-[var(--gsc-ink-primary)]'
+                              : 'text-[var(--gsc-ink-secondary)] hover:bg-[var(--gsc-surface-muted)]/45 hover:text-[var(--gsc-ink-primary)]'
                           }`}
                         >
                           <span className="flex items-center gap-2.5 truncate">
                             <Icon
-                              className={`h-4 w-4 shrink-0 ${
+                              className={`h-4 w-4 shrink-0 transition-colors duration-200 ${
                                 active ? 'text-[var(--cf-orange)]' : 'text-[var(--gsc-ink-muted)]'
                               }`}
                               strokeWidth={1.6}
@@ -152,7 +228,7 @@ export const AppShell: React.FC<AppShellProps> = ({
 
         {/* 底部入口快捷 & 主题切换 */}
         <div className="pt-3 border-t border-[var(--gsc-border)] space-y-1.5">
-          <div className="flex items-center justify-between px-1.5 py-1 rounded-[6px] hover:bg-[var(--gsc-surface-muted)]/70 transition-colors duration-75">
+          <div className="flex items-center justify-between px-1.5 py-1 rounded-[6px] hover:bg-[var(--gsc-surface-muted)]/70 transition-colors duration-150">
             <button
               type="button"
               onClick={() => navigate('/settings/account')}
@@ -173,7 +249,7 @@ export const AppShell: React.FC<AppShellProps> = ({
             <button
               type="button"
               onClick={() => gscActions.toggleTheme()}
-              className="rounded-[6px] p-1 text-[var(--gsc-ink-muted)] hover:bg-[var(--gsc-surface)] hover:text-[var(--gsc-ink-primary)] hover:shadow-[var(--shadow-btn-secondary)] transition-all duration-75 cursor-pointer"
+              className="cf-keycap rounded-[6px] p-1 text-[var(--gsc-ink-muted)] hover:bg-[var(--gsc-surface)] hover:text-[var(--gsc-ink-primary)] hover:shadow-[var(--shadow-btn-secondary)] cursor-pointer"
               title={store.settings.theme === 'light' ? '切换深色模式' : '切换浅色模式'}
               aria-label="切换明暗主题"
             >
@@ -188,7 +264,7 @@ export const AppShell: React.FC<AppShellProps> = ({
             <button
               type="button"
               onClick={() => navigate('/onboarding')}
-              className="hover:text-[var(--cf-blue)] transition-colors duration-75 cursor-pointer"
+              className="hover:text-[var(--cf-blue)] transition-colors duration-150 cursor-pointer"
             >
               重走引导
             </button>
@@ -196,7 +272,7 @@ export const AppShell: React.FC<AppShellProps> = ({
             <button
               type="button"
               onClick={() => gscActions.resetDemoData()}
-              className="hover:text-[var(--cf-blue)] transition-colors duration-75 cursor-pointer"
+              className="hover:text-[var(--cf-blue)] transition-colors duration-150 cursor-pointer"
             >
               重置演示
             </button>
@@ -204,10 +280,10 @@ export const AppShell: React.FC<AppShellProps> = ({
         </div>
       </aside>
 
-      {/* 右侧主区：48px 磨砂玻璃细框顶栏 + 视图画布 */}
+      {/* 右侧主区：48px 磨砂玻璃细框顶栏 + 阻尼惯性视图画布 */}
       <div className="flex flex-1 min-w-0 flex-col overflow-hidden">
         <header
-          className={`cf-glass-bar sticky top-0 z-20 flex shrink-0 items-center justify-between gap-8 border-b border-[var(--gsc-border)] px-6 transition-all duration-100 ${
+          className={`cf-glass-bar sticky top-0 z-20 flex shrink-0 items-center justify-between gap-8 border-b border-[var(--gsc-border)] px-6 transition-all duration-[280ms] [transition-timing-function:var(--ease-glide)] ${
             scrolled ? 'h-11 shadow-[0_2px_6px_rgba(15,23,42,0.05)]' : 'h-12'
           }`}
         >
@@ -247,6 +323,9 @@ export const AppShell: React.FC<AppShellProps> = ({
           {children}
         </main>
       </div>
+
+      <GlobalAddMaterialModal />
+      <TactileToastHost />
     </div>
   );
 };
