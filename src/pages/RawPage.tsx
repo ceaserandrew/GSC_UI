@@ -1,6 +1,17 @@
 import React, { useMemo, useState } from 'react';
-import { Check, Cloud, Copy, FolderPlus, MessageSquarePlus, Pencil, Search } from 'lucide-react';
+import {
+  Check,
+  Cloud,
+  Copy,
+  FolderPlus,
+  MessageSquarePlus,
+  PanelRightClose,
+  PanelRightOpen,
+  Pencil,
+  Search,
+} from 'lucide-react';
 import { EmptyState, ActionButton } from '../components/ui/Primitives';
+import { MaterialFormatLogo } from '../components/ui/MaterialFormatLogo';
 import { TypeIcon, getKindLabel } from '../components/ui/TypeIcon';
 import { navigate } from '../router';
 import { gscActions, useGscStore } from '../store/store';
@@ -25,6 +36,7 @@ export const RawPage: React.FC<RawPageProps> = ({ selectedId }) => {
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [renameText, setRenameText] = useState('');
   const [groupingId, setGroupingId] = useState<string | null>(null);
+  const [rightCollapsed, setRightCollapsed] = useState(false);
 
   const rawItems = useMemo(
     () =>
@@ -79,7 +91,7 @@ export const RawPage: React.FC<RawPageProps> = ({ selectedId }) => {
           description="工作台里还没有原始文档、对话或文件。"
           actionLabel="去同步来源"
           onAction={() => navigate('/sync')}
-          secondaryLabel="新建项目并导入"
+          secondaryLabel="新建 Cluster 并导入"
           onSecondaryAction={() => navigate('/clusters')}
         />
       </div>
@@ -87,7 +99,13 @@ export const RawPage: React.FC<RawPageProps> = ({ selectedId }) => {
   }
 
   return (
-    <div className="gsc-page-enter grid grid-cols-1 lg:grid-cols-[210px_1fr_360px] gap-6 min-h-[calc(100vh-112px)]">
+    <div
+      className={`gsc-page-enter grid grid-cols-1 gap-6 min-h-[calc(100vh-112px)] transition-[grid-template-columns] duration-[380ms] [transition-timing-function:var(--ease-glide-lag)] ${
+        rightCollapsed
+          ? 'lg:grid-cols-[210px_1fr_44px]'
+          : 'lg:grid-cols-[210px_1fr_360px]'
+      }`}
+    >
       <aside className="space-y-5">
         <div>
           <h1 className="text-[28px] font-semibold tracking-tight">原始信息</h1>
@@ -285,10 +303,7 @@ export const RawPage: React.FC<RawPageProps> = ({ selectedId }) => {
                             />
                           </div>
                         ) : (
-                          <TypeIcon
-                            kind={item.kind}
-                            className="text-[var(--gsc-ink-muted)]"
-                          />
+                          <MaterialFormatLogo item={item} size={26} />
                         )}
                         <div className="min-w-0 flex-1">
                           <div className="text-[14px] font-medium text-[var(--gsc-ink-primary)] line-clamp-2 leading-snug">
@@ -322,10 +337,10 @@ export const RawPage: React.FC<RawPageProps> = ({ selectedId }) => {
                             setGroupingId(groupingId === item.id ? null : item.id)
                           }
                           className="inline-flex items-center gap-1 rounded-[6px] px-2 h-7 text-[12px] text-[var(--gsc-ink-secondary)] hover:bg-[var(--gsc-surface-muted)] cursor-pointer"
-                          title="加进项目"
+                          title="加进 Cluster"
                         >
                           <FolderPlus className="h-3.5 w-3.5" strokeWidth={1.5} />
-                          <span>加进项目</span>
+                          <span>加进 Cluster</span>
                         </button>
                         <button
                           type="button"
@@ -349,7 +364,7 @@ export const RawPage: React.FC<RawPageProps> = ({ selectedId }) => {
                       onClick={(e) => e.stopPropagation()}
                     >
                       <div className="text-[12px] text-[var(--gsc-ink-muted)]">
-                        选择要归入的项目：
+                        选择要归入的 Cluster：
                       </div>
                       <div className="flex flex-wrap gap-2">
                         {store.clusters.map((c) => {
@@ -381,29 +396,61 @@ export const RawPage: React.FC<RawPageProps> = ({ selectedId }) => {
         )}
       </section>
 
+      {rightCollapsed ? (
+        <aside className="cf-card hidden lg:flex flex-col items-center py-3 gap-3 h-fit lg:sticky lg:top-6">
+          <button
+            type="button"
+            onClick={() => setRightCollapsed(false)}
+            className="cf-keycap rounded-[6px] p-1.5 text-[var(--gsc-ink-secondary)] hover:bg-[var(--gsc-surface-muted)] hover:text-[var(--cf-orange)] transition-colors cursor-pointer"
+            title="展开右侧详情"
+            aria-label="展开右侧详情"
+          >
+            <PanelRightOpen className="h-4 w-4" strokeWidth={1.7} />
+          </button>
+          <button
+            type="button"
+            onClick={() => setRightCollapsed(false)}
+            className="text-[11px] font-medium text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)] [writing-mode:vertical-rl] tracking-widest py-1 cursor-pointer"
+          >
+            材料详情
+          </button>
+        </aside>
+      ) : (
       <aside className="cf-card p-5 h-fit lg:sticky lg:top-6">
         {activeItem ? (
           <div className="space-y-5">
             <div className="space-y-2">
-              <div className="flex items-center gap-2 text-[12px] text-[var(--gsc-ink-muted)]">
-                {activeItem.storageMode === 'cloud_visual' ? (
-                  <Cloud className="h-3.5 w-3.5 text-[var(--cf-blue)]" strokeWidth={1.6} />
-                ) : (
-                  <TypeIcon kind={activeItem.kind} size={14} />
-                )}
-                <span>
-                  {activeItem.storageMode === 'cloud_visual'
-                    ? '云端视觉资产'
-                    : getKindLabel(activeItem.kind)}
-                </span>
-                <span aria-hidden="true">·</span>
-                <span>{activeItem.domain}</span>
-                {activeItem.axis && (
-                  <>
-                    <span aria-hidden="true">·</span>
-                    <span>{activeItem.axis}轴</span>
-                  </>
-                )}
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2 text-[12px] text-[var(--gsc-ink-muted)] min-w-0">
+                  {activeItem.storageMode === 'cloud_visual' ? (
+                    <Cloud className="h-3.5 w-3.5 text-[var(--cf-blue)] shrink-0" strokeWidth={1.6} />
+                  ) : (
+                    <TypeIcon kind={activeItem.kind} size={14} />
+                  )}
+                  <span className="truncate">
+                    {activeItem.storageMode === 'cloud_visual'
+                      ? '云端视觉资产'
+                      : getKindLabel(activeItem.kind)}
+                  </span>
+                  <span aria-hidden="true">·</span>
+                  <span className="truncate">{activeItem.domain}</span>
+                  {activeItem.axis && (
+                    <>
+                      <span aria-hidden="true">·</span>
+                      <span className="shrink-0">{activeItem.axis}轴</span>
+                    </>
+                  )}
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setRightCollapsed(true)}
+                  className="hidden lg:inline-flex cf-keycap rounded-[6px] p-1.5 text-[var(--gsc-ink-muted)] hover:bg-[var(--gsc-surface-muted)] hover:text-[var(--gsc-ink-primary)] transition-colors cursor-pointer shrink-0"
+                  title="收起右侧详情"
+                  aria-label="收起右侧详情"
+                >
+                  <PanelRightClose className="h-4 w-4" strokeWidth={1.7} />
+                </button>
               </div>
               <h2 className="text-[16px] font-semibold text-[var(--gsc-ink-primary)] text-balance">
                 {activeItem.title}
@@ -502,16 +549,16 @@ export const RawPage: React.FC<RawPageProps> = ({ selectedId }) => {
             </div>
 
             <div className="pt-4 border-t border-[var(--gsc-border)] space-y-2">
-              <div className="text-[12px] font-medium text-[var(--gsc-ink-muted)]">在项目中</div>
+              <div className="text-[12px] font-medium text-[var(--gsc-ink-muted)]">所属 Cluster</div>
               {activeItem.clusterIds.length === 0 ? (
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-[12px] text-[var(--gsc-ink-secondary)]">
-                    尚未归入任何项目
+                    尚未归入任何 Cluster
                   </span>
                   <ActionButton
                     size="sm"
                     variant="secondary"
-                    onClick={() => navigate('/lightup')}
+                    onClick={() => navigate('/knowledge/lightup')}
                   >
                     手动点亮归类
                   </ActionButton>
@@ -563,11 +610,23 @@ export const RawPage: React.FC<RawPageProps> = ({ selectedId }) => {
             </div>
           </div>
         ) : (
-          <p className="text-[13px] text-[var(--gsc-ink-muted)]">
-            选择左侧任一条目查看正文与归属项目。
-          </p>
+          <div className="flex items-start justify-between gap-2">
+            <p className="text-[13px] text-[var(--gsc-ink-muted)]">
+              选择左侧任一条目查看正文与归属 Cluster。
+            </p>
+            <button
+              type="button"
+              onClick={() => setRightCollapsed(true)}
+              className="hidden lg:inline-flex cf-keycap rounded-[6px] p-1.5 text-[var(--gsc-ink-muted)] hover:bg-[var(--gsc-surface-muted)] hover:text-[var(--gsc-ink-primary)] transition-colors cursor-pointer shrink-0"
+              title="收起右侧详情"
+              aria-label="收起右侧详情"
+            >
+              <PanelRightClose className="h-4 w-4" strokeWidth={1.7} />
+            </button>
+          </div>
         )}
       </aside>
+      )}
     </div>
   );
 };

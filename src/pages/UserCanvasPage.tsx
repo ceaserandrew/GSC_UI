@@ -15,7 +15,7 @@ function getZoomLevelInfo(zoom: number): {
     return { code: 'L0', label: 'L0 肖像', desc: '覆盖率形状与整体认知轮廓' };
   }
   if (zoom < 1.05) {
-    return { code: 'L1', label: 'L1 聚落', desc: '碎片按所属项目成组聚合' };
+    return { code: 'L1', label: 'L1 聚落', desc: '碎片按所属 Cluster 成组聚合' };
   }
   if (zoom < 1.4) {
     return { code: 'L2', label: 'L2 条目', desc: '单条可拖动画像断言' };
@@ -287,7 +287,7 @@ export const UserCanvasPage: React.FC = () => {
             </div>
 
             <div className="space-y-1">
-              <label className="block text-[11px] text-[var(--gsc-ink-muted)]">所属聚落 / 项目</label>
+              <label className="block text-[11px] text-[var(--gsc-ink-muted)]">所属聚落 / Cluster</label>
               <input
                 type="text"
                 value={newClusterLabel}

@@ -78,7 +78,7 @@ export const OverviewAnalyticsDeck: React.FC<OverviewAnalyticsDeckProps> = ({
           onClick={() => onFocusZone('projects')}
           className="p-4 space-y-1 text-left hover:bg-[var(--gsc-surface-muted)]/55 transition-colors duration-75 cursor-pointer"
         >
-          <div className="text-[12px] text-[var(--gsc-ink-muted)]">推进中项目</div>
+          <div className="text-[12px] text-[var(--gsc-ink-muted)]">推进中 Cluster</div>
           <div className="flex items-baseline justify-between gap-2">
             <span className="text-[22px] font-semibold font-mono-tabular text-[var(--gsc-ink-primary)]">
               <AnimatedNumber value={store.clusters.length} />
@@ -311,10 +311,10 @@ export const OverviewAnalyticsDeck: React.FC<OverviewAnalyticsDeckProps> = ({
           <div className="flex items-baseline justify-between gap-2">
             <div>
               <h2 className="text-[14px] font-semibold text-[var(--gsc-ink-primary)]">
-                项目问题完整度 & 同步源
+                Cluster 问题完整度 & 同步源
               </h2>
               <p className="text-[11.5px] text-[var(--gsc-ink-muted)]">
-                点击项目直接展开抽屉补齐证据
+                点击 Cluster 直接展开抽屉补齐证据
               </p>
             </div>
             <span className="text-[11.5px] font-mono-tabular text-[var(--gsc-ink-muted)] whitespace-nowrap shrink-0">
@@ -324,7 +324,7 @@ export const OverviewAnalyticsDeck: React.FC<OverviewAnalyticsDeckProps> = ({
 
           {analytics.clusterReadiness.length === 0 ? (
             <div className="py-4 text-center text-[12px] text-[var(--gsc-ink-muted)]">
-              暂无推进中的项目。
+              暂无推进中的 Cluster。
             </div>
           ) : (
             <div className="space-y-2">

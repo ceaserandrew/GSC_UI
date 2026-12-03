@@ -184,7 +184,7 @@ export const ProjectHomeOverview: React.FC<ProjectHomeOverviewProps> = ({
                 0{idx}.
               </span>
             )}
-            <span>项目定位与目标范围</span>
+            <span>Cluster 定位与目标范围</span>
             <span aria-hidden="true">·</span>
             <span>风格：{presetInfo.label}</span>
             {homeStyle.styledBy && (
@@ -231,7 +231,7 @@ export const ProjectHomeOverview: React.FC<ProjectHomeOverviewProps> = ({
                   setDefDraft(cluster.definition);
                   setEditingDef(true);
                 }}
-                title="点击可直接修订项目定义"
+                title="点击可直接修订 Cluster 定义"
                 className={`text-[var(--gsc-ink-primary)] leading-relaxed cursor-text ${
                   isEditorial ? 'text-[16px]' : 'text-[15px]'
                 }`}
@@ -250,7 +250,7 @@ export const ProjectHomeOverview: React.FC<ProjectHomeOverviewProps> = ({
                   setEditingDef(true);
                 }}
                 className="mt-1 p-1 rounded-[6px] text-[var(--gsc-ink-muted)] opacity-0 group-hover:opacity-100 focus:opacity-100 hover:text-[var(--gsc-ink-primary)] cursor-pointer shrink-0"
-                aria-label="编辑项目定义"
+                aria-label="编辑 Cluster 定义"
               >
                 <Pencil className="h-3.5 w-3.5" strokeWidth={1.5} />
               </button>
@@ -572,7 +572,7 @@ export const ProjectHomeOverview: React.FC<ProjectHomeOverviewProps> = ({
 
         {!hasContent ? (
           <EmptyState
-            description="目前还没有已确认的决策或有实证支撑的结论。挂载支撑材料到能力问题，或直接在项目内新建结构化决策。"
+            description="目前还没有已确认的决策或有实证支撑的结论。挂载支撑材料到能力问题，或直接在 Cluster 内新建结构化决策。"
             actionLabel="沉淀第一条决策"
             onAction={onOpenCreateObject}
           />
@@ -748,7 +748,7 @@ export const ProjectHomeOverview: React.FC<ProjectHomeOverviewProps> = ({
     <section key="pulse" className="space-y-3">
       {renderSectionHeader(
         idx,
-        '最近项目脉搏',
+        '最近 Cluster 脉搏',
         clusterEvents.length > 0 ? '接上上次离开时的上下文' : '暂无操作动态'
       )}
       {clusterEvents.length === 0 ? (
@@ -800,7 +800,7 @@ export const ProjectHomeOverview: React.FC<ProjectHomeOverviewProps> = ({
             </ActionButton>
             <ActionButton size="sm" variant="cf-primary" onClick={onApplyPreviewStyle}>
               <Check className="h-3.5 w-3.5" strokeWidth={1.6} />
-              <span>应用到此项目</span>
+              <span>应用到此 Cluster</span>
             </ActionButton>
           </div>
         </div>

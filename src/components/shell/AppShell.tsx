@@ -1,21 +1,20 @@
-import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
-  BookOpen,
   Compass,
   Clock,
   FilePlus2,
   FileText,
   FolderKanban,
-  Filter,
   Layers,
   MessageSquare,
   Moon,
+  Plus,
   RefreshCw,
   Settings,
   Sparkles,
   Sun,
+  Trash2,
   UserCircle2,
-  Wand2,
 } from 'lucide-react';
 import { GSCLogo } from '../brand/BrandAssets';
 import { GlobalAddMaterialModal } from '../materials/GlobalAddMaterialModal';
@@ -26,45 +25,36 @@ import { gscActions, useGscStore } from '../../store/store';
 interface AppShellProps {
   currentPath: string;
   currentBase: string;
+  currentParamId?: string;
   breadcrumb: string[];
   headerRight?: React.ReactNode;
   children: React.ReactNode;
   fullBleed?: boolean;
 }
 
-const NAV_GROUPS = [
-  {
-    label: '工作台',
-    items: [
-      { to: '/', base: '/', label: '开始', icon: Compass },
-      { to: '/overview', base: '/overview', label: '概览', icon: Layers },
-      { to: '/recent', base: '/recent', label: '最近', icon: Clock },
-      { to: '/chat', base: '/chat', label: '对话', icon: MessageSquare },
-    ],
-  },
-  {
-    label: '信息库',
-    items: [
-      { to: '/clusters', base: '/clusters', label: '项目', icon: FolderKanban },
-      { to: '/raw', base: '/raw', label: '原始材料', icon: FileText },
-      { to: '/objects', base: '/objects', label: '结构化对象', icon: Sparkles },
-      { to: '/contexts', base: '/contexts', label: '上下文集合', icon: Filter },
-      { to: '/lightup', base: '/lightup', label: '手动点亮', icon: Wand2 },
-    ],
-  },
-  {
-    label: '系统与画像',
-    items: [
-      { to: '/user', base: '/user', label: '用户画像', icon: UserCircle2 },
-      { to: '/sync', base: '/sync', label: '同步与导出', icon: RefreshCw },
-      { to: '/settings', base: '/settings', label: '设置', icon: Settings },
-      { to: '/docs', base: '/docs', label: '产品自述', icon: BookOpen },
-    ],
-  },
+const WORKSPACE_ITEMS = [
+  { to: '/', base: '/', label: '开始', icon: Compass },
+  { to: '/overview', base: '/overview', label: '概览', icon: Layers },
+  { to: '/recent', base: '/recent', label: '最近', icon: Clock },
 ];
+
+const LIBRARY_ITEMS = [
+  { to: '/clusters', base: '/clusters', label: 'Cluster', icon: FolderKanban },
+  { to: '/raw', base: '/raw', label: '原始材料', icon: FileText },
+  { to: '/knowledge', base: '/knowledge', label: '知识台', icon: Sparkles },
+];
+
+const SYSTEM_ITEMS = [
+  { to: '/user', base: '/user', label: '用户画像', icon: UserCircle2 },
+  { to: '/sync', base: '/sync', label: '同步与导出', icon: RefreshCw },
+];
+
+const KNOWLEDGE_BASES = new Set(['/knowledge', '/objects', '/contexts', '/lightup']);
+const SETTINGS_BASES = new Set(['/settings', '/models', '/docs']);
 
 export const AppShell: React.FC<AppShellProps> = ({
   currentBase,
+  currentParamId,
   breadcrumb,
   headerRight,
   children,
@@ -84,9 +74,31 @@ export const AppShell: React.FC<AppShellProps> = ({
 
   useInertialScroll(mainRef, { axis: 'y', damping: 5.0 });
 
+  // 按最新更新排序展示最近 5 条对话（模仿主流 AI 产品侧边栏）
+  const recentChats = useMemo(
+    () =>
+      [...store.chats]
+        .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+        .slice(0, 5),
+    [store.chats]
+  );
+
+  // 解析当前活动导航键，保证阻尼滑动高亮座精准追踪
+  const activeNavKey = useMemo(() => {
+    if (KNOWLEDGE_BASES.has(currentBase)) return '/knowledge';
+    if (currentBase === '/chat') {
+      const targetId = currentParamId ?? recentChats[0]?.id;
+      if (targetId && recentChats.some((c) => c.id === targetId)) {
+        return `chat:${targetId}`;
+      }
+      return '/chat';
+    }
+    return currentBase;
+  }, [currentBase, currentParamId, recentChats]);
+
   const measureNavIndicator = useCallback(() => {
     const navEl = navRef.current;
-    const activeBtn = navBtnRefs.current[currentBase];
+    const activeBtn = navBtnRefs.current[activeNavKey];
     if (!navEl || !activeBtn) {
       setNavIndicator((prev) => (prev.ready ? { ...prev, ready: false } : prev));
       return;
@@ -98,11 +110,11 @@ export const AppShell: React.FC<AppShellProps> = ({
       height: btnRect.height,
       ready: true,
     });
-  }, [currentBase]);
+  }, [activeNavKey]);
 
   useLayoutEffect(() => {
     measureNavIndicator();
-  }, [measureNavIndicator]);
+  }, [measureNavIndicator, recentChats.length]);
 
   useEffect(() => {
     const navEl = navRef.current;
@@ -122,13 +134,73 @@ export const AppShell: React.FC<AppShellProps> = ({
 
   const currentUser =
     store.users.find((u) => u.id === store.loggedInUserId) ?? store.users[0];
+  const isInSettings = SETTINGS_BASES.has(currentBase);
+
+  const handleNewChat = () => {
+    const newId = gscActions.createBlankChatSession();
+    navigate(`/chat/${newId}`);
+  };
+
+  const handleDeleteSidebarChat = (e: React.MouseEvent, chatId: string) => {
+    e.stopPropagation();
+    const isViewing = currentBase === '/chat' && currentParamId === chatId;
+    gscActions.deleteChatSession(chatId);
+    if (isViewing) {
+      const next = store.chats.find((c) => c.id !== chatId);
+      navigate(next ? `/chat/${next.id}` : '/chat');
+    }
+  };
+
+  const renderNavItem = (item: {
+    to: string;
+    base: string;
+    label: string;
+    icon: React.ComponentType<{ className?: string; strokeWidth?: number }>;
+  }) => {
+    const Icon = item.icon;
+    const active = activeNavKey === item.base;
+    return (
+      <li key={item.to}>
+        <button
+          ref={(node) => {
+            navBtnRefs.current[item.base] = node;
+          }}
+          type="button"
+          onClick={() => navigate(item.to)}
+          className={`cf-keycap relative z-10 flex w-full items-center justify-between rounded-[6px] px-2.5 h-8 text-[13px] cursor-pointer border border-transparent transition-colors duration-200 ${
+            active
+              ? 'font-medium text-[var(--gsc-ink-primary)]'
+              : 'text-[var(--gsc-ink-secondary)] hover:bg-[var(--gsc-surface-muted)]/45 hover:text-[var(--gsc-ink-primary)]'
+          }`}
+        >
+          <span className="flex items-center gap-2.5 truncate">
+            <Icon
+              className={`h-4 w-4 shrink-0 transition-colors duration-200 ${
+                active ? 'text-[var(--cf-orange)]' : 'text-[var(--gsc-ink-muted)]'
+              }`}
+              strokeWidth={1.6}
+            />
+            <span className="truncate">{item.label}</span>
+          </span>
+          {item.base === '/overview' && pendingCount > 0 && (
+            <span
+              className="text-[11px] font-semibold font-mono-tabular text-[var(--gsc-tau)]"
+              title={`${pendingCount} 条待裁决建议`}
+            >
+              {pendingCount}
+            </span>
+          )}
+        </button>
+      </li>
+    );
+  };
 
   return (
     <div className="flex h-screen w-full overflow-hidden bg-[var(--gsc-canvas)] text-[var(--gsc-ink-primary)]">
-      {/* 左侧导航栏（保留全部 13 个核心导航入口 + 阻尼滑动激活座） */}
-      <aside className="flex w-[216px] shrink-0 flex-col justify-between border-r border-[var(--gsc-border)] bg-[var(--gsc-surface)] px-3 py-3.5 shadow-[1px_0_0_rgba(15,23,42,0.02)]">
-        <div className="space-y-4 overflow-y-auto">
-          <div className="flex items-center justify-between px-2 pb-1">
+      {/* 左侧导航栏（主流对话历史区 + Cluster/知识台收敛 + 设置收至左下角） */}
+      <aside className="flex w-[224px] shrink-0 flex-col justify-between border-r border-[var(--gsc-border)] bg-[var(--gsc-surface)] px-3 py-3.5 shadow-[1px_0_0_rgba(15,23,42,0.02)]">
+        <div className="space-y-3.5 overflow-y-auto pr-0.5">
+          <div className="flex items-center justify-between px-2 pb-0.5">
             <button
               type="button"
               onClick={() => navigate('/')}
@@ -153,7 +225,6 @@ export const AppShell: React.FC<AppShellProps> = ({
           <nav ref={navRef} aria-label="主导航" className="relative space-y-4">
             {navIndicator.ready && (
               <>
-                {/* 阻尼拖尾伴随座：比主滑块晚 180ms 归位，切换导航时可见拖尾滑移 */}
                 <span
                   aria-hidden="true"
                   className="pointer-events-none absolute left-0 right-0 top-0 rounded-[6px] bg-[var(--cf-orange)]/16 transition-[transform,height] duration-[620ms] [transition-timing-function:var(--ease-glide-lag)] will-change-transform"
@@ -173,68 +244,134 @@ export const AppShell: React.FC<AppShellProps> = ({
               </>
             )}
 
-            {NAV_GROUPS.map((group) => (
-              <div key={group.label}>
-                <div className="px-2 pb-1.5 text-[11px] font-medium text-[var(--gsc-ink-muted)]">
-                  {group.label}
+            {/* 1. 工作台 */}
+            <div>
+              <div className="px-2 pb-1 text-[11px] font-medium text-[var(--gsc-ink-muted)]">
+                工作台
+              </div>
+              <ul className="space-y-0.5">
+                {WORKSPACE_ITEMS.map(renderNavItem)}
+              </ul>
+            </div>
+
+            {/* 2. 主流产品对话独立区块：+ 新对话 + 最近 4-5 条会话 */}
+            <div className="pt-1 border-t border-[var(--gsc-border)]/70">
+              <div className="flex items-center justify-between px-2 pb-1.5 pt-2">
+                <span className="text-[11px] font-medium text-[var(--gsc-ink-muted)]">
+                  对话
+                </span>
+                <button
+                  type="button"
+                  onClick={() => navigate('/chat')}
+                  className="text-[11px] text-[var(--gsc-ink-muted)] hover:text-[var(--cf-blue)] transition-colors duration-100 cursor-pointer"
+                >
+                  全部 →
+                </button>
+              </div>
+
+              <div className="px-0.5 pb-1.5">
+                <button
+                  type="button"
+                  onClick={handleNewChat}
+                  className="cf-keycap cf-keycap-secondary flex w-full items-center gap-2 rounded-[6px] border border-[var(--gsc-border)] bg-[var(--gsc-surface)] px-2.5 h-8 text-[12.5px] font-medium text-[var(--gsc-ink-primary)] hover:border-[var(--cf-orange)] hover:text-[var(--cf-orange)] cursor-pointer whitespace-nowrap"
+                >
+                  <Plus className="h-3.5 w-3.5 text-[var(--cf-orange)] shrink-0" strokeWidth={1.8} />
+                  <span>新对话</span>
+                </button>
+              </div>
+
+              {recentChats.length === 0 ? (
+                <div className="px-2.5 py-2 text-[11.5px] text-[var(--gsc-ink-muted)]">
+                  暂无历史对话
                 </div>
+              ) : (
                 <ul className="space-y-0.5">
-                  {group.items.map((item) => {
-                    const Icon = item.icon;
-                    const active =
-                      item.base === '/'
-                        ? currentBase === '/'
-                        : currentBase === item.base;
+                  {recentChats.map((chat) => {
+                    const key = `chat:${chat.id}`;
+                    const active = activeNavKey === key;
+                    const hasAttention =
+                      chat.status === 'awaiting_verdict' ||
+                      chat.status === 'streaming' ||
+                      chat.status === 'thinking';
                     return (
-                      <li key={item.to}>
+                      <li key={chat.id} className="group relative">
                         <button
                           ref={(node) => {
-                            navBtnRefs.current[item.base] = node;
+                            navBtnRefs.current[key] = node;
                           }}
                           type="button"
-                          onClick={() => navigate(item.to)}
-                          className={`cf-keycap relative z-10 flex w-full items-center justify-between rounded-[6px] px-2.5 h-8 text-[13px] cursor-pointer border border-transparent transition-colors duration-200 ${
+                          onClick={() => navigate(`/chat/${chat.id}`)}
+                          title={chat.title}
+                          className={`cf-keycap relative z-10 flex w-full items-center justify-between gap-2 rounded-[6px] pl-2.5 pr-7 h-8 text-[12.5px] cursor-pointer border border-transparent transition-colors duration-200 ${
                             active
                               ? 'font-medium text-[var(--gsc-ink-primary)]'
                               : 'text-[var(--gsc-ink-secondary)] hover:bg-[var(--gsc-surface-muted)]/45 hover:text-[var(--gsc-ink-primary)]'
                           }`}
                         >
-                          <span className="flex items-center gap-2.5 truncate">
-                            <Icon
-                              className={`h-4 w-4 shrink-0 transition-colors duration-200 ${
+                          <span className="flex items-center gap-2 min-w-0">
+                            <MessageSquare
+                              className={`h-3.5 w-3.5 shrink-0 transition-colors duration-200 ${
                                 active ? 'text-[var(--cf-orange)]' : 'text-[var(--gsc-ink-muted)]'
                               }`}
                               strokeWidth={1.6}
                             />
-                            <span className="truncate">{item.label}</span>
+                            <span className="truncate">{chat.title}</span>
                           </span>
-                          {item.base === '/overview' && pendingCount > 0 && (
+                          {hasAttention && (
                             <span
-                              className="text-[11px] font-semibold text-[var(--gsc-tau)] tabular-nums"
-                              title={`${pendingCount} 条待裁决建议`}
-                            >
-                              {pendingCount}
-                            </span>
+                              className="h-1.5 w-1.5 rounded-full bg-[var(--gsc-tau)] shrink-0 group-hover:opacity-0 transition-opacity"
+                              title="含待裁决或进行中建议"
+                              aria-hidden="true"
+                            />
                           )}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={(e) => handleDeleteSidebarChat(e, chat.id)}
+                          className="absolute right-1.5 top-1.5 z-20 rounded-[4px] p-1 text-[var(--gsc-ink-muted)] opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 hover:bg-[var(--gsc-surface)] hover:text-[var(--gsc-crimson)] transition-opacity cursor-pointer"
+                          aria-label={`删除对话 ${chat.title}`}
+                          title="删除对话"
+                        >
+                          <Trash2 className="h-3 w-3" strokeWidth={1.6} />
                         </button>
                       </li>
                     );
                   })}
                 </ul>
+              )}
+            </div>
+
+            {/* 3. 信息库 */}
+            <div className="pt-1 border-t border-[var(--gsc-border)]/70">
+              <div className="px-2 pb-1 pt-2 text-[11px] font-medium text-[var(--gsc-ink-muted)]">
+                信息库
               </div>
-            ))}
+              <ul className="space-y-0.5">
+                {LIBRARY_ITEMS.map(renderNavItem)}
+              </ul>
+            </div>
+
+            {/* 4. 系统 */}
+            <div className="pt-1 border-t border-[var(--gsc-border)]/70">
+              <div className="px-2 pb-1 pt-2 text-[11px] font-medium text-[var(--gsc-ink-muted)]">
+                系统
+              </div>
+              <ul className="space-y-0.5">
+                {SYSTEM_ITEMS.map(renderNavItem)}
+              </ul>
+            </div>
           </nav>
         </div>
 
-        {/* 底部入口快捷 & 主题切换 */}
+        {/* 底部账户 + 设置齿轮（已替代原侧边栏设置项） + 主题切换 */}
         <div className="pt-3 border-t border-[var(--gsc-border)] space-y-1.5">
-          <div className="flex items-center justify-between px-1.5 py-1 rounded-[6px] hover:bg-[var(--gsc-surface-muted)]/70 transition-colors duration-150">
+          <div className="flex items-center justify-between gap-1 px-1.5 py-1 rounded-[6px] hover:bg-[var(--gsc-surface-muted)]/70 transition-colors duration-150">
             <button
               type="button"
               onClick={() => navigate('/settings/account')}
               title="打开设置（账户与伴灵）"
               aria-label="打开设置（账户与伴灵）"
-              className="flex items-center gap-2 text-[12px] text-[var(--gsc-ink-secondary)] hover:text-[var(--gsc-ink-primary)] cursor-pointer truncate"
+              className="flex items-center gap-2 min-w-0 text-[12px] text-[var(--gsc-ink-secondary)] hover:text-[var(--gsc-ink-primary)] cursor-pointer truncate"
             >
               <span
                 className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[10px] font-medium text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.22)]"
@@ -246,19 +383,34 @@ export const AppShell: React.FC<AppShellProps> = ({
                 {currentUser?.name ?? 'Ceaser'}
               </span>
             </button>
-            <button
-              type="button"
-              onClick={() => gscActions.toggleTheme()}
-              className="cf-keycap rounded-[6px] p-1 text-[var(--gsc-ink-muted)] hover:bg-[var(--gsc-surface)] hover:text-[var(--gsc-ink-primary)] hover:shadow-[var(--shadow-btn-secondary)] cursor-pointer"
-              title={store.settings.theme === 'light' ? '切换深色模式' : '切换浅色模式'}
-              aria-label="切换明暗主题"
-            >
-              {store.settings.theme === 'light' ? (
-                <Moon className="h-3.5 w-3.5" strokeWidth={1.5} />
-              ) : (
-                <Sun className="h-3.5 w-3.5" strokeWidth={1.5} />
-              )}
-            </button>
+            <div className="flex items-center gap-0.5 shrink-0">
+              <button
+                type="button"
+                onClick={() => navigate('/settings')}
+                className={`cf-keycap rounded-[6px] p-1.5 cursor-pointer transition-colors ${
+                  isInSettings
+                    ? 'bg-[var(--cf-orange-soft)] text-[var(--cf-orange)]'
+                    : 'text-[var(--gsc-ink-muted)] hover:bg-[var(--gsc-surface)] hover:text-[var(--gsc-ink-primary)]'
+                }`}
+                title="工作台设置与产品自述"
+                aria-label="工作台设置与产品自述"
+              >
+                <Settings className="h-3.5 w-3.5" strokeWidth={1.6} />
+              </button>
+              <button
+                type="button"
+                onClick={() => gscActions.toggleTheme()}
+                className="cf-keycap rounded-[6px] p-1.5 text-[var(--gsc-ink-muted)] hover:bg-[var(--gsc-surface)] hover:text-[var(--gsc-ink-primary)] cursor-pointer"
+                title={store.settings.theme === 'light' ? '切换深色模式' : '切换浅色模式'}
+                aria-label="切换明暗主题"
+              >
+                {store.settings.theme === 'light' ? (
+                  <Moon className="h-3.5 w-3.5" strokeWidth={1.5} />
+                ) : (
+                  <Sun className="h-3.5 w-3.5" strokeWidth={1.5} />
+                )}
+              </button>
+            </div>
           </div>
           <div className="flex items-center gap-2.5 px-2 pt-0.5 text-[11px] text-[var(--gsc-ink-muted)]">
             <button

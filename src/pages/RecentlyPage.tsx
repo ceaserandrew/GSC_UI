@@ -69,7 +69,7 @@ export const RecentlyPage: React.FC = () => {
       <div className="gsc-page-enter max-w-[960px]">
         <h1 className="text-[28px] font-semibold tracking-tight mb-6">最近</h1>
         <EmptyState
-          description="工作台里还没有近期触碰的项目或条目。"
+          description="工作台里还没有近期触碰的 Cluster 或条目。"
           actionLabel="回到开始页"
           onAction={() => navigate('/')}
         />
@@ -83,7 +83,7 @@ export const RecentlyPage: React.FC = () => {
         <div>
           <h1 className="text-[28px] font-semibold tracking-tight">最近</h1>
           <p className="mt-1 text-[13px] text-[var(--gsc-ink-muted)]">
-            按最后触碰时间排序的近期条目与活跃项目，支持快捷带入对话。
+            按最后触碰时间排序的近期条目与活跃 Cluster，支持快捷带入对话。
           </p>
         </div>
 
@@ -112,7 +112,7 @@ export const RecentlyPage: React.FC = () => {
               { id: 'all', label: '全部' },
               { id: 'raw', label: '原始材料' },
               { id: 'object', label: '结构化对象' },
-              { id: 'cluster', label: '项目' },
+              { id: 'cluster', label: 'Cluster' },
             ].map((tab) => (
               <button
                 key={tab.id}
@@ -166,14 +166,14 @@ export const RecentlyPage: React.FC = () => {
                       tabIndex={0}
                       onClick={() =>
                         navigate(
-                          item.category === 'raw' ? `/raw/${item.id}` : `/objects/${item.id}`
+                          item.category === 'raw' ? `/raw/${item.id}` : `/knowledge/objects/${item.id}`
                         )
                       }
                       onKeyDown={(e) => {
                         if (e.key === 'Enter' || e.key === ' ') {
                           e.preventDefault();
                           navigate(
-                            item.category === 'raw' ? `/raw/${item.id}` : `/objects/${item.id}`
+                            item.category === 'raw' ? `/raw/${item.id}` : `/knowledge/objects/${item.id}`
                           );
                         }
                       }}
@@ -230,7 +230,7 @@ export const RecentlyPage: React.FC = () => {
           {(scope === 'all' || scope === 'cluster') && (
             <div className="space-y-3">
               <div className="flex items-center justify-between">
-                <h2 className="text-[15px] font-semibold">最近活跃的项目</h2>
+                <h2 className="text-[15px] font-semibold">最近活跃的 Cluster</h2>
                 <span className="text-[12px] text-[var(--gsc-ink-muted)] tabular-nums">
                   {recentClusters.length} 个
                 </span>
@@ -277,7 +277,7 @@ export const RecentlyPage: React.FC = () => {
                             );
                           }}
                           className="opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 inline-flex items-center gap-1 rounded-[6px] bg-[var(--gsc-surface)] px-2 h-7 text-[11px] text-[var(--gsc-ink-secondary)] hover:text-[var(--gsc-ink-primary)] hover:border-[var(--cf-orange)] border border-[var(--gsc-border)] shadow-[var(--shadow-btn-secondary)] transition-all duration-75 cursor-pointer"
-                          title="带着此项目发起对话"
+                          title="带着此 Cluster 发起对话"
                         >
                           <MessageSquarePlus className="h-3 w-3" strokeWidth={1.5} />
                           <span>引用对话</span>

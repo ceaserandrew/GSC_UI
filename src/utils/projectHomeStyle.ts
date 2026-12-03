@@ -53,10 +53,10 @@ export const PRESET_META: Record<
 };
 
 export const SECTION_LABELS: Record<ProjectHomeSectionId, string> = {
-  brief: '项目定位与导读',
+  brief: 'Cluster 定位与导读',
   actions: '待你处理与卡点',
   consensus: '已拍板共识与证据',
-  pulse: '最近项目脉搏',
+  pulse: '最近 Cluster 脉搏',
 };
 
 export const ACCENT_META: Record<
@@ -236,7 +236,7 @@ export function generateAgentHomeStyle(
       pendingCount > 0 ? `有 ${pendingCount} 项待确认建议优先处理` : '关键结论已对齐'
     }。`;
   } else if (items.length === 0) {
-    heroNote = `新项目起点：建议先导入首批材料，再由 ${companionName} 生成结构化问题骨架。`;
+    heroNote = `新 Cluster 起点：建议先导入首批材料，再由 ${companionName} 生成结构化问题骨架。`;
   } else {
     heroNote = `当前共沉淀 ${items.length} 份材料、${decisionCount} 项决策；${
       openCount > 0 || pendingCount > 0

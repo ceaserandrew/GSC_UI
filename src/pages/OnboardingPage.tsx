@@ -147,7 +147,7 @@ const PlatformLogo: React.FC<{ id: SourcePlatform['id']; size?: number }> = ({
 const QUICK_ATTACH_PRESETS = [
   { label: '导入本地研究样本（智能床垫访谈.md）', value: 'local://智能床垫三轮访谈原话.md' },
   { label: '贴入公开长文坐标（Agent 上下文备忘）', value: 'https://notes.gsc.local/agent-context-lock' },
-  { label: '接入飞书 / Notion 项目归档地址', value: 'https://notion.so/gsc-workspace-archive' },
+  { label: '接入飞书 / Notion 归档地址', value: 'https://notion.so/gsc-workspace-archive' },
 ];
 
 const TAU_VOICE_LINES = [
@@ -213,7 +213,7 @@ export const OnboardingPage: React.FC = () => {
     return [
       {
         id: 'inf_1',
-        text: '你在整理复杂项目时，习惯先把零散访谈与文章锚定到具体的用户阻力，而不是直接堆砌结论。',
+        text: '你在整理复杂 Cluster 时，习惯先把零散访谈与文章锚定到具体的用户阻力，而不是直接堆砌结论。',
         source: sourceHint,
       },
       {
@@ -225,7 +225,7 @@ export const OnboardingPage: React.FC = () => {
         id: 'inf_3',
         text: coordinates.trim()
           ? `你补充的坐标「${coordinates.trim().slice(0, 22)}」将作为首批冷启动上下文索引入口。`
-          : '你偏好用“信息 / 轨迹 / 方向 / 立场”四维坐标检验一个项目是否已经准备就绪。',
+          : '你偏好用“信息 / 轨迹 / 方向 / 立场”四维坐标检验一个 Cluster 是否已经准备就绪。',
         source: coordinates.trim() ? '手动输入坐标' : 'Meta Tag Pipeline 初筛',
       },
     ];

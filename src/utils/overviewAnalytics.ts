@@ -371,11 +371,11 @@ export function answerOverviewQueryInline(
 
   const bullets: string[] = [];
 
-  if (matchedClusters.length > 0 && (matchedItems.length > 0 || qLower.includes('项目') || mentions.some((m) => m.kind === 'cluster'))) {
+  if (matchedClusters.length > 0 && (matchedItems.length > 0 || qLower.includes('项目') || qLower.includes('cluster') || mentions.some((m) => m.kind === 'cluster'))) {
     const primaryCluster = matchedClusters[0];
     const answered = primaryCluster.questions.filter((cq) => cq.supportingItemIds.length > 0);
     const missing = primaryCluster.questions.filter((cq) => cq.supportingItemIds.length === 0);
-    bullets.push(`项目「${primaryCluster.name}」边界：${primaryCluster.definition}`);
+    bullets.push(`Cluster「${primaryCluster.name}」边界：${primaryCluster.definition}`);
     if (answered.length > 0) {
       bullets.push(
         `已确认依据（${answered.length}/${primaryCluster.questions.length}）：${
@@ -411,7 +411,7 @@ export function answerOverviewQueryInline(
   const companionName = state.settings.companionName || 'Tau';
   const headline =
     bullets.length > 0
-      ? `${companionName} 已检索工作台内已确认材料与项目边界，整理出以下要点：`
+      ? `${companionName} 已检索工作台内已确认材料与 Cluster 边界，整理出以下要点：`
       : `${companionName} 在当前已确认工作台里暂未检索到直接命中「${q || '当前提问'}」的实证记录。`;
 
   return {
@@ -424,7 +424,7 @@ export function answerOverviewQueryInline(
     matchedProposals,
     unansweredHint:
       bullets.length === 0
-        ? '你可以直接在上方「添加资料」补充相关文档，或进入完整对话页让我基于跨项目材料深度推演。'
+        ? '你可以直接在上方「添加资料」补充相关文档，或进入完整对话页让我基于跨 Cluster 材料深度推演。'
         : undefined,
   };
 }

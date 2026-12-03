@@ -9,7 +9,11 @@ import type { AxisType } from '../types/gsc';
 
 const AXES: AxisType[] = ['信息', '轨迹', '方向', '立场'];
 
-export const LightupPage: React.FC = () => {
+interface LightupPageProps {
+  embedded?: boolean;
+}
+
+export const LightupPage: React.FC<LightupPageProps> = ({ embedded = false }) => {
   const store = useGscStore();
   const currentUser = store.users.find((u) => u.id === store.loggedInUserId) ?? store.users[0];
 
@@ -60,11 +64,13 @@ export const LightupPage: React.FC = () => {
     store.clusters.length === 0
   ) {
     return (
-      <div className="gsc-page-enter max-w-[960px]">
-        <h1 className="text-[28px] font-semibold tracking-tight mb-6">手动点亮</h1>
+      <div className={embedded ? 'max-w-[960px]' : 'gsc-page-enter max-w-[960px]'}>
+        {!embedded && (
+          <h1 className="text-[28px] font-semibold tracking-tight mb-6">手动点亮</h1>
+        )}
         <EmptyState
-          description="需要至少一条材料与一个项目才能执行手动归类。"
-          actionLabel="前往项目列表"
+          description="需要至少一条材料与一个 Cluster 才能执行手动归类。"
+          actionLabel="前往 Cluster 列表"
           onAction={() => navigate('/clusters')}
         />
       </div>
@@ -102,13 +108,12 @@ export const LightupPage: React.FC = () => {
     .filter(Boolean) as string[];
 
   return (
-    <div className="gsc-page-enter max-w-[1100px] space-y-6">
-      <div>
-        <h1 className="text-[28px] font-semibold tracking-tight">手动点亮</h1>
-        <p className="mt-1 text-[13px] text-[var(--gsc-ink-muted)]">
-          不经过机器推断，三步一屏由你直接命名、标轴并归类材料。
-        </p>
-      </div>
+    <div className={`${embedded ? '' : 'gsc-page-enter '}max-w-[1100px] space-y-6`}>
+      {!embedded && (
+        <div>
+          <h1 className="text-[28px] font-semibold tracking-tight">手动点亮</h1>
+        </div>
+      )}
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
         <div className="space-y-6">
@@ -234,7 +239,7 @@ export const LightupPage: React.FC = () => {
                 className="inline-flex items-center gap-1 text-[12px] text-[var(--cf-blue)] hover:underline cursor-pointer"
               >
                 <Plus className="h-3.5 w-3.5" strokeWidth={1.5} />
-                <span>新建项目</span>
+                <span>新建 Cluster</span>
               </button>
             </div>
 
@@ -250,7 +255,7 @@ export const LightupPage: React.FC = () => {
                       handleCreateInlineCluster();
                     }
                   }}
-                  placeholder="输入新项目名称…"
+                  placeholder="输入新 Cluster 名称…"
                   className="cf-input-well flex-1 h-8 px-2.5 rounded-[6px] border border-[var(--gsc-border)] bg-[var(--gsc-surface-muted)] text-[13px] focus:outline-none focus:border-[var(--cf-orange)]"
                 />
                 <ActionButton
@@ -324,7 +329,7 @@ export const LightupPage: React.FC = () => {
           {selectedItem && targetCluster ? (
             <div className="cf-panel p-5 space-y-4">
               <div className="flex items-center justify-between text-[12px] text-[var(--gsc-ink-muted)]">
-                <span>目标项目：{targetCluster.name}</span>
+                <span>目标 Cluster：{targetCluster.name}</span>
                 <span>
                   {getKindLabel(selectedItem.kind)} · {selectedAxis}轴
                 </span>
@@ -340,7 +345,7 @@ export const LightupPage: React.FC = () => {
                 <div className="text-[var(--gsc-ink-muted)]">
                   归属变更前：
                   <span className="text-[var(--gsc-ink-secondary)]">
-                    {previousClusters.length > 0 ? previousClusters.join('、') : '未归属任何项目'}
+                    {previousClusters.length > 0 ? previousClusters.join('、') : '未归属任何 Cluster'}
                   </span>
                 </div>
                 <div className="text-[var(--gsc-ink-primary)] font-medium">
@@ -354,7 +359,7 @@ export const LightupPage: React.FC = () => {
               <div className="pt-3 border-t border-[var(--gsc-border)] flex items-center justify-between text-[12px] text-[var(--gsc-ink-muted)]">
                 <span>操作者：{currentUser?.name ?? 'Ceaser'}（人工确认，无待确认标记）</span>
                 <span className="tabular-nums">
-                  项目材料将变为{' '}
+                  Cluster 材料将变为{' '}
                   {targetCluster.itemIds.includes(selectedItem.id)
                     ? targetCluster.itemIds.length
                     : targetCluster.itemIds.length + 1}{' '}

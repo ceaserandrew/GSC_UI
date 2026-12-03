@@ -4,6 +4,7 @@ export interface ParsedRoute {
   path: string;
   base: string;
   paramId?: string;
+  subId?: string;
   query: URLSearchParams;
 }
 
@@ -18,7 +19,8 @@ export function parseRoute(fullUrl: string): ParsedRoute {
   }
   const base = `/${segments[0]}`;
   const paramId = segments.length > 1 ? decodeURIComponent(segments[1]) : undefined;
-  return { path, base, paramId, query };
+  const subId = segments.length > 2 ? decodeURIComponent(segments[2]) : undefined;
+  return { path, base, paramId, subId, query };
 }
 
 const routeListeners = new Set<() => void>();

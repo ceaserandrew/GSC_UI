@@ -9,6 +9,7 @@ import { formatRelativeTime } from '../utils/time';
 
 interface ContextsPageProps {
   initialQuery?: string;
+  embedded?: boolean;
 }
 
 function renderHighlighted(text: string, query: string): React.ReactNode {
@@ -27,7 +28,10 @@ function renderHighlighted(text: string, query: string): React.ReactNode {
   );
 }
 
-export const ContextsPage: React.FC<ContextsPageProps> = ({ initialQuery = '' }) => {
+export const ContextsPage: React.FC<ContextsPageProps> = ({
+  initialQuery = '',
+  embedded = false,
+}) => {
   const store = useGscStore();
   const [queryText, setQueryText] = useState(initialQuery);
   const [axisFilter, setAxisFilter] = useState<'all' | AxisType>('all');
@@ -83,7 +87,7 @@ export const ContextsPage: React.FC<ContextsPageProps> = ({ initialQuery = '' })
   const handleCiteSingleItem = () => {
     if (!activeItem) return;
     const chatId = gscActions.startChatFromPrompt(
-      `基于「${activeItem.title}」延伸提炼结构化对象或关联项目`,
+      `基于「${activeItem.title}」延伸提炼结构化对象或关联 Cluster`,
       activeItem.clusterIds[0],
       [
         {
@@ -100,11 +104,13 @@ export const ContextsPage: React.FC<ContextsPageProps> = ({ initialQuery = '' })
   };
 
   return (
-    <div className="gsc-page-enter space-y-5 max-w-[1200px]">
-      <div className="flex flex-wrap items-end justify-between gap-4">
+    <div className={`${embedded ? '' : 'gsc-page-enter '}space-y-5 max-w-[1200px]`}>
+      <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-[28px] font-semibold tracking-tight">上下文集合</h1>
-          <p className="mt-1 text-[13px] text-[var(--gsc-ink-muted)] tabular-nums">
+          {!embedded && (
+            <h1 className="text-[28px] font-semibold tracking-tight">上下文集合</h1>
+          )}
+          <p className={`${embedded ? '' : 'mt-1 '}text-[13px] text-[var(--gsc-ink-muted)] tabular-nums`}>
             命中 {matched.length} 条上下文材料与对象 · 支持多维联合过滤并一键带入对话
           </p>
         </div>
@@ -173,12 +179,12 @@ export const ContextsPage: React.FC<ContextsPageProps> = ({ initialQuery = '' })
 
           <div className="flex flex-wrap items-center gap-2">
             <select
-              aria-label="按所属项目筛选"
+              aria-label="按所属 Cluster 筛选"
               value={clusterFilter}
               onChange={(e) => setClusterFilter(e.target.value)}
               className="cf-input-well h-8 px-2.5 rounded-[6px] border border-[var(--gsc-border)] bg-[var(--gsc-surface-muted)] text-[12px] focus:outline-none focus:border-[var(--cf-orange)]"
             >
-              <option value="all">全部项目范围</option>
+              <option value="all">全部 Cluster 范围</option>
               {store.clusters.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.name}
@@ -272,7 +278,7 @@ export const ContextsPage: React.FC<ContextsPageProps> = ({ initialQuery = '' })
                     navigate(
                       activeItem.category === 'raw'
                         ? `/raw/${activeItem.id}`
-                        : `/objects/${activeItem.id}`
+                        : `/knowledge/objects/${activeItem.id}`
                     )
                   }
                 >

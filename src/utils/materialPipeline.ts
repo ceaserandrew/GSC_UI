@@ -90,9 +90,6 @@ const VISUAL_EXTS = new Set([
   'eps',
 ]);
 
-const VISUAL_NAME_HINT =
-  /(logo|brand|icon|avatar|mark|banner|poster|mockup|wireframe|palette|badge|emblem|视觉|图标|标志|标识|徽标|品牌|规范图|配图|截图)/i;
-
 export function classifyIntakeFile(
   fileName: string,
   mimeType = ''
@@ -115,14 +112,11 @@ export function classifyIntakeFile(
   }
 
   if (isVisual) {
-    const matchedVisualCue = VISUAL_NAME_HINT.test(lowerName);
     return {
       track: 'cloud_visual',
       isVisualFile: true,
       suggestedPipelineId,
-      reason: matchedVisualCue
-        ? '识别为品牌/视觉元素（含图像或 Logo 特征），默认保留原件并托管至云端'
-        : '识别为视觉图像文件，保留像素/矢量保真度并托管至云端',
+      reason: '视觉文件 · 云端托管',
     };
   }
 
@@ -130,7 +124,7 @@ export function classifyIntakeFile(
     track: 'pipeline_canonical',
     isVisualFile: false,
     suggestedPipelineId,
-    reason: '识别为信息类文稿/数据文件，经 Pipeline 统一口径后在裁决时丢弃原文档',
+    reason: '文本/数据 · 口径化流水线',
   };
 }
 
@@ -362,7 +356,7 @@ export function runCanonicalPipeline(params: {
 
   const canonicalContent = [
     `【${preset.sections[0]}】`,
-    `归属范围：${params.clusterName ?? '待关联项目'} · 原件「${params.fileName}」已通过「${preset.name}」执行口径清洗。`,
+    `归属范围：${params.clusterName ?? '待关联 Cluster'} · 原件「${params.fileName}」已通过「${preset.name}」执行口径清洗。`,
     '',
     `【${preset.sections[1]}】`,
     conclusionText,

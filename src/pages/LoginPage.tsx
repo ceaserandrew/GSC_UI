@@ -19,7 +19,7 @@ const ROLE_OPTIONS: Array<{
 }> = [
   { id: 'owner', label: '所有者', hint: '完整裁决与设置权限' },
   { id: 'editor', label: '协作者', hint: '起草提案与参与裁决' },
-  { id: 'viewer', label: '只读', hint: '浏览项目与证据链' },
+  { id: 'viewer', label: '只读', hint: '浏览 Cluster 与证据链' },
 ];
 
 export const LoginPage: React.FC<LoginPageProps> = ({ initialMode = 'login' }) => {
@@ -173,7 +173,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ initialMode = 'login' }) =
             </div>
 
             <h1 className="text-[28px] font-semibold tracking-tight leading-snug text-balance">
-              把零散材料整理成可执行的项目上下文
+              把零散材料整理成可执行的 Cluster 上下文
             </h1>
 
             <p className="text-[14px] leading-relaxed text-[var(--gsc-ink-secondary)]">

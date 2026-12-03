@@ -4,18 +4,15 @@ import {
   ArrowDown,
   ArrowUp,
   Check,
+  ChevronDown,
   ChevronRight,
   Copy,
   ExternalLink,
   MoreHorizontal,
-  PanelLeft,
-  PanelLeftClose,
-  PanelLeftOpen,
   Plus,
   RefreshCw,
   RotateCcw,
   Square,
-  Trash2,
   X,
 } from 'lucide-react';
 import { GammaSpirit, TauSpirit, ThinkingOrbs } from '../components/brand/BrandAssets';
@@ -24,13 +21,10 @@ import { ActionButton, EmptyState, PendingMarker } from '../components/ui/Primit
 import { navigate } from '../router';
 import { gscActions, useGscStore } from '../store/store';
 import type { ChatBlock, ChatMentionRef, ChatSourceRef } from '../types/gsc';
-import { formatRelativeTime } from '../utils/time';
 
 interface ChatPageProps {
   chatId?: string;
 }
-
-type SessionFilter = 'all' | 'awaiting_verdict' | 'error';
 
 type RenderTurn =
   | { kind: 'user'; key: string; block: ChatBlock }
@@ -173,7 +167,7 @@ function groupBlocksIntoTurns(blocks: ChatBlock[]): RenderTurn[] {
 const STARTER_PROMPTS = [
   {
     title: '对照近期访谈提取共识与分歧',
-    prompt: '基于当前项目的原始访谈，梳理可采信的事实共识并标记需要复核的冲突点',
+    prompt: '基于当前 Cluster 的原始访谈，梳理可采信的事实共识并标记需要复核的冲突点',
   },
   {
     title: '请 @Gamma 做一次反方边界检查',
@@ -181,7 +175,7 @@ const STARTER_PROMPTS = [
   },
   {
     title: '提炼结构化对象并起草提案',
-    prompt: '把本项目的零散笔记提炼为可复用的结构化对象建议，先由我裁决',
+    prompt: '把当前 Cluster 的零散笔记提炼为可复用的结构化对象建议，先由我裁决',
   },
 ];
 
@@ -197,15 +191,14 @@ export const ChatPage: React.FC<ChatPageProps> = ({ chatId }) => {
   const [expandedPlanIds, setExpandedPlanIds] = useState<Record<string, boolean>>({});
   const [activeSourcePreview, setActiveSourcePreview] = useState<ChatSourceRef | null>(null);
   const [showHeaderMenu, setShowHeaderMenu] = useState(false);
-  const [showSessionsMobile, setShowSessionsMobile] = useState(false);
-  const [sidebarOpen, setSidebarOpen] = useState(true);
-  const [sessionFilter, setSessionFilter] = useState<SessionFilter>('all');
+  const [showSessionSwitcher, setShowSessionSwitcher] = useState(false);
   const [streamCounts, setStreamCounts] = useState<Record<string, number>>({});
   const [copiedTurnKey, setCopiedTurnKey] = useState<string | null>(null);
   const [isNearBottom, setIsNearBottom] = useState(true);
 
   const scrollRef = useRef<HTMLDivElement>(null);
   const headerMenuRef = useRef<HTMLDivElement>(null);
+  const switcherRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
   const isGenerating =
@@ -217,17 +210,20 @@ export const ChatPage: React.FC<ChatPageProps> = ({ chatId }) => {
     [activeChat?.blocks]
   );
 
-  // 点击外部关闭右上角会话菜单
+  // 点击外部关闭右上角会话菜单或切换浮层
   useEffect(() => {
-    if (!showHeaderMenu) return;
+    if (!showHeaderMenu && !showSessionSwitcher) return;
     const handleOutside = (e: MouseEvent) => {
       if (!headerMenuRef.current?.contains(e.target as Node)) {
         setShowHeaderMenu(false);
       }
+      if (!switcherRef.current?.contains(e.target as Node)) {
+        setShowSessionSwitcher(false);
+      }
     };
     document.addEventListener('mousedown', handleOutside);
     return () => document.removeEventListener('mousedown', handleOutside);
-  }, [showHeaderMenu]);
+  }, [showHeaderMenu, showSessionSwitcher]);
 
   // 逐字/逐小块打字机流式输出驱动
   useEffect(() => {
@@ -309,31 +305,10 @@ export const ChatPage: React.FC<ChatPageProps> = ({ chatId }) => {
     setIsNearBottom(distance < 72);
   };
 
-  // 按项目分组会话列表（支持状态过滤）
-  const groupedChats = useMemo(() => {
-    const groups: Array<{ clusterId: string; clusterName: string; chats: typeof store.chats }> = [];
-    const byCluster = new Map<string, typeof store.chats>();
-
-    store.chats
-      .filter((c) => (sessionFilter === 'all' ? true : c.status === sessionFilter))
-      .forEach((c) => {
-        const key = c.clusterId ?? 'unassigned';
-        const arr = byCluster.get(key) ?? [];
-        arr.push(c);
-        byCluster.set(key, arr);
-      });
-
-    byCluster.forEach((chats, cid) => {
-      const cluster = store.clusters.find((cl) => cl.id === cid);
-      groups.push({
-        clusterId: cid,
-        clusterName: cluster?.name ?? '未归属项目的对话',
-        chats,
-      });
-    });
-
-    return groups;
-  }, [store.chats, store.clusters, sessionFilter]);
+  const orderedChats = useMemo(
+    () => [...store.chats].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)),
+    [store.chats]
+  );
 
   const turns = useMemo(
     () => (activeChat ? groupBlocksIntoTurns(activeChat.blocks) : []),
@@ -367,7 +342,7 @@ export const ChatPage: React.FC<ChatPageProps> = ({ chatId }) => {
       return;
     }
     if (m.kind === 'object') {
-      navigate(`/objects/${m.id}`);
+      navigate(`/knowledge/objects/${m.id}`);
       return;
     }
     if (m.kind === 'raw' || m.kind === 'item') {
@@ -454,7 +429,7 @@ export const ChatPage: React.FC<ChatPageProps> = ({ chatId }) => {
 
   const handleCreateBlankChat = () => {
     const newId = gscActions.createBlankChatSession(activeChat?.clusterId);
-    setShowSessionsMobile(false);
+    setShowSessionSwitcher(false);
     navigate(`/chat/${newId}`);
     requestAnimationFrame(() => textareaRef.current?.focus());
   };
@@ -467,176 +442,19 @@ export const ChatPage: React.FC<ChatPageProps> = ({ chatId }) => {
     }
   };
 
-  const renderStatusLabel = (status: string) => {
-    if (status === 'streaming' || status === 'thinking') {
-      return <span className="text-[var(--cf-orange)] font-medium">生成中</span>;
-    }
-    if (status === 'awaiting_verdict') {
-      return <span className="text-[var(--gsc-tau)]">待裁决</span>;
-    }
-    if (status === 'error') {
-      return <span className="text-[var(--gsc-crimson)]">已中断</span>;
-    }
-    return '已完成';
-  };
-
-  const renderSessionsBody = () => (
-    <>
-      <div className="p-3.5 space-y-2.5 border-b border-[var(--gsc-border)]">
-        <div className="flex items-center justify-between gap-2">
-          <h1 className="text-[14px] font-semibold tracking-tight text-[var(--gsc-ink-primary)]">
-            操作对话
-          </h1>
-          <ActionButton
-            size="sm"
-            variant="secondary"
-            onClick={handleCreateBlankChat}
-            title="新建空白操作会话"
-          >
-            <Plus className="h-3.5 w-3.5" strokeWidth={1.6} />
-            <span>新建会话</span>
-          </ActionButton>
-        </div>
-        <div
-          className="grid grid-cols-3 gap-0.5 rounded-[6px] border border-[var(--gsc-border)] bg-[var(--gsc-surface-muted)] p-0.5 text-[11px]"
-          style={{ boxShadow: 'var(--gsc-well-inset)' }}
-        >
-          {[
-            { id: 'all', label: '全部' },
-            { id: 'awaiting_verdict', label: '待裁决' },
-            { id: 'error', label: '已中断' },
-          ].map((tab) => (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => setSessionFilter(tab.id as SessionFilter)}
-              className={`h-6 rounded-[4px] border transition-all duration-75 cursor-pointer text-center ${
-                sessionFilter === tab.id
-                  ? 'bg-[var(--gsc-surface)] border-[var(--gsc-border)] font-medium text-[var(--gsc-ink-primary)] shadow-[var(--shadow-btn-secondary)]'
-                  : 'border-transparent text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)]'
-              }`}
-            >
-              {tab.label}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      <div className="flex-1 overflow-y-auto px-2.5 py-3 space-y-4">
-        {groupedChats.length === 0 ? (
-          <div className="px-2 py-4 text-[12px] text-[var(--gsc-ink-muted)]">
-            当前筛选条件下没有会话。
-          </div>
-        ) : (
-          groupedChats.map((grp) => (
-            <div key={grp.clusterId} className="space-y-1">
-              <div className="px-2 text-[11px] font-medium text-[var(--gsc-ink-muted)] truncate">
-                {grp.clusterName}
-              </div>
-              <ul className="space-y-0.5">
-                {grp.chats.map((chat) => {
-                  const isActive = activeChat?.id === chat.id;
-                  return (
-                    <li key={chat.id} className="group relative">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setShowSessionsMobile(false);
-                          navigate(`/chat/${chat.id}`);
-                        }}
-                        className={`w-full rounded-[8px] border px-2.5 pr-8 py-2 text-left transition-colors duration-75 cursor-pointer ${
-                          isActive
-                            ? 'bg-[var(--gsc-surface-muted)] border-[var(--gsc-border-strong)] text-[var(--gsc-ink-primary)]'
-                            : 'border-transparent text-[var(--gsc-ink-secondary)] hover:bg-[var(--gsc-surface-muted)]/60 hover:text-[var(--gsc-ink-primary)]'
-                        }`}
-                      >
-                        <div className="text-[13px] font-medium line-clamp-1">
-                          {chat.title}
-                        </div>
-                        <div className="mt-0.5 flex items-center justify-between text-[11px] text-[var(--gsc-ink-muted)]">
-                          <span>{renderStatusLabel(chat.status)}</span>
-                          <span className="tabular-nums">
-                            {formatRelativeTime(chat.updatedAt)}
-                          </span>
-                        </div>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          handleDeleteChat(chat.id);
-                        }}
-                        className="absolute right-1.5 top-2 rounded-[6px] p-1 text-[var(--gsc-ink-muted)] opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 hover:bg-[var(--gsc-surface)] hover:text-[var(--gsc-crimson)] transition-opacity cursor-pointer"
-                        aria-label={`删除会话 ${chat.title}`}
-                        title="删除会话"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" strokeWidth={1.5} />
-                      </button>
-                    </li>
-                  );
-                })}
-              </ul>
-            </div>
-          ))
-        )}
-      </div>
-    </>
-  );
-
   const activeCluster = activeChat?.clusterId
     ? store.clusters.find((c) => c.id === activeChat.clusterId)
     : undefined;
 
   return (
     <div className="gsc-page-enter relative flex h-[calc(100vh-52px)] w-full overflow-hidden">
-      {/* 桌面可折叠轻量侧栏 */}
-      <aside
-        className={`hidden lg:flex shrink-0 flex-col bg-[var(--gsc-surface)] overflow-hidden border-r will-change-[width] transition-[width,border-color] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
-          sidebarOpen
-            ? 'w-[260px] border-[var(--gsc-border)]'
-            : 'w-0 border-transparent'
-        }`}
-        aria-hidden={!sidebarOpen}
-      >
-        <div
-          className={`flex h-full w-[260px] flex-col will-change-[transform,opacity] transition-[transform,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
-            sidebarOpen
-              ? 'translate-x-0 opacity-100'
-              : '-translate-x-4 opacity-0 pointer-events-none'
-          }`}
-        >
-          {renderSessionsBody()}
-        </div>
-      </aside>
-
-      {/* 窄屏会话抽屉（丝滑滑入/收起） */}
-      <div
-        className={`fixed inset-0 z-40 flex lg:hidden transition-[opacity,visibility] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
-          showSessionsMobile
-            ? 'opacity-100 visible pointer-events-auto bg-black/35 backdrop-blur-[2px]'
-            : 'opacity-0 invisible pointer-events-none bg-black/0'
-        }`}
-        onClick={() => setShowSessionsMobile(false)}
-        aria-hidden={!showSessionsMobile}
-      >
-        <aside
-          className={`flex w-[272px] h-full flex-col border-r border-[var(--gsc-border)] bg-[var(--gsc-surface)] will-change-transform transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
-            showSessionsMobile ? 'translate-x-0' : '-translate-x-full'
-          }`}
-          style={{ boxShadow: 'var(--shadow-overlay)' }}
-          onClick={(e) => e.stopPropagation()}
-        >
-          {renderSessionsBody()}
-        </aside>
-      </div>
-
       {/* 主对话舞台 */}
       <section className="relative flex flex-1 min-w-0 flex-col bg-[var(--gsc-canvas)]">
         {!activeChat ? (
           <div className="p-8">
             <EmptyState
-              description="当前没有进行中的操作对话。"
-              actionLabel="新建空白操作会话"
+              description="当前没有进行中的对话。"
+              actionLabel="新建对话"
               onAction={handleCreateBlankChat}
               secondaryLabel="前往开始页"
               onSecondaryAction={() => navigate('/')}
@@ -646,110 +464,124 @@ export const ChatPage: React.FC<ChatPageProps> = ({ chatId }) => {
           <>
             {/* 极简会话顶栏 */}
             <header className="shrink-0 flex items-center justify-between gap-3 border-b border-[var(--gsc-border)] bg-[var(--gsc-canvas)] px-4 sm:px-6 h-13">
-              <div className="flex items-center gap-2 min-w-0">
-                <button
-                  type="button"
-                  onClick={() => setShowSessionsMobile(true)}
-                  className="lg:hidden rounded-[8px] p-1.5 text-[var(--gsc-ink-secondary)] hover:bg-[var(--gsc-surface-muted)] cursor-pointer shrink-0"
-                  aria-label="展开会话列表"
-                >
-                  <PanelLeft className="h-4 w-4" strokeWidth={1.6} />
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setSidebarOpen((v) => !v)}
-                  className="hidden lg:inline-flex rounded-[8px] p-1.5 text-[var(--gsc-ink-secondary)] hover:bg-[var(--gsc-surface-muted)] hover:text-[var(--gsc-ink-primary)] transition-colors cursor-pointer shrink-0"
-                  aria-label={sidebarOpen ? '收起会话侧栏' : '展开会话侧栏'}
-                  title={sidebarOpen ? '收起会话侧栏' : '展开会话侧栏'}
-                >
-                  {sidebarOpen ? (
-                    <PanelLeftClose className="h-4 w-4" strokeWidth={1.6} />
-                  ) : (
-                    <PanelLeftOpen className="h-4 w-4" strokeWidth={1.6} />
-                  )}
-                </button>
-
-                <button
-                  type="button"
-                  onClick={handleCreateBlankChat}
-                  className={`hidden lg:inline-flex items-center justify-center rounded-[8px] text-[var(--gsc-ink-secondary)] hover:bg-[var(--gsc-surface-muted)] hover:text-[var(--gsc-ink-primary)] overflow-hidden shrink-0 transition-[width,opacity,transform] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] cursor-pointer ${
-                    !sidebarOpen
-                      ? 'w-7 h-7 opacity-100 scale-100'
-                      : 'w-0 h-7 opacity-0 scale-90 pointer-events-none -ml-2'
-                  }`}
-                  aria-label="新建会话"
-                  title="新建会话"
-                  tabIndex={!sidebarOpen ? 0 : -1}
-                >
-                  <Plus className="h-4 w-4 shrink-0" strokeWidth={1.6} />
-                </button>
-
-                <div className="flex items-baseline gap-2.5 min-w-0">
-                  <span className="text-[14px] font-semibold tracking-tight text-[var(--gsc-ink-primary)] truncate">
-                    {activeChat.title}
-                  </span>
-                  {activeChat.clusterId && (
-                    <button
-                      type="button"
-                      onClick={() => navigate(`/clusters/${activeChat.clusterId}`)}
-                      className="hidden sm:inline-flex items-center gap-1 text-[12px] text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)] transition-colors cursor-pointer whitespace-nowrap shrink-0"
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div ref={switcherRef} className="relative min-w-0">
+                  <button
+                    type="button"
+                    onClick={() => setShowSessionSwitcher((v) => !v)}
+                    className="inline-flex items-center gap-1.5 rounded-[6px] px-2 py-1 -ml-2 text-[14px] font-semibold tracking-tight text-[var(--gsc-ink-primary)] hover:bg-[var(--gsc-surface-muted)] transition-colors cursor-pointer max-w-full"
+                    title="切换对话"
+                  >
+                    <span className="truncate">{activeChat.title}</span>
+                    <ChevronDown
+                      className="h-3.5 w-3.5 shrink-0 text-[var(--gsc-ink-muted)]"
+                      strokeWidth={1.7}
+                    />
+                  </button>
+                  {showSessionSwitcher && (
+                    <div
+                      className="cf-card absolute left-0 top-9 z-30 w-64 max-h-72 overflow-y-auto p-1 space-y-0.5"
+                      style={{ boxShadow: 'var(--shadow-overlay)' }}
                     >
-                      <span>{activeCluster?.name ?? activeChat.clusterId}</span>
-                      <span aria-hidden="true">→</span>
-                    </button>
+                      {orderedChats.map((c) => {
+                        const selected = c.id === activeChat.id;
+                        return (
+                          <button
+                            key={c.id}
+                            type="button"
+                            onClick={() => {
+                              setShowSessionSwitcher(false);
+                              navigate(`/chat/${c.id}`);
+                            }}
+                            className={`flex w-full items-center justify-between gap-2 rounded-[6px] px-2.5 h-8 text-[12px] cursor-pointer text-left ${
+                              selected
+                                ? 'bg-[var(--gsc-surface-muted)] font-medium text-[var(--gsc-ink-primary)]'
+                                : 'text-[var(--gsc-ink-secondary)] hover:bg-[var(--gsc-surface-muted)]/70 hover:text-[var(--gsc-ink-primary)]'
+                            }`}
+                          >
+                            <span className="truncate">{c.title}</span>
+                            {selected && (
+                              <Check className="h-3.5 w-3.5 text-[var(--cf-orange)] shrink-0" strokeWidth={1.8} />
+                            )}
+                          </button>
+                        );
+                      })}
+                    </div>
                   )}
                 </div>
+
+                {activeChat.clusterId && (
+                  <button
+                    type="button"
+                    onClick={() => navigate(`/clusters/${activeChat.clusterId}`)}
+                    className="hidden sm:inline-flex items-center gap-1 text-[12px] text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)] transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                  >
+                    <span>{activeCluster?.name ?? activeChat.clusterId}</span>
+                    <span aria-hidden="true">→</span>
+                  </button>
+                )}
               </div>
 
-              <div ref={headerMenuRef} className="relative shrink-0">
-                <button
-                  type="button"
-                  onClick={() => setShowHeaderMenu((v) => !v)}
-                  className="rounded-[8px] p-1.5 text-[var(--gsc-ink-muted)] hover:bg-[var(--gsc-surface-muted)] hover:text-[var(--gsc-ink-primary)] transition-colors duration-75 cursor-pointer"
-                  aria-label="更多会话操作"
+              <div className="flex items-center gap-1.5 shrink-0">
+                <ActionButton
+                  size="sm"
+                  variant="outline"
+                  onClick={handleCreateBlankChat}
+                  title="新建对话"
                 >
-                  <MoreHorizontal className="h-4 w-4" strokeWidth={1.6} />
-                </button>
-                {showHeaderMenu && (
-                  <div
-                    className="cf-card absolute right-0 top-9 z-30 w-44 p-1 space-y-0.5"
-                    style={{ boxShadow: 'var(--shadow-overlay)' }}
+                  <Plus className="h-3.5 w-3.5 text-[var(--cf-orange)]" strokeWidth={1.7} />
+                  <span>新对话</span>
+                </ActionButton>
+
+                <div ref={headerMenuRef} className="relative shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => setShowHeaderMenu((v) => !v)}
+                    className="rounded-[8px] p-1.5 text-[var(--gsc-ink-muted)] hover:bg-[var(--gsc-surface-muted)] hover:text-[var(--gsc-ink-primary)] transition-colors duration-75 cursor-pointer"
+                    aria-label="更多会话操作"
                   >
-                    {activeChat.clusterId && (
+                    <MoreHorizontal className="h-4 w-4" strokeWidth={1.6} />
+                  </button>
+                  {showHeaderMenu && (
+                    <div
+                      className="cf-card absolute right-0 top-9 z-30 w-44 p-1 space-y-0.5"
+                      style={{ boxShadow: 'var(--shadow-overlay)' }}
+                    >
+                      {activeChat.clusterId && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setShowHeaderMenu(false);
+                            navigate(`/clusters/${activeChat.clusterId}`);
+                          }}
+                          className="flex w-full items-center rounded-[6px] px-2.5 h-8 text-[12px] text-[var(--gsc-ink-secondary)] hover:bg-[var(--gsc-surface-muted)] hover:text-[var(--gsc-ink-primary)] transition-colors duration-75 cursor-pointer"
+                        >
+                          打开所属 Cluster
+                        </button>
+                      )}
                       <button
                         type="button"
                         onClick={() => {
                           setShowHeaderMenu(false);
-                          navigate(`/clusters/${activeChat.clusterId}`);
+                          gscActions.triggerFailureDemo(activeChat.id);
                         }}
                         className="flex w-full items-center rounded-[6px] px-2.5 h-8 text-[12px] text-[var(--gsc-ink-secondary)] hover:bg-[var(--gsc-surface-muted)] hover:text-[var(--gsc-ink-primary)] transition-colors duration-75 cursor-pointer"
                       >
-                        打开所属项目
+                        演示失败中断态
                       </button>
-                    )}
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setShowHeaderMenu(false);
-                        gscActions.triggerFailureDemo(activeChat.id);
-                      }}
-                      className="flex w-full items-center rounded-[6px] px-2.5 h-8 text-[12px] text-[var(--gsc-ink-secondary)] hover:bg-[var(--gsc-surface-muted)] hover:text-[var(--gsc-ink-primary)] transition-colors duration-75 cursor-pointer"
-                    >
-                      演示失败中断态
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setShowHeaderMenu(false);
-                        handleDeleteChat(activeChat.id);
-                      }}
-                      className="flex w-full items-center rounded-[6px] px-2.5 h-8 text-[12px] text-[var(--gsc-crimson)] hover:bg-[var(--gsc-crimson-soft)] transition-colors duration-75 cursor-pointer"
-                    >
-                      删除当前会话
-                    </button>
-                  </div>
-                )}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setShowHeaderMenu(false);
+                          handleDeleteChat(activeChat.id);
+                        }}
+                        className="flex w-full items-center rounded-[6px] px-2.5 h-8 text-[12px] text-[var(--gsc-crimson)] hover:bg-[var(--gsc-crimson-soft)] transition-colors duration-75 cursor-pointer"
+                      >
+                        删除当前会话
+                      </button>
+                    </div>
+                  )}
+                </div>
               </div>
             </header>
 
@@ -830,10 +662,10 @@ export const ChatPage: React.FC<ChatPageProps> = ({ chatId }) => {
                     </div>
                     <div className="space-y-1.5 max-w-[460px]">
                       <h2 className="text-[18px] font-semibold tracking-tight text-[var(--gsc-ink-primary)]">
-                        准备就绪，从一条指令开始
+                        从一条指令开始
                       </h2>
-                      <p className="text-[13px] text-[var(--gsc-ink-secondary)] leading-relaxed">
-                        键入问题或使用 <code className="font-mono-tabular px-1 rounded bg-[var(--gsc-surface-muted)] border border-[var(--gsc-border)]">@</code> 引用材料、对象与伴灵视角。所有结构修改均会先形成待裁决提案。
+                      <p className="text-[13px] text-[var(--gsc-ink-secondary)]">
+                        输入问题或 <code className="font-mono-tabular px-1 rounded bg-[var(--gsc-surface-muted)] border border-[var(--gsc-border)]">@</code> 引用材料、对象与伴灵。
                       </p>
                     </div>
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 w-full pt-2 text-left">
@@ -1350,8 +1182,8 @@ export const ChatPage: React.FC<ChatPageProps> = ({ chatId }) => {
                   onSubmit={handleSend}
                   isGenerating={isGenerating}
                   preferredClusterId={activeChat.clusterId}
-                  placeholder="发送消息给 Tau，键入 @ 引用项目、材料、对象、提案或 @Gamma…"
-                  ariaLabel="操作对话指令输入框"
+                  placeholder="发送消息给 Tau，键入 @ 引用 Cluster、材料、对象、提案或 @Gamma…"
+                  ariaLabel="对话指令输入框"
                   hintText="Enter 发送 · Shift+Enter 换行"
                   submitSlot={
                     isGenerating ? (
@@ -1377,10 +1209,6 @@ export const ChatPage: React.FC<ChatPageProps> = ({ chatId }) => {
                     )
                   }
                 />
-
-                <p className="mt-2 text-center text-[11px] text-[var(--gsc-ink-muted)]">
-                  机器仅负责梳理与提议，所有结构变更须经你裁决后才会写入事实库
-                </p>
               </div>
             </div>
           </>

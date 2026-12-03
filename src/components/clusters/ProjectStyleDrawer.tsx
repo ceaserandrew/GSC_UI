@@ -78,7 +78,7 @@ export const ProjectStyleDrawer: React.FC<ProjectStyleDrawerProps> = ({
   return (
     <div
       role="region"
-      aria-label="伴灵定制项目主页视觉风格"
+      aria-label="伴灵定制 Cluster 主页视觉风格"
       className="shrink-0 border-b border-[var(--gsc-border)] bg-[var(--gsc-surface)] shadow-[var(--shadow-card)] px-5 lg:px-7 py-4 space-y-4"
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -110,7 +110,7 @@ export const ProjectStyleDrawer: React.FC<ProjectStyleDrawerProps> = ({
             onClick={onApply}
           >
             <Check className="h-3.5 w-3.5" strokeWidth={1.6} />
-            <span>应用到此项目</span>
+            <span>应用到此 Cluster</span>
           </ActionButton>
           <button
             type="button"

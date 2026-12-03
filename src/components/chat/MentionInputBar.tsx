@@ -9,7 +9,7 @@ type FilterTab = 'all' | 'cluster' | 'raw' | 'object' | 'proposal' | 'companion'
 
 const FILTER_TABS: Array<{ id: FilterTab; label: string }> = [
   { id: 'all', label: '全部' },
-  { id: 'cluster', label: '项目' },
+  { id: 'cluster', label: 'Cluster' },
   { id: 'raw', label: '材料' },
   { id: 'object', label: '对象' },
   { id: 'proposal', label: '提案' },
@@ -246,7 +246,7 @@ export const MentionInputBar: React.FC<MentionInputBarProps> = ({
       label: c.name,
       kind: 'cluster',
       subLabel: `${c.itemIds.length} 份材料`,
-      badgeText: c.id === preferredClusterId ? '当前项目' : undefined,
+      badgeText: c.id === preferredClusterId ? '当前 Cluster' : undefined,
       clusterId: c.id,
     }));
 
@@ -267,7 +267,7 @@ export const MentionInputBar: React.FC<MentionInputBarProps> = ({
             i.storageMode === 'cloud_visual'
               ? `云端视觉资产 · ${i.cloudAsset?.uri ?? i.domain}`
               : `${i.sourceType} · ${i.domain}`,
-          badgeText: inPreferred ? '当前项目' : undefined,
+          badgeText: inPreferred ? '当前 Cluster' : undefined,
           clusterId: i.clusterIds[0],
         };
       });
@@ -287,7 +287,7 @@ export const MentionInputBar: React.FC<MentionInputBarProps> = ({
             i.storageMode === 'canonical_doc'
               ? `口径化文档 · ${i.pipelineMeta?.pipelineName ?? i.domain}`
               : `${getKindLabel(i.kind)} · ${i.domain}`,
-          badgeText: inPreferred ? '当前项目' : undefined,
+          badgeText: inPreferred ? '当前 Cluster' : undefined,
           clusterId: i.clusterIds[0],
         };
       });
@@ -303,7 +303,7 @@ export const MentionInputBar: React.FC<MentionInputBarProps> = ({
           label: p.title,
           kind: 'proposal',
           subLabel: `提案 · ${p.typeLabel}`,
-          badgeText: inPreferred ? '当前项目 · 待确认' : '待确认',
+          badgeText: inPreferred ? '当前 Cluster · 待确认' : '待确认',
           clusterId: p.targetClusterId,
         };
       });
@@ -335,8 +335,8 @@ export const MentionInputBar: React.FC<MentionInputBarProps> = ({
 
     // 项目详情页下，把属于当前项目的实体置顶排序
     return [...combined].sort((a, b) => {
-      const aHit = a.badgeText?.startsWith('当前项目') ? 1 : 0;
-      const bHit = b.badgeText?.startsWith('当前项目') ? 1 : 0;
+      const aHit = a.badgeText?.startsWith('当前 Cluster') ? 1 : 0;
+      const bHit = b.badgeText?.startsWith('当前 Cluster') ? 1 : 0;
       return bHit - aHit;
     });
   }, [store.clusters, store.items, store.proposals, preferredClusterId]);
@@ -480,7 +480,7 @@ export const MentionInputBar: React.FC<MentionInputBarProps> = ({
   const kindLabel = (kind: MentionKind) => {
     switch (kind) {
       case 'cluster':
-        return '项目';
+        return 'Cluster';
       case 'raw':
         return '材料';
       case 'object':
@@ -546,7 +546,7 @@ export const MentionInputBar: React.FC<MentionInputBarProps> = ({
           {/* 候选项列表（44px 紧凑行高，Zero-Pill 文本元信息） */}
           {filteredCandidates.length === 0 ? (
             <div className="px-3 py-5 text-center text-[12px] text-[var(--gsc-ink-muted)]">
-              未找到匹配「{activeTrigger?.query}」的项目、材料、对象、提案或伴灵。
+              未找到匹配「{activeTrigger?.query}」的 Cluster、材料、对象、提案或伴灵。
             </div>
           ) : (
             <ul
@@ -719,7 +719,7 @@ export const MentionInputBar: React.FC<MentionInputBarProps> = ({
                       ? 'bg-[var(--gsc-surface-muted)] border-[var(--gsc-border)] text-[var(--gsc-tau)]'
                       : 'border-transparent text-[var(--gsc-ink-muted)] hover:bg-[var(--gsc-surface-muted)] hover:text-[var(--gsc-ink-primary)]'
                   }`}
-                  title="键入 @ 引用项目、材料、对象、提案或伴灵"
+                  title="键入 @ 引用 Cluster、材料、对象、提案或伴灵"
                   aria-label="插入 @ 引用"
                 >
                   <AtSign className="h-3.5 w-3.5" strokeWidth={1.6} />
@@ -748,7 +748,7 @@ export const MentionInputBar: React.FC<MentionInputBarProps> = ({
                   ? 'bg-[var(--gsc-surface-muted)] text-[var(--gsc-tau)]'
                   : 'text-[var(--gsc-ink-muted)] hover:bg-[var(--gsc-surface-muted)] hover:text-[var(--gsc-ink-primary)]'
               }`}
-              title="键入 @ 引用项目、材料、对象、提案或伴灵"
+              title="键入 @ 引用 Cluster、材料、对象、提案或伴灵"
               aria-label="插入 @ 引用"
             >
               <AtSign className="h-4 w-4" strokeWidth={1.5} />

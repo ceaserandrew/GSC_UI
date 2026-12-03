@@ -306,7 +306,7 @@ function buildAssistantProse(opts: {
     return [
       `已按你的要求「${prompt.slice(0, 32)}」重新编排 **${clusterName}** 的概览排版与视觉密度。`,
       `1. **对齐依据**：综合参考 ${sourceNames} 的结构重点，调整了首屏摘要与板块排列。`,
-      `2. **下一步建议**：你可以先在右侧提案中点击「先预览」体验效果，确认满意后再「采用」写入项目主页配置。`,
+      `2. **下一步建议**：你可以先在右侧提案中点击「先预览」体验效果，确认满意后再「采用」写入 Cluster 主页配置。`,
     ].join('\n\n');
   }
 
@@ -795,7 +795,7 @@ export const gscActions = {
     const newCluster: Cluster = {
       id,
       name: cleanName,
-      definition: definition.trim() || '等待补充项目一句话定义与首批材料。',
+      definition: definition.trim() || '等待补充 Cluster 一句话定义与首批材料。',
       symbol: 'default',
       tintHex: '#F4F4F2',
       darkTintHex: '#1E1E1C',
@@ -813,7 +813,7 @@ export const gscActions = {
       clusterId: id,
       actorId: state.loggedInUserId,
       actorName,
-      narrative: `${actorName} 新建了项目「${newCluster.name}」`,
+      narrative: `${actorName} 新建了 Cluster「${newCluster.name}」`,
       sourceIcon: 'concept',
       createdAt: now,
     };
@@ -1262,7 +1262,7 @@ export const gscActions = {
             {
               id: makeId('cq'),
               axis: '信息',
-              prompt: `基于当前材料，「${cluster?.name ?? '本项目'}」的核心约束边界是什么？`,
+              prompt: `基于当前材料，「${cluster?.name ?? '该 Cluster'}」的核心约束边界是什么？`,
               supportingItemIds: selectedIds.slice(0, 1),
               answerSummary: '已从首份勾选材料提取核心约束。',
             },
@@ -1287,15 +1287,15 @@ export const gscActions = {
         ? '基于多源摘录建立零污染个人知识工作流：以提案状态锁隔离待确认摘要，沉淀跨年度可回溯的概念与决策索引。'
         : cluster?.id === 'cluster_005'
         ? '将《信息架构与人机共治》六周公开课讲义收敛为“材料边界 + 能力问题 + 提案裁决”三段式实训教案。'
-        : `基于已勾选的 ${Math.max(selectedIds.length, 1)} 份核心材料重构「${cluster?.name ?? '项目'}」可执行上下文：明确取舍边界、沉淀 3 条可判定能力问题。`;
+        : `基于已勾选的 ${Math.max(selectedIds.length, 1)} 份核心材料重构「${cluster?.name ?? 'Cluster'}」可执行上下文：明确取舍边界、沉淀 3 条可判定能力问题。`;
 
     const draftProposal: Proposal = {
       id: makeId('prop'),
       type: 'definition',
-      typeLabel: '项目定义',
-      title: `项目定义草案 · ${cluster?.name ?? '当前项目'}`,
+      typeLabel: 'Cluster 定义',
+      title: `Cluster 定义草案 · ${cluster?.name ?? '当前 Cluster'}`,
       reason: `依据已勾选材料提炼一句话定义，并生成 3 条覆盖信息/轨迹/立场的能力问题（待你裁决后生效）。`,
-      impactScope: `更新「${cluster?.name ?? '项目'}」定义并在中间区生成 3 条能力问题`,
+      impactScope: `更新「${cluster?.name ?? 'Cluster'}」定义并在中间区生成 3 条能力问题`,
       targetClusterId: clusterId,
       targetItemId: secondId,
       proposedValue: draftDefinition,
@@ -1309,7 +1309,7 @@ export const gscActions = {
       clusterId,
       actorId: state.loggedInUserId,
       actorName: 'Tau（提议）',
-      narrative: `Tau 根据勾选材料为「${cluster?.name ?? '项目'}」起草了一份项目定义草案（待确认）`,
+      narrative: `Tau 根据勾选材料为「${cluster?.name ?? 'Cluster'}」起草了一份 Cluster 定义草案（待确认）`,
       sourceIcon: 'concept',
       createdAt: now,
     };
@@ -1693,7 +1693,7 @@ export const gscActions = {
     let resultRoute = prop.targetClusterId
       ? `/clusters/${prop.targetClusterId}`
       : prop.targetItemId
-      ? `/objects/${prop.targetItemId}`
+      ? `/knowledge/objects/${prop.targetItemId}`
       : '/';
 
     if (decision === 'accepted') {
@@ -1728,7 +1728,7 @@ export const gscActions = {
             : i.fields;
           return { ...i, tags, fields, lastTouchedAt: now };
         });
-        resultRoute = `/objects/${prop.targetItemId}`;
+        resultRoute = `/knowledge/objects/${prop.targetItemId}`;
       } else if (prop.type === 'definition' && prop.targetClusterId) {
         nextClusters = nextClusters.map((c) => {
           if (c.id !== prop.targetClusterId) return c;
@@ -1807,7 +1807,7 @@ export const gscActions = {
           return { ...c, itemIds: cleanItemIds, selectedSourceIds: cleanSelected };
         });
 
-        resultRoute = `/objects/${newCanonicalId}`;
+        resultRoute = `/knowledge/objects/${newCanonicalId}`;
       }
     } else if (prop.type === 'pipeline_doc' && prop.proposedCanonicalDoc) {
       // 拒绝该口径化提案时同步清理暂存的待销毁原始文档，避免孤儿数据残留
@@ -1863,7 +1863,7 @@ export const gscActions = {
             resultDetail:
               decision === 'accepted'
                 ? `已写入事实库（${prop.impactScope}）。`
-                : '已按你的裁决跳过此建议，原条目与项目状态保持不变。',
+                : '已按你的裁决跳过此建议，原条目与 Cluster 状态保持不变。',
             targetRoute: decision === 'accepted' ? resultRoute : undefined,
           };
         }
@@ -2019,7 +2019,7 @@ export const gscActions = {
             type: 'style',
             typeLabel: '主页视觉',
             title: `将「${targetCluster.name}」主页设为「${PRESET_META[proposedStyle.preset].label}」风格`,
-            reason: `依据你的指令“${cleanPrompt.slice(0, 26)}”，重新编排项目概览排版与视觉层次。`,
+            reason: `依据你的指令“${cleanPrompt.slice(0, 26)}”，重新编排 Cluster 概览排版与视觉层次。`,
             impactScope: `更新「${targetCluster.name}」主页气质、密度与板块顺序（支持随时撤销或调整）`,
             targetClusterId: targetCluster.id,
             proposedValue: PRESET_META[proposedStyle.preset].label,
@@ -2038,7 +2038,7 @@ export const gscActions = {
             reason: `伴灵 Gamma 响应“${cleanPrompt.slice(0, 22)}”，建议先在事实库中保留可证伪冲突标记。`,
             impactScope: sampleItem
               ? `为条目 ${sampleItem.id} 增补对照标签（待你裁决）`
-              : '更新项目标签集',
+              : '更新 Cluster 标签集',
             targetClusterId: targetCluster?.id,
             targetItemId: sampleItem?.id,
             proposedValue: '冲突对照',
@@ -2055,7 +2055,7 @@ export const gscActions = {
               ? `为「${sampleItem.title.slice(0, 18)}…」打上标签「待优先核查」`
               : '新建上下文梳理标签「优先级 P0」',
             reason: `根据你的指令“${cleanPrompt.slice(0, 24)}”，机器识别该条目对当前决策最关键。`,
-            impactScope: sampleItem ? `更新条目 ${sampleItem.id} 标签集` : '更新项目标签',
+            impactScope: sampleItem ? `更新条目 ${sampleItem.id} 标签集` : '更新 Cluster 标签',
             targetClusterId: targetCluster?.id,
             targetItemId: sampleItem?.id,
             proposedValue: '待优先核查',
@@ -2120,7 +2120,7 @@ export const gscActions = {
             title:
               mentionedItems.length > 0
                 ? `锁定显式 @ 引用的 ${mentionedItems.length} 项依据`
-                : '划定当前项目上下文边界',
+                : '划定当前 Cluster 上下文边界',
             detail:
               mentionedItems.length > 0
                 ? `已载入 ${mentionedItems.map((i) => i.title).join('、')}。`
@@ -2708,7 +2708,7 @@ export const gscActions = {
       id: makeId('blk'),
       type: 'undo',
       createdAt: now,
-      text: `已撤销步骤「${undoneTitle}」，相关变更已回退并写入项目痕迹。`,
+      text: `已撤销步骤「${undoneTitle}」，相关变更已回退并写入工作台痕迹。`,
     };
 
     const evt: TraceEvent = {
@@ -2958,15 +2958,15 @@ export const gscActions = {
             type: 'group',
             typeLabel: '归组',
             title: `建议将刚投喂的「${title.slice(0, 18)}」归入「${
-              (matchedCluster ?? state.clusters[0])?.name ?? '待选项目'
+              (matchedCluster ?? state.clusters[0])?.name ?? '待选 Cluster'
             }」`,
             reason: isTiered
-              ? '已先行暂存为可撤回草稿；若确认纳入正式项目边界可点击采用。'
-              : '严格治理模式：新投喂材料需由你裁决归属项目。',
-            impactScope: `归入项目并写入正式材料索引`,
+              ? '已先行暂存为可撤回草稿；若确认纳入正式 Cluster 边界可点击采用。'
+              : '严格治理模式：新投喂材料需由你裁决归属 Cluster。',
+            impactScope: `归入 Cluster 并写入正式材料索引`,
             targetClusterId: (matchedCluster ?? state.clusters[0])?.id,
             targetItemId: itemId,
-            proposedValue: (matchedCluster ?? state.clusters[0])?.name ?? '默认项目',
+            proposedValue: (matchedCluster ?? state.clusters[0])?.name ?? '默认 Cluster',
             status: 'pending',
             createdAt: now,
           }

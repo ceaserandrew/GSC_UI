@@ -58,7 +58,7 @@ export const SyncPage: React.FC = () => {
     if (exportFormat === 'json') {
       return JSON.stringify(
         {
-          scope: exportClusterId === 'all' ? '全部项目' : visibleClusters[0]?.name ?? '单项目',
+          scope: exportClusterId === 'all' ? '全部 Cluster' : visibleClusters[0]?.name ?? '单个 Cluster',
           clusters: visibleClusters,
           pendingProposalsExcluded: store.proposals.filter((p) => p.status === 'pending').length,
         },
@@ -68,7 +68,7 @@ export const SyncPage: React.FC = () => {
     }
 
     return [
-      `# GSC 当前视图导出摘要（${exportClusterId === 'all' ? '全部项目' : visibleClusters[0]?.name ?? ''}）`,
+      `# GSC 当前视图导出摘要（${exportClusterId === 'all' ? '全部 Cluster' : visibleClusters[0]?.name ?? ''}）`,
       '',
       ...visibleClusters.map(
         (c) =>
@@ -135,7 +135,7 @@ export const SyncPage: React.FC = () => {
           : exportFormat === 'passport'
           ? 'Context Passport'
           : 'Markdown'
-      } 导出文件（共 ${scopedClusters.length} 个项目）。`
+      } 导出文件（共 ${scopedClusters.length} 个 Cluster）。`
     );
   };
 
@@ -147,9 +147,6 @@ export const SyncPage: React.FC = () => {
           <div className="space-y-3 min-w-0 flex-1">
             <div>
               <h1 className="text-[28px] font-semibold tracking-tight">同步与导出</h1>
-              <p className="mt-1 text-[13px] text-[var(--gsc-ink-muted)] leading-relaxed">
-                检查外部来源连接状态，接入本地文件片段，或按当前视图导出可执行上下文。
-              </p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <ActionButton
@@ -356,7 +353,7 @@ export const SyncPage: React.FC = () => {
       <section className="cf-card p-6 space-y-4">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="space-y-1">
-            <h2 className="text-[16px] font-semibold">导出项目上下文</h2>
+            <h2 className="text-[16px] font-semibold">导出 Cluster 上下文</h2>
             <p className="text-[13px] text-[var(--gsc-ink-secondary)]">
               导出的是当前视图能看到的内容。未采纳的待确认提案不会混入正式导出物。
             </p>
@@ -369,7 +366,7 @@ export const SyncPage: React.FC = () => {
               onChange={(e) => setExportClusterId(e.target.value)}
               className="cf-input-well h-8 px-2.5 rounded-[6px] border border-[var(--gsc-border)] bg-[var(--gsc-surface-muted)] text-[12px] focus:outline-none focus:border-[var(--cf-orange)]"
             >
-              <option value="all">全部项目（{store.clusters.length}）</option>
+              <option value="all">全部 Cluster（{store.clusters.length}）</option>
               {store.clusters.map((c) => (
                 <option key={c.id} value={c.id}>
                   仅「{c.name}」

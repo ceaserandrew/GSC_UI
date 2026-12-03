@@ -103,7 +103,7 @@ export function buildContextPassport(
         ? activeAssertions.slice(0, 6).map((a) => `- ${a}`)
         : ['- 尚未录入画像断言']),
       '',
-      `## 当前共享项目（${scopedClusters.length}）`,
+      `## 当前共享 Cluster（${scopedClusters.length}）`,
       ...scopedClusters.flatMap((c) => {
         const answered = c.questions.filter((q) => q.supportingItemIds.length > 0);
         return [
@@ -138,7 +138,7 @@ export function buildContextPassport(
       ? activeAssertions.slice(0, 5).map((a) => `   - ${a}`)
       : ['   - 注重事实依据与可追溯决策']),
     '',
-    `2. 当前正在推进的项目背景：`,
+    `2. 当前正在推进的 Cluster 背景：`,
     ...scopedClusters.slice(0, 4).map((c) => {
       const topSummary = c.questions
         .filter((q) => q.supportingItemIds.length > 0 && q.answerSummary)

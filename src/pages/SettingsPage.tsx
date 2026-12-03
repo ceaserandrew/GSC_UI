@@ -15,6 +15,7 @@ import { PROVIDER_CATALOG, ProviderLogo } from '../components/brand/ProviderLogo
 import { ActionButton, EmptyState, PendingMarker } from '../components/ui/Primitives';
 import { gscActions, useGscStore } from '../store/store';
 import { navigate } from '../router';
+import { DocsPage } from './DocsPage';
 import type { ModelProviderId, TaskRouteConfig } from '../types/gsc';
 
 export type SettingsSectionId =
@@ -23,6 +24,7 @@ export type SettingsSectionId =
   | 'preferences'
   | 'account'
   | 'storage'
+  | 'docs'
   | 'danger';
 
 interface SettingsPageProps {
@@ -189,6 +191,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
     { id: 'preferences', label: '工作台偏好' },
     { id: 'account', label: '账户与伴灵' },
     { id: 'storage', label: '快捷键与存储' },
+    { id: 'docs', label: '产品自述' },
     { id: 'danger', label: '危险区' },
   ];
 
@@ -219,7 +222,10 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
             <button
               key={sec.id}
               type="button"
-              onClick={() => setActiveSection(sec.id)}
+              onClick={() => {
+                setActiveSection(sec.id);
+                navigate(`/settings/${sec.id}`);
+              }}
               className={`block w-full text-left px-3 h-9 rounded-[6px] border text-[13px] transition-all duration-75 cursor-pointer ${
                 activeSection === sec.id
                   ? 'bg-[var(--gsc-surface)] border-[var(--cf-orange)] font-medium text-[var(--gsc-ink-primary)] shadow-[var(--shadow-btn-secondary)]'
@@ -544,7 +550,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                           {
                             key: 'drafting',
                             label: '材料梳理与起草',
-                            hint: '生成项目定义草案、归组与重命名建议',
+                            hint: '生成 Cluster 定义草案、归组与重命名建议',
                           },
                           {
                             key: 'chat',
@@ -621,7 +627,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                 </div>
 
                 <p className="text-[12px] text-[var(--gsc-ink-muted)]">
-                  边界约束：无论路由到哪一模型，所有产出均受提案状态锁约束，未经你裁决不会直接改写项目事实。
+                  边界约束：无论路由到哪一模型，所有产出均受提案状态锁约束，未经你裁决不会直接改写 Cluster 事实。
                 </p>
               </section>
 
@@ -849,7 +855,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                         裁决闸门策略（分级治理）
                       </div>
                       <div className="text-[12px] text-[var(--gsc-ink-muted)]">
-                        分级治理下，随手投喂的碎片先存为可撤回草稿；仅修改项目定义或对外共享时触发严格待确认。
+                        分级治理下，随手投喂的碎片先存为可撤回草稿；仅修改 Cluster 定义或对外共享时触发严格待确认。
                       </div>
                     </div>
                     <div
@@ -903,7 +909,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                     }}
                   />
                   <ToggleRow
-                    title="在 1280px 窄屏自动收起项目左栏"
+                    title="在 1280px 窄屏自动收起 Cluster 左栏"
                     description="优先保障中间“理解与能力问题”区不低于 560pt 阅读宽度。"
                     checked={s.rememberLeftCollapsed}
                     onToggle={() => {
@@ -1017,9 +1023,9 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                 <h2 className="text-[16px] font-semibold">键盘快捷键</h2>
                 <dl className="divide-y divide-[var(--gsc-border)] text-[13px]">
                   {[
-                    { key: 'Esc', desc: '关闭当前打开的裁决浮层、新建项目弹层或引用面板' },
-                    { key: '← / →', desc: '在「概览」项目横滑区切换焦点项目' },
-                    { key: '@', desc: '在对话输入框中呼出条目 / 项目 / 提案引用选择器' },
+                    { key: 'Esc', desc: '关闭当前打开的裁决浮层、新建 Cluster 弹层或引用面板' },
+                    { key: '← / →', desc: '在「概览」Cluster 视图或横滑区切换焦点 Cluster' },
+                    { key: '@', desc: '在对话输入框中呼出条目 / Cluster / 提案引用选择器' },
                     { key: '鼠标滚轮', desc: '在「用户画像」画布中平滑缩放 L0–L3 四个层级' },
                   ].map((item) => (
                     <div key={item.key} className="flex items-center justify-between gap-4 py-2.5">
@@ -1039,7 +1045,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                   <div>
                     <h2 className="text-[16px] font-semibold">本地存储快照</h2>
                     <p className="mt-0.5 text-[12px] text-[var(--gsc-ink-muted)] tabular-nums">
-                      当前浏览器 localStorage 占用约 {storageSizeKb} KB · 共 {store.items.length} 条目 / {store.clusters.length} 项目
+                      当前浏览器 localStorage 占用约 {storageSizeKb} KB · 共 {store.items.length} 条目 / {store.clusters.length} Cluster
                     </p>
                   </div>
                   <ActionButton size="sm" variant="outline" onClick={handleExportSettingsSnapshot}>
@@ -1055,7 +1061,12 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
           )}
 
           {/* ============================================================== */}
-          {/* 6. 危险区 */}
+          {/* 6. 产品自述（嵌入设置子页面） */}
+          {/* ============================================================== */}
+          {activeSection === 'docs' && <DocsPage embedded />}
+
+          {/* ============================================================== */}
+          {/* 7. 危险区 */}
           {/* ============================================================== */}
           {activeSection === 'danger' && (
             <section className="rounded-[8px] border border-[var(--gsc-crimson)]/40 bg-[var(--gsc-crimson-soft)] p-6 space-y-4 shadow-[var(--shadow-card)]">
@@ -1064,7 +1075,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                 <h2 className="text-[16px] font-semibold">危险区</h2>
               </div>
               <p className="text-[13px] text-[var(--gsc-ink-secondary)]">
-                清空本地工作台数据将移除所有项目、条目与提案（可用于验证全站空态表现）。之后可随时点击“恢复演示默认数据”。
+                清空本地工作台数据将移除所有 Cluster、条目与提案（可用于验证全站空态表现）。之后可随时点击“恢复演示默认数据”。
               </p>
 
               <div className="flex flex-wrap gap-2">

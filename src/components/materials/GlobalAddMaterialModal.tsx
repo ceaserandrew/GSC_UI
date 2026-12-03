@@ -6,7 +6,6 @@ import {
   Copy,
   FileText,
   FileUp,
-  Flame,
   GitBranch,
   Image as ImageIcon,
   Plus,
@@ -311,20 +310,10 @@ export const GlobalAddMaterialModal: React.FC = () => {
           onClick={(e) => e.stopPropagation()}
         >
           {/* 弹窗顶栏 */}
-          <div className="flex items-start justify-between gap-4 border-b border-[var(--gsc-border)] px-6 py-4">
-            <div className="space-y-1">
-              <div className="flex items-center gap-2">
-                <h2 className="text-[17px] font-semibold tracking-tight text-[var(--gsc-ink-primary)]">
-                  添加资料
-                </h2>
-                <span className="text-[12px] text-[var(--gsc-ink-muted)]">
-                  · 双轨智能分流
-                </span>
-              </div>
-              <p className="text-[12.5px] text-[var(--gsc-ink-secondary)]">
-                Logo 与必须保留视觉保真度的元素将托管为云端文件；文稿与数据经 Pipeline 统一口径后，在裁决采纳时销毁原始文档。
-              </p>
-            </div>
+          <div className="flex items-center justify-between gap-4 border-b border-[var(--gsc-border)] px-6 py-4">
+            <h2 className="text-[17px] font-semibold tracking-tight text-[var(--gsc-ink-primary)]">
+              添加资料
+            </h2>
             <button
               type="button"
               disabled={phase === 'processing'}
@@ -343,11 +332,11 @@ export const GlobalAddMaterialModal: React.FC = () => {
                 <div className="cf-panel p-4 flex flex-wrap items-center justify-between gap-3">
                   <div className="space-y-0.5">
                     <div className="text-[14px] font-semibold text-[var(--gsc-ink-primary)]">
-                      本批资料已分流处理完成
+                      处理完成
                     </div>
                     <p className="text-[12px] text-[var(--gsc-ink-secondary)] tabular-nums">
-                      已托管 {completedBatch.cloudItems.length} 份云端视觉文件 · 已生成{' '}
-                      {completedBatch.pipelineResults.length} 份待裁决口径化文档提案
+                      云端文件 {completedBatch.cloudItems.length} 份 · 待裁决提案{' '}
+                      {completedBatch.pipelineResults.length} 份
                     </p>
                   </div>
                   <div className="flex items-center gap-2">
@@ -371,7 +360,7 @@ export const GlobalAddMaterialModal: React.FC = () => {
                         navigate(targetClusterId ? `/clusters/${targetClusterId}` : '/overview');
                       }}
                     >
-                      <span>{targetClusterId ? '前往所属项目' : '去概览裁决'}</span>
+                      <span>{targetClusterId ? '前往所属 Cluster' : '去概览裁决'}</span>
                       <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.5} />
                     </ActionButton>
                   </div>
@@ -381,7 +370,7 @@ export const GlobalAddMaterialModal: React.FC = () => {
                   <div className="space-y-2.5">
                     <div className="flex items-center gap-2 text-[12px] font-medium text-[var(--gsc-ink-muted)]">
                       <Cloud className="h-3.5 w-3.5 text-[var(--cf-blue)]" strokeWidth={1.6} />
-                      <span>已写入云端视觉资产（高保真保留）</span>
+                      <span>云端视觉文件</span>
                     </div>
                     <ul className="divide-y divide-[var(--gsc-border)] rounded-[8px] border border-[var(--gsc-border)] bg-[var(--gsc-surface)]">
                       {completedBatch.cloudItems.map((item) => (
@@ -456,7 +445,7 @@ export const GlobalAddMaterialModal: React.FC = () => {
                   <div className="space-y-2.5">
                     <div className="flex items-center gap-2 text-[12px] font-medium text-[var(--gsc-ink-muted)]">
                       <Sparkles className="h-3.5 w-3.5 text-[var(--gsc-tau)]" strokeWidth={1.6} />
-                      <span>已由 Pipeline 生成待裁决提案（采用后销毁原文档）</span>
+                      <span>待裁决提案</span>
                     </div>
                     <ul className="space-y-2">
                       {completedBatch.pipelineResults.map(({ proposal, pipelineName }) => {
@@ -476,10 +465,10 @@ export const GlobalAddMaterialModal: React.FC = () => {
                                   <PendingMarker />
                                 ) : liveProp.status === 'accepted' ? (
                                   <span className="text-[var(--cf-orange)] font-medium">
-                                    已采纳（原文档已销毁）
+                                    已采纳
                                   </span>
                                 ) : (
-                                  <span>已跳过并清理暂存原件</span>
+                                  <span>已跳过</span>
                                 )}
                               </div>
                               {!isResolved && (
@@ -489,7 +478,7 @@ export const GlobalAddMaterialModal: React.FC = () => {
                                     variant="outline"
                                     onClick={() => setVerdictTarget(liveProp)}
                                   >
-                                    查看统一模板并裁决
+                                    查看并裁决
                                   </ActionButton>
                                   <ActionButton
                                     size="sm"
@@ -499,7 +488,7 @@ export const GlobalAddMaterialModal: React.FC = () => {
                                     }
                                   >
                                     <Check className="h-3 w-3" strokeWidth={1.6} />
-                                    <span>直接采用并丢弃原件</span>
+                                    <span>直接采用</span>
                                   </ActionButton>
                                 </div>
                               )}
@@ -519,13 +508,10 @@ export const GlobalAddMaterialModal: React.FC = () => {
               </div>
             ) : phase === 'processing' ? (
               <div className="py-10 px-4 max-w-[520px] mx-auto space-y-5">
-                <div className="text-center space-y-1.5">
+                <div className="text-center">
                   <div className="text-[15px] font-semibold text-[var(--gsc-ink-primary)]">
-                    正在执行双轨分流与口径归一化流水线…
+                    正在处理资料…
                   </div>
-                  <p className="text-[12.5px] text-[var(--gsc-ink-muted)]">
-                    视觉文件正在写入云端存储；文档类文件正在统一模板字段，原始文档将等待你裁决后丢弃。
-                  </p>
                 </div>
 
                 <div className="cf-panel p-4 space-y-3">
@@ -580,7 +566,7 @@ export const GlobalAddMaterialModal: React.FC = () => {
                       htmlFor="add-mat-cluster"
                       className="text-[12px] font-medium text-[var(--gsc-ink-muted)] whitespace-nowrap"
                     >
-                      归属项目
+                      归属 Cluster
                     </label>
                     <select
                       id="add-mat-cluster"
@@ -588,7 +574,7 @@ export const GlobalAddMaterialModal: React.FC = () => {
                       onChange={(e) => setTargetClusterId(e.target.value)}
                       className="cf-input-well h-8 rounded-[6px] border border-[var(--gsc-border)] bg-[var(--gsc-surface-muted)] px-2.5 text-[12.5px] text-[var(--gsc-ink-primary)] focus:outline-none focus:border-[var(--cf-orange)]"
                     >
-                      <option value="">暂不指定项目（全局资料库）</option>
+                      <option value="">暂不指定 Cluster（全局资料库）</option>
                       {store.clusters.map((c) => (
                         <option key={c.id} value={c.id}>
                           {c.name}
@@ -656,10 +642,10 @@ export const GlobalAddMaterialModal: React.FC = () => {
                     </div>
                     <div className="space-y-1">
                       <div className="text-[13.5px] font-medium text-[var(--gsc-ink-primary)]">
-                        拖拽多个文件到此，或从本机批量选取
+                        拖拽文件到此，或从本机选取
                       </div>
                       <p className="text-[12px] text-[var(--gsc-ink-muted)]">
-                        支持 SVG / PNG / JPG 等视觉元素与 Markdown / TXT / CSV / JSON 等文档同批上传
+                        SVG / PNG / JPG / Markdown / TXT / CSV / JSON
                       </p>
                     </div>
                     <ActionButton
@@ -677,7 +663,7 @@ export const GlobalAddMaterialModal: React.FC = () => {
                   <div className="cf-panel p-3.5 space-y-2.5">
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-[12px] font-medium text-[var(--gsc-ink-primary)]">
-                        快速追加文本段落（自动进入口径化流水线）
+                        粘贴文本片段
                       </span>
                       <button
                         type="button"
@@ -842,41 +828,31 @@ export const GlobalAddMaterialModal: React.FC = () => {
                               </div>
                             </div>
 
-                            {!isCloud ? (
-                              <div className="flex flex-wrap items-center justify-between gap-2 pl-[52px]">
-                                <div className="flex items-center gap-2">
-                                  <span className="text-[11.5px] text-[var(--gsc-ink-muted)]">
-                                    选用 Pipeline
-                                  </span>
-                                  <select
-                                    value={item.pipelineId}
-                                    onChange={(e) => {
-                                      const pid = e.target.value as PipelinePresetId;
-                                      setQueue((prev) =>
-                                        prev.map((q) =>
-                                          q.localId === item.localId
-                                            ? { ...q, pipelineId: pid }
-                                            : q
-                                        )
-                                      );
-                                    }}
-                                    className="cf-input-well h-7 rounded-[6px] border border-[var(--gsc-border)] bg-[var(--gsc-surface-muted)] px-2 text-[12px] text-[var(--gsc-ink-primary)] focus:outline-none focus:border-[var(--cf-orange)]"
-                                  >
-                                    {PIPELINE_PRESETS.map((preset) => (
-                                      <option key={preset.id} value={preset.id}>
-                                        {preset.name}
-                                      </option>
-                                    ))}
-                                  </select>
-                                </div>
-                                <span className="inline-flex items-center gap-1 text-[11px] text-[var(--gsc-tau)]">
-                                  <Flame className="h-3 w-3" strokeWidth={1.5} />
-                                  <span>提炼为标准文档后，待裁决采纳即销毁原件</span>
+                            {!isCloud && (
+                              <div className="flex items-center gap-2 pl-[52px]">
+                                <span className="text-[11.5px] text-[var(--gsc-ink-muted)]">
+                                  Pipeline
                                 </span>
-                              </div>
-                            ) : (
-                              <div className="pl-[52px] text-[11px] text-[var(--cf-blue)]">
-                                将原样托管为云端视觉文件，生成缩略图与持久引用地址（不销毁原件）
+                                <select
+                                  value={item.pipelineId}
+                                  onChange={(e) => {
+                                    const pid = e.target.value as PipelinePresetId;
+                                    setQueue((prev) =>
+                                      prev.map((q) =>
+                                        q.localId === item.localId
+                                          ? { ...q, pipelineId: pid }
+                                          : q
+                                      )
+                                    );
+                                  }}
+                                  className="cf-input-well h-7 rounded-[6px] border border-[var(--gsc-border)] bg-[var(--gsc-surface-muted)] px-2 text-[12px] text-[var(--gsc-ink-primary)] focus:outline-none focus:border-[var(--cf-orange)]"
+                                >
+                                  {PIPELINE_PRESETS.map((preset) => (
+                                    <option key={preset.id} value={preset.id}>
+                                      {preset.name}
+                                    </option>
+                                  ))}
+                                </select>
                               </div>
                             )}
                           </li>
@@ -894,8 +870,8 @@ export const GlobalAddMaterialModal: React.FC = () => {
             <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--gsc-border)] bg-[var(--gsc-surface-muted)]/60 px-6 py-3.5">
               <span className="text-[12px] text-[var(--gsc-ink-muted)]">
                 {queue.length === 0
-                  ? '请先拖入文件、粘贴文本，或点击右上角载入演示样本'
-                  : `已就绪 ${queue.length} 份资料：${cloudCount} 份云端托管，${pipelineCount} 份送入口径化流水线`}
+                  ? '拖入文件、粘贴文本或载入演示样本'
+                  : `已选 ${queue.length} 份：云端 ${cloudCount} · 流水线 ${pipelineCount}`}
               </span>
               <div className="flex items-center gap-2">
                 <ActionButton

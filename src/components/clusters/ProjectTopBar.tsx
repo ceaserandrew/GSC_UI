@@ -80,10 +80,10 @@ export const ProjectTopBar: React.FC<ProjectTopBarProps> = ({
 
   return (
     <header
-      aria-label="项目识别顶栏"
+      aria-label="Cluster 识别顶栏"
       className="cf-glass-bar shrink-0 flex flex-wrap items-center justify-between gap-4 border-b border-[var(--gsc-border)] px-5 lg:px-7 py-2.5"
     >
-      {/* 左：徽标 + 项目切换 + 紧凑无胶囊元数据 */}
+      {/* 左：徽标 + Cluster 切换 + 紧凑无胶囊元数据 */}
       <div className="flex flex-wrap items-center gap-3 min-w-0">
         <span style={{ color: accentHex }} className="shrink-0">
           <ClusterSymbol symbol={cluster.symbol} size={20} />
@@ -95,7 +95,7 @@ export const ProjectTopBar: React.FC<ProjectTopBarProps> = ({
             onClick={() => setSwitcherOpen((v) => !v)}
             className="inline-flex items-center gap-1.5 text-left group cursor-pointer max-w-full"
             aria-expanded={switcherOpen}
-            title="切换其他项目"
+            title="切换其他 Cluster"
           >
             <h1 className="text-[17px] font-semibold tracking-tight text-[var(--gsc-ink-primary)] truncate">
               {cluster.name}
@@ -112,7 +112,7 @@ export const ProjectTopBar: React.FC<ProjectTopBarProps> = ({
               style={{ boxShadow: 'var(--shadow-overlay)' }}
             >
               <div className="px-3 py-1 text-[11px] font-medium text-[var(--gsc-ink-muted)]">
-                切换项目工作台
+                切换 Cluster 工作台
               </div>
               <div className="max-h-60 overflow-y-auto">
                 {allClusters.map((c) => {
@@ -153,7 +153,7 @@ export const ProjectTopBar: React.FC<ProjectTopBarProps> = ({
           type="button"
           onClick={onScrollToMembers}
           className="hidden sm:inline-flex items-center gap-1.5 cursor-pointer"
-          title="查看项目成员与权限"
+          title="查看 Cluster 成员与权限"
         >
           <MemberDots members={cluster.members} users={users} maxVisible={4} />
         </button>

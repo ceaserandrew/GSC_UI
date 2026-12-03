@@ -22,7 +22,7 @@ const CLUSTER_TEMPLATES: Array<{
   },
   {
     id: 'takeover',
-    label: '接手项目',
+    label: '接手既有工作',
     desc: '快速理清既有产出、被否方案与下一步卡点',
     defPlaceholder: '例如：接手既有模块后，对齐历史决策与两周内关键目标…',
   },
@@ -40,9 +40,9 @@ const CLUSTER_TEMPLATES: Array<{
   },
   {
     id: 'blank',
-    label: '空白项目',
+    label: '空白 Cluster',
     desc: '暂不预置清单，稍后再手动补充',
-    defPlaceholder: '这个项目要回答什么问题、输出什么决策？',
+    defPlaceholder: '这个 Cluster 要回答什么问题、输出什么决策？',
   },
 ];
 
@@ -127,10 +127,7 @@ export const ClustersPage: React.FC = () => {
     <div className="gsc-page-enter space-y-6 max-w-[1200px]">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-[28px] font-semibold tracking-tight">项目</h1>
-          <p className="mt-1 text-[13px] text-[var(--gsc-ink-muted)]">
-            一批材料、待回答的能力问题与可追溯的裁决痕迹。
-          </p>
+          <h1 className="text-[28px] font-semibold tracking-tight">Cluster</h1>
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
@@ -138,7 +135,7 @@ export const ClustersPage: React.FC = () => {
             className="inline-flex items-center rounded-[6px] border border-[var(--gsc-border)] bg-[var(--gsc-surface-muted)] p-0.5"
             style={{ boxShadow: 'var(--gsc-well-inset)' }}
             role="tablist"
-            aria-label="项目视图切换"
+            aria-label="Cluster 视图切换"
           >
             {[
               { id: 'wall', label: '书脊墙', icon: Rows3 },
@@ -169,7 +166,7 @@ export const ClustersPage: React.FC = () => {
 
           <ActionButton variant="cf-primary" size="sm" onClick={() => setShowCreate(true)}>
             <Plus className="h-3.5 w-3.5" strokeWidth={1.5} />
-            <span>新建项目</span>
+            <span>新建 Cluster</span>
           </ActionButton>
         </div>
       </div>
@@ -186,7 +183,7 @@ export const ClustersPage: React.FC = () => {
                 type="text"
                 value={searchText}
                 onChange={(e) => setSearchText(e.target.value)}
-                placeholder="筛选项目名称或定义…"
+                placeholder="筛选 Cluster 名称或定义…"
                 className="cf-input-well h-8 w-56 pl-8 pr-3 rounded-[6px] border border-[var(--gsc-border)] bg-[var(--gsc-surface)] text-[12px] focus:outline-none focus:border-[var(--cf-orange)]"
               />
             </div>
@@ -200,14 +197,14 @@ export const ClustersPage: React.FC = () => {
                   : 'bg-[var(--gsc-surface)] border-[var(--gsc-border)] text-[var(--gsc-ink-secondary)] shadow-[var(--shadow-btn-secondary)] hover:border-[var(--gsc-border-strong)] hover:text-[var(--gsc-ink-primary)]'
               }`}
             >
-              仅看待裁决项目
+              仅看待裁决 Cluster
             </button>
           </div>
 
           <div className="flex items-center gap-2 text-[12px]">
             <span className="text-[var(--gsc-ink-muted)]">排序：</span>
             <select
-              aria-label="项目排序方式"
+              aria-label="Cluster 排序方式"
               value={sortMode}
               onChange={(e) => setSortMode(e.target.value as SortMode)}
               className="cf-input-well h-8 px-2.5 rounded-[6px] border border-[var(--gsc-border)] bg-[var(--gsc-surface)] text-[12px] text-[var(--gsc-ink-primary)] focus:outline-none focus:border-[var(--cf-orange)]"
@@ -222,13 +219,13 @@ export const ClustersPage: React.FC = () => {
 
       {store.clusters.length === 0 ? (
         <EmptyState
-          description="工作台里还没有项目，建一个项目开始整理你的材料。"
-          actionLabel="新建项目"
+          description="工作台里还没有 Cluster，建一个 Cluster 开始整理你的材料。"
+          actionLabel="新建 Cluster"
           onAction={() => setShowCreate(true)}
         />
       ) : visibleClusters.length === 0 ? (
         <EmptyState
-          description="当前筛选条件下没有匹配的项目。"
+          description="当前筛选条件下没有匹配的 Cluster。"
           actionLabel="重置筛选"
           onAction={() => {
             setSearchText('');
@@ -305,7 +302,7 @@ export const ClustersPage: React.FC = () => {
             className="flex flex-col items-center justify-center gap-2 rounded-[8px] border border-dashed border-[var(--gsc-border-strong)] bg-[var(--gsc-surface-muted)]/55 min-h-[212px] p-5 text-[13px] text-[var(--gsc-ink-muted)] hover:border-[var(--cf-orange)] hover:text-[var(--cf-orange)] hover:bg-[var(--gsc-surface)] transition-all duration-75 cursor-pointer"
           >
             <Plus className="h-5 w-5" strokeWidth={1.5} />
-            <span>新建项目</span>
+            <span>新建 Cluster</span>
           </button>
         </div>
       ) : viewMode === 'grid' ? (
@@ -362,7 +359,7 @@ export const ClustersPage: React.FC = () => {
           <table className="w-full text-left border-collapse">
             <thead>
               <tr className="border-b border-[var(--gsc-border)] bg-[var(--gsc-surface-muted)] text-[12px] text-[var(--gsc-ink-muted)]">
-                <th className="py-2.5 pl-4 pr-4 font-medium">项目</th>
+                <th className="py-2.5 pl-4 pr-4 font-medium">Cluster</th>
                 <th className="py-2.5 pr-4 font-medium">成员</th>
                 <th className="py-2.5 pr-4 font-medium">材料</th>
                 <th className="py-2.5 pr-4 font-medium">覆盖率</th>
@@ -420,7 +417,7 @@ export const ClustersPage: React.FC = () => {
           onClick={() => setShowCreate(false)}
           role="dialog"
           aria-modal="true"
-          aria-label="新建项目"
+          aria-label="新建 Cluster"
         >
           <form
             onSubmit={handleCreate}
@@ -429,7 +426,7 @@ export const ClustersPage: React.FC = () => {
             style={{ boxShadow: 'var(--shadow-overlay)' }}
           >
             <div className="flex items-center justify-between">
-              <h2 className="text-[16px] font-semibold">新建项目</h2>
+              <h2 className="text-[16px] font-semibold">新建 Cluster</h2>
               <button
                 type="button"
                 onClick={() => setShowCreate(false)}
@@ -441,7 +438,7 @@ export const ClustersPage: React.FC = () => {
             </div>
             <div className="space-y-1.5">
               <label className="text-[12px] text-[var(--gsc-ink-muted)]" htmlFor="new-cluster-name">
-                项目名称
+                Cluster 名称
               </label>
               <input
                 id="new-cluster-name"
@@ -498,7 +495,7 @@ export const ClustersPage: React.FC = () => {
                 暂不创建
               </ActionButton>
               <ActionButton type="submit" variant="cf-primary" disabled={!newName.trim()}>
-                创建项目
+                创建 Cluster
               </ActionButton>
             </div>
           </form>

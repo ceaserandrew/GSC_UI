@@ -253,7 +253,7 @@ export const OverviewCommandDock: React.FC<OverviewCommandDockProps> = ({
               formClassName="space-y-2"
               inputClassName="h-9 px-1 text-[13.5px]"
               ariaLabel={`向 ${companionName} 提问并页内作答`}
-              placeholder={`直接问 ${companionName}（例如：智能床垫还缺什么证据？或输入 @ 引用项目/资料）`}
+              placeholder={`直接问 ${companionName}（例如：智能床垫还缺什么证据？或输入 @ 引用 Cluster/资料）`}
               submitSlot={
                 <ActionButton
                   type="submit"
@@ -281,7 +281,7 @@ export const OverviewCommandDock: React.FC<OverviewCommandDockProps> = ({
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="输入关键词检索项目、云端视觉资产、标准文档或原始材料（点击结果直接在右侧抽屉打开）…"
+                placeholder="输入关键词检索 Cluster、云端视觉资产、标准文档或原始材料（点击结果直接在右侧抽屉打开）…"
                 className="w-full h-9 bg-transparent text-[13.5px] text-[var(--gsc-ink-primary)] placeholder:text-[var(--gsc-ink-muted)] focus:outline-none"
               />
               {searchQuery && (
@@ -301,7 +301,7 @@ export const OverviewCommandDock: React.FC<OverviewCommandDockProps> = ({
                 {searchResults.matchedClusters.length === 0 &&
                 searchResults.matchedItems.length === 0 ? (
                   <div className="flex items-center justify-between py-2 px-1 text-[12px] text-[var(--gsc-ink-muted)]">
-                    <span>没有找到与「{searchQuery.trim()}」匹配的项目或资料。</span>
+                    <span>没有找到与「{searchQuery.trim()}」匹配的 Cluster 或资料。</span>
                     <button
                       type="button"
                       onClick={() => {
@@ -332,7 +332,7 @@ export const OverviewCommandDock: React.FC<OverviewCommandDockProps> = ({
                               {c.name}
                             </div>
                             <div className="text-[11px] text-[var(--gsc-ink-muted)] truncate">
-                              项目 · {c.definition}
+                              Cluster · {c.definition}
                             </div>
                           </div>
                         </div>
@@ -414,10 +414,10 @@ export const OverviewCommandDock: React.FC<OverviewCommandDockProps> = ({
               <select
                 value={draftClusterId}
                 onChange={(e) => setDraftClusterId(e.target.value)}
-                aria-label="选择草稿关联项目"
+                aria-label="选择草稿关联 Cluster"
                 className="h-8 rounded-[6px] border border-[var(--gsc-border)] bg-[var(--gsc-surface-muted)] px-2 text-[12px] text-[var(--gsc-ink-secondary)] focus:outline-none"
               >
-                <option value="">暂不指定项目</option>
+                <option value="">暂不指定 Cluster</option>
                 {store.clusters.map((c) => (
                   <option key={c.id} value={c.id}>
                     归入：{c.name}
@@ -535,7 +535,7 @@ export const OverviewCommandDock: React.FC<OverviewCommandDockProps> = ({
 
           <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-[12px]">
             <span className="text-[var(--gsc-ink-muted)]">
-              以上结论仅基于已确认事实与公开材料整理，未自动改写任何项目边界。
+              以上结论仅基于已确认事实与公开材料整理，未自动改写任何 Cluster 边界。
             </span>
             <button
               type="button"

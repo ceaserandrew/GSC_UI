@@ -2,6 +2,13 @@
 @custom-variant dark (&:where(.dark, .dark *));
 @import "./styles/tokens.css";
 
+@theme {
+  --font-weight-normal: 500;
+  --font-weight-medium: 600;
+  --font-weight-semibold: 700;
+  --font-weight-bold: 800;
+}
+
 @layer base {
   html,
   body {
@@ -9,14 +16,14 @@
     color: var(--gsc-ink-primary);
     font-family: "Plus Jakarta Sans", "PingFang SC", "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif;
     font-size: 14px;
+    font-weight: 500;
     line-height: 1.55;
-    -webkit-font-smoothing: antialiased;
-    -moz-osx-font-smoothing: grayscale;
     text-rendering: optimizeLegibility;
   }
 
-  /* Optical weight/letter-spacing compensation on dark canvas */
   .dark body {
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
     letter-spacing: 0.008em;
   }
 

@@ -149,8 +149,8 @@ export const ClusterDetailPage: React.FC<ClusterDetailPageProps> = ({ clusterId 
     return (
       <div className="p-6">
         <EmptyState
-          description="找不到该项目，或项目列表已被清空。"
-          actionLabel="返回项目列表"
+          description="找不到该 Cluster，或列表已被清空。"
+          actionLabel="返回 Cluster 列表"
           onAction={() => navigate('/clusters')}
         />
       </div>
@@ -662,7 +662,7 @@ export const ClusterDetailPage: React.FC<ClusterDetailPageProps> = ({ clusterId 
                 </div>
               )}
 
-              {/* 分段筛选器：全部 / 已选 / 草稿 / 跨项目 */}
+              {/* 分段筛选器：全部 / 已选 / 草稿 / 跨 Cluster */}
               <div
                 className="grid grid-cols-4 gap-0.5 rounded-[6px] bg-[var(--gsc-surface-muted)] p-0.5 border border-[var(--gsc-border)]"
                 style={{ boxShadow: 'var(--gsc-well-inset)' }}
@@ -677,7 +677,7 @@ export const ClusterDetailPage: React.FC<ClusterDetailPageProps> = ({ clusterId 
                       id: 'draft',
                       label: draftItems.length > 0 ? `草稿${draftItems.length}` : '草稿',
                     },
-                    { id: 'shared', label: '跨项目' },
+                    { id: 'shared', label: '跨 Cluster' },
                   ] as const
                 ).map((tab) => (
                   <button
@@ -742,7 +742,7 @@ export const ClusterDetailPage: React.FC<ClusterDetailPageProps> = ({ clusterId 
                   <EmptyState
                     description={
                       clusterItems.length === 0
-                        ? '这个项目还没有材料。'
+                        ? '这个 Cluster 还没有材料。'
                         : '当前筛选下没有匹配材料。'
                     }
                     actionLabel={
@@ -815,7 +815,7 @@ export const ClusterDetailPage: React.FC<ClusterDetailPageProps> = ({ clusterId 
                                   : item.sourceType}
                               </span>
                               <span aria-hidden="true">·</span>
-                              <span>{sharedAcross ? '跨项目' : '本项目'}</span>
+                              <span>{sharedAcross ? '跨 Cluster' : '当前 Cluster'}</span>
                               {item.isDraft && (
                                 <>
                                   <span aria-hidden="true">·</span>
@@ -856,7 +856,7 @@ export const ClusterDetailPage: React.FC<ClusterDetailPageProps> = ({ clusterId 
                             gscActions.removeMaterialFromCluster(cluster.id, item.id)
                           }
                           className="p-1 rounded-[6px] text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-crimson)] hover:bg-[var(--gsc-canvas)] cursor-pointer"
-                          title="从本项目移出（保留全局库）"
+                          title="从当前 Cluster 移出（保留全局库）"
                           aria-label={`移出 ${item.title}`}
                         >
                           <FolderMinus className="h-3.5 w-3.5" strokeWidth={1.5} />
@@ -903,11 +903,11 @@ export const ClusterDetailPage: React.FC<ClusterDetailPageProps> = ({ clusterId 
               className="inline-flex items-center gap-1 rounded-[6px] bg-[var(--gsc-surface-muted)] border border-[var(--gsc-border)] p-0.5 overflow-x-auto max-w-full"
               style={{ boxShadow: 'var(--gsc-well-inset)' }}
               role="tablist"
-              aria-label="项目工作台视图"
+              aria-label="Cluster 工作台视图"
             >
               {(
                 [
-                  { id: 'overview', label: '项目概览', count: null },
+                  { id: 'overview', label: 'Cluster 概览', count: null },
                   { id: 'questions', label: '能力问题', count: totalQuestions },
                   { id: 'objects', label: '结构化对象', count: clusterObjects.length },
                   { id: 'sources', label: '来源深读', count: clusterItems.length },
@@ -1129,7 +1129,7 @@ export const ClusterDetailPage: React.FC<ClusterDetailPageProps> = ({ clusterId 
                       type="text"
                       value={newCqPrompt}
                       onChange={(e) => setNewCqPrompt(e.target.value)}
-                      placeholder="输入必须被该项目回答的核心问题，例如：目标用户为什么愿意放弃旧方案？"
+                      placeholder="输入必须被该 Cluster 回答的核心问题，例如：目标用户为什么愿意放弃旧方案？"
                       className="cf-input-well w-full h-9 px-3 rounded-[6px] bg-[var(--gsc-surface-muted)] text-[13px] border border-[var(--gsc-border)] focus:outline-none focus:border-[var(--cf-orange)] transition-colors duration-75"
                       autoFocus
                     />
@@ -1156,7 +1156,7 @@ export const ClusterDetailPage: React.FC<ClusterDetailPageProps> = ({ clusterId 
                         variant="cf-primary"
                         disabled={!newCqPrompt.trim()}
                       >
-                        添加到项目
+                        添加到 Cluster
                       </ActionButton>
                     </div>
                   </form>
@@ -1166,7 +1166,7 @@ export const ClusterDetailPage: React.FC<ClusterDetailPageProps> = ({ clusterId 
                   <EmptyState
                     description={
                       totalQuestions === 0
-                        ? `这个项目还没有拆解能力问题。你可以手动新增问题，或点击顶部「用材料起草」由 ${store.settings.companionName || 'Tau'} 生成草案。`
+                        ? `这个 Cluster 还没有拆解能力问题。你可以手动新增问题，或点击顶部「用材料起草」由 ${store.settings.companionName || 'Tau'} 生成草案。`
                         : '当前筛选条件下没有匹配的能力问题。'
                     }
                     actionLabel={
@@ -1394,7 +1394,7 @@ export const ClusterDetailPage: React.FC<ClusterDetailPageProps> = ({ clusterId 
                               {availableToAttach.length > 0 && (
                                 <div className="space-y-1.5 pt-2 border-t border-[var(--gsc-border)]">
                                   <div className="text-[12px] text-[var(--gsc-ink-muted)]">
-                                    挂上项目内材料：
+                                    挂上 Cluster 内材料：
                                   </div>
                                   <div className="flex flex-wrap gap-1.5">
                                     {availableToAttach.slice(0, 6).map((mat) => (
@@ -1461,10 +1461,10 @@ export const ClusterDetailPage: React.FC<ClusterDetailPageProps> = ({ clusterId 
 
                   <button
                     type="button"
-                    onClick={() => navigate('/objects')}
+                    onClick={() => navigate('/knowledge/objects')}
                     className="inline-flex items-center gap-1 text-[12px] text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)] cursor-pointer"
                   >
-                    <span>在全局对象库查看全部</span>
+                    <span>在知识台查看全部对象</span>
                     <ArrowUpRight className="h-3.5 w-3.5" strokeWidth={1.5} />
                   </button>
                 </div>
@@ -1598,7 +1598,7 @@ export const ClusterDetailPage: React.FC<ClusterDetailPageProps> = ({ clusterId 
                         variant="cf-primary"
                         disabled={!newObjTitle.trim() || !newObjSummary.trim()}
                       >
-                        沉淀到项目
+                        沉淀到 Cluster
                       </ActionButton>
                     </div>
                   </form>
@@ -1608,7 +1608,7 @@ export const ClusterDetailPage: React.FC<ClusterDetailPageProps> = ({ clusterId 
                   <EmptyState
                     description={
                       clusterObjects.length === 0
-                        ? '该项目还没有沉淀出结构化对象。你可以手动新建概念、决策或假设，让项目结论长期可检索。'
+                        ? '该 Cluster 还没有沉淀出结构化对象。你可以手动新建概念、决策或假设，让结论长期可检索。'
                         : '当前类型筛选下暂无结构化对象。'
                     }
                     actionLabel={
@@ -1680,7 +1680,7 @@ export const ClusterDetailPage: React.FC<ClusterDetailPageProps> = ({ clusterId 
                               <ActionButton
                                 size="sm"
                                 variant="ghost"
-                                onClick={() => navigate(`/objects/${obj.id}`)}
+                                onClick={() => navigate(`/knowledge/objects/${obj.id}`)}
                               >
                                 <span>详情</span>
                                 <ArrowUpRight className="h-3 w-3" strokeWidth={1.5} />
@@ -1758,7 +1758,7 @@ export const ClusterDetailPage: React.FC<ClusterDetailPageProps> = ({ clusterId 
                                         ? openSourceInWorkbench(linked.id)
                                         : navigate(
                                             linked.category === 'object'
-                                              ? `/objects/${linked.id}`
+                                              ? `/knowledge/objects/${linked.id}`
                                               : `/raw/${linked.id}`
                                           )
                                     }
@@ -1786,7 +1786,7 @@ export const ClusterDetailPage: React.FC<ClusterDetailPageProps> = ({ clusterId 
               <div className="space-y-4">
                 {clusterItems.length === 0 ? (
                   <EmptyState
-                    description="项目内暂无来源材料，先在左栏导入或拖入一份吧。"
+                    description="Cluster 内暂无来源材料，先在左栏导入或拖入一份吧。"
                     actionLabel="去左栏导入材料"
                     onAction={() => {
                       setLeftCollapsed(false);
@@ -1907,7 +1907,7 @@ export const ClusterDetailPage: React.FC<ClusterDetailPageProps> = ({ clusterId 
                               }
                             >
                               <FolderMinus className="h-3.5 w-3.5" strokeWidth={1.5} />
-                              <span>移出本项目</span>
+                              <span>移出此 Cluster</span>
                             </ActionButton>
                           </div>
                         </div>
@@ -1971,7 +1971,7 @@ export const ClusterDetailPage: React.FC<ClusterDetailPageProps> = ({ clusterId 
                               if (linkedObjs.length === 0) {
                                 return (
                                   <p className="text-[12px] text-[var(--gsc-ink-muted)]">
-                                    尚未关联任何项目对象
+                                    尚未关联任何 Cluster 对象
                                   </p>
                                 );
                               }
@@ -2034,7 +2034,7 @@ export const ClusterDetailPage: React.FC<ClusterDetailPageProps> = ({ clusterId 
               onSubmit={handleBottomSubmit}
               preferredClusterId={cluster.id}
               placeholder={`基于这 ${cluster.selectedSourceIds.length} 份材料在本页提问或生成提案，键入 @ 引用…`}
-              ariaLabel="项目上下文指令输入框"
+              ariaLabel="Cluster 上下文指令输入框"
               rightSlot={
                 <span className="text-[12px] text-[var(--gsc-ink-muted)] tabular-nums whitespace-nowrap hidden sm:inline">
                   {cluster.selectedSourceIds.length} 份边界
@@ -2046,7 +2046,7 @@ export const ClusterDetailPage: React.FC<ClusterDetailPageProps> = ({ clusterId 
                   size="sm"
                   variant="cf-primary"
                   disabled={!bottomPrompt.trim() && bottomMentions.length === 0}
-                  aria-label="发送项目指令"
+                  aria-label="发送 Cluster 指令"
                 >
                   <ArrowUp className="h-3.5 w-3.5" strokeWidth={1.5} />
                 </ActionButton>
@@ -2086,7 +2086,7 @@ export const ClusterDetailPage: React.FC<ClusterDetailPageProps> = ({ clusterId 
                   >
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-[13px] font-medium text-[var(--gsc-ink-primary)] truncate group-hover:underline">
-                        {p.type === 'definition' ? '项目定义草案' : `${p.typeLabel}建议`}
+                        {p.type === 'definition' ? 'Cluster 定义草案' : `${p.typeLabel}建议`}
                       </span>
                       <PendingMarker label={isFading ? '已采纳' : '待确认'} />
                     </div>
@@ -2149,7 +2149,7 @@ export const ClusterDetailPage: React.FC<ClusterDetailPageProps> = ({ clusterId 
                 <span className="text-[11px] text-[var(--gsc-ink-muted)]">实时同步</span>
               </div>
               <p className="text-[12px] text-[var(--gsc-ink-muted)] tabular-nums">
-                含项目定义、{answeredCount} 条已答问题及 {clusterObjects.length} 项结构化对象
+                含 Cluster 定义、{answeredCount} 条已答问题及 {clusterObjects.length} 项结构化对象
               </p>
               <div className="flex flex-wrap items-center gap-2">
                 <ActionButton size="sm" variant="outline" onClick={handleCopyHandoff}>
@@ -2267,7 +2267,7 @@ export const ClusterDetailPage: React.FC<ClusterDetailPageProps> = ({ clusterId 
                       setShowAddMember(false);
                     }}
                   >
-                    加入项目
+                    加入 Cluster
                   </ActionButton>
                 </div>
               </div>

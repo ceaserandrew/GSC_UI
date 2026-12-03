@@ -98,7 +98,7 @@ export const ContextPassportModal: React.FC<ContextPassportModalProps> = ({
               <span>Context Passport · 即插即用携带卡</span>
             </div>
             <p className="text-[12px] text-[var(--gsc-ink-muted)] tabular-nums">
-              已聚合 {passport.confirmedItemsCount} 条已确认上下文 · 覆盖 {passport.clusterCount} 个项目 · 已自动隔离 {passport.excludedPendingCount} 条未裁决提案
+              已聚合 {passport.confirmedItemsCount} 条已确认上下文 · 覆盖 {passport.clusterCount} 个 Cluster · 已自动隔离 {passport.excludedPendingCount} 条未裁决提案
             </p>
           </div>
 
@@ -114,12 +114,12 @@ export const ContextPassportModal: React.FC<ContextPassportModalProps> = ({
 
         <div className="flex flex-wrap items-center justify-between gap-3">
           <select
-            aria-label="选择携带卡项目范围"
+            aria-label="选择携带卡 Cluster 范围"
             value={scopeClusterId}
             onChange={(e) => setScopeClusterId(e.target.value)}
             className="cf-input-well h-8 px-2.5 rounded-[6px] border border-[var(--gsc-border)] bg-[var(--gsc-surface-muted)] text-[12px] focus:outline-none"
           >
-            <option value="all">全部个人背景与项目（{store.clusters.length}）</option>
+            <option value="all">全部个人背景与 Cluster（{store.clusters.length}）</option>
             {store.clusters.map((c) => (
               <option key={c.id} value={c.id}>
                 仅「{c.name}」上下文

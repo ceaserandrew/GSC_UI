@@ -9,6 +9,8 @@ import { formatRelativeTime } from '../utils/time';
 
 interface ObjectsPageProps {
   selectedId?: string;
+  embedded?: boolean;
+  onSelectObject?: (id: string) => void;
 }
 
 const GROUPS: Array<{ kind: StructuredItemKind; label: string }> = [
@@ -20,7 +22,11 @@ const GROUPS: Array<{ kind: StructuredItemKind; label: string }> = [
 
 const AXES: Array<'all' | AxisType> = ['all', '信息', '轨迹', '方向', '立场'];
 
-export const ObjectsPage: React.FC<ObjectsPageProps> = ({ selectedId }) => {
+export const ObjectsPage: React.FC<ObjectsPageProps> = ({
+  selectedId,
+  embedded = false,
+  onSelectObject,
+}) => {
   const store = useGscStore();
   const [groupFilter, setGroupFilter] = useState<'all' | StructuredItemKind>('all');
   const [axisFilter, setAxisFilter] = useState<'all' | AxisType>('all');
@@ -149,8 +155,10 @@ export const ObjectsPage: React.FC<ObjectsPageProps> = ({ selectedId }) => {
 
   if (objectItems.length === 0) {
     return (
-      <div className="gsc-page-enter max-w-[960px]">
-        <h1 className="text-[28px] font-semibold tracking-tight mb-6">结构化对象</h1>
+      <div className={embedded ? 'max-w-[960px]' : 'gsc-page-enter max-w-[960px]'}>
+        {!embedded && (
+          <h1 className="text-[28px] font-semibold tracking-tight mb-6">结构化对象</h1>
+        )}
         <EmptyState
           description="尚未提炼概念、决策、假设或能力问题对象。"
           actionLabel="发起对话提炼对象"
@@ -161,11 +169,17 @@ export const ObjectsPage: React.FC<ObjectsPageProps> = ({ selectedId }) => {
   }
 
   return (
-    <div className="gsc-page-enter grid grid-cols-1 lg:grid-cols-[220px_1fr_420px] gap-6 min-h-[calc(100vh-112px)]">
+    <div
+      className={`${
+        embedded ? '' : 'gsc-page-enter '
+      }grid grid-cols-1 lg:grid-cols-[220px_1fr_420px] gap-6 min-h-[calc(100vh-168px)]`}
+    >
       <aside className="space-y-5">
         <div>
-          <h1 className="text-[28px] font-semibold tracking-tight">结构化对象</h1>
-          <p className="mt-1 text-[12px] text-[var(--gsc-ink-muted)] tabular-nums">
+          {!embedded && (
+            <h1 className="text-[28px] font-semibold tracking-tight">结构化对象</h1>
+          )}
+          <p className={`${embedded ? '' : 'mt-1 '}text-[12px] text-[var(--gsc-ink-muted)] tabular-nums`}>
             共 {objectItems.length} 个对象 · 命中 {filtered.length} 个
           </p>
         </div>
@@ -336,7 +350,11 @@ export const ObjectsPage: React.FC<ObjectsPageProps> = ({ selectedId }) => {
                           type="button"
                           onClick={() => {
                             setEditingFields(false);
-                            navigate(`/objects/${obj.id}`);
+                            if (onSelectObject) {
+                              onSelectObject(obj.id);
+                            } else {
+                              navigate(`/knowledge/objects/${obj.id}`);
+                            }
                           }}
                           className={`flex w-full min-h-[44px] items-center justify-between gap-3 px-3 py-2 text-left rounded-[8px] border transition-all duration-75 cursor-pointer ${
                             isSelected
@@ -538,13 +556,15 @@ export const ObjectsPage: React.FC<ObjectsPageProps> = ({ selectedId }) => {
                         <span className="text-[var(--gsc-ink-muted)]">{rel.label}</span>
                         <button
                           type="button"
-                          onClick={() =>
-                            navigate(
-                              target?.category === 'raw'
-                                ? `/raw/${rel.targetId}`
-                                : `/objects/${rel.targetId}`
-                            )
-                          }
+                          onClick={() => {
+                            if (target?.category === 'raw') {
+                              navigate(`/raw/${rel.targetId}`);
+                            } else if (onSelectObject) {
+                              onSelectObject(rel.targetId);
+                            } else {
+                              navigate(`/knowledge/objects/${rel.targetId}`);
+                            }
+                          }}
                           className="text-[var(--gsc-ink-primary)] hover:underline truncate max-w-[240px] cursor-pointer"
                         >
                           {target?.title ?? rel.targetId}
@@ -641,7 +661,7 @@ export const ObjectsPage: React.FC<ObjectsPageProps> = ({ selectedId }) => {
 
             <div className="pt-4 border-t border-[var(--gsc-border)] space-y-2">
               <div className="text-[12px] font-medium text-[var(--gsc-ink-muted)]">
-                6 · 所属项目
+                6 · 所属 Cluster
               </div>
               {activeObj.clusterIds.length > 0 ? (
                 <div className="flex flex-wrap gap-2">
@@ -661,7 +681,7 @@ export const ObjectsPage: React.FC<ObjectsPageProps> = ({ selectedId }) => {
                   })}
                 </div>
               ) : (
-                <p className="text-[12px] text-[var(--gsc-ink-muted)]">尚未归入任何项目。</p>
+                <p className="text-[12px] text-[var(--gsc-ink-muted)]">尚未归入任何 Cluster。</p>
               )}
             </div>
           </div>

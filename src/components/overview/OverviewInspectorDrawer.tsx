@@ -44,7 +44,7 @@ const TEMPLATE_OPTIONS: Array<{ id: ClusterTemplateId; label: string; desc: stri
   { id: 'takeover', label: '接手既有任务', desc: '梳理现有约束、历史踩坑与近期里程碑' },
   { id: 'handoff', label: '外部 Agent 交接', desc: '锁定输入边界、裁决红线与预期交付物' },
   { id: 'contrast', label: '多视角分歧对照', desc: '拆解共识事实、前置假设与一线实证' },
-  { id: 'blank', label: '空白轻量项目', desc: '不预设模板问题，先挂载材料再逐步归纳' },
+  { id: 'blank', label: '空白轻量 Cluster', desc: '不预设模板问题，先挂载材料再逐步归纳' },
 ];
 
 export const OverviewInspectorDrawer: React.FC<OverviewInspectorDrawerProps> = ({
@@ -179,7 +179,7 @@ export const OverviewInspectorDrawer: React.FC<OverviewInspectorDrawerProps> = (
       templateId: newTemplate,
       withTemplateQuestions: newTemplate !== 'blank',
     });
-    emitTactileToast(`已创建项目「${created.name}」`, 'success');
+    emitTactileToast(`已创建 Cluster「${created.name}」`, 'success');
     onChangeTarget({ kind: 'cluster', clusterId: created.id });
   };
 
@@ -217,7 +217,7 @@ export const OverviewInspectorDrawer: React.FC<OverviewInspectorDrawerProps> = (
                 className="cf-keycap cf-keycap-secondary inline-flex items-center gap-1 rounded-[5px] border border-[var(--gsc-border)] bg-[var(--gsc-surface-muted)] px-2 py-1 text-[11.5px] text-[var(--gsc-ink-secondary)] hover:text-[var(--gsc-ink-primary)] whitespace-nowrap shrink-0 cursor-pointer"
               >
                 <ArrowLeft className="h-3 w-3" strokeWidth={1.7} />
-                <span>返回项目</span>
+                <span>返回 Cluster</span>
               </button>
             )}
 
@@ -266,7 +266,7 @@ export const OverviewInspectorDrawer: React.FC<OverviewInspectorDrawerProps> = (
               <>
                 <FolderPlus className="h-4 w-4 text-[var(--cf-orange)] shrink-0" strokeWidth={1.7} />
                 <h2 className="text-[15px] font-semibold text-[var(--gsc-ink-primary)]">
-                  新建推进项目
+                  新建 Cluster
                 </h2>
               </>
             )}
@@ -291,7 +291,7 @@ export const OverviewInspectorDrawer: React.FC<OverviewInspectorDrawerProps> = (
                 type="button"
                 onClick={() => {
                   onChangeTarget(null);
-                  navigate(item.category === 'raw' ? `/raw/${item.id}` : `/objects/${item.id}`);
+                  navigate(item.category === 'raw' ? `/raw/${item.id}` : `/knowledge/objects/${item.id}`);
                 }}
                 className="cf-keycap cf-keycap-secondary inline-flex items-center gap-1 rounded-[5px] border border-[var(--gsc-border)] bg-[var(--gsc-surface-muted)] px-2.5 h-7 text-[11.5px] text-[var(--cf-blue)] hover:border-[var(--cf-blue)] whitespace-nowrap shrink-0 cursor-pointer"
               >
@@ -329,7 +329,7 @@ export const OverviewInspectorDrawer: React.FC<OverviewInspectorDrawerProps> = (
                     htmlFor="drawer-cluster-def"
                     className="text-[12.5px] font-semibold text-[var(--gsc-ink-primary)]"
                   >
-                    项目一句话口径定义
+                    Cluster 一句话口径定义
                   </label>
                   {defSaved && (
                     <span className="text-[11.5px] text-[var(--gsc-emerald)]">已保存</span>
@@ -372,7 +372,7 @@ export const OverviewInspectorDrawer: React.FC<OverviewInspectorDrawerProps> = (
 
                 {cluster.questions.length === 0 ? (
                   <p className="text-[12.5px] text-[var(--gsc-ink-muted)]">
-                    该项目暂未配置核心问题。
+                    该 Cluster 暂未配置核心问题。
                   </p>
                 ) : (
                   <ul className="space-y-3">
@@ -551,7 +551,7 @@ export const OverviewInspectorDrawer: React.FC<OverviewInspectorDrawerProps> = (
               <section className="space-y-2.5 pt-4 border-t border-[var(--gsc-border)]">
                 <div className="flex items-center justify-between">
                   <h3 className="text-[13px] font-semibold text-[var(--gsc-ink-primary)]">
-                    项目内资料与云端视觉资产
+                    Cluster 内资料与云端视觉资产
                   </h3>
                   <button
                     type="button"
@@ -565,7 +565,7 @@ export const OverviewInspectorDrawer: React.FC<OverviewInspectorDrawerProps> = (
 
                 {clusterLinkedItems.length === 0 ? (
                   <p className="text-[12.5px] text-[var(--gsc-ink-muted)]">
-                    当前项目下还没有关联材料，可点击上方「添加资料」上传视觉原件或文档。
+                    当前 Cluster 下还没有关联材料，可点击上方「添加资料」上传视觉原件或文档。
                   </p>
                 ) : (
                   <ul className="divide-y divide-[var(--gsc-border)] rounded-[6px] border border-[var(--gsc-border)]">
@@ -648,7 +648,7 @@ export const OverviewInspectorDrawer: React.FC<OverviewInspectorDrawerProps> = (
               {item.isDraft && (
                 <div className="rounded-[6px] border border-[var(--cf-orange)]/40 bg-[var(--cf-orange-soft)] p-3 flex flex-wrap items-center justify-between gap-2">
                   <span className="text-[12px] text-[var(--gsc-ink-primary)]">
-                    当前条目为随手记草稿，确认后即可正式计入项目上下文。
+                    当前条目为随手记草稿，确认后即可正式计入 Cluster 上下文。
                   </span>
                   <div className="flex items-center gap-2 shrink-0">
                     <ActionButton
@@ -833,7 +833,7 @@ export const OverviewInspectorDrawer: React.FC<OverviewInspectorDrawerProps> = (
               {/* Cluster connections */}
               <section className="space-y-2 pt-3 border-t border-[var(--gsc-border)]">
                 <div className="text-[12px] text-[var(--gsc-ink-muted)]">
-                  所属项目 · 标签：{item.tags.join(' · ') || '暂无标签'}
+                  所属 Cluster · 标签：{item.tags.join(' · ') || '暂无标签'}
                 </div>
                 <div className="flex flex-wrap gap-2">
                   {item.clusterIds.map((cid) => {
@@ -864,7 +864,7 @@ export const OverviewInspectorDrawer: React.FC<OverviewInspectorDrawerProps> = (
                   htmlFor="new-proj-name"
                   className="text-[12.5px] font-semibold text-[var(--gsc-ink-primary)]"
                 >
-                  项目名称
+                  Cluster 名称
                 </label>
                 <input
                   id="new-proj-name"
@@ -889,7 +889,7 @@ export const OverviewInspectorDrawer: React.FC<OverviewInspectorDrawerProps> = (
                   rows={3}
                   value={newDef}
                   onChange={(e) => setNewDef(e.target.value)}
-                  placeholder="概括本项目要解决的问题、核心约束与交付目标…"
+                  placeholder="概括本 Cluster 要解决的问题、核心约束与交付目标…"
                   className="w-full rounded-[6px] border border-[var(--gsc-border)] bg-[var(--gsc-surface-muted)] px-3 py-2 text-[13px] text-[var(--gsc-ink-primary)] focus:border-[var(--cf-orange)] focus:outline-none"
                 />
               </div>
@@ -959,7 +959,7 @@ export const OverviewInspectorDrawer: React.FC<OverviewInspectorDrawerProps> = (
               onClick={() => gscActions.openAddMaterialModal(cluster.id)}
             >
               <FilePlus2 className="h-3.5 w-3.5 text-[var(--cf-orange)]" strokeWidth={1.7} />
-              <span>传资料到本项目</span>
+              <span>传资料到此 Cluster</span>
             </ActionButton>
             <ActionButton
               size="sm"
@@ -970,7 +970,7 @@ export const OverviewInspectorDrawer: React.FC<OverviewInspectorDrawerProps> = (
               }}
             >
               <Sparkles className="h-3.5 w-3.5" strokeWidth={1.7} />
-              <span>就地问 {store.settings.companionName || 'Tau'} 本项目</span>
+              <span>就地问 {store.settings.companionName || 'Tau'}</span>
             </ActionButton>
           </footer>
         )}

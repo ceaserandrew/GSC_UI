@@ -12,8 +12,8 @@ const SCROLL_CUES = [
   '把智能床垫三轮访谈里的价格顾虑整理成待裁决提案',
   '帮我检查未归组的原始材料并提出归类建议',
   '对比 Agent 架构研究里两份互相冲突的备忘结论',
-  '核查当前项目中尚未解答的能力问题缺少哪类证据',
-  '梳理 Novbee 项目的只读协作者权限边界',
+  '核查当前 Cluster 中尚未解答的能力问题缺少哪类证据',
+  '梳理 Novbee Cluster 的只读协作者权限边界',
   '总结本周已采纳的关键决策与依据来源',
 ] as const;
 
@@ -47,7 +47,7 @@ export const StartPage: React.FC = () => {
         return;
       }
       if (target.kind === 'object') {
-        navigate(`/objects/${target.id}`);
+        navigate(`/knowledge/objects/${target.id}`);
         return;
       }
     }
@@ -55,7 +55,7 @@ export const StartPage: React.FC = () => {
     const searchQuery = [q, ...mentions.map((m) => m.label)]
       .filter(Boolean)
       .join(' ');
-    navigate(`/contexts?q=${encodeURIComponent(searchQuery)}`);
+    navigate(`/knowledge/contexts?q=${encodeURIComponent(searchQuery)}`);
   };
 
   const fillExample = (text: string) => {
