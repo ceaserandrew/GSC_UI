@@ -151,9 +151,14 @@ interface MentionInputBarProps {
   rightSlot?: React.ReactNode;
   submitSlot: React.ReactNode;
   inputRef?: React.RefObject<HTMLInputElement | null>;
+  textareaRef?: React.RefObject<HTMLTextAreaElement | null>;
   inputClassName?: string;
   formClassName?: string;
   ariaLabel?: string;
+  multiline?: boolean;
+  variant?: 'default' | 'dock';
+  isGenerating?: boolean;
+  hintText?: string;
 }
 
 export const MentionInputBar: React.FC<MentionInputBarProps> = ({
@@ -167,22 +172,43 @@ export const MentionInputBar: React.FC<MentionInputBarProps> = ({
   headerSlot,
   rightSlot,
   submitSlot,
-  inputRef: externalRef,
+  inputRef: externalInputRef,
+  textareaRef: externalTextareaRef,
   inputClassName = 'h-9 text-[13px]',
   formClassName = 'cf-card cf-input-well p-2.5 space-y-2',
   ariaLabel = '指令输入框',
+  multiline = false,
+  variant = 'default',
+  isGenerating = false,
+  hintText,
 }) => {
   const store = useGscStore();
-  const internalRef = useRef<HTMLInputElement>(null);
-  const inputRef = externalRef ?? internalRef;
+  const internalInputRef = useRef<HTMLInputElement>(null);
+  const internalTextareaRef = useRef<HTMLTextAreaElement>(null);
+  const textInputRef = externalInputRef ?? internalInputRef;
+  const textareaRef = externalTextareaRef ?? internalTextareaRef;
   const containerRef = useRef<HTMLDivElement>(null);
   const isComposingRef = useRef(false);
+
+  const getField = (): HTMLInputElement | HTMLTextAreaElement | null =>
+    multiline ? textareaRef.current : textInputRef.current;
 
   const [cursorPos, setCursorPos] = useState(value.length);
   const [activeTab, setActiveTab] = useState<FilterTab>('all');
   const [highlightIndex, setHighlightIndex] = useState(0);
   const [dismissedAtIndex, setDismissedAtIndex] = useState<number | null>(null);
   const [duplicateNotice, setDuplicateNotice] = useState<string | null>(null);
+
+  // Auto-resize multiline textarea smoothly up to 168px (~7 lines)
+  useEffect(() => {
+    if (!multiline) return;
+    const el = textareaRef.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    const nextHeight = Math.min(Math.max(el.scrollHeight, 24), 168);
+    el.style.height = `${nextHeight}px`;
+    el.style.overflowY = el.scrollHeight > 168 ? 'auto' : 'hidden';
+  }, [value, multiline, textareaRef]);
 
   const activeTrigger = useMemo(
     () => detectActiveAtTrigger(value, cursorPos),
@@ -348,21 +374,23 @@ export const MentionInputBar: React.FC<MentionInputBarProps> = ({
     const nextCursor = activeTrigger.atIndex;
     setCursorPos(nextCursor);
     requestAnimationFrame(() => {
-      if (inputRef.current) {
-        inputRef.current.focus();
-        inputRef.current.setSelectionRange(nextCursor, nextCursor);
+      const el = getField();
+      if (el) {
+        el.focus();
+        el.setSelectionRange(nextCursor, nextCursor);
       }
     });
   };
 
   const handleToggleAtButton = () => {
+    const el = getField();
     if (isOpen && activeTrigger) {
       setDismissedAtIndex(activeTrigger.atIndex);
-      inputRef.current?.focus();
+      el?.focus();
       return;
     }
 
-    const pos = inputRef.current?.selectionStart ?? value.length;
+    const pos = el?.selectionStart ?? value.length;
     const before = value.slice(0, pos);
     const after = value.slice(pos);
     const needsSpace = before.length > 0 && !/\s$/.test(before);
@@ -374,18 +402,21 @@ export const MentionInputBar: React.FC<MentionInputBarProps> = ({
     onChange(nextValue);
     setCursorPos(nextPos);
     requestAnimationFrame(() => {
-      if (inputRef.current) {
-        inputRef.current.focus();
-        inputRef.current.setSelectionRange(nextPos, nextPos);
+      const target = getField();
+      if (target) {
+        target.focus();
+        target.setSelectionRange(nextPos, nextPos);
       }
     });
   };
 
-  const syncCursor = (el: HTMLInputElement) => {
+  const syncCursor = (el: HTMLInputElement | HTMLTextAreaElement) => {
     setCursorPos(el.selectionStart ?? el.value.length);
   };
 
-  const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+  const handleKeyDown = (
+    e: React.KeyboardEvent<HTMLInputElement | HTMLTextAreaElement>
+  ) => {
     if (isComposingRef.current) return;
 
     if (isOpen && filteredCandidates.length > 0) {
@@ -415,13 +446,23 @@ export const MentionInputBar: React.FC<MentionInputBarProps> = ({
       return;
     }
 
+    // 多行模式下：Enter 发送，Shift+Enter 换行
+    if (multiline && e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      if (!isGenerating && (value.trim().length > 0 || mentions.length > 0)) {
+        onSubmit();
+      }
+      return;
+    }
+
     // 输入框光标在最左侧且没有激活浮层时，按 Backspace 移除最后一个已选引用标签
+    const el = getField();
     if (
       !isOpen &&
       e.key === 'Backspace' &&
       mentions.length > 0 &&
-      (inputRef.current?.selectionStart ?? 0) === 0 &&
-      (inputRef.current?.selectionEnd ?? 0) === 0
+      (el?.selectionStart ?? 0) === 0 &&
+      (el?.selectionEnd ?? 0) === 0
     ) {
       e.preventDefault();
       onMentionsChange(mentions.slice(0, -1));
@@ -449,6 +490,11 @@ export const MentionInputBar: React.FC<MentionInputBarProps> = ({
     isOpen && filteredCandidates[highlightIndex]
       ? `mention-opt-${filteredCandidates[highlightIndex].id}`
       : undefined;
+
+  const isDock = variant === 'dock';
+  const resolvedFormClass = isDock
+    ? 'rounded-[18px] bg-[var(--gsc-surface)] border border-[var(--gsc-border)] shadow-[var(--shadow-overlay)] focus-within:border-[var(--gsc-border-strong)] px-3.5 pt-3 pb-2.5 space-y-2 transition-[border-color,box-shadow] duration-150'
+    : formClassName;
 
   return (
     <div ref={containerRef} className="relative w-full">
@@ -565,15 +611,15 @@ export const MentionInputBar: React.FC<MentionInputBarProps> = ({
         onSubmit={(e) => {
           e.preventDefault();
           if (isOpen && filteredCandidates.length > 0) return;
-          onSubmit();
+          if (!isGenerating) onSubmit();
         }}
-        className={formClassName}
+        className={resolvedFormClass}
       >
         {headerSlot}
 
         {/* 已收拢的引用标签栏 */}
         {(mentions.length > 0 || duplicateNotice) && (
-          <div className="flex flex-wrap items-center gap-1.5 px-1">
+          <div className="flex flex-wrap items-center gap-1.5 px-0.5">
             {mentions.map((m) => (
               <MentionChipBadge
                 key={m.id}
@@ -593,53 +639,177 @@ export const MentionInputBar: React.FC<MentionInputBarProps> = ({
           </div>
         )}
 
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={handleToggleAtButton}
-            className={`rounded-[6px] p-1.5 transition-colors cursor-pointer ${
-              isOpen
-                ? 'bg-[var(--gsc-surface-muted)] text-[var(--gsc-tau)]'
-                : 'text-[var(--gsc-ink-muted)] hover:bg-[var(--gsc-surface-muted)] hover:text-[var(--gsc-ink-primary)]'
-            }`}
-            title="键入 @ 引用项目、材料、对象、提案或伴灵"
-            aria-label="插入 @ 引用"
-          >
-            <AtSign className="h-4 w-4" strokeWidth={1.5} />
-          </button>
+        {isDock ? (
+          <div className="space-y-2">
+            {multiline ? (
+              <textarea
+                ref={textareaRef}
+                rows={1}
+                value={value}
+                role="combobox"
+                aria-expanded={isOpen}
+                aria-autocomplete="list"
+                aria-activedescendant={activeOptionId}
+                aria-label={ariaLabel}
+                onCompositionStart={() => {
+                  isComposingRef.current = true;
+                }}
+                onCompositionEnd={(e) => {
+                  isComposingRef.current = false;
+                  syncCursor(e.currentTarget);
+                }}
+                onChange={(e) => {
+                  onChange(e.target.value);
+                  syncCursor(e.currentTarget);
+                }}
+                onClick={(e) => syncCursor(e.currentTarget)}
+                onKeyUp={(e) => {
+                  if (!isComposingRef.current) syncCursor(e.currentTarget);
+                }}
+                onKeyDown={handleKeyDown}
+                placeholder={placeholder}
+                className={`block w-full resize-none bg-transparent text-[14px] leading-[1.55] text-[var(--gsc-ink-primary)] placeholder:text-[var(--gsc-ink-muted)] focus:outline-none ${inputClassName}`}
+              />
+            ) : (
+              <input
+                ref={textInputRef}
+                type="text"
+                value={value}
+                role="combobox"
+                aria-expanded={isOpen}
+                aria-autocomplete="list"
+                aria-activedescendant={activeOptionId}
+                aria-label={ariaLabel}
+                onCompositionStart={() => {
+                  isComposingRef.current = true;
+                }}
+                onCompositionEnd={(e) => {
+                  isComposingRef.current = false;
+                  syncCursor(e.currentTarget);
+                }}
+                onChange={(e) => {
+                  onChange(e.target.value);
+                  syncCursor(e.currentTarget);
+                }}
+                onClick={(e) => syncCursor(e.currentTarget)}
+                onKeyUp={(e) => {
+                  if (!isComposingRef.current) syncCursor(e.currentTarget);
+                }}
+                onKeyDown={handleKeyDown}
+                placeholder={placeholder}
+                className={`block w-full bg-transparent text-[14px] text-[var(--gsc-ink-primary)] placeholder:text-[var(--gsc-ink-muted)] focus:outline-none ${inputClassName}`}
+              />
+            )}
 
-          <input
-            ref={inputRef}
-            type="text"
-            value={value}
-            role="combobox"
-            aria-expanded={isOpen}
-            aria-autocomplete="list"
-            aria-activedescendant={activeOptionId}
-            aria-label={ariaLabel}
-            onCompositionStart={() => {
-              isComposingRef.current = true;
-            }}
-            onCompositionEnd={(e) => {
-              isComposingRef.current = false;
-              syncCursor(e.currentTarget);
-            }}
-            onChange={(e) => {
-              onChange(e.target.value);
-              syncCursor(e.currentTarget);
-            }}
-            onClick={(e) => syncCursor(e.currentTarget)}
-            onKeyUp={(e) => {
-              if (!isComposingRef.current) syncCursor(e.currentTarget);
-            }}
-            onKeyDown={handleKeyDown}
-            placeholder={placeholder}
-            className={`flex-1 min-w-0 bg-transparent text-[var(--gsc-ink-primary)] placeholder:text-[var(--gsc-ink-muted)] focus:outline-none ${inputClassName}`}
-          />
+            <div className="flex items-center justify-between gap-2 pt-0.5">
+              <div className="flex items-center gap-2 min-w-0">
+                <button
+                  type="button"
+                  onClick={handleToggleAtButton}
+                  className={`inline-flex items-center gap-1 rounded-[8px] px-2 h-7 text-[12px] whitespace-nowrap shrink-0 transition-colors cursor-pointer border ${
+                    isOpen
+                      ? 'bg-[var(--gsc-surface-muted)] border-[var(--gsc-border)] text-[var(--gsc-tau)]'
+                      : 'border-transparent text-[var(--gsc-ink-muted)] hover:bg-[var(--gsc-surface-muted)] hover:text-[var(--gsc-ink-primary)]'
+                  }`}
+                  title="键入 @ 引用项目、材料、对象、提案或伴灵"
+                  aria-label="插入 @ 引用"
+                >
+                  <AtSign className="h-3.5 w-3.5" strokeWidth={1.6} />
+                  <span>引用</span>
+                </button>
+                {hintText && (
+                  <span className="hidden sm:inline text-[11px] text-[var(--gsc-ink-muted)] truncate">
+                    {hintText}
+                  </span>
+                )}
+              </div>
 
-          {rightSlot}
-          {submitSlot}
-        </div>
+              <div className="flex items-center gap-2 shrink-0">
+                {rightSlot}
+                {submitSlot}
+              </div>
+            </div>
+          </div>
+        ) : (
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={handleToggleAtButton}
+              className={`rounded-[6px] p-1.5 transition-colors cursor-pointer ${
+                isOpen
+                  ? 'bg-[var(--gsc-surface-muted)] text-[var(--gsc-tau)]'
+                  : 'text-[var(--gsc-ink-muted)] hover:bg-[var(--gsc-surface-muted)] hover:text-[var(--gsc-ink-primary)]'
+              }`}
+              title="键入 @ 引用项目、材料、对象、提案或伴灵"
+              aria-label="插入 @ 引用"
+            >
+              <AtSign className="h-4 w-4" strokeWidth={1.5} />
+            </button>
+
+            {multiline ? (
+              <textarea
+                ref={textareaRef}
+                rows={1}
+                value={value}
+                role="combobox"
+                aria-expanded={isOpen}
+                aria-autocomplete="list"
+                aria-activedescendant={activeOptionId}
+                aria-label={ariaLabel}
+                onCompositionStart={() => {
+                  isComposingRef.current = true;
+                }}
+                onCompositionEnd={(e) => {
+                  isComposingRef.current = false;
+                  syncCursor(e.currentTarget);
+                }}
+                onChange={(e) => {
+                  onChange(e.target.value);
+                  syncCursor(e.currentTarget);
+                }}
+                onClick={(e) => syncCursor(e.currentTarget)}
+                onKeyUp={(e) => {
+                  if (!isComposingRef.current) syncCursor(e.currentTarget);
+                }}
+                onKeyDown={handleKeyDown}
+                placeholder={placeholder}
+                className={`flex-1 min-w-0 resize-none bg-transparent text-[var(--gsc-ink-primary)] placeholder:text-[var(--gsc-ink-muted)] focus:outline-none ${inputClassName}`}
+              />
+            ) : (
+              <input
+                ref={textInputRef}
+                type="text"
+                value={value}
+                role="combobox"
+                aria-expanded={isOpen}
+                aria-autocomplete="list"
+                aria-activedescendant={activeOptionId}
+                aria-label={ariaLabel}
+                onCompositionStart={() => {
+                  isComposingRef.current = true;
+                }}
+                onCompositionEnd={(e) => {
+                  isComposingRef.current = false;
+                  syncCursor(e.currentTarget);
+                }}
+                onChange={(e) => {
+                  onChange(e.target.value);
+                  syncCursor(e.currentTarget);
+                }}
+                onClick={(e) => syncCursor(e.currentTarget)}
+                onKeyUp={(e) => {
+                  if (!isComposingRef.current) syncCursor(e.currentTarget);
+                }}
+                onKeyDown={handleKeyDown}
+                placeholder={placeholder}
+                className={`flex-1 min-w-0 bg-transparent text-[var(--gsc-ink-primary)] placeholder:text-[var(--gsc-ink-muted)] focus:outline-none ${inputClassName}`}
+              />
+            )}
+
+            {rightSlot}
+            {submitSlot}
+          </div>
+        )}
       </form>
     </div>
   );

@@ -256,6 +256,54 @@ function makeId(prefix: string): string {
   return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
 }
 
+const chatTimers = new Map<string, number>();
+
+function clearChatTimer(chatId: string) {
+  const tid = chatTimers.get(chatId);
+  if (tid !== undefined) {
+    window.clearTimeout(tid);
+    chatTimers.delete(chatId);
+  }
+}
+
+function buildAssistantProse(opts: {
+  prompt: string;
+  usesGamma: boolean;
+  isStyleIntent?: boolean;
+  clusterName?: string;
+  sources: Array<{ itemId: string; title: string; excerpt: string }>;
+  proposalTitle: string;
+  proposalReason: string;
+}): string {
+  const { prompt, usesGamma, isStyleIntent, clusterName, sources, proposalTitle, proposalReason } = opts;
+  const sourceNames =
+    sources.length > 0
+      ? sources.map((s) => `《${s.title}》`).join('、')
+      : '当前已选上下文边界';
+
+  if (isStyleIntent && clusterName) {
+    return [
+      `已按你的要求「${prompt.slice(0, 32)}」重新编排 **${clusterName}** 的概览排版与视觉密度。`,
+      `1. **对齐依据**：综合参考 ${sourceNames} 的结构重点，调整了首屏摘要与板块排列。`,
+      `2. **下一步建议**：你可以先在右侧提案中点击「先预览」体验效果，确认满意后再「采用」写入项目主页配置。`,
+    ].join('\n\n');
+  }
+
+  if (usesGamma) {
+    return [
+      `我以 **Gamma 跨视角对照** 视角检索了 ${sourceNames}，重点排查是否存在单侧论据过早收敛的风险：`,
+      `1. **对照发现**：${proposalReason}`,
+      `2. **建议动作**：生成了质询提案「**${proposalTitle}**」，等待你裁决是否补充为显式对照标记。`,
+    ].join('\n\n');
+  }
+
+  return [
+    `围绕你的指令，我优先核对了 ${sourceNames} 的核心上下文与既有边界：`,
+    `1. **梳理结论**：${proposalReason}`,
+    `2. **待确认提案**：已起草「**${proposalTitle}**」。按照 GSC 约定，我不会擅自改写事实库，请你在下方直接裁决「采用」或「不用」。`,
+  ].join('\n\n');
+}
+
 // ============================================================================
 // Actions
 // ============================================================================
@@ -1949,12 +1997,29 @@ export const gscActions = {
       chats: [newSession, ...state.chats],
     });
 
-    // Smooth 550ms thinking state before revealing Plan Card + Proposal Card
-    window.setTimeout(() => {
+    // Smooth thinking beat before revealing collapsible reasoning + live streaming prose
+    clearChatTimer(chatId);
+    const delayMs = state.settings.reduceMotion ? 0 : 420;
+    const timerId = window.setTimeout(() => {
+      chatTimers.delete(chatId);
+      const isInstant = state.settings.reduceMotion;
+      const assistantText = buildAssistantProse({
+        prompt: cleanPrompt,
+        usesGamma,
+        isStyleIntent,
+        clusterName: targetCluster?.name,
+        sources,
+        proposalTitle: newProp.title,
+        proposalReason: newProp.reason,
+      });
+
       const planBlock: ChatBlock = {
         id: makeId('blk'),
         type: 'plan',
         createdAt: nowIsoString(),
+        companionId: usesGamma ? 'comp_gamma' : 'comp_tau',
+        assistantText,
+        isStreaming: !isInstant,
         planTitle: usesGamma
           ? `Gamma 跨视角对照：${cleanPrompt.slice(0, 16)}`
           : `执行路径：${cleanPrompt.slice(0, 16)}`,
@@ -2012,14 +2077,15 @@ export const gscActions = {
         c.id === chatId
           ? {
               ...c,
-              status: 'awaiting_verdict' as const,
+              status: isInstant ? ('awaiting_verdict' as const) : ('streaming' as const),
               blocks: [...c.blocks, planBlock, proposalBlock],
             }
           : c
       );
 
       commit({ ...state, chats: updatedChats });
-    }, 550);
+    }, delayMs);
+    chatTimers.set(chatId, timerId);
 
     return chatId;
   },
@@ -2049,6 +2115,7 @@ export const gscActions = {
     const currentChat = state.chats.find((c) => c.id === chatId);
     if (!currentChat) return;
 
+    clearChatTimer(chatId);
     commit({
       ...state,
       chats: state.chats.map((c) =>
@@ -2058,7 +2125,9 @@ export const gscActions = {
       ),
     });
 
-    window.setTimeout(() => {
+    const delayMs = state.settings.reduceMotion ? 0 : 420;
+    const timerId = window.setTimeout(() => {
+      chatTimers.delete(chatId);
       const chatLatest = state.chats.find((c) => c.id === chatId);
       if (!chatLatest) return;
 
@@ -2140,10 +2209,22 @@ export const gscActions = {
             createdAt: nowIsoString(),
           };
 
+      const isInstant = state.settings.reduceMotion;
+      const assistantText = buildAssistantProse({
+        prompt: cleanText,
+        usesGamma,
+        sources,
+        proposalTitle: newProp.title,
+        proposalReason: newProp.reason,
+      });
+
       const planBlock: ChatBlock = {
         id: makeId('blk'),
         type: 'plan',
         createdAt: nowIsoString(),
+        companionId: usesGamma ? 'comp_gamma' : 'comp_tau',
+        assistantText,
+        isStreaming: !isInstant,
         planTitle: usesGamma
           ? 'Gamma 已完成跨材料反方对照并起草质询提案'
           : '已分析追问并起草下一步建议',
@@ -2186,14 +2267,306 @@ export const gscActions = {
           c.id === chatId
             ? {
                 ...c,
-                status: 'awaiting_verdict',
+                status: isInstant ? 'awaiting_verdict' : 'streaming',
                 updatedAt: nowIsoString(),
                 blocks: [...c.blocks, planBlock, propBlock],
               }
             : c
         ),
       });
-    }, 550);
+    }, delayMs);
+    chatTimers.set(chatId, timerId);
+  },
+
+  finishChatStreaming(chatId: string) {
+    const chat = state.chats.find((c) => c.id === chatId);
+    if (!chat) return;
+    const hasPendingProposal = chat.blocks.some(
+      (b) =>
+        b.type === 'proposal' &&
+        b.proposalId &&
+        state.proposals.some((p) => p.id === b.proposalId && p.status === 'pending')
+    );
+    commit({
+      ...state,
+      chats: state.chats.map((c) =>
+        c.id === chatId
+          ? {
+              ...c,
+              status: hasPendingProposal ? 'awaiting_verdict' : 'completed',
+              blocks: c.blocks.map((b) =>
+                b.isStreaming ? { ...b, isStreaming: false } : b
+              ),
+            }
+          : c
+      ),
+    });
+  },
+
+  stopChatStreaming(chatId: string, truncatedText?: string) {
+    clearChatTimer(chatId);
+    const chat = state.chats.find((c) => c.id === chatId);
+    if (!chat) return;
+
+    if (chat.status === 'thinking') {
+      const stoppedBlock: ChatBlock = {
+        id: makeId('blk'),
+        type: 'plan',
+        createdAt: nowIsoString(),
+        companionId: 'comp_tau',
+        planTitle: '已手动停止思考',
+        assistantText: '已按你的指令中止本次回应。',
+        stopped: true,
+        noSourceReason: true,
+        steps: [],
+      };
+      const hasEarlierPending = chat.blocks.some(
+        (b) =>
+          b.type === 'proposal' &&
+          b.proposalId &&
+          state.proposals.some((p) => p.id === b.proposalId && p.status === 'pending')
+      );
+      commit({
+        ...state,
+        chats: state.chats.map((c) =>
+          c.id === chatId
+            ? {
+                ...c,
+                status: hasEarlierPending ? 'awaiting_verdict' : 'completed',
+                blocks: [...c.blocks, stoppedBlock],
+              }
+            : c
+        ),
+      });
+      return;
+    }
+
+    const streamingIdx = chat.blocks.findIndex((b) => b.isStreaming);
+    if (streamingIdx === -1) return;
+
+    const discardedProposalIds = new Set<string>();
+    const nextBlocks: ChatBlock[] = [];
+    chat.blocks.forEach((b, idx) => {
+      if (idx === streamingIdx) {
+        const cleanTrunc = truncatedText?.trim();
+        nextBlocks.push({
+          ...b,
+          assistantText: cleanTrunc && cleanTrunc.length > 0 ? cleanTrunc : b.assistantText,
+          isStreaming: false,
+          stopped: true,
+        });
+      } else if (idx > streamingIdx && b.type === 'proposal' && b.proposalId) {
+        discardedProposalIds.add(b.proposalId);
+      } else {
+        nextBlocks.push(b);
+      }
+    });
+
+    const nextProposals =
+      discardedProposalIds.size > 0
+        ? state.proposals.filter((p) => !discardedProposalIds.has(p.id))
+        : state.proposals;
+
+    const hasRemainingPending = nextBlocks.some(
+      (b) =>
+        b.type === 'proposal' &&
+        b.proposalId &&
+        nextProposals.some((p) => p.id === b.proposalId && p.status === 'pending')
+    );
+
+    commit({
+      ...state,
+      proposals: nextProposals,
+      chats: state.chats.map((c) =>
+        c.id === chatId
+          ? {
+              ...c,
+              status: hasRemainingPending ? 'awaiting_verdict' : 'completed',
+              blocks: nextBlocks,
+            }
+          : c
+      ),
+    });
+  },
+
+  regenerateChatTurn(chatId: string, userBlockId: string) {
+    const chat = state.chats.find((c) => c.id === chatId);
+    if (!chat) return;
+    const userIdx = chat.blocks.findIndex((b) => b.id === userBlockId && b.type === 'user');
+    if (userIdx === -1) return;
+
+    clearChatTimer(chatId);
+    const userBlock = chat.blocks[userIdx];
+    const nextUserIdx = chat.blocks.findIndex(
+      (b, i) => i > userIdx && b.type === 'user'
+    );
+    const turnEndIdx = nextUserIdx === -1 ? chat.blocks.length : nextUserIdx;
+
+    const removedSlice = chat.blocks.slice(userIdx + 1, turnEndIdx);
+    const removedProposalIds = new Set(
+      removedSlice
+        .filter((b) => b.type === 'proposal' && b.proposalId)
+        .map((b) => b.proposalId!)
+    );
+
+    const trimmedBlocks = [
+      ...chat.blocks.slice(0, userIdx + 1),
+      ...chat.blocks.slice(turnEndIdx),
+    ];
+
+    const safeMentions = userBlock.mentions ?? [];
+    const cleanText = userBlock.text ?? '';
+    const now = nowIsoString();
+
+    commit({
+      ...state,
+      proposals:
+        removedProposalIds.size > 0
+          ? state.proposals.filter(
+              (p) => !(removedProposalIds.has(p.id) && p.status === 'pending')
+            )
+          : state.proposals,
+      chats: state.chats.map((c) =>
+        c.id === chatId
+          ? { ...c, status: 'thinking', updatedAt: now, blocks: trimmedBlocks }
+          : c
+      ),
+    });
+
+    const delayMs = state.settings.reduceMotion ? 0 : 420;
+    const timerId = window.setTimeout(() => {
+      chatTimers.delete(chatId);
+      const chatLatest = state.chats.find((c) => c.id === chatId);
+      if (!chatLatest) return;
+
+      const mentionedItems = safeMentions
+        .filter((m) => m.kind === 'raw' || m.kind === 'object' || m.kind === 'item')
+        .map((m) => state.items.find((i) => i.id === m.id))
+        .filter((i): i is Item => Boolean(i));
+      const mentionedClusterRef = safeMentions.find((m) => m.kind === 'cluster');
+      const usesGamma = safeMentions.some(
+        (m) => m.kind === 'companion' && m.id === 'comp_gamma'
+      );
+      const targetClusterId =
+        mentionedClusterRef?.id ?? chatLatest.clusterId ?? 'cluster_001';
+      const clusterItems = targetClusterId
+        ? state.items.filter((i) => i.clusterIds.includes(targetClusterId)).slice(0, 2)
+        : [];
+      const refItems = mentionedItems.length > 0 ? mentionedItems : clusterItems;
+      const sources = refItems.map((i) => ({
+        itemId: i.id,
+        title: i.title,
+        excerpt: i.summary,
+      }));
+
+      const newPropId = makeId('prop');
+      const targetItem = refItems[0] ?? state.items[0];
+      const newProp: Proposal = usesGamma
+        ? {
+            id: newPropId,
+            type: 'tag',
+            typeLabel: '跨视角对照',
+            title: `Gamma 重检：为「${targetItem?.title.slice(0, 14) ?? '目标条目'}」补齐反证边界`,
+            reason: `重新梳理“${cleanText.slice(0, 20)}”后，建议保留独立反方视角标注以便对比核查。`,
+            impactScope: `为条目 ${targetItem?.id ?? 'item_001'} 添加标签「反证复核」`,
+            targetClusterId,
+            targetItemId: targetItem?.id,
+            proposedValue: '反证复核',
+            status: 'pending',
+            createdAt: nowIsoString(),
+          }
+        : {
+            id: newPropId,
+            type: 'tag',
+            typeLabel: '标签',
+            title: `重新梳理：将「${targetItem?.title.slice(0, 15) ?? '目标条目'}」标记为「重点实证」`,
+            reason: `再次核查“${cleanText.slice(0, 22)}”与当前边界材料，建议提炼关键标签提升检索精度。`,
+            impactScope: `为条目 ${targetItem?.id ?? 'item_001'} 增补标签（待你裁决）`,
+            targetClusterId,
+            targetItemId: targetItem?.id,
+            proposedValue: '重点实证',
+            status: 'pending',
+            createdAt: nowIsoString(),
+          };
+
+      const isInstant = state.settings.reduceMotion;
+      const assistantText = buildAssistantProse({
+        prompt: cleanText,
+        usesGamma,
+        sources,
+        proposalTitle: newProp.title,
+        proposalReason: newProp.reason,
+      });
+
+      const planBlock: ChatBlock = {
+        id: makeId('blk'),
+        type: 'plan',
+        createdAt: nowIsoString(),
+        companionId: usesGamma ? 'comp_gamma' : 'comp_tau',
+        assistantText,
+        isStreaming: !isInstant,
+        planTitle: usesGamma
+          ? 'Gamma 重新对照与提案重拟'
+          : '已重新检索依据并拟定新提案',
+        sources: sources.length > 0 ? sources : undefined,
+        noSourceReason: sources.length === 0,
+        steps: [
+          {
+            id: makeId('step'),
+            title: '重检上下文与引用依据',
+            detail:
+              sources.length > 0
+                ? `已重新核对 ${sources.map((s) => s.title).join('、')}。`
+                : '基于当前会话规则重新推演。',
+            status: 'done',
+            canUndo: false,
+          },
+          {
+            id: makeId('step'),
+            title: '提交更新后的待裁决提案',
+            detail: '原有旧待裁决提案已替换为本轮最新建议。',
+            status: 'active',
+            canUndo: true,
+          },
+        ],
+      };
+
+      const propBlock: ChatBlock = {
+        id: makeId('blk'),
+        type: 'proposal',
+        createdAt: nowIsoString(),
+        proposalId: newPropId,
+        sources: sources.length > 0 ? sources : undefined,
+        noSourceReason: sources.length === 0,
+      };
+
+      const insertAt = chatLatest.blocks.findIndex((b) => b.id === userBlockId);
+      const updatedBlocks =
+        insertAt === -1
+          ? [...chatLatest.blocks, planBlock, propBlock]
+          : [
+              ...chatLatest.blocks.slice(0, insertAt + 1),
+              planBlock,
+              propBlock,
+              ...chatLatest.blocks.slice(insertAt + 1),
+            ];
+
+      commit({
+        ...state,
+        proposals: [newProp, ...state.proposals],
+        chats: state.chats.map((c) =>
+          c.id === chatId
+            ? {
+                ...c,
+                status: isInstant ? 'awaiting_verdict' : 'streaming',
+                updatedAt: nowIsoString(),
+                blocks: updatedBlocks,
+              }
+            : c
+        ),
+      });
+    }, delayMs);
+    chatTimers.set(chatId, timerId);
   },
 
   createBlankChatSession(clusterId?: string): string {
@@ -2216,6 +2589,7 @@ export const gscActions = {
   },
 
   deleteChatSession(chatId: string) {
+    clearChatTimer(chatId);
     commit({
       ...state,
       chats: state.chats.filter((c) => c.id !== chatId),

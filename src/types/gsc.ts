@@ -163,6 +163,11 @@ export interface ChatBlock {
   /** User message */
   text?: string;
   mentions?: ChatMentionRef[];
+  /** Borderless companion prose statement (ChatGPT-style reading stream) */
+  assistantText?: string;
+  companionId?: 'comp_tau' | 'comp_gamma';
+  isStreaming?: boolean;
+  stopped?: boolean;
   /** Sources attached above Agent answers */
   sources?: ChatSourceRef[];
   noSourceReason?: boolean;
@@ -185,7 +190,7 @@ export interface ChatSession {
   id: string;
   title: string;
   clusterId?: string;
-  status: 'completed' | 'awaiting_verdict' | 'thinking' | 'error';
+  status: 'completed' | 'awaiting_verdict' | 'thinking' | 'streaming' | 'error';
   updatedAt: string;
   blocks: ChatBlock[];
 }

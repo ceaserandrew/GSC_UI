@@ -162,6 +162,27 @@
   animation-delay: 0.32s;
 }
 
+/* Typewriter streaming caret for ChatGPT-grade companion output */
+@keyframes gsc-caret-blink {
+  0%, 48% {
+    opacity: 1;
+  }
+  52%, 100% {
+    opacity: 0;
+  }
+}
+
+.gsc-caret {
+  display: inline-block;
+  width: 2px;
+  height: 1.05em;
+  margin-left: 2px;
+  vertical-align: -0.15em;
+  border-radius: 1px;
+  background-color: var(--cf-orange);
+  animation: gsc-caret-blink 0.9s steps(1, end) infinite;
+}
+
 /* Smooth horizontal scrolling cue marquee on StartPage */
 @keyframes gsc-marquee {
   0% {
