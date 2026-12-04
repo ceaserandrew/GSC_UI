@@ -18,6 +18,7 @@ import type {
   ItemKind,
   LastVerdictSnapshot,
   PipelinePresetId,
+  PortraitFragmentKind,
   ProjectHomeStyle,
   Proposal,
   RawItemKind,
@@ -90,6 +91,8 @@ const DEFAULT_CANVAS_FRAGMENTS: UserCanvasFragment[] = [
     clusterLabel: '「智能床垫」产品线',
     assertion: '做硬件产品时优先压低用户的置换沉没成本，反对无感知的参数堆料',
     evidenceItemId: 'item_001',
+    kind: 'trait',
+    axis: '方向',
     x: 140,
     y: 120,
   },
@@ -98,6 +101,8 @@ const DEFAULT_CANVAS_FRAGMENTS: UserCanvasFragment[] = [
     clusterLabel: '「智能床垫」产品线',
     assertion: '线下门店 5 分钟体感验证比功能清单更有说服力',
     evidenceItemId: 'item_007',
+    kind: 'trait',
+    axis: '信息',
     x: 420,
     y: 165,
   },
@@ -106,14 +111,28 @@ const DEFAULT_CANVAS_FRAGMENTS: UserCanvasFragment[] = [
     clusterLabel: '「Agent 架构研究」',
     assertion: '坚决反对 AI 静默修改事实库，坚持“机器提议 → 人裁决”状态锁',
     evidenceItemId: 'item_015',
+    kind: 'rule',
+    axis: '立场',
     x: 260,
     y: 330,
+  },
+  {
+    id: 'frag_006',
+    clusterLabel: '「Agent 架构研究」',
+    assertion: '长文研报拆解先列核心分歧点与原始来源，再给出推荐结论',
+    evidenceItemId: 'item_014',
+    kind: 'rule',
+    axis: '信息',
+    x: 120,
+    y: 260,
   },
   {
     id: 'frag_004',
     clusterLabel: '「Novbee 项目」',
     assertion: '偏好左来源/中理解/右产出的三栏推进结构，关注 1280px 下的可用性',
     evidenceItemId: 'item_020',
+    kind: 'trait',
+    axis: '轨迹',
     x: 580,
     y: 260,
   },
@@ -122,6 +141,8 @@ const DEFAULT_CANVAS_FRAGMENTS: UserCanvasFragment[] = [
     clusterLabel: '「课程大纲」',
     assertion: '正在沉淀面向设计师的人机共治课程方法论',
     evidenceItemId: 'item_022',
+    kind: 'trait',
+    axis: '轨迹',
     x: 690,
     y: 120,
   },
@@ -129,6 +150,7 @@ const DEFAULT_CANVAS_FRAGMENTS: UserCanvasFragment[] = [
     id: 'frag_placeholder_1',
     clusterLabel: '「个人知识工作流」',
     assertion: '这里还缺一条关于长期归档习惯的依据',
+    axis: '轨迹',
     x: 520,
     y: 410,
     isPlaceholder: true,
@@ -138,7 +160,7 @@ const DEFAULT_CANVAS_FRAGMENTS: UserCanvasFragment[] = [
 const DEFAULT_SETTINGS: AppSettings = {
   providerId: 'gemini',
   provider: 'Google Gemini',
-  modelName: 'gemini-2.5-pro-context',
+  modelName: 'gemini-4-carbon',
   baseUrl: 'https://generativelanguage.googleapis.com/v1beta',
   apiKeyMasked: 'AIza••••••••••••••••9K2x',
   keyConfigured: true,
@@ -146,15 +168,15 @@ const DEFAULT_SETTINGS: AppSettings = {
   probeStatus: 'unverified',
   probeMessage: '已填入本地密钥，但尚未完成连通性探测。',
   taskRoutes: {
-    drafting: { model: 'gemini-2.5-pro-context', stance: '保守归纳' },
-    chat: { model: 'gemini-2.5-flash', stance: '均衡推理' },
-    contrast: { model: 'gemini-2.5-pro-context', stance: '多视角对比' },
+    drafting: { model: 'gemini-4-carbon', stance: '保守归纳' },
+    chat: { model: 'gemini-4-hydrogen', stance: '均衡推理' },
+    contrast: { model: 'gemini-4-carbon', stance: '多视角对比' },
   },
   modelSuggestion: {
     id: 'msug_001',
-    title: '建议将「对话操作流」路由升级为 gemini-2.5-pro-context',
-    reason: '当前「智能床垫」与「Agent 架构研究」均含跨文档冲突，Pro 上下文模型对否定结论的召回率更稳。',
-    targetModel: 'gemini-2.5-pro-context',
+    title: '建议将「对话操作流」路由升级为 gemini-4-carbon',
+    reason: '当前「智能床垫」与「Agent 架构研究」均含跨文档冲突，Carbon 旗舰模型对否定结论与复杂边界的召回更稳。',
+    targetModel: 'gemini-4-carbon',
     status: 'pending',
   },
   companionName: 'Tau',
@@ -200,6 +222,42 @@ function getActiveActorName(s: GscState): string {
   return found?.name ?? 'Ceaser';
 }
 
+const LEGACY_MODEL_UPGRADES: Record<string, string> = {
+  'gemini-2.5-pro-context': 'gemini-4-carbon',
+  'gemini-2.5-pro': 'gemini-4-carbon',
+  'gemini-2.5-flash': 'gemini-4-hydrogen',
+  'gemini-2.5-flash-lite': 'gemini-3.8-flash',
+  'gpt-4.1': 'gpt-6.2-astra',
+  'gpt-4o': 'gpt-6.2-sol',
+  'o3-mini': 'gpt-6-luna',
+  'claude-sonnet-4-20250514': 'claude-opus-5-5',
+  'claude-3-7-sonnet': 'claude-sonnet-5-5',
+  'claude-3-5-haiku': 'claude-haiku-5-5',
+  'deepseek-reasoner': 'deepseek-v4-pro',
+  'deepseek-chat': 'deepseek-v4.1-flash',
+  'qwen-max-latest': 'qwen3.8-max',
+  'qwen-plus': 'qwen3.7-plus',
+  'qwq-32b': 'qwen3.8-flash',
+  'kimi-k2-0711-preview': 'kimi-k3.1-pro',
+  'moonshot-v1-128k': 'kimi-k3',
+  'mistral-large-latest': 'mistral-large-4',
+  'codestral-latest': 'mistral-small-4',
+  'grok-3': 'grok-4.7',
+  'grok-3-mini': 'grok-4.3',
+  'anthropic/claude-sonnet-4': 'anthropic/claude-opus-5-5',
+  'google/gemini-2.5-pro': 'google/gemini-4-carbon',
+  'openai/gpt-4.1': 'openai/gpt-6.2-astra',
+  'llama-3.3-70b-versatile': 'llama-4-maverick-17b-128e',
+  'qwen-qwq-32b': 'qwen-3.8-27b-groq',
+  'qwen2.5:14b-instruct': 'qwen3.8:27b',
+  'llama3.3:70b': 'llama4:scout',
+  'deepseek-r1:14b': 'gemma4:12b',
+};
+
+function upgradeLegacyModelId(modelName: string): string {
+  return LEGACY_MODEL_UPGRADES[modelName] ?? modelName;
+}
+
 function loadState(): GscState {
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
@@ -211,15 +269,52 @@ function loadState(): GscState {
       mergedSettings.providerId = 'openai';
       mergedSettings.provider = 'OpenAI';
     }
+    mergedSettings.modelName = upgradeLegacyModelId(mergedSettings.modelName);
+    mergedSettings.taskRoutes = {
+      drafting: {
+        ...mergedSettings.taskRoutes.drafting,
+        model: upgradeLegacyModelId(mergedSettings.taskRoutes.drafting.model),
+      },
+      chat: {
+        ...mergedSettings.taskRoutes.chat,
+        model: upgradeLegacyModelId(mergedSettings.taskRoutes.chat.model),
+      },
+      contrast: {
+        ...mergedSettings.taskRoutes.contrast,
+        model: upgradeLegacyModelId(mergedSettings.taskRoutes.contrast.model),
+      },
+    };
+    if (mergedSettings.modelSuggestion.targetModel === 'gemini-2.5-pro-context') {
+      mergedSettings.modelSuggestion = fallback.settings.modelSuggestion;
+    }
     const mergedClusters = (parsed.clusters ?? fallback.clusters).map((c) => {
       if (c.homeStyle) return c;
       const seeded = fallback.clusters.find((fc) => fc.id === c.id);
       return seeded?.homeStyle ? { ...c, homeStyle: seeded.homeStyle } : c;
     });
+    const rawFragments = parsed.canvasFragments ?? fallback.canvasFragments;
+    const mergedFragments = rawFragments.map((f) => {
+      const seeded = fallback.canvasFragments.find((sf) => sf.id === f.id);
+      if (!seeded) return f;
+      return {
+        ...f,
+        kind: f.kind ?? seeded.kind,
+        axis: f.axis ?? seeded.axis,
+      };
+    });
+    const parsedProposals = parsed.proposals ?? fallback.proposals;
+    const missingPortraitProposals = fallback.proposals.filter(
+      (fp) => fp.type === 'portrait' && !parsedProposals.some((pp) => pp.id === fp.id)
+    );
     return {
       ...fallback,
       ...parsed,
       clusters: mergedClusters,
+      canvasFragments: mergedFragments,
+      proposals:
+        missingPortraitProposals.length > 0
+          ? [...parsedProposals, ...missingPortraitProposals]
+          : parsedProposals,
       settings: mergedSettings,
       lastVerdict: null,
       addMaterialModalOpen: false,
@@ -1686,10 +1781,12 @@ export const gscActions = {
     const previousItems = state.items;
     const previousClusters = state.clusters;
     const previousChats = state.chats;
+    const previousCanvasFragments = state.canvasFragments;
     const previousStatus = prop.status;
 
     let nextItems = state.items;
     let nextClusters = state.clusters;
+    let nextCanvasFragments = state.canvasFragments;
     let resultRoute = prop.targetClusterId
       ? `/clusters/${prop.targetClusterId}`
       : prop.targetItemId
@@ -1808,6 +1905,22 @@ export const gscActions = {
         });
 
         resultRoute = `/knowledge/objects/${newCanonicalId}`;
+      } else if (prop.type === 'portrait' && prop.proposedPortrait) {
+        const pInfo = prop.proposedPortrait;
+        const count = nextCanvasFragments.length;
+        const newFrag: UserCanvasFragment = {
+          id: makeId('frag'),
+          clusterLabel: pInfo.clusterLabel,
+          assertion: pInfo.assertion,
+          kind: pInfo.kind,
+          axis: pInfo.axis,
+          evidenceItemId: pInfo.evidenceItemId ?? prop.targetItemId,
+          updatedAt: now,
+          x: 110 + ((count % 3) * 280),
+          y: 90 + (Math.floor(count / 3) * 185),
+        };
+        nextCanvasFragments = [...nextCanvasFragments, newFrag];
+        resultRoute = '/user';
       }
     } else if (prop.type === 'pipeline_doc' && prop.proposedCanonicalDoc) {
       // 拒绝该口径化提案时同步清理暂存的待销毁原始文档，避免孤儿数据残留
@@ -1895,6 +2008,7 @@ export const gscActions = {
       ...state,
       items: nextItems,
       clusters: nextClusters,
+      canvasFragments: nextCanvasFragments,
       proposals: nextProposals,
       events: [evt, ...state.events],
       chats: nextChats,
@@ -1906,6 +2020,7 @@ export const gscActions = {
         previousItems,
         previousClusters,
         previousChats,
+        previousCanvasFragments,
         addedEventId: evtId,
         createdAtMs: Date.now(),
       },
@@ -1920,6 +2035,7 @@ export const gscActions = {
       items: snap.previousItems,
       clusters: snap.previousClusters,
       chats: snap.previousChats,
+      canvasFragments: snap.previousCanvasFragments ?? state.canvasFragments,
       proposals: state.proposals.map((p) =>
         p.id === snap.proposalId ? { ...p, status: snap.previousStatus } : p
       ),
@@ -2849,9 +2965,11 @@ export const gscActions = {
     clusterLabel: string;
     assertion: string;
     evidenceItemId?: string;
-  }) {
+    kind?: PortraitFragmentKind;
+    axis?: AxisType;
+  }): string | undefined {
     const cleanAssertion = payload.assertion.trim();
-    if (!cleanAssertion) return;
+    if (!cleanAssertion) return undefined;
     const now = nowIsoString();
     const actorName = getActiveActorName(state);
     const count = state.canvasFragments.length;
@@ -2860,15 +2978,20 @@ export const gscActions = {
       clusterLabel: payload.clusterLabel.trim() || '自定义画像断言',
       assertion: cleanAssertion,
       evidenceItemId: payload.evidenceItemId || undefined,
-      x: 120 + ((count * 65) % 480),
-      y: 110 + ((count * 55) % 280),
+      kind: payload.kind ?? 'trait',
+      axis: payload.axis,
+      updatedAt: now,
+      x: 110 + ((count % 3) * 280),
+      y: 90 + (Math.floor(count / 3) * 185),
     };
     const evt: TraceEvent = {
       id: makeId('evt'),
       itemId: payload.evidenceItemId || undefined,
       actorId: state.loggedInUserId,
       actorName,
-      narrative: `${actorName} 在用户画像画布新增了一条断言：「${cleanAssertion.slice(0, 24)}」`,
+      narrative: `${actorName} 在用户画像新增了${
+        payload.kind === 'rule' ? '一条协作红线' : '一条断言'
+      }：「${cleanAssertion.slice(0, 24)}」`,
       sourceIcon: 'concept',
       createdAt: now,
     };
@@ -2876,6 +2999,58 @@ export const gscActions = {
       ...state,
       canvasFragments: [...state.canvasFragments, newFrag],
       events: [evt, ...state.events],
+    });
+    return newFrag.id;
+  },
+
+  updateCanvasFragment(
+    id: string,
+    patch: Partial<
+      Pick<
+        UserCanvasFragment,
+        'clusterLabel' | 'assertion' | 'evidenceItemId' | 'kind' | 'axis' | 'isPlaceholder'
+      >
+    >
+  ) {
+    const now = nowIsoString();
+    commit({
+      ...state,
+      canvasFragments: state.canvasFragments.map((f) =>
+        f.id === id
+          ? {
+              ...f,
+              ...patch,
+              isPlaceholder:
+                patch.isPlaceholder !== undefined
+                  ? patch.isPlaceholder
+                  : patch.assertion && f.isPlaceholder
+                  ? false
+                  : f.isPlaceholder,
+              updatedAt: now,
+            }
+          : f
+      ),
+    });
+  },
+
+  arrangeCanvasFragmentsGrid() {
+    const sorted = [...state.canvasFragments].sort((a, b) => {
+      const rank = (f: UserCanvasFragment) =>
+        f.isPlaceholder ? 2 : f.kind === 'rule' ? 0 : 1;
+      return rank(a) - rank(b);
+    });
+    const posMap = new Map<string, { x: number; y: number }>();
+    sorted.forEach((f, idx) => {
+      const col = idx % 3;
+      const row = Math.floor(idx / 3);
+      posMap.set(f.id, { x: 84 + col * 290, y: 80 + row * 190 });
+    });
+    commit({
+      ...state,
+      canvasFragments: state.canvasFragments.map((f) => {
+        const nextPos = posMap.get(f.id);
+        return nextPos ? { ...f, x: nextPos.x, y: nextPos.y } : f;
+      }),
     });
   },
 

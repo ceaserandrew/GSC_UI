@@ -217,6 +217,23 @@ export const VerdictModal: React.FC<VerdictModalProps> = ({
               </div>
             </div>
           )}
+
+          {cachedProposal.proposedPortrait && (
+            <div className="pt-2 border-t border-[var(--gsc-border)] space-y-1.5">
+              <div className="text-[12px] text-[var(--gsc-ink-muted)]">
+                {cachedProposal.proposedPortrait.kind === 'rule'
+                  ? '拟写入 AI 协作边界红线'
+                  : '拟写入已验证画像断言'}{' '}
+                · {cachedProposal.proposedPortrait.clusterLabel}
+                {cachedProposal.proposedPortrait.axis
+                  ? ` · ${cachedProposal.proposedPortrait.axis}轴`
+                  : ''}
+              </div>
+              <div className="rounded-[6px] border border-[var(--gsc-border)] bg-[var(--gsc-surface)] px-3 py-2 text-[13px] font-medium text-[var(--gsc-ink-primary)]">
+                {cachedProposal.proposedPortrait.assertion}
+              </div>
+            </div>
+          )}
         </div>
 
         <div className="mt-5 flex items-center justify-between gap-3">

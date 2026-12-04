@@ -99,6 +99,11 @@ const PROPOSAL_KIND_META: Record<
     icon: Palette,
     toneClass: 'text-[var(--gsc-tau)] bg-[var(--gsc-tau-soft)] border-[var(--gsc-tau)]/25',
   },
+  portrait: {
+    short: '画像',
+    icon: IdCard,
+    toneClass: 'text-[var(--gsc-tau)] bg-[var(--gsc-tau-soft)] border-[var(--gsc-tau)]/25',
+  },
 };
 
 export const OverviewPage: React.FC = () => {
@@ -353,6 +358,7 @@ export const OverviewPage: React.FC = () => {
       rename: 0,
       tag: 0,
       style: 0,
+      portrait: 0,
     };
     analytics.pendingProposals.forEach((p) => {
       counts[p.type] = (counts[p.type] ?? 0) + 1;
@@ -572,6 +578,7 @@ export const OverviewPage: React.FC = () => {
                       {(
                         [
                           { id: 'all', label: '全部', count: analytics.pendingProposals.length },
+                          { id: 'portrait', label: '画像', count: proposalTypeCounts.portrait },
                           { id: 'pipeline_doc', label: '定稿', count: proposalTypeCounts.pipeline_doc },
                           { id: 'definition', label: '定义', count: proposalTypeCounts.definition },
                           { id: 'group', label: '归组', count: proposalTypeCounts.group },

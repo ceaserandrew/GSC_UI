@@ -135,8 +135,19 @@ export type ProposalType =
   | 'tag'
   | 'definition'
   | 'style'
-  | 'pipeline_doc';
+  | 'pipeline_doc'
+  | 'portrait';
 export type ProposalStatus = 'pending' | 'accepted' | 'rejected';
+
+export type PortraitFragmentKind = 'rule' | 'trait';
+
+export interface ProposedPortraitPayload {
+  clusterLabel: string;
+  assertion: string;
+  kind: PortraitFragmentKind;
+  axis?: AxisType;
+  evidenceItemId?: string;
+}
 
 export interface ProposedCanonicalDocPayload {
   title: string;
@@ -171,6 +182,8 @@ export interface Proposal {
   proposedHomeStyle?: ProjectHomeStyle;
   /** Optional canonical structured doc produced by normalization pipeline (purges raw on accept) */
   proposedCanonicalDoc?: ProposedCanonicalDocPayload;
+  /** Optional portrait rule/trait assertion proposal */
+  proposedPortrait?: ProposedPortraitPayload;
   /** Optional field-level suggestion details for Objects view */
   fieldKey?: string;
   status: ProposalStatus;
@@ -270,6 +283,9 @@ export interface UserCanvasFragment {
   clusterLabel: string;
   assertion: string;
   evidenceItemId?: string;
+  kind?: PortraitFragmentKind;
+  axis?: AxisType;
+  updatedAt?: string;
   x: number;
   y: number;
   isPlaceholder?: boolean;
@@ -341,6 +357,7 @@ export interface LastVerdictSnapshot {
   previousItems: Item[];
   previousClusters: Cluster[];
   previousChats: ChatSession[];
+  previousCanvasFragments?: UserCanvasFragment[];
   addedEventId: string;
   createdAtMs: number;
 }

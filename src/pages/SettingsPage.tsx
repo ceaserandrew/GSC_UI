@@ -31,15 +31,6 @@ interface SettingsPageProps {
   initialSection?: SettingsSectionId;
 }
 
-const ALL_ROUTE_MODELS: Array<{ model: string; providerId: ModelProviderId; providerLabel: string }> =
-  PROVIDER_CATALOG.flatMap((p) =>
-    p.models.slice(0, 2).map((model) => ({
-      model,
-      providerId: p.id,
-      providerLabel: p.label,
-    }))
-  );
-
 function findProviderByModel(modelName: string): ModelProviderId {
   const found = PROVIDER_CATALOG.find((p) => p.models.includes(modelName));
   return found?.id ?? 'gemini';
@@ -247,9 +238,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
               {/* ① 顶部状态总览带 */}
               <section className="cf-card px-5 py-4 flex flex-wrap items-center justify-between gap-4">
                 <div className="flex items-center gap-3.5 min-w-0">
-                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[6px] border border-[var(--gsc-border)] bg-[var(--gsc-surface-muted)] text-[var(--gsc-ink-primary)] shadow-[var(--shadow-btn-secondary)]">
-                    <ProviderLogo id={savedProviderMeta.id} size={22} />
-                  </div>
+                  <ProviderLogo id={savedProviderMeta.id} size={36} />
                   <div className="space-y-0.5 min-w-0">
                     <div className="text-[12px] text-[var(--gsc-ink-muted)]">当前主模型路由</div>
                     <div className="text-[15px] font-semibold text-[var(--gsc-ink-primary)] truncate">
@@ -354,15 +343,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                         }`}
                       >
                         <div className="flex items-center justify-between gap-2 mb-2.5">
-                          <span
-                            className={`inline-flex h-8 w-8 items-center justify-center rounded-[6px] border transition-colors duration-75 ${
-                              active
-                                ? 'bg-[var(--cf-orange-soft)] border-[var(--cf-orange)]/40 text-[var(--cf-orange)]'
-                                : 'bg-[var(--gsc-surface-muted)] border-[var(--gsc-border)] text-[var(--gsc-ink-secondary)] group-hover:text-[var(--gsc-ink-primary)]'
-                            }`}
-                          >
-                            <ProviderLogo id={p.id} size={18} />
-                          </span>
+                          <ProviderLogo id={p.id} size={30} />
                           {active && (
                             <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[var(--cf-orange)]">
                               <span
@@ -374,7 +355,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                           )}
                         </div>
                         <div className="space-y-0.5 min-w-0">
-                          <div className="text-[13px] font-medium text-[var(--gsc-ink-primary)] truncate">
+                          <div className="text-[13px] font-semibold text-[var(--gsc-ink-primary)] truncate">
                             {p.label}
                           </div>
                           <div className="text-[11px] text-[var(--gsc-ink-muted)] truncate">
@@ -577,12 +558,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                             </td>
                             <td className="py-2.5 px-3">
                               <div className="inline-flex items-center gap-2">
-                                <span
-                                  className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-[6px] border border-[var(--gsc-border)] bg-[var(--gsc-surface-muted)] text-[var(--gsc-ink-secondary)]"
-                                  aria-hidden="true"
-                                >
-                                  <ProviderLogo id={findProviderByModel(cfg.model)} size={14} />
-                                </span>
+                                <ProviderLogo id={findProviderByModel(cfg.model)} size={22} />
                                 <select
                                   aria-label={`${row.label}绑定模型`}
                                   value={cfg.model}
@@ -593,10 +569,14 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                                   }
                                   className="cf-input-well h-8 px-2.5 rounded-[6px] border border-[var(--gsc-border)] bg-[var(--gsc-surface-muted)] text-[12px] font-mono-tabular focus:outline-none focus:border-[var(--cf-orange)]"
                                 >
-                                  {ALL_ROUTE_MODELS.map((item) => (
-                                    <option key={item.model} value={item.model}>
-                                      {item.providerLabel} · {item.model}
-                                    </option>
+                                  {PROVIDER_CATALOG.map((provider) => (
+                                    <optgroup key={provider.id} label={provider.label}>
+                                      {provider.models.map((model) => (
+                                        <option key={model} value={model}>
+                                          {model}
+                                        </option>
+                                      ))}
+                                    </optgroup>
                                   ))}
                                 </select>
                               </div>

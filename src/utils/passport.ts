@@ -21,9 +21,14 @@ export function buildContextPassport(
       ? state.clusters.filter((c) => c.id === options.scopeClusterId)
       : state.clusters;
 
-  const activeAssertions = state.canvasFragments
-    .filter((f) => !f.isPlaceholder)
+  const activeFragments = state.canvasFragments.filter((f) => !f.isPlaceholder);
+  const collaborationRules = activeFragments
+    .filter((f) => f.kind === 'rule')
     .map((f) => f.assertion);
+  const cognitiveTraits = activeFragments
+    .filter((f) => f.kind !== 'rule')
+    .map((f) => f.assertion);
+  const activeAssertions = [...collaborationRules, ...cognitiveTraits];
 
   const confirmedObjects = state.items.filter(
     (i) =>
@@ -65,7 +70,8 @@ export function buildContextPassport(
         excludedPendingProposals: excludedPendingCount,
         rule: 'Only human-adjudicated facts are exported; pending proposals remain isolated.',
       },
-      userProfileAssertions: activeAssertions.slice(0, 6),
+      collaborationBoundaries: collaborationRules,
+      userProfileAssertions: cognitiveTraits.slice(0, 6),
       clusters: scopedClusters.map((c) => ({
         id: c.id,
         name: c.name,
@@ -98,9 +104,14 @@ export function buildContextPassport(
       '',
       `> 由伴灵「${companionName}」按人工已裁决事实编译（已自动隔离 ${excludedPendingCount} 条未确认提案）`,
       '',
-      '## 个人工作原则与偏好',
-      ...(activeAssertions.length > 0
-        ? activeAssertions.slice(0, 6).map((a) => `- ${a}`)
+      '## AI 协作边界与红线准则',
+      ...(collaborationRules.length > 0
+        ? collaborationRules.map((r) => `- ${r}`)
+        : ['- 尚未设定协作红线']),
+      '',
+      '## 已验证认知画像断言',
+      ...(cognitiveTraits.length > 0
+        ? cognitiveTraits.slice(0, 6).map((a) => `- ${a}`)
         : ['- 尚未录入画像断言']),
       '',
       `## 当前共享 Cluster（${scopedClusters.length}）`,
@@ -130,15 +141,22 @@ export function buildContextPassport(
 
   // Default: 'prompt' — 零门槛直接贴入任意外部 AI 对话框
   const promptLines = [
-    `[GSC Context Passport · 请先读懂我的背景再开始协作]`,
-    `我是 ${user?.name ?? 'Ceaser'}。以下是我经过人工确认的长期背景（已自动剔除未裁决猜测）：`,
+    `[GSC Context Passport · 请先读懂我的背景与协作边界再开始协作]`,
+    `我是 ${user?.name ?? 'Ceaser'}。以下是我经过人工确认的长期画像与协作红线（已自动剔除未裁决猜测）：`,
     '',
-    `1. 我的核心关注与偏好：`,
+    `1. AI 协作边界与红线准则（务必遵守）：`,
+    ...(collaborationRules.length > 0
+      ? collaborationRules.map((r) => `   - ${r}`)
+      : ['   - 注重事实依据与可追溯决策，未证实猜测必须显式标为待裁决']),
+    '',
+    `2. 我的核心关注与认知断言：`,
     ...(activeAssertions.length > 0
-      ? activeAssertions.slice(0, 5).map((a) => `   - ${a}`)
+      ? (cognitiveTraits.length > 0 ? cognitiveTraits : activeAssertions)
+          .slice(0, 5)
+          .map((a) => `   - ${a}`)
       : ['   - 注重事实依据与可追溯决策']),
     '',
-    `2. 当前正在推进的 Cluster 背景：`,
+    `3. 当前正在推进的 Cluster 背景：`,
     ...scopedClusters.slice(0, 4).map((c) => {
       const topSummary = c.questions
         .filter((q) => q.supportingItemIds.length > 0 && q.answerSummary)
@@ -149,7 +167,7 @@ export function buildContextPassport(
     }),
     '',
     confirmedObjects.length > 0
-      ? `3. 关键已定调原则/决策：${confirmedObjects
+      ? `4. 关键已定调原则/决策：${confirmedObjects
           .slice(0, 4)
           .map((o) => o.title)
           .join('、')}`

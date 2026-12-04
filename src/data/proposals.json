@@ -150,5 +150,45 @@
     ],
     "status": "pending",
     "createdAt": "2026-11-30T10:12:00.000Z"
+  },
+  {
+    "id": "prop_011",
+    "type": "portrait",
+    "typeLabel": "画像准则",
+    "title": "沉淀协作红线：回答优先呈现原始依据与出处，未证实猜测必须标为待裁决",
+    "reason": "近 3 次架构复盘均因 AI 隐式补全导致核验成本上升，建议固化为全局对话红线。",
+    "impactScope": "写入「用户画像 · AI 协作边界」并在导出个人名片时置顶生效",
+    "targetClusterId": "cluster_002",
+    "targetItemId": "item_016",
+    "proposedValue": "回答优先呈现原始依据与出处，未证实猜测必须标为待裁决",
+    "proposedPortrait": {
+      "clusterLabel": "「Agent 架构研究」",
+      "assertion": "回答优先呈现原始依据与出处，未证实猜测必须标为待裁决",
+      "kind": "rule",
+      "axis": "立场",
+      "evidenceItemId": "item_016"
+    },
+    "status": "pending",
+    "createdAt": "2026-11-30T10:25:00.000Z"
+  },
+  {
+    "id": "prop_012",
+    "type": "portrait",
+    "typeLabel": "画像断言",
+    "title": "提炼认知偏好：线下渠道选品先看 5 分钟无感体验与退货率边界，不追参数噱头",
+    "reason": "结合华东渠道访谈与杭州试销复盘提取出稳定的硬件评估立场，已关联实证原文。",
+    "impactScope": "写入「用户画像 · 智能床垫产品线」已验证断言",
+    "targetClusterId": "cluster_001",
+    "targetItemId": "item_011",
+    "proposedValue": "渠道选品先看 5 分钟无感体验与退货率边界，不追短期参数噱头",
+    "proposedPortrait": {
+      "clusterLabel": "「智能床垫」产品线",
+      "assertion": "渠道选品先看 5 分钟无感体验与退货率边界，不追短期参数噱头",
+      "kind": "trait",
+      "axis": "方向",
+      "evidenceItemId": "item_011"
+    },
+    "status": "pending",
+    "createdAt": "2026-11-30T10:28:00.000Z"
   }
 ]
