@@ -8,6 +8,7 @@ import {
   Layers,
   MessageSquare,
   Moon,
+  PanelRight,
   Plus,
   RefreshCw,
   Settings,
@@ -47,6 +48,7 @@ const LIBRARY_ITEMS = [
 const SYSTEM_ITEMS = [
   { to: '/user', base: '/user', label: '用户画像', icon: UserCircle2 },
   { to: '/sync', base: '/sync', label: '同步与导出', icon: RefreshCw },
+  { to: '/extension', base: '/extension', label: '浏览器拓展', icon: PanelRight },
 ];
 
 const KNOWLEDGE_BASES = new Set(['/knowledge', '/objects', '/contexts', '/lightup']);

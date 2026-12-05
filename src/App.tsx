@@ -4,6 +4,7 @@ import { ActionButton } from './components/ui/Primitives';
 import { ChatPage } from './pages/ChatPage';
 import { ClusterDetailPage } from './pages/ClusterDetailPage';
 import { ClustersPage } from './pages/ClustersPage';
+import { ExtensionPrototypePage } from './pages/ExtensionPrototypePage';
 import {
   KnowledgeWorkspacePage,
   type KnowledgeViewId,
@@ -33,6 +34,9 @@ export default function App() {
   }
   if (route.base === '/register') {
     return <LoginPage initialMode="register" />;
+  }
+  if (route.base === '/extension') {
+    return <ExtensionPrototypePage />;
   }
 
   let breadcrumb: string[] = ['开始'];

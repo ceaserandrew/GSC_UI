@@ -14,6 +14,9 @@ import type {
   ChatSession,
   Cluster,
   ClusterTemplateId,
+  ExtensionCaptureMode,
+  ExtensionCaptureRecord,
+  ExtensionGatewayState,
   Item,
   ItemKind,
   LastVerdictSnapshot,
@@ -27,6 +30,7 @@ import type {
   User,
   UserCanvasFragment,
 } from '../types/gsc';
+import { normalizeUrlForDedup } from '../data/extensionPages';
 import {
   formatBytes,
   getPipelinePreset,
@@ -50,6 +54,7 @@ export interface GscState {
   syncSources: SyncSource[];
   canvasFragments: UserCanvasFragment[];
   settings: AppSettings;
+  extensionGateway: ExtensionGatewayState;
   onboardingCompleted: boolean;
   loggedInUserId: string;
   lastVerdict: LastVerdictSnapshot | null;
@@ -197,10 +202,99 @@ const DEFAULT_SETTINGS: AppSettings = {
   ],
 };
 
+const DEFAULT_EXTENSION_GATEWAY: ExtensionGatewayState = {
+  connectionStatus: 'connected',
+  defaultCaptureMode: 'page',
+  rememberLastContext: true,
+  lastContextIds: ['cluster_002'],
+  lastUncategorized: false,
+  autoModeEnabled: true,
+  autoPausedUntilMs: null,
+  autoRules: [
+    {
+      id: 'rule_substack',
+      pattern: '*.substack.com',
+      label: 'Substack 深度订阅专栏',
+      enabled: true,
+    },
+    {
+      id: 'rule_github',
+      pattern: 'github.com/*',
+      label: 'GitHub 架构文档与 RFC',
+      enabled: true,
+    },
+    {
+      id: 'rule_arxiv',
+      pattern: 'arxiv.org/*',
+      label: 'arXiv 论文摘要',
+      enabled: false,
+    },
+  ],
+  excludedDomains: ['mail.google.com', 'chase.com', 'internal.hr.corp'],
+  recentCaptures: [
+    {
+      id: 'extcap_seed_001',
+      itemId: 'item_014',
+      mode: 'page',
+      isAuto: true,
+      title: '架构备忘 B：完全无检索的纯长上下文主张（存在冲突）',
+      url: 'https://engineering.substack.com/p/no-rag-long-context-kv-cache',
+      domain: 'engineering.substack.com',
+      contextIds: ['cluster_002'],
+      status: 'promoted',
+      createdAt: '2026-11-30T10:35:00.000Z',
+    },
+    {
+      id: 'extcap_seed_002',
+      itemId: 'item_003',
+      mode: 'selection',
+      isAuto: false,
+      title: '竞品拆解：Eight Sleep Pod 4 与国内三家方案对比',
+      url: 'https://www.eightsleep.com/blog/pod-4-architecture/',
+      domain: 'eightsleep.com',
+      excerpt: 'Pod 4 通过适配套结构绕开了大件物流退货难题，退货率控制在 4.1% 以内。',
+      contextIds: ['cluster_001'],
+      status: 'promoted',
+      createdAt: '2026-11-30T08:40:00.000Z',
+    },
+    {
+      id: 'extcap_seed_003',
+      itemId: 'item_015',
+      mode: 'link',
+      isAuto: false,
+      title: '提案驱动写回协议：为什么 Agent 不能静默修改事实库',
+      url: 'https://notes.gsc.local/principles/proposal-lock',
+      domain: 'notes.gsc.local',
+      contextIds: ['cluster_002'],
+      status: 'promoted',
+      createdAt: '2026-11-29T17:15:00.000Z',
+    },
+  ],
+};
+
+function enrichSeededWebUrls(items: Item[]): Item[] {
+  return items.map((item) => {
+    if (item.sourceUrl) return item;
+    if (item.id === 'item_014') {
+      return {
+        ...item,
+        sourceUrl: 'https://engineering.substack.com/p/no-rag-long-context-kv-cache',
+      };
+    }
+    if (item.id === 'item_003') {
+      return {
+        ...item,
+        sourceUrl: 'https://www.eightsleep.com/blog/pod-4-architecture/',
+      };
+    }
+    return item;
+  });
+}
+
 function createDefaultState(): GscState {
   return {
     users: JSON.parse(JSON.stringify(initialUsers)) as User[],
-    items: JSON.parse(JSON.stringify(initialItems)) as Item[],
+    items: enrichSeededWebUrls(JSON.parse(JSON.stringify(initialItems)) as Item[]),
     clusters: JSON.parse(JSON.stringify(initialClusters)) as Cluster[],
     proposals: JSON.parse(JSON.stringify(initialProposals)) as Proposal[],
     events: JSON.parse(JSON.stringify(initialEvents)) as TraceEvent[],
@@ -208,6 +302,7 @@ function createDefaultState(): GscState {
     syncSources: JSON.parse(JSON.stringify(DEFAULT_SYNC_SOURCES)),
     canvasFragments: JSON.parse(JSON.stringify(DEFAULT_CANVAS_FRAGMENTS)),
     settings: JSON.parse(JSON.stringify(DEFAULT_SETTINGS)),
+    extensionGateway: JSON.parse(JSON.stringify(DEFAULT_EXTENSION_GATEWAY)),
     onboardingCompleted: true,
     loggedInUserId: 'user_ceaser',
     lastVerdict: null,
@@ -306,9 +401,22 @@ function loadState(): GscState {
     const missingPortraitProposals = fallback.proposals.filter(
       (fp) => fp.type === 'portrait' && !parsedProposals.some((pp) => pp.id === fp.id)
     );
+    const mergedExtension: ExtensionGatewayState = {
+      ...fallback.extensionGateway,
+      ...(parsed.extensionGateway ?? {}),
+      autoRules:
+        parsed.extensionGateway?.autoRules && parsed.extensionGateway.autoRules.length > 0
+          ? parsed.extensionGateway.autoRules
+          : fallback.extensionGateway.autoRules,
+      excludedDomains:
+        parsed.extensionGateway?.excludedDomains ?? fallback.extensionGateway.excludedDomains,
+      recentCaptures:
+        parsed.extensionGateway?.recentCaptures ?? fallback.extensionGateway.recentCaptures,
+    };
     return {
       ...fallback,
       ...parsed,
+      items: enrichSeededWebUrls(parsed.items ?? fallback.items),
       clusters: mergedClusters,
       canvasFragments: mergedFragments,
       proposals:
@@ -316,6 +424,7 @@ function loadState(): GscState {
           ? [...parsedProposals, ...missingPortraitProposals]
           : parsedProposals,
       settings: mergedSettings,
+      extensionGateway: mergedExtension,
       lastVerdict: null,
       addMaterialModalOpen: false,
       addMaterialDefaultClusterId: undefined,
@@ -3485,5 +3594,456 @@ export const gscActions = {
     });
 
     return { proposal, ephemeralItem };
+  },
+
+  // --------------------------------------------------------------------------
+  // GSC Browser Extension (Context Gateway) Actions
+  // --------------------------------------------------------------------------
+  setExtensionConnection(status: 'connected' | 'offline') {
+    const prevExt = state.extensionGateway;
+    if (status === 'offline') {
+      commit({
+        ...state,
+        extensionGateway: { ...prevExt, connectionStatus: 'offline' },
+      });
+      return { flushedCount: 0 };
+    }
+
+    const queued = prevExt.recentCaptures.filter((r) => r.status === 'queued_offline');
+    if (queued.length === 0) {
+      commit({
+        ...state,
+        extensionGateway: { ...prevExt, connectionStatus: 'connected' },
+      });
+      return { flushedCount: 0 };
+    }
+
+    const now = nowIsoString();
+    const actorName = getActiveActorName(state);
+    const createdItems: Item[] = [];
+    const createdEvents: TraceEvent[] = [];
+    let nextClusters = state.clusters;
+    const syncedMap = new Map<string, string>();
+
+    queued.forEach((rec) => {
+      const itemId = makeId('item');
+      syncedMap.set(rec.id, itemId);
+      const modeLabel =
+        rec.mode === 'selection' ? '网页划词' : rec.mode === 'link' ? '网页链接' : '整页快照';
+      const newItem: Item = {
+        id: itemId,
+        title: rec.title,
+        category: 'raw',
+        kind: rec.mode === 'link' ? 'file' : 'document',
+        domain: rec.domain,
+        axis: '信息',
+        sourceName: `浏览器拓展 · ${rec.domain}`,
+        sourceType: modeLabel,
+        sourceUrl: rec.url,
+        summary: (rec.excerpt || rec.note || `来自 ${rec.url} 的离线排队捕获`).slice(0, 120),
+        content: [
+          `来源网页：${rec.url}`,
+          rec.excerpt ? `划选摘录：\n${rec.excerpt}` : '',
+          rec.note ? `备注：${rec.note}` : '',
+        ]
+          .filter(Boolean)
+          .join('\n\n'),
+        tags: ['浏览器捕获', modeLabel],
+        clusterIds: rec.contextIds,
+        createdAt: rec.createdAt,
+        lastTouchedAt: now,
+        authorId: state.loggedInUserId,
+        isDraft: true,
+      };
+      createdItems.push(newItem);
+
+      if (rec.contextIds.length > 0) {
+        nextClusters = nextClusters.map((c) =>
+          rec.contextIds.includes(c.id)
+            ? {
+                ...c,
+                itemIds: [itemId, ...c.itemIds],
+                selectedSourceIds: [itemId, ...c.selectedSourceIds],
+                needsRecompute: true,
+                lastTouchedAt: now,
+              }
+            : c
+        );
+      }
+
+      createdEvents.push({
+        id: makeId('evt'),
+        clusterId: rec.contextIds[0],
+        itemId,
+        actorId: state.loggedInUserId,
+        actorName,
+        narrative: `${actorName} 恢复拓展连接并同步离线捕获「${rec.title}」`,
+        sourceIcon: newItem.kind,
+        createdAt: now,
+      });
+    });
+
+    const nextRecent = prevExt.recentCaptures.map((r) =>
+      syncedMap.has(r.id)
+        ? { ...r, itemId: syncedMap.get(r.id), status: 'draft' as const }
+        : r
+    );
+
+    commit({
+      ...state,
+      items: [...createdItems, ...state.items],
+      clusters: nextClusters,
+      events: [...createdEvents, ...state.events],
+      extensionGateway: {
+        ...prevExt,
+        connectionStatus: 'connected',
+        recentCaptures: nextRecent,
+      },
+    });
+
+    return { flushedCount: queued.length };
+  },
+
+  updateExtensionPreferences(
+    patch: Partial<Pick<ExtensionGatewayState, 'defaultCaptureMode' | 'rememberLastContext'>>
+  ) {
+    commit({
+      ...state,
+      extensionGateway: {
+        ...state.extensionGateway,
+        ...patch,
+      },
+    });
+  },
+
+  setExtensionLastContexts(contextIds: string[], uncategorized: boolean) {
+    commit({
+      ...state,
+      extensionGateway: {
+        ...state.extensionGateway,
+        lastContextIds: uncategorized ? [] : contextIds,
+        lastUncategorized: uncategorized,
+      },
+    });
+  },
+
+  toggleExtensionAutoMode(enabled?: boolean) {
+    const nextEnabled =
+      enabled !== undefined ? enabled : !state.extensionGateway.autoModeEnabled;
+    commit({
+      ...state,
+      extensionGateway: {
+        ...state.extensionGateway,
+        autoModeEnabled: nextEnabled,
+        autoPausedUntilMs: nextEnabled ? null : state.extensionGateway.autoPausedUntilMs,
+      },
+    });
+  },
+
+  pauseExtensionAutoMode(minutes: number | null) {
+    commit({
+      ...state,
+      extensionGateway: {
+        ...state.extensionGateway,
+        autoPausedUntilMs: minutes === null ? null : Date.now() + minutes * 60 * 1000,
+      },
+    });
+  },
+
+  addExtensionAutoRule(pattern: string, label: string) {
+    const cleanPattern = pattern.trim().toLowerCase();
+    if (!cleanPattern) return;
+    if (
+      state.extensionGateway.autoRules.some(
+        (r) => r.pattern.toLowerCase() === cleanPattern
+      )
+    ) {
+      return;
+    }
+    const newRule = {
+      id: makeId('rule'),
+      pattern: cleanPattern,
+      label: label.trim() || cleanPattern,
+      enabled: true,
+    };
+    commit({
+      ...state,
+      extensionGateway: {
+        ...state.extensionGateway,
+        autoRules: [newRule, ...state.extensionGateway.autoRules],
+      },
+    });
+  },
+
+  toggleExtensionAutoRule(ruleId: string) {
+    commit({
+      ...state,
+      extensionGateway: {
+        ...state.extensionGateway,
+        autoRules: state.extensionGateway.autoRules.map((r) =>
+          r.id === ruleId ? { ...r, enabled: !r.enabled } : r
+        ),
+      },
+    });
+  },
+
+  removeExtensionAutoRule(ruleId: string) {
+    commit({
+      ...state,
+      extensionGateway: {
+        ...state.extensionGateway,
+        autoRules: state.extensionGateway.autoRules.filter((r) => r.id !== ruleId),
+      },
+    });
+  },
+
+  excludeExtensionDomain(domain: string) {
+    const clean = domain.trim().toLowerCase();
+    if (!clean || state.extensionGateway.excludedDomains.includes(clean)) return;
+    commit({
+      ...state,
+      extensionGateway: {
+        ...state.extensionGateway,
+        excludedDomains: [clean, ...state.extensionGateway.excludedDomains],
+      },
+    });
+  },
+
+  removeExcludedExtensionDomain(domain: string) {
+    const clean = domain.trim().toLowerCase();
+    commit({
+      ...state,
+      extensionGateway: {
+        ...state.extensionGateway,
+        excludedDomains: state.extensionGateway.excludedDomains.filter(
+          (d) => d !== clean
+        ),
+      },
+    });
+  },
+
+  captureFromExtension(payload: {
+    title: string;
+    url: string;
+    domain: string;
+    mode: ExtensionCaptureMode;
+    content: string;
+    excerpt?: string;
+    note?: string;
+    contextIds: string[];
+    uncategorized: boolean;
+    isAuto?: boolean;
+    forceSaveDuplicate?: boolean;
+  }): {
+    status: 'saved' | 'dedup_skipped' | 'queued_offline';
+    record: ExtensionCaptureRecord;
+    item?: Item;
+  } {
+    const now = nowIsoString();
+    const ext = state.extensionGateway;
+    const actorName = getActiveActorName(state);
+    const targetClusterIds = payload.uncategorized ? [] : payload.contextIds;
+    const normUrl = normalizeUrlForDedup(payload.url);
+
+    // 重复内容检测：对比已入库材料的 sourceUrl 与标题指纹
+    const duplicateItem = !payload.forceSaveDuplicate
+      ? state.items.find((item) => {
+          if (item.sourceUrl && normalizeUrlForDedup(item.sourceUrl) === normUrl) {
+            return true;
+          }
+          if (
+            item.title.trim().toLowerCase() === payload.title.trim().toLowerCase() &&
+            payload.mode === 'page'
+          ) {
+            return true;
+          }
+          return false;
+        })
+      : undefined;
+
+    if (duplicateItem) {
+      const skipRecord: ExtensionCaptureRecord = {
+        id: makeId('extcap'),
+        itemId: duplicateItem.id,
+        mode: payload.mode,
+        isAuto: Boolean(payload.isAuto),
+        title: payload.title,
+        url: payload.url,
+        domain: payload.domain,
+        excerpt: payload.excerpt,
+        note: payload.note,
+        contextIds: targetClusterIds,
+        status: 'dedup_skipped',
+        matchedDuplicateItemId: duplicateItem.id,
+        matchedDuplicateTitle: duplicateItem.title,
+        createdAt: now,
+      };
+      commit({
+        ...state,
+        extensionGateway: {
+          ...ext,
+          lastContextIds: ext.rememberLastContext ? targetClusterIds : ext.lastContextIds,
+          lastUncategorized: ext.rememberLastContext
+            ? payload.uncategorized
+            : ext.lastUncategorized,
+          recentCaptures: [
+            skipRecord,
+            ...ext.recentCaptures.filter(
+              (r) =>
+                !(
+                  r.status === 'dedup_skipped' &&
+                  normalizeUrlForDedup(r.url) === normUrl
+                )
+            ),
+          ].slice(0, 18),
+        },
+      });
+      return { status: 'dedup_skipped', record: skipRecord };
+    }
+
+    if (ext.connectionStatus === 'offline') {
+      const queuedRecord: ExtensionCaptureRecord = {
+        id: makeId('extcap'),
+        mode: payload.mode,
+        isAuto: Boolean(payload.isAuto),
+        title: payload.title,
+        url: payload.url,
+        domain: payload.domain,
+        excerpt: payload.excerpt,
+        note: payload.note,
+        contextIds: targetClusterIds,
+        status: 'queued_offline',
+        createdAt: now,
+      };
+      commit({
+        ...state,
+        extensionGateway: {
+          ...ext,
+          lastContextIds: ext.rememberLastContext ? targetClusterIds : ext.lastContextIds,
+          lastUncategorized: ext.rememberLastContext
+            ? payload.uncategorized
+            : ext.lastUncategorized,
+          recentCaptures: [queuedRecord, ...ext.recentCaptures].slice(0, 18),
+        },
+      });
+      return { status: 'queued_offline', record: queuedRecord };
+    }
+
+    const itemId = makeId('item');
+    const firstCluster = targetClusterIds[0]
+      ? state.clusters.find((c) => c.id === targetClusterIds[0])
+      : undefined;
+    const modeLabel =
+      payload.mode === 'selection'
+        ? '网页划词'
+        : payload.mode === 'link'
+        ? '网页链接'
+        : payload.isAuto
+        ? '自动捕获'
+        : '整页快照';
+
+    const cleanSummary = (
+      payload.excerpt ||
+      payload.note ||
+      payload.content ||
+      `保存自 ${payload.domain}`
+    )
+      .trim()
+      .slice(0, 120);
+
+    const fullContent = [
+      `来源地址：${payload.url}`,
+      `采集模式：${modeLabel}${payload.isAuto ? '（Auto Mode 规则触发）' : ''}`,
+      payload.excerpt ? `划选核心摘录：\n「${payload.excerpt.trim()}」` : '',
+      payload.note?.trim() ? `附言备忘：${payload.note.trim()}` : '',
+      payload.mode === 'page' ? `正文摘要：\n${payload.content.trim()}` : '',
+    ]
+      .filter(Boolean)
+      .join('\n\n');
+
+    const newItem: Item = {
+      id: itemId,
+      title:
+        payload.mode === 'selection' && payload.excerpt
+          ? `${payload.title.slice(0, 28)} · 摘录`
+          : payload.title,
+      category: 'raw',
+      kind: payload.mode === 'link' ? 'file' : 'document',
+      domain: firstCluster?.name ?? payload.domain,
+      axis: '信息',
+      sourceName: `Chrome 拓展 · ${payload.domain}`,
+      sourceType: modeLabel,
+      sourceUrl: payload.url,
+      summary: cleanSummary,
+      content: fullContent,
+      tags: payload.isAuto
+        ? ['Auto Mode', '草稿上下文']
+        : ['浏览器捕获', modeLabel, '草稿上下文'],
+      clusterIds: targetClusterIds,
+      createdAt: now,
+      lastTouchedAt: now,
+      authorId: state.loggedInUserId,
+      isDraft: true,
+    };
+
+    const nextClusters =
+      targetClusterIds.length > 0
+        ? state.clusters.map((c) =>
+            targetClusterIds.includes(c.id)
+              ? {
+                  ...c,
+                  itemIds: [itemId, ...c.itemIds],
+                  selectedSourceIds: [itemId, ...c.selectedSourceIds],
+                  needsRecompute: true,
+                  lastTouchedAt: now,
+                }
+              : c
+          )
+        : state.clusters;
+
+    const captureRecord: ExtensionCaptureRecord = {
+      id: makeId('extcap'),
+      itemId,
+      mode: payload.mode,
+      isAuto: Boolean(payload.isAuto),
+      title: newItem.title,
+      url: payload.url,
+      domain: payload.domain,
+      excerpt: payload.excerpt,
+      note: payload.note,
+      contextIds: targetClusterIds,
+      status: 'draft',
+      createdAt: now,
+    };
+
+    const evt: TraceEvent = {
+      id: makeId('evt'),
+      clusterId: targetClusterIds[0],
+      itemId,
+      actorId: state.loggedInUserId,
+      actorName,
+      narrative: payload.isAuto
+        ? `Auto Mode 自动捕获网页「${newItem.title}」至 GSC 草稿队列`
+        : `${actorName} 通过浏览器拓展捕获「${newItem.title}」（${modeLabel}）`,
+      sourceIcon: newItem.kind,
+      createdAt: now,
+    };
+
+    commit({
+      ...state,
+      items: [newItem, ...state.items],
+      clusters: nextClusters,
+      events: [evt, ...state.events],
+      extensionGateway: {
+        ...ext,
+        lastContextIds: ext.rememberLastContext ? targetClusterIds : ext.lastContextIds,
+        lastUncategorized: ext.rememberLastContext
+          ? payload.uncategorized
+          : ext.lastUncategorized,
+        recentCaptures: [captureRecord, ...ext.recentCaptures].slice(0, 18),
+      },
+    });
+
+    return { status: 'saved', record: captureRecord, item: newItem };
   },
 };

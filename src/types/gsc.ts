@@ -76,6 +76,8 @@ export interface Item {
   authorId: string;
   /** Tiered governance: lightweight auto-captured or quick-dropped draft */
   isDraft?: boolean;
+  /** Source web URL for browser extension deduplication and jump-back */
+  sourceUrl?: string;
   /** Dual-track intake storage classification */
   storageMode?: MaterialStorageMode;
   cloudAsset?: CloudAssetMeta;
@@ -362,4 +364,49 @@ export interface LastVerdictSnapshot {
   createdAtMs: number;
 }
 
+export type ExtensionCaptureMode = 'page' | 'selection' | 'link';
+
+export type ExtensionCaptureStatus =
+  | 'captured'
+  | 'draft'
+  | 'promoted'
+  | 'dedup_skipped'
+  | 'queued_offline';
+
+export interface ExtensionAutoRule {
+  id: string;
+  pattern: string;
+  label: string;
+  enabled: boolean;
+}
+
+export interface ExtensionCaptureRecord {
+  id: string;
+  itemId?: string;
+  mode: ExtensionCaptureMode;
+  isAuto: boolean;
+  title: string;
+  url: string;
+  domain: string;
+  excerpt?: string;
+  note?: string;
+  contextIds: string[];
+  status: ExtensionCaptureStatus;
+  matchedDuplicateItemId?: string;
+  matchedDuplicateTitle?: string;
+  createdAt: string;
+}
+
+export interface ExtensionGatewayState {
+  connectionStatus: 'connected' | 'offline';
+  defaultCaptureMode: ExtensionCaptureMode;
+  rememberLastContext: boolean;
+  lastContextIds: string[];
+  lastUncategorized: boolean;
+  autoModeEnabled: boolean;
+  autoPausedUntilMs: number | null;
+  autoRules: ExtensionAutoRule[];
+  excludedDomains: string[];
+  recentCaptures: ExtensionCaptureRecord[];
+}
 
