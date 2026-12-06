@@ -1134,6 +1134,206 @@ function buildAssistantProse(opts: {
   ].join('\n\n');
 }
 
+function buildRichArtifactBlocks(opts: {
+  prompt: string;
+  usesGamma: boolean;
+  demoMode: StartDemoMode;
+  clusterId?: string;
+  clusterName?: string;
+  sources: Array<{ itemId: string; title: string; excerpt: string }>;
+  proposal: Proposal;
+  sampleItem?: Item;
+}): { extraBlocks: ChatBlock[]; followUps: string[] } {
+  const { prompt, usesGamma, demoMode, clusterName, sources, proposal, sampleItem } = opts;
+  const now = nowIsoString();
+  const scopeLabel = clusterName ? `${clusterName}` : '全局已选上下文';
+
+  const traceBlock: ChatBlock = {
+    id: makeId('blk'),
+    type: 'tool_trace',
+    createdAt: now,
+    toolCalls: [
+      {
+        id: makeId('tc'),
+        tool: 'search_context',
+        scope: scopeLabel,
+        resultSummary:
+          sources.length > 0
+            ? `命中 ${sources.length} 条可溯源依据（${sources.map((s) => s.title.slice(0, 14)).join('、')}）。`
+            : '扫描本地对象与规则索引，未发现显式挂载原始材料。',
+        hitCount: sources.length,
+        latencyMs: 34,
+        status: sources.length > 0 ? 'ok' : 'warn',
+      },
+      {
+        id: makeId('tc'),
+        tool: usesGamma
+          ? 'gamma_contrast_check'
+          : demoMode === 'explore'
+          ? 'read_personal_model'
+          : demoMode === 'handoff'
+          ? 'export_passport'
+          : 'check_proposal_lock',
+        scope: usesGamma ? '反方边界检视' : '状态锁与权限校核',
+        resultSummary: usesGamma
+          ? '检测单侧论据过早收敛风险，已标注需保留正反对照依据。'
+          : '校验未决提案与已生效事实隔离状态，确保写入前必须经过人工确认。',
+        hitCount: 1,
+        latencyMs: 28,
+        status: usesGamma ? 'warn' : 'ok',
+      },
+    ],
+  };
+
+  const extraBlocks: ChatBlock[] = [traceBlock];
+  let followUps: string[] = [
+    '请 @Gamma 从反方视角复核当前提案的潜在漏洞',
+    '把本轮结论整理为可交接的 Context Passport 片段',
+  ];
+
+  if (usesGamma || /(对比|取舍|BOM|冲突|路线)/.test(prompt)) {
+    extraBlocks.push({
+      id: makeId('blk'),
+      type: 'comparison',
+      createdAt: now,
+      comparison: {
+        title: usesGamma
+          ? '正反视角对照矩阵（Gamma 边界检查）'
+          : '候选方案核心指标对照',
+        subtitle: `作用域：${scopeLabel}`,
+        columns: ['当前优先提案路径', '替代 / 保守观测路径'],
+        rows: [
+          {
+            metric: '证据支撑度',
+            leftValue: sources.length > 0 ? `已锚定 ${sources.length} 份直接出处` : '依赖现有规则推理',
+            rightValue: '需额外补充跨区域或反方样本',
+            winner: 'left',
+          },
+          {
+            metric: '团队接手与落地成本',
+            leftValue: '边界清晰 · 可立即写入提案裁决',
+            rightValue: '维持现状 · 保留模糊空间',
+            winner: 'left',
+          },
+          {
+            metric: '过早收敛风险',
+            leftValue: usesGamma ? '存在样本局限提醒，建议保留标注' : '受 Proposal 状态锁保护，可随时撤回',
+            rightValue: '几乎无改动风险，但推进变慢',
+            winner: 'tie',
+          },
+        ],
+        verdictSummary: proposal.reason,
+      },
+    });
+    followUps = [
+      '生成一份对应的人工核验清单，确认后再写回',
+      '把对照结论映射成一条结构化「决策」对象',
+    ];
+  } else if (demoMode === 'handoff') {
+    extraBlocks.push({
+      id: makeId('blk'),
+      type: 'artifact',
+      createdAt: now,
+      artifact: {
+        title: `${clusterName || '当前工作区'} · Context Passport 交接包`,
+        format: 'markdown',
+        filename: 'context-passport-handoff.md',
+        body: [
+          `# Context Passport · ${clusterName || 'GSC Workspace'}`,
+          '',
+          '## 核心结论与交接定位',
+          `- ${proposal.proposedValue}`,
+          '',
+          '## 已绑定原始出处',
+          ...(sources.length > 0
+            ? sources.map((s) => `- 《${s.title}》：${s.excerpt}`)
+            : ['- （当前基于项目已确认事实归纳）']),
+          '',
+          '## 下游 Agent 约束',
+          '- 未经人类确认的 Pending Proposal 一律不可作为事实引用。',
+        ].join('\n'),
+      },
+    });
+    followUps = [
+      '把这份交接包压缩成给研发 Agent 的 5 行约束提示词',
+      '检查这个项目还有哪些未回答的能力问题需要补齐',
+    ];
+  } else if (demoMode === 'explore') {
+    extraBlocks.push({
+      id: makeId('blk'),
+      type: 'object_preview',
+      createdAt: now,
+      objectPreview: {
+        itemId: sampleItem?.id,
+        kind: sampleItem?.category === 'object' ? (sampleItem.kind as 'concept' | 'decision' | 'hypothesis' | 'cq') : 'hypothesis',
+        axis: '方向',
+        title: proposal.proposedPortrait?.title ?? proposal.title,
+        summary: proposal.proposedPortrait?.assertion ?? proposal.proposedValue,
+        relationsCount: sources.length,
+        fields: [
+          {
+            key: '来源类型',
+            value: proposal.proposedPortrait?.origin === 'explicit' ? '用户明确表达' : '跨上下文系统推断',
+            changed: true,
+          },
+          {
+            key: '状态迁跃',
+            previous: '候选理解（Proposed）',
+            value: '待确认后写入 Personal Model',
+            changed: true,
+          },
+          {
+            key: '核心出处',
+            value: sources[0]?.title ?? '当前工作台上下文',
+          },
+        ],
+      },
+    });
+    followUps = [
+      '展开这条个人理解背后的全部跨项目证据时间线',
+      '设定一条协作红线：以后遇到类似决策自动提醒我',
+    ];
+  } else if (demoMode === 'execute' || demoMode === 'style') {
+    extraBlocks.push({
+      id: makeId('blk'),
+      type: 'checklist',
+      createdAt: now,
+      checklist: {
+        title: '裁决前置核验清单（可点击勾选）',
+        subtitle: '确认关键边界后在下方点击「采用」',
+        items: [
+          {
+            id: makeId('chk'),
+            label: '核对提案所引用的原始材料边界是否完整',
+            detail: sources.length > 0 ? `已引用 ${sources.map((s) => s.title).join('、')}` : '当前为通用规则推演',
+            checked: sources.length > 0,
+            priority: 'required',
+          },
+          {
+            id: makeId('chk'),
+            label: '确认写回影响范围符合预期（支持 10 秒内撤回）',
+            detail: proposal.impactScope,
+            checked: false,
+            priority: 'required',
+          },
+          {
+            id: makeId('chk'),
+            label: '是否同步通知关联 Cluster 的外部 MCP 客户端',
+            checked: false,
+            priority: 'recommended',
+          },
+        ],
+      },
+    });
+    followUps = [
+      '补充一条反向约束，防止下游 Agent 误读这条规则',
+      '把这项变更涉及的结构化对象字段展示出来',
+    ];
+  }
+
+  return { extraBlocks, followUps };
+}
+
 // ============================================================================
 // Actions
 // ============================================================================
@@ -2486,6 +2686,34 @@ export const gscActions = {
     commit({ ...state, items, events: [evt, ...state.events] });
   },
 
+  updateItemContent(itemId: string, content: string, summary?: string) {
+    const target = state.items.find((i) => i.id === itemId);
+    if (!target) return;
+    const now = nowIsoString();
+    const actorName = getActiveActorName(state);
+    const items = state.items.map((i) =>
+      i.id === itemId
+        ? {
+            ...i,
+            content,
+            summary: summary !== undefined ? summary : i.summary,
+            lastTouchedAt: now,
+          }
+        : i
+    );
+    const evt: TraceEvent = {
+      id: makeId('evt'),
+      itemId,
+      clusterId: target.clusterIds[0],
+      actorId: state.loggedInUserId,
+      actorName,
+      narrative: `${actorName} 修订了「${target.title}」的文档正文与摘要`,
+      sourceIcon: target.kind,
+      createdAt: now,
+    };
+    commit({ ...state, items, events: [evt, ...state.events] });
+  },
+
   lightupItem(itemId: string, newTitle: string, clusterId: string, axis?: AxisType) {
     const target = state.items.find((i) => i.id === itemId);
     const cluster = state.clusters.find((c) => c.id === clusterId);
@@ -3194,6 +3422,17 @@ export const gscActions = {
         ],
       };
 
+      const { extraBlocks, followUps } = buildRichArtifactBlocks({
+        prompt: cleanPrompt,
+        usesGamma,
+        demoMode,
+        clusterId: targetCluster?.id,
+        clusterName: targetCluster?.name,
+        sources,
+        proposal: newProp,
+        sampleItem,
+      });
+
       const proposalBlock: ChatBlock = {
         id: makeId('blk'),
         type: 'proposal',
@@ -3201,14 +3440,18 @@ export const gscActions = {
         proposalId: newPropId,
         sources: sources.length > 0 ? sources : undefined,
         noSourceReason: sources.length === 0,
+        followUps,
       };
+
+      const traceBeforePlan = extraBlocks.filter((b) => b.type === 'tool_trace');
+      const richAfterPlan = extraBlocks.filter((b) => b.type !== 'tool_trace');
 
       const updatedChats = state.chats.map((c) =>
         c.id === chatId
           ? {
               ...c,
               status: isInstant ? ('awaiting_verdict' as const) : ('streaming' as const),
-              blocks: [...c.blocks, planBlock, proposalBlock],
+              blocks: [...c.blocks, ...traceBeforePlan, planBlock, ...richAfterPlan, proposalBlock],
             }
           : c
       );
@@ -3381,6 +3624,18 @@ export const gscActions = {
         ],
       };
 
+      const targetClusterObj = state.clusters.find((c) => c.id === targetClusterId);
+      const { extraBlocks, followUps } = buildRichArtifactBlocks({
+        prompt: cleanText,
+        usesGamma,
+        demoMode: usesGamma ? 'gamma' : /(交接|护照|Passport)/.test(cleanText) ? 'handoff' : 'execute',
+        clusterId: targetClusterId,
+        clusterName: targetClusterObj?.name,
+        sources,
+        proposal: newProp,
+        sampleItem: targetItem,
+      });
+
       const propBlock: ChatBlock = {
         id: makeId('blk'),
         type: 'proposal',
@@ -3388,7 +3643,11 @@ export const gscActions = {
         proposalId: newPropId,
         sources: sources.length > 0 ? sources : undefined,
         noSourceReason: sources.length === 0,
+        followUps,
       };
+
+      const traceBeforePlan = extraBlocks.filter((b) => b.type === 'tool_trace');
+      const richAfterPlan = extraBlocks.filter((b) => b.type !== 'tool_trace');
 
       commit({
         ...state,
@@ -3399,7 +3658,7 @@ export const gscActions = {
                 ...c,
                 status: isInstant ? 'awaiting_verdict' : 'streaming',
                 updatedAt: nowIsoString(),
-                blocks: [...c.blocks, planBlock, propBlock],
+                blocks: [...c.blocks, ...traceBeforePlan, planBlock, ...richAfterPlan, propBlock],
               }
             : c
         ),
@@ -3661,6 +3920,18 @@ export const gscActions = {
         ],
       };
 
+      const targetClusterObj = state.clusters.find((c) => c.id === targetClusterId);
+      const { extraBlocks, followUps } = buildRichArtifactBlocks({
+        prompt: cleanText,
+        usesGamma,
+        demoMode: usesGamma ? 'gamma' : 'execute',
+        clusterId: targetClusterId,
+        clusterName: targetClusterObj?.name,
+        sources,
+        proposal: newProp,
+        sampleItem: targetItem,
+      });
+
       const propBlock: ChatBlock = {
         id: makeId('blk'),
         type: 'proposal',
@@ -3668,16 +3939,20 @@ export const gscActions = {
         proposalId: newPropId,
         sources: sources.length > 0 ? sources : undefined,
         noSourceReason: sources.length === 0,
+        followUps,
       };
 
+      const traceBeforePlan = extraBlocks.filter((b) => b.type === 'tool_trace');
+      const richAfterPlan = extraBlocks.filter((b) => b.type !== 'tool_trace');
+
       const insertAt = chatLatest.blocks.findIndex((b) => b.id === userBlockId);
+      const insertedBlocks = [...traceBeforePlan, planBlock, ...richAfterPlan, propBlock];
       const updatedBlocks =
         insertAt === -1
-          ? [...chatLatest.blocks, planBlock, propBlock]
+          ? [...chatLatest.blocks, ...insertedBlocks]
           : [
               ...chatLatest.blocks.slice(0, insertAt + 1),
-              planBlock,
-              propBlock,
+              ...insertedBlocks,
               ...chatLatest.blocks.slice(insertAt + 1),
             ];
 
@@ -3697,6 +3972,110 @@ export const gscActions = {
       });
     }, delayMs);
     chatTimers.set(chatId, timerId);
+  },
+
+  toggleChatChecklistItem(chatId: string, blockId: string, itemId: string) {
+    commit({
+      ...state,
+      chats: state.chats.map((c) =>
+        c.id !== chatId
+          ? c
+          : {
+              ...c,
+              blocks: c.blocks.map((b) =>
+                b.id !== blockId || !b.checklist
+                  ? b
+                  : {
+                      ...b,
+                      checklist: {
+                        ...b.checklist,
+                        items: b.checklist.items.map((it) =>
+                          it.id === itemId ? { ...it, checked: !it.checked } : it
+                        ),
+                      },
+                    }
+              ),
+            }
+      ),
+    });
+  },
+
+  saveChatArtifactAsRaw(payload: {
+    chatId: string;
+    blockId: string;
+    title: string;
+    body: string;
+    clusterId?: string;
+  }): string | null {
+    const now = nowIsoString();
+    const newId = makeId('item');
+    const actorName = getActiveActorName(state);
+    const firstCluster = payload.clusterId
+      ? state.clusters.find((c) => c.id === payload.clusterId)
+      : undefined;
+
+    const newItem: Item = {
+      id: newId,
+      title: payload.title,
+      category: 'raw',
+      kind: 'document',
+      domain: '对话沉淀',
+      axis: '方向',
+      sourceName: 'GSC 对话交付卡片',
+      sourceType: '文档',
+      summary: payload.body.slice(0, 110).replace(/[#*\n]+/g, ' ').trim(),
+      content: payload.body,
+      tags: ['对话沉淀', 'Context Passport'],
+      clusterIds: firstCluster ? [firstCluster.id] : [],
+      createdAt: now,
+      lastTouchedAt: now,
+      authorId: state.loggedInUserId,
+    };
+
+    const nextClusters = firstCluster
+      ? state.clusters.map((c) =>
+          c.id === firstCluster.id
+            ? {
+                ...c,
+                itemIds: [newId, ...c.itemIds],
+                selectedSourceIds: [newId, ...c.selectedSourceIds],
+                lastTouchedAt: now,
+              }
+            : c
+        )
+      : state.clusters;
+
+    const evt: TraceEvent = {
+      id: makeId('evt'),
+      itemId: newId,
+      clusterId: firstCluster?.id,
+      actorId: state.loggedInUserId,
+      actorName,
+      narrative: `${actorName} 将对话产出「${payload.title}」沉淀为原始材料`,
+      sourceIcon: 'document',
+      createdAt: now,
+    };
+
+    commit({
+      ...state,
+      items: [newItem, ...state.items],
+      clusters: nextClusters,
+      events: [evt, ...state.events],
+      chats: state.chats.map((c) =>
+        c.id !== payload.chatId
+          ? c
+          : {
+              ...c,
+              blocks: c.blocks.map((b) =>
+                b.id === payload.blockId && b.artifact
+                  ? { ...b, artifact: { ...b.artifact, savedItemId: newId } }
+                  : b
+              ),
+            }
+      ),
+    });
+
+    return newId;
   },
 
   createBlankChatSession(clusterId?: string): string {

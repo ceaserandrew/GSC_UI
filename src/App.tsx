@@ -117,6 +117,7 @@ export default function App() {
           ? t.crumbs.contexts
           : t.crumbs.lightup;
       breadcrumb = [t.crumbs.library, t.crumbs.knowledge, viewLabel];
+      fullBleed = true;
       content = (
         <KnowledgeWorkspacePage
           initialView={view}
@@ -130,6 +131,7 @@ export default function App() {
     // 向后兼容旧路由，直接映射到「知识台」对应视角
     case '/objects':
       breadcrumb = [t.crumbs.library, t.crumbs.knowledge, t.crumbs.objects];
+      fullBleed = true;
       content = (
         <KnowledgeWorkspacePage
           initialView="objects"
@@ -140,6 +142,7 @@ export default function App() {
 
     case '/contexts':
       breadcrumb = [t.crumbs.library, t.crumbs.knowledge, t.crumbs.contexts];
+      fullBleed = true;
       content = (
         <KnowledgeWorkspacePage
           initialView="contexts"
@@ -150,6 +153,7 @@ export default function App() {
 
     case '/lightup':
       breadcrumb = [t.crumbs.library, t.crumbs.knowledge, t.crumbs.lightup];
+      fullBleed = true;
       content = <KnowledgeWorkspacePage initialView="lightup" />;
       break;
 

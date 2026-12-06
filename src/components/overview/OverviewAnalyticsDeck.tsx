@@ -125,13 +125,13 @@ export const OverviewAnalyticsDeck: React.FC<OverviewAnalyticsDeckProps> = ({
       {/* 3 栏核心数据看板网格 */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
         {/* 4A: 近 7 日沉淀节奏 */}
-        <div className="cf-card p-5 flex flex-col justify-between gap-4">
-          <div className="flex items-baseline justify-between gap-2">
-            <div>
-              <h2 className="text-[14px] font-semibold text-[var(--gsc-ink-primary)]">
+        <div className="cf-card p-5 flex flex-col justify-between gap-4 min-w-0 overflow-hidden">
+          <div className="flex items-baseline justify-between gap-2 min-w-0">
+            <div className="min-w-0">
+              <h2 className="text-[14px] font-semibold text-[var(--gsc-ink-primary)] truncate">
                 近 7 日沉淀趋势
               </h2>
-              <p className="text-[11.5px] text-[var(--gsc-ink-muted)]">
+              <p className="text-[11.5px] text-[var(--gsc-ink-muted)] truncate">
                 近 7 天累计变更 {analytics.sevenDayTotal} 次
               </p>
             </div>
@@ -145,7 +145,7 @@ export const OverviewAnalyticsDeck: React.FC<OverviewAnalyticsDeckProps> = ({
               暂无沉淀记录，上传资料或随手记一条即可点亮趋势曲线。
             </div>
           ) : (
-            <div className="relative h-32 pt-2 border-b border-[var(--gsc-border)] pb-1">
+            <div className="relative h-32 pt-2 border-b border-[var(--gsc-border)] pb-1 min-w-0">
               <div
                 className="pointer-events-none absolute inset-x-0 top-3 bottom-6 flex flex-col justify-between"
                 aria-hidden="true"
@@ -155,7 +155,7 @@ export const OverviewAnalyticsDeck: React.FC<OverviewAnalyticsDeckProps> = ({
                 <div className="border-t border-dashed border-[var(--gsc-border)]/75" />
               </div>
 
-              <div className="relative z-10 flex items-end justify-between gap-2 h-full">
+              <div className="relative z-10 grid grid-cols-7 items-end gap-1 sm:gap-1.5 h-full w-full min-w-0">
                 {analytics.sevenDayBars.map((b, idx) => {
                   const heightPct = Math.round(
                     (b.count / analytics.maxBarCount) * 100
@@ -163,15 +163,15 @@ export const OverviewAnalyticsDeck: React.FC<OverviewAnalyticsDeckProps> = ({
                   return (
                     <div
                       key={b.day}
-                      className="group flex flex-1 flex-col items-center gap-1.5 h-full justify-end"
+                      className="group flex min-w-0 w-full flex-col items-center gap-1 h-full justify-end"
                     >
-                      <span className="text-[11px] font-mono-tabular text-[var(--gsc-ink-muted)] group-hover:text-[var(--gsc-ink-primary)] transition-colors">
+                      <span className="text-[10.5px] font-mono-tabular text-[var(--gsc-ink-muted)] group-hover:text-[var(--gsc-ink-primary)] transition-colors whitespace-nowrap leading-none">
                         {b.count}
                       </span>
                       <div
-                        className="gsc-bar-grow w-full rounded-[3px] transition-[height] duration-[460ms] [transition-timing-function:var(--ease-glide-lag)]"
+                        className="gsc-bar-grow w-full max-w-[34px] mx-auto rounded-[3px] transition-[height] duration-[460ms] [transition-timing-function:var(--ease-glide-lag)]"
                         style={{
-                          height: `${Math.max(14, Math.round(heightPct * 0.62))}%`,
+                          height: `${Math.max(14, Math.round(heightPct * 0.6))}%`,
                           animationDelay: `${idx * 45}ms`,
                           background: b.isToday
                             ? 'linear-gradient(180deg, #ff953d 0%, var(--cf-orange) 100%)'
@@ -182,7 +182,7 @@ export const OverviewAnalyticsDeck: React.FC<OverviewAnalyticsDeckProps> = ({
                         }}
                       />
                       <span
-                        className={`text-[11px] font-mono-tabular ${
+                        className={`text-[10px] sm:text-[10.5px] font-mono-tabular whitespace-nowrap leading-none ${
                           b.isToday
                             ? 'font-semibold text-[var(--gsc-ink-primary)]'
                             : 'text-[var(--gsc-ink-muted)]'
@@ -199,13 +199,13 @@ export const OverviewAnalyticsDeck: React.FC<OverviewAnalyticsDeckProps> = ({
         </div>
 
         {/* 4B: 内容维度与资产轨道分布（点击可联动下方资料列表筛选） */}
-        <div className="cf-card p-5 flex flex-col justify-between gap-3.5">
-          <div className="flex items-baseline justify-between gap-2">
-            <div>
-              <h2 className="text-[14px] font-semibold text-[var(--gsc-ink-primary)]">
+        <div className="cf-card p-5 flex flex-col justify-between gap-3.5 min-w-0 overflow-hidden">
+          <div className="flex items-baseline justify-between gap-2 min-w-0">
+            <div className="min-w-0">
+              <h2 className="text-[14px] font-semibold text-[var(--gsc-ink-primary)] truncate">
                 内容维度与资产分布
               </h2>
-              <p className="text-[11.5px] text-[var(--gsc-ink-muted)]">
+              <p className="text-[11.5px] text-[var(--gsc-ink-muted)] truncate">
                 点击维度或资产类型，直接筛选下方列表
               </p>
             </div>
@@ -307,13 +307,13 @@ export const OverviewAnalyticsDeck: React.FC<OverviewAnalyticsDeckProps> = ({
         </div>
 
         {/* 4C: 项目完整度与外部来源健康 */}
-        <div className="cf-card p-5 flex flex-col justify-between gap-3.5">
-          <div className="flex items-baseline justify-between gap-2">
-            <div>
-              <h2 className="text-[14px] font-semibold text-[var(--gsc-ink-primary)]">
+        <div className="cf-card p-5 flex flex-col justify-between gap-3.5 min-w-0 overflow-hidden">
+          <div className="flex items-baseline justify-between gap-2 min-w-0">
+            <div className="min-w-0">
+              <h2 className="text-[14px] font-semibold text-[var(--gsc-ink-primary)] truncate">
                 Cluster 问题完整度 & 同步源
               </h2>
-              <p className="text-[11.5px] text-[var(--gsc-ink-muted)]">
+              <p className="text-[11.5px] text-[var(--gsc-ink-muted)] truncate">
                 点击 Cluster 直接展开抽屉补齐证据
               </p>
             </div>

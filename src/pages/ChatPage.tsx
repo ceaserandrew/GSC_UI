@@ -16,6 +16,13 @@ import {
   X,
 } from 'lucide-react';
 import { GammaSpirit, TauSpirit, ThinkingOrbs } from '../components/brand/BrandAssets';
+import {
+  ArtifactBlock,
+  ChecklistBlock,
+  ComparisonMatrixBlock,
+  ObjectPreviewBlock,
+  ToolTraceBlock,
+} from '../components/chat/ChatArtifactBlocks';
 import { MentionChipBadge, MentionInputBar } from '../components/chat/MentionInputBar';
 import { ActionButton, EmptyState, PendingMarker } from '../components/ui/Primitives';
 import { navigate } from '../router';
@@ -377,6 +384,18 @@ export const ChatPage: React.FC<ChatPageProps> = ({ chatId }) => {
     const parts: string[] = [];
     turn.blocks.forEach((blk) => {
       if (blk.assistantText) parts.push(blk.assistantText);
+      if (blk.type === 'comparison' && blk.comparison) {
+        const cmpRows = blk.comparison.rows
+          .map((r) => `- ${r.metric}: ${r.leftValue} vs ${r.rightValue}`)
+          .join('\n');
+        parts.push(`${blk.comparison.title}\n${cmpRows}`);
+      }
+      if (blk.type === 'object_preview' && blk.objectPreview) {
+        parts.push(`${blk.objectPreview.title}\n${blk.objectPreview.summary}`);
+      }
+      if (blk.type === 'artifact' && blk.artifact) {
+        parts.push(`${blk.artifact.title}\n${blk.artifact.body}`);
+      }
       if (blk.type === 'proposal' && blk.proposalId) {
         const prop = store.proposals.find((p) => p.id === blk.proposalId);
         if (prop) parts.push(`提案：${prop.title}\n理由：${prop.reason}`);
@@ -758,9 +777,48 @@ export const ChatPage: React.FC<ChatPageProps> = ({ chatId }) => {
                           if (
                             streamingIndexInTurn !== -1 &&
                             blkIdx > streamingIndexInTurn &&
-                            blk.type === 'proposal'
+                            (blk.type === 'proposal' ||
+                              blk.type === 'comparison' ||
+                              blk.type === 'object_preview' ||
+                              blk.type === 'checklist' ||
+                              blk.type === 'artifact')
                           ) {
                             return null;
+                          }
+
+                          if (blk.type === 'tool_trace' && blk.toolCalls && blk.toolCalls.length > 0) {
+                            return <ToolTraceBlock key={blk.id} calls={blk.toolCalls} />;
+                          }
+
+                          if (blk.type === 'comparison' && blk.comparison) {
+                            return <ComparisonMatrixBlock key={blk.id} comparison={blk.comparison} />;
+                          }
+
+                          if (blk.type === 'object_preview' && blk.objectPreview) {
+                            return <ObjectPreviewBlock key={blk.id} preview={blk.objectPreview} />;
+                          }
+
+                          if (blk.type === 'checklist' && blk.checklist) {
+                            return (
+                              <ChecklistBlock
+                                key={blk.id}
+                                chatId={activeChat.id}
+                                blockId={blk.id}
+                                checklist={blk.checklist}
+                              />
+                            );
+                          }
+
+                          if (blk.type === 'artifact' && blk.artifact) {
+                            return (
+                              <ArtifactBlock
+                                key={blk.id}
+                                chatId={activeChat.id}
+                                blockId={blk.id}
+                                clusterId={activeChat.clusterId}
+                                artifact={blk.artifact}
+                              />
+                            );
                           }
 
                           if (blk.type === 'plan') {
@@ -1082,6 +1140,35 @@ export const ChatPage: React.FC<ChatPageProps> = ({ chatId }) => {
 
                           return null;
                         })}
+
+                        {/* 推荐追问动作条（仅在当前轮次结束且为最新一轮时呈现） */}
+                        {!turnHasStreaming &&
+                          !isGenerating &&
+                          isLastTurn &&
+                          (() => {
+                            const followUpList = turn.blocks.flatMap((b) => b.followUps ?? []);
+                            if (followUpList.length === 0) return null;
+                            return (
+                              <div className="flex flex-wrap items-center gap-2 pt-1">
+                                <span className="text-[11px] text-[var(--gsc-ink-muted)]">
+                                  继续推进
+                                </span>
+                                {followUpList.slice(0, 3).map((q) => (
+                                  <button
+                                    key={q}
+                                    type="button"
+                                    onClick={() => {
+                                      setIsNearBottom(true);
+                                      gscActions.sendChatMessage(activeChat.id, q, []);
+                                    }}
+                                    className="cf-keycap inline-flex items-center gap-1 rounded-[8px] border border-[var(--gsc-border)] bg-[var(--gsc-surface)] px-2.5 py-1 text-[11.5px] font-medium text-[var(--gsc-ink-secondary)] hover:border-[var(--cf-orange)] hover:text-[var(--gsc-ink-primary)] transition-colors cursor-pointer text-left"
+                                  >
+                                    <span>{q}</span>
+                                  </button>
+                                ))}
+                              </div>
+                            );
+                          })()}
 
                         {/* 悬停轻操作条：复制 + 重新生成 */}
                         {!turnHasStreaming && (

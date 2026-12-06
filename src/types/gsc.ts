@@ -252,7 +252,18 @@ export interface PlanStep {
   canUndo?: boolean;
 }
 
-export type ChatBlockType = 'user' | 'plan' | 'proposal' | 'result' | 'error' | 'undo';
+export type ChatBlockType =
+  | 'user'
+  | 'plan'
+  | 'tool_trace'
+  | 'comparison'
+  | 'object_preview'
+  | 'checklist'
+  | 'artifact'
+  | 'proposal'
+  | 'result'
+  | 'error'
+  | 'undo';
 
 export type MentionKind = 'cluster' | 'raw' | 'object' | 'proposal' | 'companion' | 'item';
 
@@ -264,6 +275,71 @@ export interface ChatMentionRef {
   subLabel?: string;
   badgeText?: string;
   clusterId?: string;
+}
+
+export interface ChatToolCall {
+  id: string;
+  tool: string;
+  scope: string;
+  resultSummary: string;
+  hitCount?: number;
+  latencyMs: number;
+  status: 'ok' | 'warn';
+}
+
+export interface ChatComparisonRow {
+  metric: string;
+  leftValue: string;
+  rightValue: string;
+  winner?: 'left' | 'right' | 'tie';
+  note?: string;
+}
+
+export interface ChatComparisonMatrix {
+  title: string;
+  subtitle?: string;
+  columns: [string, string];
+  rows: ChatComparisonRow[];
+  verdictSummary?: string;
+}
+
+export interface ChatObjectPreviewField {
+  key: string;
+  value: string;
+  previous?: string;
+  changed?: boolean;
+}
+
+export interface ChatObjectPreview {
+  itemId?: string;
+  kind: StructuredItemKind;
+  axis?: AxisType;
+  title: string;
+  summary: string;
+  fields: ChatObjectPreviewField[];
+  relationsCount?: number;
+}
+
+export interface ChatChecklistItem {
+  id: string;
+  label: string;
+  detail?: string;
+  checked: boolean;
+  priority?: 'required' | 'recommended';
+}
+
+export interface ChatChecklistCard {
+  title: string;
+  subtitle?: string;
+  items: ChatChecklistItem[];
+}
+
+export interface ChatCodeArtifact {
+  title: string;
+  format: 'markdown' | 'json' | 'yaml';
+  filename?: string;
+  body: string;
+  savedItemId?: string;
 }
 
 export interface ChatBlock {
@@ -284,6 +360,13 @@ export interface ChatBlock {
   /** Plan block */
   planTitle?: string;
   steps?: PlanStep[];
+  /** Rich collaborative demo artifacts */
+  toolCalls?: ChatToolCall[];
+  comparison?: ChatComparisonMatrix;
+  objectPreview?: ChatObjectPreview;
+  checklist?: ChatChecklistCard;
+  artifact?: ChatCodeArtifact;
+  followUps?: string[];
   /** Proposal block */
   proposalId?: string;
   /** Result block */
