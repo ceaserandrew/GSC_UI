@@ -9,6 +9,7 @@ import {
   Plus,
   SlidersHorizontal,
   User,
+  X,
 } from 'lucide-react';
 import {
   PROVIDER_CATALOG,
@@ -274,6 +275,9 @@ export const StartPage: React.FC = () => {
 
   const [input, setInput] = useState('');
   const [mentions, setMentions] = useState<ChatMentionRef[]>([]);
+  const [activeCard, setActiveCard] = useState<'execute' | 'explore' | 'handoff' | null>(
+    null
+  );
   const inputRef = useRef<HTMLInputElement>(null);
   const clusterMenuRef = useRef<HTMLDivElement>(null);
   const modelMenuRef = useRef<HTMLDivElement>(null);
@@ -285,7 +289,7 @@ export const StartPage: React.FC = () => {
   }, [store.settings.providerId]);
 
   useEffect(() => {
-    if (!clusterMenuOpen && !modelMenuOpen) return;
+    if (!clusterMenuOpen && !modelMenuOpen && !activeCard) return;
     const onDocClick = (e: MouseEvent) => {
       const target = e.target as Node;
       if (
@@ -307,6 +311,7 @@ export const StartPage: React.FC = () => {
       if (e.key === 'Escape') {
         setClusterMenuOpen(false);
         setModelMenuOpen(false);
+        setActiveCard(null);
       }
     };
     document.addEventListener('mousedown', onDocClick);
@@ -315,7 +320,7 @@ export const StartPage: React.FC = () => {
       document.removeEventListener('mousedown', onDocClick);
       document.removeEventListener('keydown', onKeyDown);
     };
-  }, [clusterMenuOpen, modelMenuOpen]);
+  }, [clusterMenuOpen, modelMenuOpen, activeCard]);
 
   const selectedCluster = selectedClusterId
     ? store.clusters.find((c) => c.id === selectedClusterId)
@@ -352,6 +357,41 @@ export const StartPage: React.FC = () => {
     navigate(`/chat/${chatId}`);
   };
 
+  const activePresetGroup = useMemo(() => {
+    if (activeCard === 'execute') {
+      return {
+        label: '执行',
+        subtitle: '选择一个场景模板，立即展开编排与决策对话',
+        presets: EXECUTE_CASE_PRESETS,
+      };
+    }
+    if (activeCard === 'explore') {
+      return {
+        label: '探索',
+        subtitle: '围绕你的 Personal Model 轨迹发起演化检索与校验',
+        presets: EXPLORE_CASE_PRESETS,
+      };
+    }
+    if (activeCard === 'handoff') {
+      return {
+        label: '交接',
+        subtitle: '打包项目取舍或延续既有上下文编排',
+        presets: HANDOFF_CASE_PRESETS,
+      };
+    }
+    return null;
+  }, [activeCard]);
+
+  const fillPresetToComposer = (preset: StartCasePreset) => {
+    setInput(preset.prompt);
+    setMentions(preset.mentions);
+    if (preset.clusterId) {
+      setSelectedClusterId(preset.clusterId);
+    }
+    setActiveCard(null);
+    requestAnimationFrame(() => inputRef.current?.focus());
+  };
+
   return (
     <div className="gsc-page-enter relative flex min-h-full w-full flex-col items-center justify-center px-5 sm:px-8 py-8 lg:py-10">
       <div className="w-full max-w-[820px] flex flex-col gap-6">
@@ -367,156 +407,166 @@ export const StartPage: React.FC = () => {
 
         {/* 2. 3-Card Bento Grid (执行 / 探索 / 交接) */}
         <section
-          aria-label="核心工作区与对话演示入口"
+          aria-label="核心场景入口"
           className="grid grid-cols-1 md:grid-cols-12 gap-4"
         >
           {/* Left Tall Card: 执行 */}
-          <article className="group relative md:col-span-6 md:row-span-2 flex flex-col justify-between rounded-[20px] border border-[var(--gsc-border)] bg-[var(--gsc-surface)] p-5 sm:p-6 text-left shadow-[var(--shadow-card)] hover:border-[var(--gsc-border-strong)] transition-all duration-200 min-h-[340px]">
+          <button
+            type="button"
+            onClick={() =>
+              setActiveCard((prev) => (prev === 'execute' ? null : 'execute'))
+            }
+            aria-expanded={activeCard === 'execute'}
+            className={`group relative md:col-span-6 md:row-span-2 flex flex-col justify-between rounded-[20px] border p-5 sm:p-6 text-left shadow-[var(--shadow-card)] transition-all duration-200 cursor-pointer min-h-[340px] ${
+              activeCard === 'execute'
+                ? 'border-[var(--cf-orange)]/70 bg-[var(--gsc-surface-elevated)] ring-1 ring-[var(--cf-orange)]/25'
+                : 'border-[var(--gsc-border)] bg-[var(--gsc-surface)] hover:border-[var(--gsc-border-strong)] hover:-translate-y-0.5'
+            }`}
+          >
             <div>
-              <div className="flex items-start justify-between gap-3">
-                <h2 className="text-[22px] font-bold tracking-tight text-[var(--gsc-ink-primary)]">
-                  执行
-                </h2>
-                <button
-                  type="button"
-                  onClick={() => navigate('/clusters')}
-                  className="inline-flex items-center gap-1 rounded-[8px] px-2 py-1 text-[11.5px] font-semibold text-[var(--gsc-ink-muted)] hover:bg-[var(--gsc-surface-muted)] hover:text-[var(--gsc-ink-primary)] transition-colors cursor-pointer whitespace-nowrap shrink-0"
-                >
-                  <span>进入工作区</span>
-                  <ArrowUpRight className="h-3.5 w-3.5" strokeWidth={2} />
-                </button>
-              </div>
-              <p className="mt-1.5 text-[13px] font-medium leading-[1.6] text-[var(--gsc-ink-secondary)] max-w-[270px]">
+              <h2 className="text-[22px] font-bold tracking-tight text-[var(--gsc-ink-primary)]">
+                执行
+              </h2>
+              <p className="mt-1.5 text-[13px] font-medium leading-[1.6] text-[var(--gsc-ink-secondary)] max-w-[260px]">
                 创建新Cluster，或是更改规则？休息一会，然后我们开始头脑风暴吧！
               </p>
             </div>
 
-            <div className="my-3 flex items-center justify-center">
+            <div className="my-2 flex items-center justify-center flex-1">
               <MicroscopeIllustration
                 isDark={isDark}
-                className="w-full max-w-[192px] h-auto transition-transform duration-300 group-hover:scale-[1.03]"
+                className="w-full max-w-[204px] h-auto transition-transform duration-300 group-hover:scale-[1.03]"
               />
             </div>
-
-            <div className="border-t border-[var(--gsc-border)]/75 pt-3 space-y-1">
-              <div className="px-1 text-[11px] font-semibold text-[var(--gsc-ink-muted)]">
-                案例演示 · 点击直达对话
-              </div>
-              <div className="flex flex-col gap-1">
-                {EXECUTE_CASE_PRESETS.map((preset) => (
-                  <button
-                    key={preset.id}
-                    type="button"
-                    onClick={() => launchCaseDemo(preset)}
-                    className="group/item flex w-full items-center justify-between gap-2 rounded-[10px] px-2.5 py-2 text-left text-[12.5px] font-medium text-[var(--gsc-ink-primary)]/90 hover:bg-[var(--gsc-surface-muted)] hover:text-[var(--gsc-ink-primary)] transition-colors cursor-pointer"
-                  >
-                    <span className="truncate">{preset.title}</span>
-                    <ArrowUpRight
-                      className="h-3.5 w-3.5 shrink-0 text-[var(--gsc-ink-muted)] opacity-60 group-hover/item:opacity-100 group-hover/item:translate-x-0.5 group-hover/item:-translate-y-0.5 transition-all"
-                      strokeWidth={2}
-                    />
-                  </button>
-                ))}
-              </div>
-            </div>
-          </article>
+          </button>
 
           {/* Right Top Card: 探索 */}
-          <article className="group relative md:col-span-6 flex flex-col justify-between gap-3 rounded-[20px] border border-[var(--gsc-border)] bg-[var(--gsc-surface)] p-5 sm:p-6 text-left shadow-[var(--shadow-card)] hover:border-[var(--gsc-border-strong)] transition-all duration-200">
-            <div className="flex items-start justify-between gap-3">
-              <div className="space-y-1.5 min-w-0 flex-1">
-                <div className="flex items-center justify-between gap-2">
-                  <h2 className="text-[22px] font-bold tracking-tight text-[var(--gsc-ink-primary)]">
-                    探索
-                  </h2>
-                  <button
-                    type="button"
-                    onClick={() => navigate('/user')}
-                    className="inline-flex items-center gap-1 rounded-[8px] px-2 py-1 text-[11.5px] font-semibold text-[var(--gsc-ink-muted)] hover:bg-[var(--gsc-surface-muted)] hover:text-[var(--gsc-ink-primary)] transition-colors cursor-pointer whitespace-nowrap shrink-0"
-                  >
-                    <span>个人模型</span>
-                    <ArrowUpRight className="h-3.5 w-3.5" strokeWidth={2} />
-                  </button>
-                </div>
-                <p className="text-[13px] font-medium leading-[1.6] text-[var(--gsc-ink-secondary)]">
-                  探索你的画像，思维方式，和更多:3
-                </p>
-              </div>
-
-              <div className="shrink-0 -mr-1 -mt-1">
-                <CompassIllustration
-                  isDark={isDark}
-                  className="w-[104px] sm:w-[118px] h-auto transition-transform duration-300 group-hover:scale-[1.04]"
-                />
-              </div>
+          <button
+            type="button"
+            onClick={() =>
+              setActiveCard((prev) => (prev === 'explore' ? null : 'explore'))
+            }
+            aria-expanded={activeCard === 'explore'}
+            className={`group relative md:col-span-6 flex items-center justify-between gap-3 rounded-[20px] border p-5 sm:p-6 text-left shadow-[var(--shadow-card)] transition-all duration-200 cursor-pointer min-h-[162px] ${
+              activeCard === 'explore'
+                ? 'border-[var(--cf-orange)]/70 bg-[var(--gsc-surface-elevated)] ring-1 ring-[var(--cf-orange)]/25'
+                : 'border-[var(--gsc-border)] bg-[var(--gsc-surface)] hover:border-[var(--gsc-border-strong)] hover:-translate-y-0.5'
+            }`}
+          >
+            <div className="space-y-1.5 min-w-0 flex-1 self-start">
+              <h2 className="text-[22px] font-bold tracking-tight text-[var(--gsc-ink-primary)]">
+                探索
+              </h2>
+              <p className="text-[13px] font-medium leading-[1.6] text-[var(--gsc-ink-secondary)]">
+                探索你的画像，思维方式，和更多:3
+              </p>
             </div>
 
-            <div className="border-t border-[var(--gsc-border)]/75 pt-2.5 flex flex-col gap-1">
-              {EXPLORE_CASE_PRESETS.map((preset) => (
-                <button
-                  key={preset.id}
-                  type="button"
-                  onClick={() => launchCaseDemo(preset)}
-                  className="group/item flex w-full items-center justify-between gap-2 rounded-[10px] px-2.5 py-1.5 text-left text-[12.5px] font-medium text-[var(--gsc-ink-primary)]/90 hover:bg-[var(--gsc-surface-muted)] hover:text-[var(--gsc-ink-primary)] transition-colors cursor-pointer"
-                >
-                  <span className="truncate">{preset.title}</span>
-                  <ArrowUpRight
-                    className="h-3.5 w-3.5 shrink-0 text-[var(--gsc-ink-muted)] opacity-60 group-hover/item:opacity-100 group-hover/item:translate-x-0.5 group-hover/item:-translate-y-0.5 transition-all"
-                    strokeWidth={2}
-                  />
-                </button>
-              ))}
+            <div className="shrink-0 -mr-1">
+              <CompassIllustration
+                isDark={isDark}
+                className="w-[116px] sm:w-[132px] h-auto transition-transform duration-300 group-hover:scale-[1.04]"
+              />
             </div>
-          </article>
+          </button>
 
           {/* Right Bottom Card: 交接 */}
-          <article className="group relative md:col-span-6 flex flex-col justify-between gap-3 rounded-[20px] border border-[var(--gsc-border)] bg-[var(--gsc-surface)] p-5 sm:p-6 text-left shadow-[var(--shadow-card)] hover:border-[var(--gsc-border-strong)] transition-all duration-200">
+          <button
+            type="button"
+            onClick={() =>
+              setActiveCard((prev) => (prev === 'handoff' ? null : 'handoff'))
+            }
+            aria-expanded={activeCard === 'handoff'}
+            className={`group relative md:col-span-6 flex items-center justify-between gap-3 rounded-[20px] border p-5 sm:p-6 text-left shadow-[var(--shadow-card)] transition-all duration-200 cursor-pointer min-h-[162px] ${
+              activeCard === 'handoff'
+                ? 'border-[var(--cf-orange)]/70 bg-[var(--gsc-surface-elevated)] ring-1 ring-[var(--cf-orange)]/25'
+                : 'border-[var(--gsc-border)] bg-[var(--gsc-surface)] hover:border-[var(--gsc-border-strong)] hover:-translate-y-0.5'
+            }`}
+          >
+            <div className="space-y-1.5 min-w-0 flex-1 self-start">
+              <h2 className="text-[22px] font-bold tracking-tight text-[var(--gsc-ink-primary)]">
+                交接
+              </h2>
+              <p className="text-[13px] font-medium leading-[1.6] text-[var(--gsc-ink-secondary)]">
+                继续您的工作，并优化GSC的内容编排
+              </p>
+            </div>
+
+            <div className="shrink-0 -mr-1">
+              <HandoffTrayIllustration
+                isDark={isDark}
+                className="w-[116px] sm:w-[132px] h-auto transition-transform duration-300 group-hover:scale-[1.04]"
+              />
+            </div>
+          </button>
+        </section>
+
+        {/* Contextual Case Templates Drawer (shown only after clicking a card) */}
+        {activePresetGroup && (
+          <section
+            aria-label={`${activePresetGroup.label}模板列表`}
+            className="gsc-row-drop-in rounded-[18px] border border-[var(--gsc-border)] bg-[var(--gsc-surface)] p-4 sm:p-5 shadow-[var(--shadow-card)] space-y-3"
+          >
             <div className="flex items-start justify-between gap-3">
-              <div className="space-y-1.5 min-w-0 flex-1">
-                <div className="flex items-center justify-between gap-2">
-                  <h2 className="text-[22px] font-bold tracking-tight text-[var(--gsc-ink-primary)]">
-                    交接
-                  </h2>
-                  <button
-                    type="button"
-                    onClick={() => navigate('/overview')}
-                    className="inline-flex items-center gap-1 rounded-[8px] px-2 py-1 text-[11.5px] font-semibold text-[var(--gsc-ink-muted)] hover:bg-[var(--gsc-surface-muted)] hover:text-[var(--gsc-ink-primary)] transition-colors cursor-pointer whitespace-nowrap shrink-0"
-                  >
-                    <span>概览简报</span>
-                    <ArrowUpRight className="h-3.5 w-3.5" strokeWidth={2} />
-                  </button>
-                </div>
-                <p className="text-[13px] font-medium leading-[1.6] text-[var(--gsc-ink-secondary)]">
-                  继续您的工作，并优化GSC的内容编排
+              <div>
+                <h3 className="text-[14px] font-bold text-[var(--gsc-ink-primary)]">
+                  {activePresetGroup.label} · 案例提示词模板
+                </h3>
+                <p className="text-[12px] text-[var(--gsc-ink-secondary)] mt-0.5">
+                  {activePresetGroup.subtitle}
                 </p>
               </div>
-
-              <div className="shrink-0 -mr-1 -mt-1">
-                <HandoffTrayIllustration
-                  isDark={isDark}
-                  className="w-[104px] sm:w-[118px] h-auto transition-transform duration-300 group-hover:scale-[1.04]"
-                />
-              </div>
+              <button
+                type="button"
+                onClick={() => setActiveCard(null)}
+                className="rounded-[8px] p-1.5 text-[var(--gsc-ink-muted)] hover:bg-[var(--gsc-surface-muted)] hover:text-[var(--gsc-ink-primary)] transition-colors cursor-pointer shrink-0"
+                aria-label="收起模板"
+              >
+                <X className="h-4 w-4" strokeWidth={2} />
+              </button>
             </div>
 
-            <div className="border-t border-[var(--gsc-border)]/75 pt-2.5 flex flex-col gap-1">
-              {HANDOFF_CASE_PRESETS.map((preset) => (
-                <button
+            <div className="grid grid-cols-1 gap-2">
+              {activePresetGroup.presets.map((preset) => (
+                <div
                   key={preset.id}
-                  type="button"
-                  onClick={() => launchCaseDemo(preset)}
-                  className="group/item flex w-full items-center justify-between gap-2 rounded-[10px] px-2.5 py-1.5 text-left text-[12.5px] font-medium text-[var(--gsc-ink-primary)]/90 hover:bg-[var(--gsc-surface-muted)] hover:text-[var(--gsc-ink-primary)] transition-colors cursor-pointer"
+                  className="group/item flex items-center justify-between gap-3 rounded-[12px] border border-[var(--gsc-border)]/80 bg-[var(--gsc-surface-muted)]/40 hover:bg-[var(--gsc-surface-muted)] hover:border-[var(--gsc-border-strong)] px-3.5 py-2.5 transition-colors"
                 >
-                  <span className="truncate">{preset.title}</span>
-                  <ArrowUpRight
-                    className="h-3.5 w-3.5 shrink-0 text-[var(--gsc-ink-muted)] opacity-60 group-hover/item:opacity-100 group-hover/item:translate-x-0.5 group-hover/item:-translate-y-0.5 transition-all"
-                    strokeWidth={2}
-                  />
-                </button>
+                  <button
+                    type="button"
+                    onClick={() => launchCaseDemo(preset)}
+                    className="min-w-0 flex-1 text-left cursor-pointer"
+                  >
+                    <div className="text-[13px] font-semibold text-[var(--gsc-ink-primary)] truncate">
+                      {preset.title}
+                    </div>
+                    <div className="text-[11.5px] text-[var(--gsc-ink-muted)] truncate mt-0.5">
+                      {preset.prompt}
+                    </div>
+                  </button>
+
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => fillPresetToComposer(preset)}
+                      className="rounded-[7px] border border-[var(--gsc-border)] bg-[var(--gsc-surface)] px-2.5 py-1 text-[11.5px] font-medium text-[var(--gsc-ink-secondary)] hover:text-[var(--gsc-ink-primary)] hover:border-[var(--gsc-border-strong)] transition-colors cursor-pointer whitespace-nowrap"
+                    >
+                      填入
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => launchCaseDemo(preset)}
+                      className="inline-flex items-center gap-1 rounded-[7px] bg-[var(--gsc-ink-primary)] px-2.5 py-1 text-[11.5px] font-medium text-[var(--gsc-canvas)] hover:opacity-90 transition-opacity cursor-pointer whitespace-nowrap"
+                    >
+                      <span>开始对话</span>
+                      <ArrowUpRight className="h-3 w-3" strokeWidth={2.2} />
+                    </button>
+                  </div>
+                </div>
               ))}
             </div>
-          </article>
-        </section>
+          </section>
+        )}
 
         {/* 3. Two-Tier Matte Composer Dock */}
         <section

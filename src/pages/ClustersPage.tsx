@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { LayoutGrid, List, Plus, Rows3, Search, X } from 'lucide-react';
 import { CoverageMeter } from '../components/brand/CloudflareArt';
+import { ClusterBentoWall } from '../components/clusters/ClusterBentoWall';
 import { ActionButton, EmptyState, MemberDots } from '../components/ui/Primitives';
 import { ClusterSymbol } from '../components/ui/TypeIcon';
 import { navigate } from '../router';
@@ -138,7 +139,7 @@ export const ClustersPage: React.FC = () => {
             aria-label="Cluster 视图切换"
           >
             {[
-              { id: 'wall', label: '书脊墙', icon: Rows3 },
+              { id: 'wall', label: '卡片墙', icon: Rows3 },
               { id: 'grid', label: '网格', icon: LayoutGrid },
               { id: 'table', label: '表格', icon: List },
             ].map((tab) => {
@@ -233,78 +234,16 @@ export const ClustersPage: React.FC = () => {
           }}
         />
       ) : viewMode === 'wall' ? (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {visibleClusters.map((cluster) => {
-            const pending = getPendingCount(cluster.id);
-            const cov = getCoverage(cluster.questions);
-            return (
-              <button
-                key={cluster.id}
-                type="button"
-                onClick={() => navigate(`/clusters/${cluster.id}`)}
-                className="cf-card-interactive group relative flex flex-col justify-between hover:border-[var(--cf-orange)] p-5 min-h-[212px] text-left cursor-pointer"
-              >
-                <div className="space-y-3">
-                  <div className="flex items-center justify-between">
-                    <span className="text-[var(--gsc-ink-primary)] group-hover:text-[var(--cf-orange)] transition-colors duration-75">
-                      <ClusterSymbol symbol={cluster.symbol} size={20} />
-                    </span>
-                    <span className="text-[12px] text-[var(--gsc-ink-muted)] tabular-nums">
-                      {cluster.itemIds.length} 份材料
-                    </span>
-                  </div>
-                  <h2 className="text-[16px] font-semibold text-[var(--gsc-ink-primary)]">
-                    {cluster.name}
-                  </h2>
-                  <p className="text-[13px] text-[var(--gsc-ink-secondary)] line-clamp-2 leading-relaxed">
-                    {cluster.definition}
-                  </p>
-                </div>
-
-                <div className="pt-4 space-y-2.5">
-                  {cov.total > 0 && (
-                    <CoverageMeter
-                      value={cov.answered}
-                      max={cov.total}
-                      accent={pending > 0 ? 'tau' : 'orange'}
-                    />
-                  )}
-
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-3">
-                      <MemberDots members={cluster.members} users={store.users} />
-                      <span className="text-[12px] text-[var(--gsc-ink-secondary)] tabular-nums">
-                        {cov.label}
-                      </span>
-                    </div>
-
-                    {pending > 0 ? (
-                      <span
-                        className="text-[12px] font-medium text-[var(--gsc-tau)] tabular-nums"
-                        title={`${pending} 条待裁决建议`}
-                      >
-                        {pending} 待确认
-                      </span>
-                    ) : (
-                      <span className="text-[11px] text-[var(--gsc-ink-muted)] tabular-nums">
-                        {formatRelativeTime(cluster.lastTouchedAt)}
-                      </span>
-                    )}
-                  </div>
-                </div>
-              </button>
-            );
-          })}
-
-          <button
-            type="button"
-            onClick={() => setShowCreate(true)}
-            className="flex flex-col items-center justify-center gap-2 rounded-[8px] border border-dashed border-[var(--gsc-border-strong)] bg-[var(--gsc-surface-muted)]/55 min-h-[212px] p-5 text-[13px] text-[var(--gsc-ink-muted)] hover:border-[var(--cf-orange)] hover:text-[var(--cf-orange)] hover:bg-[var(--gsc-surface)] transition-all duration-75 cursor-pointer"
-          >
-            <Plus className="h-5 w-5" strokeWidth={1.5} />
-            <span>新建 Cluster</span>
-          </button>
-        </div>
+        <ClusterBentoWall
+          clusters={visibleClusters}
+          items={store.items}
+          proposals={store.proposals}
+          users={store.users}
+          isDark={store.settings.theme === 'dark'}
+          isFiltered={Boolean(searchText.trim() || onlyPending)}
+          onSelectCluster={(id) => navigate(`/clusters/${id}`)}
+          onCreateCluster={() => setShowCreate(true)}
+        />
       ) : viewMode === 'grid' ? (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {visibleClusters.map((cluster) => {
