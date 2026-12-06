@@ -501,7 +501,7 @@ export const MentionInputBar: React.FC<MentionInputBarProps> = ({
 
   const isDock = variant === 'dock';
   const resolvedFormClass = isDock
-    ? 'rounded-[18px] bg-[var(--gsc-surface)] border border-[var(--gsc-border)] shadow-[var(--shadow-overlay)] focus-within:border-[var(--gsc-border-strong)] px-3.5 pt-3 pb-2.5 space-y-2 transition-[border-color,box-shadow] duration-150'
+    ? 'gsc-matte-composer px-4 pt-3.5 pb-3 space-y-2.5'
     : formClassName;
 
   return (

@@ -447,7 +447,7 @@ export const ChatPage: React.FC<ChatPageProps> = ({ chatId }) => {
     : undefined;
 
   return (
-    <div className="gsc-page-enter relative flex h-[calc(100vh-52px)] w-full overflow-hidden">
+    <div className="gsc-page-enter relative flex h-full w-full overflow-hidden">
       {/* 主对话舞台 */}
       <section className="relative flex flex-1 min-w-0 flex-col bg-[var(--gsc-canvas)]">
         {!activeChat ? (

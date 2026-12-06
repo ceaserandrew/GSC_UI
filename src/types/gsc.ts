@@ -346,7 +346,7 @@ export interface AppSettings {
   themeMode: 'light' | 'dark' | 'system';
   dateFormat: 'relative' | 'absolute';
   fontDensity: 'compact' | 'comfortable' | 'spacious';
-  englishFontStyle: 'serif' | 'sans';
+  englishFontStyle: 'sans' | 'manrope' | 'system' | 'serif';
   reduceMotion: boolean;
   toastNotifications: boolean;
   sidebarPendingBadge: boolean;

@@ -188,11 +188,11 @@ const DEFAULT_SETTINGS: AppSettings = {
   companionName: 'Tau',
   localAccountName: 'Ceaser（本机工作台）',
   language: 'zh-CN',
-  theme: 'light',
-  themeMode: 'light',
+  theme: 'dark',
+  themeMode: 'dark',
   dateFormat: 'relative',
   fontDensity: 'comfortable',
-  englishFontStyle: 'serif',
+  englishFontStyle: 'sans',
   reduceMotion: false,
   toastNotifications: true,
   sidebarPendingBadge: true,
@@ -439,6 +439,17 @@ function loadState(): GscState {
       recentCaptures:
         parsed.extensionGateway?.recentCaptures ?? fallback.extensionGateway.recentCaptures,
     };
+    const OBSIDIAN_PRESET_KEY = 'gsc_ui_preset_v4_inter_bold';
+    if (!window.localStorage.getItem(OBSIDIAN_PRESET_KEY)) {
+      mergedSettings.theme = 'dark';
+      mergedSettings.themeMode = 'dark';
+      mergedSettings.englishFontStyle = 'sans';
+      try {
+        window.localStorage.setItem(OBSIDIAN_PRESET_KEY, '1');
+      } catch {
+        // Ignore storage write errors
+      }
+    }
     return {
       ...fallback,
       ...parsed,
@@ -478,7 +489,11 @@ function applyRootClasses(settings: AppSettings) {
     const effectiveTheme = resolveEffectiveTheme(settings);
     document.documentElement.classList.toggle('dark', effectiveTheme === 'dark');
     document.documentElement.classList.toggle('reduce-motion', Boolean(settings.reduceMotion));
-    document.documentElement.classList.toggle('gsc-font-sans', settings.englishFontStyle === 'sans');
+    const fontStyle = settings.englishFontStyle ?? 'sans';
+    document.documentElement.classList.toggle('gsc-font-sans', fontStyle === 'sans');
+    document.documentElement.classList.toggle('gsc-font-manrope', fontStyle === 'manrope');
+    document.documentElement.classList.toggle('gsc-font-system', fontStyle === 'system');
+    document.documentElement.classList.toggle('gsc-font-serif', fontStyle === 'serif');
     document.documentElement.lang =
       settings.language === 'en-US'
         ? 'en'

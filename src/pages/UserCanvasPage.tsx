@@ -464,7 +464,7 @@ export const UserCanvasPage: React.FC = () => {
   };
 
   return (
-    <div className="gsc-page-enter flex flex-col h-[calc(100vh-52px)] w-full overflow-hidden">
+    <div className="gsc-page-enter flex flex-col h-full w-full overflow-hidden">
       {/* 顶栏 */}
       <header className="cf-glass-bar shrink-0 flex flex-wrap items-center justify-between gap-3 border-b border-[var(--gsc-border)] px-6 py-3">
         <div className="flex flex-wrap items-center gap-3 min-w-0">

@@ -47,17 +47,14 @@ export default function App() {
 
   let breadcrumb: string[] = [t.crumbs.start];
   let fullBleed = false;
+  let hideHeader = false;
   let headerRight: React.ReactNode = null;
   let content: React.ReactNode = <StartPage />;
 
   switch (route.base) {
     case '/':
       breadcrumb = ['GSC', t.crumbs.start];
-      headerRight = (
-        <ActionButton size="sm" variant="outline" onClick={() => navigate('/overview')}>
-          {t.crumbs.enterOverview}
-        </ActionButton>
-      );
+      hideHeader = true;
       content = <StartPage />;
       break;
 
@@ -219,6 +216,7 @@ export default function App() {
 
     default:
       breadcrumb = ['GSC', t.crumbs.start];
+      hideHeader = true;
       content = <StartPage />;
       break;
   }
@@ -231,6 +229,7 @@ export default function App() {
       breadcrumb={breadcrumb}
       headerRight={headerRight}
       fullBleed={fullBleed}
+      hideHeader={hideHeader}
     >
       {content}
     </AppShell>

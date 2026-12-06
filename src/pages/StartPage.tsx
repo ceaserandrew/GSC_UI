@@ -69,11 +69,14 @@ export const StartPage: React.FC = () => {
     ? `@${mentions[0].label.slice(0, 10)}`
     : '＿＿＿＿＿';
 
+  const canSubmit = Boolean(input.trim() || mentions.length > 0);
+
   const modeHeaderSlot = (
-    <div className="flex items-center px-1">
+    <div className="flex items-center justify-between gap-2 pb-0.5">
       <SegmentedControl<'agent' | 'ask'>
         ariaLabel="Agent 或 Ask 模式"
-        tone="orange"
+        tone="surface"
+        size="xs"
         value={mode}
         onChange={setMode}
         options={[
@@ -85,49 +88,53 @@ export const StartPage: React.FC = () => {
   );
 
   return (
-    <div className="gsc-page-enter cf-stage-glow relative flex min-h-[calc(100vh-96px)] flex-col items-center justify-between px-4 sm:px-6 py-4">
+    <div className="gsc-page-enter cf-stage-glow relative flex min-h-full flex-col items-center justify-between px-4 sm:px-8 py-5">
       <div
-        className="pointer-events-none absolute inset-0 cf-dot-grid opacity-75"
+        className="pointer-events-none absolute inset-0 cf-dot-grid opacity-55"
         style={{
           WebkitMaskImage:
-            'radial-gradient(60% 52% at 50% 44%, black 15%, transparent 78%)',
+            'radial-gradient(58% 50% at 50% 42%, black 12%, transparent 78%)',
           maskImage:
-            'radial-gradient(60% 52% at 50% 44%, black 15%, transparent 78%)',
+            'radial-gradient(58% 50% at 50% 42%, black 12%, transparent 78%)',
         }}
         aria-hidden="true"
       />
 
-      <div className="relative z-10 w-full max-w-[920px] flex items-center justify-between gap-4">
-        <span className="text-[12px] text-[var(--gsc-ink-muted)]">
-          工作台起点 · 机器只提议，人裁决后才生效
-        </span>
+      <div className="relative z-10 w-full max-w-[920px] flex items-center justify-end gap-2">
         <ActionButton
           size="sm"
           variant="outline"
           onClick={() => setPassportOpen(true)}
         >
-          <IdCard className="h-3.5 w-3.5 text-[var(--cf-orange)]" strokeWidth={1.6} />
+          <IdCard className="h-3.5 w-3.5 text-[var(--cf-orange)]" strokeWidth={2.2} />
           <span>Context Passport</span>
+        </ActionButton>
+        <ActionButton
+          size="sm"
+          variant="outline"
+          onClick={() => navigate('/overview')}
+        >
+          <span>进入概览</span>
         </ActionButton>
       </div>
 
       <div className="relative z-10 flex flex-col items-center text-center max-w-[720px] my-6">
-        <div className="mb-5">
-          <TauSpirit size={48} />
+        <div className="mb-5 opacity-95">
+          <TauSpirit size={46} />
         </div>
         <h1
           onClick={() => inputRef.current?.focus()}
-          className="text-[28px] sm:text-[32px] font-semibold tracking-tight text-[var(--gsc-ink-primary)] cursor-text text-balance"
+          className="text-[28px] sm:text-[32px] font-bold tracking-[-0.02em] text-[var(--gsc-ink-primary)] cursor-text text-balance"
         >
           下一步我们{' '}
-          <span className="border-b-2 border-[var(--cf-orange)] px-2 pb-0.5 text-[var(--gsc-ink-primary)]">
+          <span className="border-b-2 border-[var(--cf-orange)]/80 px-2 pb-0.5 text-[var(--gsc-ink-primary)]">
             {previewPhrase}
           </span>{' '}
           ？
         </h1>
       </div>
 
-      <div className="relative z-10 w-full max-w-[700px] mb-[6vh] space-y-4">
+      <div className="relative z-10 w-full max-w-[720px] mb-[5vh] space-y-4">
         <MentionInputBar
           value={input}
           onChange={setInput}
@@ -135,24 +142,28 @@ export const StartPage: React.FC = () => {
           onMentionsChange={setMentions}
           onSubmit={handleSubmit}
           inputRef={inputRef}
+          variant="dock"
           headerSlot={modeHeaderSlot}
-          formClassName="cf-card cf-input-well p-3 space-y-2.5"
-          inputClassName="h-10 px-1 text-[14px]"
+          inputClassName="h-10 text-[14px]"
           ariaLabel={mode === 'agent' ? 'Agent 指令输入框' : 'Ask 检索输入框'}
           placeholder={mode === 'agent' ? '键入指令或 @ 引用…' : '检索上下文或 @ 引用…'}
           submitSlot={
-            <ActionButton
+            <button
               type="submit"
-              variant="cf-primary"
-              disabled={!input.trim() && mentions.length === 0}
+              disabled={!canSubmit}
               aria-label={mode === 'agent' ? '发起对话' : '检索'}
+              className={`cf-keycap inline-flex h-8 w-8 items-center justify-center rounded-full transition-all duration-150 cursor-pointer disabled:cursor-not-allowed ${
+                canSubmit
+                  ? 'bg-[var(--gsc-ink-primary)] text-[var(--gsc-canvas)] hover:opacity-90 shadow-[var(--shadow-btn-secondary)]'
+                  : 'bg-[var(--gsc-surface-muted)] text-[var(--gsc-ink-muted)] opacity-55'
+              }`}
             >
               {mode === 'agent' ? (
-                <ArrowUp className="h-3.5 w-3.5" strokeWidth={1.75} />
+                <ArrowUp className="h-4 w-4" strokeWidth={2.3} />
               ) : (
-                <Search className="h-3.5 w-3.5" strokeWidth={1.75} />
+                <Search className="h-3.5 w-3.5" strokeWidth={2.3} />
               )}
-            </ActionButton>
+            </button>
           }
         />
 
@@ -172,7 +183,7 @@ export const StartPage: React.FC = () => {
                 key={`a-${example}`}
                 type="button"
                 onClick={() => fillExample(example)}
-                className="rounded-[6px] border border-[var(--gsc-border)] bg-[var(--gsc-surface)] shadow-[var(--shadow-btn-secondary)] px-3 py-1.5 text-[12px] text-[var(--gsc-ink-secondary)] hover:border-[var(--cf-orange)] hover:text-[var(--gsc-ink-primary)] hover:shadow-[var(--shadow-card)] transition-all duration-75 whitespace-nowrap shrink-0 cursor-pointer"
+                className="rounded-[8px] border border-[var(--gsc-border)] bg-[var(--gsc-surface)]/80 px-3.5 py-1.5 text-[12px] text-[var(--gsc-ink-secondary)] hover:border-[var(--gsc-border-strong)] hover:bg-[var(--gsc-surface-muted)] hover:text-[var(--gsc-ink-primary)] transition-colors duration-150 whitespace-nowrap shrink-0 cursor-pointer"
               >
                 {example}
               </button>
@@ -184,7 +195,7 @@ export const StartPage: React.FC = () => {
                 tabIndex={-1}
                 aria-hidden="true"
                 onClick={() => fillExample(example)}
-                className="rounded-[6px] border border-[var(--gsc-border)] bg-[var(--gsc-surface)] shadow-[var(--shadow-btn-secondary)] px-3 py-1.5 text-[12px] text-[var(--gsc-ink-secondary)] hover:border-[var(--cf-orange)] hover:text-[var(--gsc-ink-primary)] hover:shadow-[var(--shadow-card)] transition-all duration-75 whitespace-nowrap shrink-0 cursor-pointer"
+                className="rounded-[8px] border border-[var(--gsc-border)] bg-[var(--gsc-surface)]/80 px-3.5 py-1.5 text-[12px] text-[var(--gsc-ink-secondary)] hover:border-[var(--gsc-border-strong)] hover:bg-[var(--gsc-surface-muted)] hover:text-[var(--gsc-ink-primary)] transition-colors duration-150 whitespace-nowrap shrink-0 cursor-pointer"
               >
                 {example}
               </button>

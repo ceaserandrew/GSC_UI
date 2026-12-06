@@ -29,23 +29,23 @@ export const ActionButton: React.FC<ActionButtonProps> = ({
 
   const variantClass =
     variant === 'cf-primary'
-      ? 'cf-keycap cf-keycap-primary bg-gradient-to-b from-[#ff8f33] to-[var(--cf-orange)] text-white hover:brightness-[1.04] border border-[var(--cf-orange-hover)]/50'
+      ? 'cf-keycap cf-keycap-primary bg-[var(--cf-orange)] text-white hover:bg-[var(--cf-orange-hover)] border border-transparent'
       : variant === 'primary'
-      ? 'cf-keycap cf-keycap-secondary bg-[var(--gsc-ink-primary)] text-[var(--gsc-canvas)] hover:opacity-92 border border-transparent'
+      ? 'cf-keycap cf-keycap-secondary bg-[var(--gsc-ink-primary)] text-[var(--gsc-canvas)] hover:opacity-90 border border-transparent'
       : variant === 'tau'
-      ? 'cf-keycap cf-keycap-tau bg-gradient-to-b from-[#ea6da0] to-[var(--gsc-tau)] text-white hover:brightness-[1.04] border border-[var(--gsc-tau-hover)]/50'
+      ? 'cf-keycap cf-keycap-tau bg-[var(--gsc-tau)] text-white hover:bg-[var(--gsc-tau-hover)] border border-transparent'
       : variant === 'danger'
-      ? 'cf-keycap cf-keycap-secondary bg-[var(--gsc-crimson)] text-white hover:opacity-92 border border-transparent'
+      ? 'cf-keycap cf-keycap-secondary bg-[var(--gsc-crimson)] text-white hover:opacity-90 border border-transparent'
       : variant === 'ghost'
       ? 'cf-keycap bg-transparent text-[var(--gsc-ink-secondary)] hover:bg-[var(--gsc-surface-muted)] hover:text-[var(--gsc-ink-primary)] border border-transparent'
       : variant === 'outline'
-      ? 'cf-keycap cf-keycap-secondary bg-[var(--gsc-surface)] text-[var(--gsc-ink-primary)] border border-[var(--gsc-border)] hover:border-[var(--gsc-border-strong)] hover:bg-[var(--gsc-surface-muted)]/60'
+      ? 'cf-keycap cf-keycap-secondary bg-[var(--gsc-surface)] text-[var(--gsc-ink-primary)] border border-[var(--gsc-border)] hover:border-[var(--gsc-border-strong)] hover:bg-[var(--gsc-surface-muted)]'
       : 'cf-keycap cf-keycap-secondary bg-[var(--gsc-surface-muted)] text-[var(--gsc-ink-primary)] border border-[var(--gsc-border)] hover:border-[var(--gsc-border-strong)]';
 
   return (
     <button
       type="button"
-      className={`inline-flex items-center justify-center gap-1.5 rounded-[6px] font-medium whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed disabled:transform-none ${sizeClass} ${variantClass} ${className}`}
+      className={`inline-flex items-center justify-center gap-1.5 rounded-[8px] font-medium whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed disabled:transform-none ${sizeClass} ${variantClass} ${className}`}
       {...props}
     >
       {children}
@@ -119,7 +119,7 @@ export function SegmentedControl<T extends string>({
       ref={containerRef}
       role="tablist"
       aria-label={ariaLabel}
-      className={`relative inline-flex items-center rounded-[6px] border border-[var(--gsc-border)] bg-[var(--gsc-surface-muted)] p-0.5 ${className}`}
+      className={`relative inline-flex items-center rounded-[8px] border border-[var(--gsc-border)] bg-[var(--gsc-surface-muted)] p-0.5 ${className}`}
       style={{ boxShadow: 'var(--gsc-well-inset)' }}
     >
       {thumbStyle.ready && (
@@ -127,9 +127,9 @@ export function SegmentedControl<T extends string>({
           {/* 阻尼拖尾伴随层：比主滑块晚 200ms 归位，切换时拉出真实拖尾 */}
           <span
             aria-hidden="true"
-            className={`pointer-events-none absolute top-0.5 bottom-0.5 left-0 rounded-[4px] transition-[transform,width] duration-[620ms] [transition-timing-function:var(--ease-glide-lag)] will-change-transform ${
+            className={`pointer-events-none absolute top-0.5 bottom-0.5 left-0 rounded-[6px] transition-[transform,width] duration-[620ms] [transition-timing-function:var(--ease-glide-lag)] will-change-transform ${
               tone === 'orange'
-                ? 'bg-[var(--cf-orange)]/25'
+                ? 'bg-[var(--cf-orange)]/20'
                 : 'bg-[var(--gsc-border-strong)]/35'
             }`}
             style={{
@@ -139,9 +139,9 @@ export function SegmentedControl<T extends string>({
           />
           <span
             aria-hidden="true"
-            className={`pointer-events-none absolute top-0.5 bottom-0.5 left-0 rounded-[4px] transition-[transform,width] duration-[420ms] [transition-timing-function:var(--ease-glide)] will-change-transform ${
+            className={`pointer-events-none absolute top-0.5 bottom-0.5 left-0 rounded-[6px] transition-[transform,width] duration-[420ms] [transition-timing-function:var(--ease-glide)] will-change-transform ${
               tone === 'orange'
-                ? 'bg-gradient-to-b from-[#ff8f33] to-[var(--cf-orange)] shadow-[var(--shadow-btn-primary)]'
+                ? 'bg-[var(--cf-orange)] shadow-[var(--shadow-btn-primary)]'
                 : 'bg-[var(--gsc-surface)] border border-[var(--gsc-border)] shadow-[var(--shadow-btn-secondary)]'
             }`}
             style={{
@@ -164,7 +164,7 @@ export function SegmentedControl<T extends string>({
             role="tab"
             aria-selected={active}
             onClick={() => onChange(opt.id)}
-            className={`relative z-10 inline-flex items-center justify-center gap-1.5 rounded-[4px] whitespace-nowrap shrink-0 transition-colors duration-250 active:translate-y-[0.75px] cursor-pointer ${heightCls} ${
+            className={`relative z-10 inline-flex items-center justify-center gap-1.5 rounded-[6px] whitespace-nowrap shrink-0 transition-colors duration-250 active:translate-y-[0.75px] cursor-pointer ${heightCls} ${
               active
                 ? tone === 'orange'
                   ? 'text-white font-medium'

@@ -137,7 +137,7 @@ export const MaterialFormatLogo: React.FC<MaterialFormatLogoProps> = ({
             fill="#FFFFFF"
             fontSize="6.6"
             fontWeight="800"
-            fontFamily="Plus Jakarta Sans, system-ui, sans-serif"
+            fontFamily="DM Sans, system-ui, sans-serif"
             letterSpacing="0.4"
           >
             PDF

@@ -1,23 +1,24 @@
 :root {
-  /* Cloudflare Light Canvas & Machined Surface Hierarchy */
-  --gsc-canvas: #f8fafc;
+  /* Alabaster Stone Light Canvas & Matte Hairline Hierarchy */
+  --gsc-rail: #f2f3f5;
+  --gsc-canvas: #fafafa;
   --gsc-surface: #ffffff;
-  --gsc-surface-muted: #f1f5f9;
+  --gsc-surface-muted: #f4f4f5;
   --gsc-surface-elevated: #ffffff;
-  --gsc-surface-glass: rgba(255, 255, 255, 0.86);
-  --gsc-ink-primary: #0f172a;
-  --gsc-ink-secondary: #475569;
-  --gsc-ink-muted: #64748b;
-  --gsc-border: #e2e8f0;
-  --gsc-border-strong: #cbd5e1;
-  --gsc-border-subtle: rgba(15, 23, 42, 0.08);
+  --gsc-surface-glass: rgba(250, 250, 250, 0.86);
+  --gsc-ink-primary: #141414;
+  --gsc-ink-secondary: #52525b;
+  --gsc-ink-muted: #71717a;
+  --gsc-border: rgba(15, 23, 42, 0.08);
+  --gsc-border-strong: rgba(15, 23, 42, 0.16);
+  --gsc-border-subtle: rgba(15, 23, 42, 0.055);
 
-  /* Cloudflare Action & Link Accents */
+  /* Action & Semantic Accents (10% Accent Budget) */
   --cf-orange: #f38020;
   --cf-orange-hover: #e06d0e;
   --cf-orange-soft: rgba(243, 128, 32, 0.11);
   --cf-orange-glow: rgba(243, 128, 32, 0.16);
-  --cf-stage-wash: rgba(243, 128, 32, 0.045);
+  --cf-stage-wash: rgba(243, 128, 32, 0.032);
   --cf-blue: #0051c3;
   --cf-blue-hover: #003d99;
   --cf-blue-soft: rgba(0, 81, 195, 0.09);
@@ -28,11 +29,11 @@
   --gsc-tau-hover: #cc4a80;
   --gsc-gamma: #f5a600;
 
-  /* Semantic Infrastructure Status */
+  /* Semantic Status */
   --gsc-emerald: #059669;
-  --gsc-emerald-soft: rgba(5, 150, 105, 0.11);
+  --gsc-emerald-soft: rgba(5, 150, 105, 0.1);
   --gsc-amber: #d97706;
-  --gsc-amber-soft: rgba(217, 119, 6, 0.12);
+  --gsc-amber-soft: rgba(217, 119, 6, 0.11);
   --gsc-crimson: #dc2626;
   --gsc-crimson-soft: rgba(220, 38, 38, 0.1);
 
@@ -42,18 +43,19 @@
   --text-body: 14px;
   --text-aux: 12px;
 
-  /* 4px Rhythm & Sharp Cloudflare Geometry */
+  /* 4px Rhythm & Refined Rounded Geometry */
   --space-1: 4px;
   --space-2: 8px;
   --space-3: 12px;
   --space-4: 16px;
   --space-6: 24px;
   --space-8: 32px;
-  --radius-card: 8px;
-  --radius-control: 6px;
+  --radius-stage: 14px;
+  --radius-card: 12px;
+  --radius-control: 8px;
   --row-height: 44px;
 
-  /* Motion (Calibrated Hardware Detent, Viscous Delayed Takeoff & Long Damping Tail) */
+  /* Calibrated Motion Curves */
   --ease-gsc: cubic-bezier(0.24, 0.08, 0.14, 1);
   --ease-detent: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-glide: cubic-bezier(0.26, 0.06, 0.14, 1);
@@ -67,68 +69,69 @@
   --dur-glide: 480ms;
   --dur-glide-slow: 580ms;
 
-  /* Optical Depth, Specular Rims & Tactile Hardware Keycap Shadows */
-  --gsc-rim-top: inset 0 1px 0 rgba(255, 255, 255, 0.92);
-  --gsc-well-inset: inset 0 1px 2px rgba(15, 23, 42, 0.055);
-  --shadow-card: 0 1px 2px rgba(15, 23, 42, 0.05), 0 4px 12px -2px rgba(15, 23, 42, 0.03);
-  --shadow-card-hover: 0 3px 8px rgba(15, 23, 42, 0.075), 0 12px 24px -4px rgba(15, 23, 42, 0.06);
-  --shadow-card-press: 0 0 0 1px rgba(15, 23, 42, 0.05), inset 0 1.5px 3px rgba(15, 23, 42, 0.06);
-  --shadow-btn-primary: 0 2px 0 #c95f08, 0 3px 6px rgba(243, 128, 32, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.34);
-  --shadow-btn-primary-press: 0 0 0 #c95f08, inset 0 1.5px 3px rgba(124, 45, 18, 0.28);
-  --shadow-btn-tau: 0 2px 0 #b83d70, 0 3px 6px rgba(227, 93, 148, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.3);
-  --shadow-btn-tau-press: 0 0 0 #b83d70, inset 0 1.5px 3px rgba(131, 24, 67, 0.28);
-  --shadow-btn-secondary: 0 1.5px 0 #cbd5e1, 0 2px 4px rgba(15, 23, 42, 0.05), inset 0 1px 0 rgba(255, 255, 255, 0.92);
-  --shadow-btn-secondary-press: 0 0 0 #cbd5e1, inset 0 1.5px 2.5px rgba(15, 23, 42, 0.09);
-  --shadow-overlay: 0 18px 42px -4px rgba(15, 23, 42, 0.16), 0 2px 6px rgba(15, 23, 42, 0.07);
+  /* Matte Optical Depth & Softened Specular Rims */
+  --gsc-rim-top: inset 0 1px 0 rgba(255, 255, 255, 0.85);
+  --gsc-well-inset: inset 0 1px 2px rgba(15, 23, 42, 0.04);
+  --shadow-card: 0 1px 2px rgba(15, 23, 42, 0.035), 0 4px 12px -4px rgba(15, 23, 42, 0.025);
+  --shadow-card-hover: 0 4px 12px rgba(15, 23, 42, 0.06), 0 12px 24px -6px rgba(15, 23, 42, 0.05);
+  --shadow-card-press: 0 0 0 1px rgba(15, 23, 42, 0.06), inset 0 1px 2px rgba(15, 23, 42, 0.05);
+  --shadow-btn-primary: 0 1px 2px rgba(243, 128, 32, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+  --shadow-btn-primary-press: inset 0 1.5px 3px rgba(124, 45, 18, 0.24);
+  --shadow-btn-tau: 0 1px 2px rgba(227, 93, 148, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.26);
+  --shadow-btn-tau-press: inset 0 1.5px 3px rgba(131, 24, 67, 0.24);
+  --shadow-btn-secondary: 0 1px 2px rgba(15, 23, 42, 0.04), inset 0 1px 0 rgba(255, 255, 255, 0.85);
+  --shadow-btn-secondary-press: inset 0 1px 2px rgba(15, 23, 42, 0.08);
+  --shadow-overlay: 0 18px 42px -8px rgba(15, 23, 42, 0.14), 0 2px 6px rgba(15, 23, 42, 0.05);
 }
 
 .dark {
-  /* Cloudflare Cold Obsidian Infrastructure Dark */
-  --gsc-canvas: #09090b;
-  --gsc-surface: #121216;
-  --gsc-surface-muted: #18181e;
-  --gsc-surface-elevated: #18181d;
-  --gsc-surface-glass: rgba(15, 15, 19, 0.82);
-  --gsc-ink-primary: #f4f4f5;
-  --gsc-ink-secondary: #a1a1aa;
-  --gsc-ink-muted: #71717a;
-  --gsc-border: #23232a;
-  --gsc-border-strong: #353540;
-  --gsc-border-subtle: rgba(244, 244, 245, 0.09);
+  /* Warm Neutral Matte Obsidian (#141414 Rail / #1B1B1B Stage / #212121 Card) */
+  --gsc-rail: #141414;
+  --gsc-canvas: #1b1b1b;
+  --gsc-surface: #212121;
+  --gsc-surface-muted: #282828;
+  --gsc-surface-elevated: #242424;
+  --gsc-surface-glass: rgba(27, 27, 27, 0.84);
+  --gsc-ink-primary: #ececec;
+  --gsc-ink-secondary: #9b9b9b;
+  --gsc-ink-muted: #6b6b6b;
+  --gsc-border: rgba(255, 255, 255, 0.072);
+  --gsc-border-strong: rgba(255, 255, 255, 0.14);
+  --gsc-border-subtle: rgba(255, 255, 255, 0.045);
 
-  /* Cloudflare Dark Accents */
-  --cf-orange: #fb923c;
+  /* Matte Dark Accents */
+  --cf-orange: #f59445;
   --cf-orange-hover: #f38020;
-  --cf-orange-soft: rgba(251, 146, 60, 0.14);
-  --cf-orange-glow: rgba(251, 146, 60, 0.2);
-  --cf-stage-wash: rgba(251, 146, 60, 0.065);
-  --cf-blue: #60a5fa;
-  --cf-blue-hover: #93c5fd;
-  --cf-blue-soft: rgba(96, 165, 250, 0.14);
+  --cf-orange-soft: rgba(245, 148, 69, 0.14);
+  --cf-orange-glow: rgba(245, 148, 69, 0.18);
+  --cf-stage-wash: rgba(255, 255, 255, 0.022);
+  --cf-blue: #79a8e8;
+  --cf-blue-hover: #9bc0f0;
+  --cf-blue-soft: rgba(121, 168, 232, 0.13);
 
-  /* Tau Rose & Status in Dark */
-  --gsc-tau: #ec78a8;
-  --gsc-tau-soft: rgba(236, 120, 168, 0.14);
-  --gsc-tau-hover: #f28db6;
-  --gsc-gamma: #f6b632;
-  --gsc-emerald: #10b981;
-  --gsc-emerald-soft: rgba(16, 185, 129, 0.14);
-  --gsc-amber: #f59e0b;
-  --gsc-amber-soft: rgba(245, 158, 11, 0.15);
-  --gsc-crimson: #ef4444;
-  --gsc-crimson-soft: rgba(239, 68, 68, 0.15);
+  /* Tau Rose & Status in Matte Obsidian */
+  --gsc-tau: #e57da8;
+  --gsc-tau-soft: rgba(229, 125, 168, 0.14);
+  --gsc-tau-hover: #ee92b8;
+  --gsc-gamma: #e3b95c;
+  --gsc-emerald: #5ab88c;
+  --gsc-emerald-soft: rgba(90, 184, 140, 0.13);
+  --gsc-amber: #e2a94b;
+  --gsc-amber-soft: rgba(226, 169, 75, 0.14);
+  --gsc-crimson: #e05d5d;
+  --gsc-crimson-soft: rgba(224, 93, 93, 0.14);
 
-  /* Obsidian Specular Top Rim & Deep Hardware Shadows */
-  --gsc-rim-top: inset 0 1px 0 rgba(255, 255, 255, 0.065);
-  --gsc-well-inset: inset 0 1px 2px rgba(0, 0, 0, 0.45);
-  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.45), 0 6px 16px -4px rgba(0, 0, 0, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.055);
-  --shadow-card-hover: 0 5px 14px rgba(0, 0, 0, 0.6), 0 12px 28px -4px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.09);
-  --shadow-card-press: 0 0 0 1px rgba(0, 0, 0, 0.55), inset 0 2px 4px rgba(0, 0, 0, 0.65);
-  --shadow-btn-primary: 0 2px 0 #9a4708, 0 3px 6px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.26);
-  --shadow-btn-primary-press: 0 0 0 #9a4708, inset 0 2px 4px rgba(0, 0, 0, 0.52);
-  --shadow-btn-tau: 0 2px 0 #942c57, 0 3px 6px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.26);
-  --shadow-btn-tau-press: 0 0 0 #942c57, inset 0 2px 4px rgba(0, 0, 0, 0.52);
-  --shadow-btn-secondary: 0 1.5px 0 #09090b, 0 2px 4px rgba(0, 0, 0, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.08);
-  --shadow-btn-secondary-press: 0 0 0 #09090b, inset 0 1.5px 3px rgba(0, 0, 0, 0.58);
-  --shadow-overlay: 0 22px 48px -4px rgba(0, 0, 0, 0.78), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  /* Matte Specular Rim & Restrained Shadow Depth */
+  --gsc-rim-top: inset 0 1px 0 rgba(255, 255, 255, 0.045);
+  --gsc-well-inset: inset 0 1px 2px rgba(0, 0, 0, 0.32);
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  --shadow-card-hover: 0 6px 18px rgba(0, 0, 0, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.065);
+  --shadow-card-press: 0 0 0 1px rgba(0, 0, 0, 0.4), inset 0 1.5px 3px rgba(0, 0, 0, 0.45);
+  --shadow-btn-primary: 0 1px 2px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+  --shadow-btn-primary-press: inset 0 1.5px 3px rgba(0, 0, 0, 0.48);
+  --shadow-btn-tau: 0 1px 2px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+  --shadow-btn-tau-press: inset 0 1.5px 3px rgba(0, 0, 0, 0.48);
+  --shadow-btn-secondary: 0 1px 2px rgba(0, 0, 0, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.055);
+  --shadow-btn-secondary-press: inset 0 1.5px 3px rgba(0, 0, 0, 0.42);
+  --shadow-overlay: 0 20px 44px -8px rgba(0, 0, 0, 0.68), inset 0 1px 0 rgba(255, 255, 255, 0.06);
 }

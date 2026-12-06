@@ -17,10 +17,10 @@ export const TypeIcon: React.FC<TypeIconProps> = ({ kind, size = 16, className =
     viewBox: '0 0 24 24',
     fill: 'none',
     stroke: 'currentColor',
-    strokeWidth: 1.5,
+    strokeWidth: 2.2,
     strokeLinecap: 'round' as const,
     strokeLinejoin: 'round' as const,
-    className: `shrink-0 ${className}`,
+    className: `gsc-bold-svg shrink-0 ${className}`,
   };
 
   switch (kind) {
@@ -103,9 +103,10 @@ export const ClusterSymbol: React.FC<{ symbol: Cluster['symbol']; size?: number 
     viewBox: '0 0 24 24',
     fill: 'none',
     stroke: 'currentColor',
-    strokeWidth: 1.5,
+    strokeWidth: 2.2,
     strokeLinecap: 'round' as const,
     strokeLinejoin: 'round' as const,
+    className: 'gsc-bold-svg shrink-0',
   };
 
   switch (symbol) {

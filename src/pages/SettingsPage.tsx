@@ -454,8 +454,10 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                     >
                       {(
                         [
-                          { id: 'serif', label: t.settings.general.fontSerif },
                           { id: 'sans', label: t.settings.general.fontSans },
+                          { id: 'manrope', label: t.settings.general.fontManrope },
+                          { id: 'system', label: t.settings.general.fontSystem },
+                          { id: 'serif', label: t.settings.general.fontSerif },
                         ] as const
                       ).map((opt) => (
                         <button

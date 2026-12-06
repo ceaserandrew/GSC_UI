@@ -455,7 +455,7 @@ export const ClusterDetailPage: React.FC<ClusterDetailPageProps> = ({ clusterId 
     cluster.selectedSourceIds.length === clusterItems.length;
 
   return (
-    <div className="gsc-page-enter flex flex-col h-[calc(100vh-52px)] w-full overflow-hidden">
+    <div className="gsc-page-enter flex flex-col h-full w-full overflow-hidden">
       {/* ================================================================== */}
       {/* 顶部 · 单行轻识别顶栏（释放主区垂直视口）                         */}
       {/* ================================================================== */}
