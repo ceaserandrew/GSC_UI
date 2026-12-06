@@ -21,10 +21,12 @@ import { SyncPage } from './pages/SyncPage';
 import { UserCanvasPage } from './pages/UserCanvasPage';
 import { navigate, useRouter } from './router';
 import { gscActions, useGscStore } from './store/store';
+import { getLocaleStrings } from './i18n/locale';
 
 export default function App() {
   const { route } = useRouter();
   const store = useGscStore();
+  const t = getLocaleStrings(store.settings.language);
 
   // Onboarding 与 Login / Register 使用独立舞台（无干扰）
   if (route.base === '/onboarding') {
@@ -43,45 +45,46 @@ export default function App() {
     return <ExtensionPrototypePage />;
   }
 
-  let breadcrumb: string[] = ['开始'];
+  let breadcrumb: string[] = [t.crumbs.start];
   let fullBleed = false;
   let headerRight: React.ReactNode = null;
   let content: React.ReactNode = <StartPage />;
 
   switch (route.base) {
     case '/':
-      breadcrumb = ['GSC', '开始'];
+      breadcrumb = ['GSC', t.crumbs.start];
       headerRight = (
         <ActionButton size="sm" variant="outline" onClick={() => navigate('/overview')}>
-          进入概览
+          {t.crumbs.enterOverview}
         </ActionButton>
       );
       content = <StartPage />;
       break;
 
     case '/overview':
-      breadcrumb = ['工作台', '概览'];
+      breadcrumb = [t.crumbs.workspace, t.crumbs.overview];
       headerRight = (
         <ActionButton size="sm" variant="outline" onClick={() => navigate('/clusters')}>
-          查看全部 Cluster
+          {t.crumbs.viewAllClusters}
         </ActionButton>
       );
       content = <OverviewPage />;
       break;
 
     case '/recent':
-      breadcrumb = ['工作台', '最近'];
+      breadcrumb = [t.crumbs.workspace, t.crumbs.recent];
       content = <RecentlyPage />;
       break;
 
     case '/chat':
-      breadcrumb = ['工作台', '对话'];
+      breadcrumb = [t.crumbs.workspace, t.crumbs.chat];
       fullBleed = true;
       content = <ChatPage chatId={route.paramId} />;
       break;
 
     case '/raw':
-      breadcrumb = ['信息库', '原始材料'];
+      breadcrumb = [t.crumbs.library, t.crumbs.raw];
+      fullBleed = true;
       headerRight = (
         <div className="flex items-center gap-2">
           <ActionButton
@@ -89,14 +92,14 @@ export default function App() {
             variant="outline"
             onClick={() => navigate('/knowledge/lightup')}
           >
-            手动点亮
+            {t.crumbs.manualLightup}
           </ActionButton>
           <ActionButton
             size="sm"
             variant="cf-primary"
             onClick={() => gscActions.openAddMaterialModal()}
           >
-            添加资料
+            {t.nav.addMaterial}
           </ActionButton>
         </div>
       );
@@ -112,11 +115,11 @@ export default function App() {
         : 'objects';
       const viewLabel =
         view === 'objects'
-          ? '结构化对象'
+          ? t.crumbs.objects
           : view === 'contexts'
-          ? '上下文集合'
-          : '手动点亮';
-      breadcrumb = ['信息库', '知识台', viewLabel];
+          ? t.crumbs.contexts
+          : t.crumbs.lightup;
+      breadcrumb = [t.crumbs.library, t.crumbs.knowledge, viewLabel];
       content = (
         <KnowledgeWorkspacePage
           initialView={view}
@@ -129,7 +132,7 @@ export default function App() {
 
     // 向后兼容旧路由，直接映射到「知识台」对应视角
     case '/objects':
-      breadcrumb = ['信息库', '知识台', '结构化对象'];
+      breadcrumb = [t.crumbs.library, t.crumbs.knowledge, t.crumbs.objects];
       content = (
         <KnowledgeWorkspacePage
           initialView="objects"
@@ -139,7 +142,7 @@ export default function App() {
       break;
 
     case '/contexts':
-      breadcrumb = ['信息库', '知识台', '上下文集合'];
+      breadcrumb = [t.crumbs.library, t.crumbs.knowledge, t.crumbs.contexts];
       content = (
         <KnowledgeWorkspacePage
           initialView="contexts"
@@ -149,69 +152,73 @@ export default function App() {
       break;
 
     case '/lightup':
-      breadcrumb = ['信息库', '知识台', '手动点亮'];
+      breadcrumb = [t.crumbs.library, t.crumbs.knowledge, t.crumbs.lightup];
       content = <KnowledgeWorkspacePage initialView="lightup" />;
       break;
 
     case '/clusters':
       if (route.paramId) {
         const target = store.clusters.find((c) => c.id === route.paramId);
-        breadcrumb = ['信息库', 'Cluster', target?.name ?? route.paramId];
+        breadcrumb = [t.crumbs.library, t.crumbs.clusters, target?.name ?? route.paramId];
         fullBleed = true;
         headerRight = (
           <ActionButton size="sm" variant="outline" onClick={() => navigate('/clusters')}>
-            返回 Cluster 列表
+            {t.crumbs.backToClusters}
           </ActionButton>
         );
         content = <ClusterDetailPage clusterId={route.paramId} />;
       } else {
-        breadcrumb = ['信息库', 'Cluster'];
+        breadcrumb = [t.crumbs.library, t.crumbs.clusters];
         content = <ClustersPage />;
       }
       break;
 
     case '/user':
-      breadcrumb = ['系统', '用户画像'];
+      breadcrumb = [t.crumbs.system, t.crumbs.profile];
       fullBleed = true;
       content = <UserCanvasPage />;
       break;
 
     case '/sync':
-      breadcrumb = ['系统', '同步与导出'];
+      breadcrumb = [t.crumbs.system, t.crumbs.sync];
       content = <SyncPage />;
       break;
 
     case '/models':
-      breadcrumb = ['系统', '设置', '模型与路由'];
+      breadcrumb = [t.crumbs.system, t.crumbs.settings, t.crumbs.modelRouting];
       content = <SettingsPage initialSection="model" />;
       break;
 
     case '/settings': {
       const validSections: SettingsSectionId[] = [
+        'general',
         'model',
-        'tags',
         'preferences',
+        'tags',
         'account',
+        'integrations',
         'storage',
         'docs',
         'danger',
       ];
       const section = validSections.includes(route.paramId as SettingsSectionId)
         ? (route.paramId as SettingsSectionId)
-        : 'model';
+        : 'general';
       breadcrumb =
-        section === 'docs' ? ['系统', '设置', '产品自述'] : ['系统', '设置'];
+        section === 'docs'
+          ? [t.crumbs.system, t.crumbs.settings, t.crumbs.docs]
+          : [t.crumbs.system, t.crumbs.settings];
       content = <SettingsPage initialSection={section} />;
       break;
     }
 
     case '/docs':
-      breadcrumb = ['系统', '设置', '产品自述'];
+      breadcrumb = [t.crumbs.system, t.crumbs.settings, t.crumbs.docs];
       content = <SettingsPage initialSection="docs" />;
       break;
 
     default:
-      breadcrumb = ['GSC', '开始'];
+      breadcrumb = ['GSC', t.crumbs.start];
       content = <StartPage />;
       break;
   }

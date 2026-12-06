@@ -40,7 +40,8 @@ import {
   generateAgentHomeStyle,
   PRESET_META,
 } from '../utils/projectHomeStyle';
-import { nowIsoString } from '../utils/time';
+import { setTactileToastEnabled } from '../components/ui/Primitives';
+import { nowIsoString, setTimeDisplayConfig } from '../utils/time';
 
 const STORAGE_KEY = 'gsc_workspace_demo_v1';
 
@@ -186,8 +187,16 @@ const DEFAULT_SETTINGS: AppSettings = {
   },
   companionName: 'Tau',
   localAccountName: 'Ceaser（本机工作台）',
+  language: 'zh-CN',
   theme: 'light',
+  themeMode: 'light',
+  dateFormat: 'relative',
+  fontDensity: 'comfortable',
+  englishFontStyle: 'serif',
   reduceMotion: false,
+  toastNotifications: true,
+  sidebarPendingBadge: true,
+  undoWindowSeconds: 10,
   defaultLanding: '/',
   gammaContrastAlert: true,
   lowConfidenceGuard: true,
@@ -455,14 +464,48 @@ function loadState(): GscState {
 let state: GscState = loadState();
 const listeners = new Set<() => void>();
 
+function resolveEffectiveTheme(settings: AppSettings): 'light' | 'dark' {
+  if (settings.themeMode === 'system' && typeof window !== 'undefined' && window.matchMedia) {
+    return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  }
+  return settings.theme;
+}
+
 function applyRootClasses(settings: AppSettings) {
+  setTimeDisplayConfig(settings.language ?? 'zh-CN', settings.dateFormat ?? 'relative');
+  setTactileToastEnabled(settings.toastNotifications !== false);
   if (typeof document !== 'undefined') {
-    document.documentElement.classList.toggle('dark', settings.theme === 'dark');
+    const effectiveTheme = resolveEffectiveTheme(settings);
+    document.documentElement.classList.toggle('dark', effectiveTheme === 'dark');
     document.documentElement.classList.toggle('reduce-motion', Boolean(settings.reduceMotion));
+    document.documentElement.classList.toggle('gsc-font-sans', settings.englishFontStyle === 'sans');
+    document.documentElement.lang =
+      settings.language === 'en-US'
+        ? 'en'
+        : settings.language === 'zh-TW'
+        ? 'zh-Hant'
+        : 'zh-CN';
+    const fontSize =
+      settings.fontDensity === 'compact'
+        ? '13px'
+        : settings.fontDensity === 'spacious'
+        ? '15px'
+        : '14px';
+    document.documentElement.style.setProperty('--gsc-base-font-size', fontSize);
   }
 }
 
 applyRootClasses(state.settings);
+
+if (typeof window !== 'undefined' && window.matchMedia) {
+  const mql = window.matchMedia('(prefers-color-scheme: dark)');
+  mql.addEventListener?.('change', () => {
+    if (state.settings.themeMode === 'system') {
+      applyRootClasses(state.settings);
+      listeners.forEach((fn) => fn());
+    }
+  });
+}
 
 function commit(next: GscState) {
   state = next;
@@ -579,17 +622,33 @@ export const gscActions = {
   },
 
   toggleTheme() {
-    const nextTheme = state.settings.theme === 'light' ? 'dark' : 'light';
+    const currentEffective = resolveEffectiveTheme(state.settings);
+    const nextTheme = currentEffective === 'light' ? 'dark' : 'light';
     commit({
       ...state,
-      settings: { ...state.settings, theme: nextTheme },
+      settings: { ...state.settings, theme: nextTheme, themeMode: nextTheme },
     });
   },
 
   updateSettings(patch: Partial<AppSettings>) {
+    const nextSettings: AppSettings = { ...state.settings, ...patch };
+    if (patch.theme && !patch.themeMode) {
+      nextSettings.themeMode = patch.theme;
+    } else if (patch.themeMode) {
+      if (patch.themeMode === 'system') {
+        nextSettings.theme =
+          typeof window !== 'undefined' &&
+          window.matchMedia &&
+          window.matchMedia('(prefers-color-scheme: dark)').matches
+            ? 'dark'
+            : 'light';
+      } else {
+        nextSettings.theme = patch.themeMode;
+      }
+    }
     commit({
       ...state,
-      settings: { ...state.settings, ...patch },
+      settings: nextSettings,
     });
   },
 

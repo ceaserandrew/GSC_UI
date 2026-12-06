@@ -1,28 +1,50 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
+  ArrowUpRight,
   Check,
   Download,
   Eye,
   EyeOff,
+  Globe,
+  Languages,
+  PanelRight,
   Plus,
   RefreshCw,
+  ShieldCheck,
   Trash2,
+  Unlink,
+  Wifi,
+  WifiOff,
   X,
 } from 'lucide-react';
 import { GammaSpirit, TauSpirit, ThinkingOrbs } from '../components/brand/BrandAssets';
 import { PROVIDER_CATALOG, ProviderLogo } from '../components/brand/ProviderLogos';
-import { ActionButton, EmptyState, PendingMarker } from '../components/ui/Primitives';
-import { gscActions, useGscStore } from '../store/store';
+import {
+  ActionButton,
+  EmptyState,
+  PendingMarker,
+  SegmentedControl,
+} from '../components/ui/Primitives';
+import { getLocaleStrings } from '../i18n/locale';
 import { navigate } from '../router';
+import { gscActions, useGscStore } from '../store/store';
+import type {
+  AppLanguage,
+  ExtensionCaptureMode,
+  ModelProviderId,
+  TaskRouteConfig,
+} from '../types/gsc';
+import { formatRelativeTime } from '../utils/time';
 import { DocsPage } from './DocsPage';
-import type { ModelProviderId, TaskRouteConfig } from '../types/gsc';
 
 export type SettingsSectionId =
+  | 'general'
   | 'model'
-  | 'tags'
   | 'preferences'
+  | 'tags'
   | 'account'
+  | 'integrations'
   | 'storage'
   | 'docs'
   | 'danger';
@@ -75,10 +97,12 @@ const ToggleRow: React.FC<{
 );
 
 export const SettingsPage: React.FC<SettingsPageProps> = ({
-  initialSection = 'model',
+  initialSection = 'general',
 }) => {
   const store = useGscStore();
   const s = store.settings;
+  const ext = store.extensionGateway;
+  const t = getLocaleStrings(s.language);
 
   const [activeSection, setActiveSection] = useState<SettingsSectionId>(initialSection);
 
@@ -103,20 +127,20 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
   // Tags section local state
   const [newTagInputs, setNewTagInputs] = useState<Record<string, string>>({});
 
-  // Danger zone local state
+  // Danger zone & backup state
   const [confirmClearOpen, setConfirmClearOpen] = useState(false);
   const [confirmText, setConfirmText] = useState('');
   const [snapshotNotice, setSnapshotNotice] = useState<string | null>(null);
   const [savedNotice, setSavedNotice] = useState<string | null>(null);
 
-  const flashSaved = (msg = '设置已即时应用') => {
-    setSavedNotice(msg);
+  const flashSaved = (msg?: string) => {
+    setSavedNotice(msg ?? t.settings.savedToast);
   };
 
   useEffect(() => {
     if (!savedNotice) return;
-    const t = window.setTimeout(() => setSavedNotice(null), 2400);
-    return () => window.clearTimeout(t);
+    const timer = window.setTimeout(() => setSavedNotice(null), 2400);
+    return () => window.clearTimeout(timer);
   }, [savedNotice]);
 
   const activeProviderMeta =
@@ -173,17 +197,42 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
     a.download = 'gsc-settings-snapshot.json';
     a.click();
     URL.revokeObjectURL(url);
-    setSnapshotNotice('已导出当前设置快照（密钥字段已脱敏）。');
+    setSnapshotNotice(t.settings.storage.settingsSnapshotDone);
+  };
+
+  const handleExportFullWorkspace = () => {
+    const safeStore = {
+      exportedAt: new Date().toISOString(),
+      users: store.users,
+      items: store.items,
+      clusters: store.clusters,
+      proposals: store.proposals,
+      events: store.events,
+      settings: { ...s, apiKeyMasked: s.keyConfigured ? '[REDACTED]' : '' },
+      extensionGateway: store.extensionGateway,
+    };
+    const blob = new Blob([JSON.stringify(safeStore, null, 2)], {
+      type: 'application/json;charset=utf-8',
+    });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'gsc-workspace-backup.json';
+    a.click();
+    URL.revokeObjectURL(url);
+    setSnapshotNotice(t.settings.storage.workspaceSnapshotDone);
   };
 
   const navItems: Array<{ id: SettingsSectionId; label: string }> = [
-    { id: 'model', label: '模型与路由' },
-    { id: 'tags', label: '标签体系' },
-    { id: 'preferences', label: '工作台偏好' },
-    { id: 'account', label: '账户与伴灵' },
-    { id: 'storage', label: '快捷键与存储' },
-    { id: 'docs', label: '产品自述' },
-    { id: 'danger', label: '危险区' },
+    { id: 'general', label: t.settings.sections.general },
+    { id: 'model', label: t.settings.sections.model },
+    { id: 'preferences', label: t.settings.sections.preferences },
+    { id: 'tags', label: t.settings.sections.tags },
+    { id: 'account', label: t.settings.sections.account },
+    { id: 'integrations', label: t.settings.sections.integrations },
+    { id: 'storage', label: t.settings.sections.storage },
+    { id: 'docs', label: t.settings.sections.docs },
+    { id: 'danger', label: t.settings.sections.danger },
   ];
 
   const needsKey = savedProviderMeta.needsKey;
@@ -193,9 +242,9 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
     <div className="gsc-page-enter max-w-[1040px] space-y-6 pb-12">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-[28px] font-semibold tracking-tight">设置</h1>
+          <h1 className="text-[28px] font-semibold tracking-tight">{t.settings.pageTitle}</h1>
           <p className="mt-1 text-[13px] text-[var(--gsc-ink-muted)]">
-            管理模型连接、任务路由、标签词表与本地工作台行为。
+            {t.settings.pageSubtitle}
           </p>
         </div>
         {savedNotice && (
@@ -206,7 +255,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
         )}
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-[200px_1fr] gap-8">
+      <div className="grid grid-cols-1 md:grid-cols-[206px_1fr] gap-8">
         {/* 左侧分区导航 */}
         <nav aria-label="设置分区" className="space-y-1">
           {navItems.map((sec) => (
@@ -231,7 +280,250 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
         {/* 右侧主体内容 */}
         <div className="space-y-6 min-w-0">
           {/* ============================================================== */}
-          {/* 1. 模型与路由（完整执行规划的 4 段式 Tier 0 UI） */}
+          {/* 0. 语言与外观（语言切换、时间格式、昼夜主题、字体与字号密度） */}
+          {/* ============================================================== */}
+          {activeSection === 'general' && (
+            <div className="space-y-6">
+              <section className="cf-card p-6 space-y-5">
+                <div className="flex items-start gap-3">
+                  <div className="mt-0.5 rounded-[7px] border border-[var(--gsc-border)] bg-[var(--gsc-surface-muted)] p-2 text-[var(--cf-blue)]">
+                    <Languages className="h-4 w-4" strokeWidth={1.7} />
+                  </div>
+                  <div className="space-y-0.5">
+                    <h2 className="text-[16px] font-semibold">
+                      {t.settings.general.languageHeading}
+                    </h2>
+                    <p className="text-[12px] text-[var(--gsc-ink-muted)]">
+                      {t.settings.general.languageDesc}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="divide-y divide-[var(--gsc-border)]">
+                  {/* 界面语言切换 */}
+                  <div className="flex flex-wrap items-center justify-between gap-4 py-3">
+                    <div className="space-y-0.5">
+                      <div className="text-[14px] font-medium text-[var(--gsc-ink-primary)]">
+                        {t.settings.general.interfaceLanguage}
+                      </div>
+                      <div className="text-[12px] text-[var(--gsc-ink-muted)]">
+                        {t.settings.general.interfaceLanguageHint}
+                      </div>
+                    </div>
+
+                    <div
+                      className="inline-flex rounded-[6px] border border-[var(--gsc-border)] bg-[var(--gsc-surface-muted)] p-0.5 shrink-0"
+                      style={{ boxShadow: 'var(--gsc-well-inset)' }}
+                      role="radiogroup"
+                      aria-label={t.settings.general.interfaceLanguage}
+                    >
+                      {(
+                        [
+                          { id: 'zh-CN', label: '简体中文' },
+                          { id: 'zh-TW', label: '繁體中文' },
+                          { id: 'en-US', label: 'English' },
+                        ] as const
+                      ).map((langOpt) => (
+                        <button
+                          key={langOpt.id}
+                          type="button"
+                          role="radio"
+                          aria-checked={s.language === langOpt.id}
+                          onClick={() => {
+                            gscActions.updateSettings({
+                              language: langOpt.id as AppLanguage,
+                            });
+                            flashSaved(
+                              langOpt.id === 'en-US'
+                                ? 'Language switched to English'
+                                : langOpt.id === 'zh-TW'
+                                ? '已切換為繁體中文'
+                                : '已切换为简体中文'
+                            );
+                          }}
+                          className={`px-3 h-7 rounded-[4px] text-[12px] whitespace-nowrap cursor-pointer transition-all duration-75 ${
+                            s.language === langOpt.id
+                              ? 'bg-[var(--cf-orange)] text-white font-medium shadow-[var(--shadow-btn-primary)]'
+                              : 'text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)]'
+                          }`}
+                        >
+                          {langOpt.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* 时间格式 */}
+                  <div className="flex flex-wrap items-center justify-between gap-4 py-3">
+                    <div className="space-y-0.5">
+                      <div className="text-[14px] font-medium text-[var(--gsc-ink-primary)]">
+                        {t.settings.general.dateFormat}
+                      </div>
+                      <div className="text-[12px] text-[var(--gsc-ink-muted)]">
+                        {t.settings.general.dateFormatHint} · 示例：
+                        <span className="font-mono-tabular text-[var(--gsc-ink-secondary)] ml-1">
+                          {formatRelativeTime('2026-11-30T09:15:00.000Z')}
+                        </span>
+                      </div>
+                    </div>
+
+                    <select
+                      aria-label={t.settings.general.dateFormat}
+                      value={s.dateFormat}
+                      onChange={(e) => {
+                        gscActions.updateSettings({
+                          dateFormat: e.target.value as 'relative' | 'absolute',
+                        });
+                        flashSaved();
+                      }}
+                      className="cf-input-well h-8 px-3 rounded-[6px] border border-[var(--gsc-border)] bg-[var(--gsc-surface-muted)] text-[12px] focus:outline-none focus:border-[var(--cf-orange)]"
+                    >
+                      <option value="relative">{t.settings.general.dateRelative}</option>
+                      <option value="absolute">{t.settings.general.dateAbsolute}</option>
+                    </select>
+                  </div>
+                </div>
+              </section>
+
+              <section className="cf-card p-6 space-y-5">
+                <div className="space-y-0.5">
+                  <h2 className="text-[16px] font-semibold">
+                    {t.settings.general.appearanceHeading}
+                  </h2>
+                  <p className="text-[12px] text-[var(--gsc-ink-muted)]">
+                    {t.settings.general.appearanceDesc}
+                  </p>
+                </div>
+
+                <div className="divide-y divide-[var(--gsc-border)]">
+                  {/* 昼夜主题（含跟随系统） */}
+                  <div className="flex flex-wrap items-center justify-between gap-4 py-3">
+                    <div className="space-y-0.5">
+                      <div className="text-[14px] font-medium text-[var(--gsc-ink-primary)]">
+                        {t.settings.general.themeLabel}
+                      </div>
+                      <div className="text-[12px] text-[var(--gsc-ink-muted)]">
+                        {t.settings.general.themeHint}
+                      </div>
+                    </div>
+
+                    <div
+                      className="inline-flex rounded-[6px] border border-[var(--gsc-border)] bg-[var(--gsc-surface-muted)] p-0.5 shrink-0"
+                      style={{ boxShadow: 'var(--gsc-well-inset)' }}
+                    >
+                      {(
+                        [
+                          { id: 'light', label: t.settings.general.themeLight },
+                          { id: 'dark', label: t.settings.general.themeDark },
+                          { id: 'system', label: t.settings.general.themeSystem },
+                        ] as const
+                      ).map((opt) => (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() => {
+                            gscActions.updateSettings({ themeMode: opt.id });
+                            flashSaved();
+                          }}
+                          className={`px-3 h-7 rounded-[4px] text-[12px] whitespace-nowrap cursor-pointer transition-all duration-75 ${
+                            s.themeMode === opt.id
+                              ? 'bg-[var(--cf-orange)] text-white font-medium shadow-[var(--shadow-btn-primary)]'
+                              : 'text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)]'
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* 英文排版字体 */}
+                  <div className="flex flex-wrap items-center justify-between gap-4 py-3">
+                    <div className="space-y-0.5">
+                      <div className="text-[14px] font-medium text-[var(--gsc-ink-primary)]">
+                        {t.settings.general.englishFontLabel}
+                      </div>
+                      <div className="text-[12px] text-[var(--gsc-ink-muted)]">
+                        {t.settings.general.englishFontHint}
+                      </div>
+                    </div>
+
+                    <div
+                      className="inline-flex rounded-[6px] border border-[var(--gsc-border)] bg-[var(--gsc-surface-muted)] p-0.5 shrink-0"
+                      style={{ boxShadow: 'var(--gsc-well-inset)' }}
+                    >
+                      {(
+                        [
+                          { id: 'serif', label: t.settings.general.fontSerif },
+                          { id: 'sans', label: t.settings.general.fontSans },
+                        ] as const
+                      ).map((opt) => (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() => {
+                            gscActions.updateSettings({ englishFontStyle: opt.id });
+                            flashSaved();
+                          }}
+                          className={`px-3 h-7 rounded-[4px] text-[12px] whitespace-nowrap cursor-pointer transition-all duration-75 ${
+                            s.englishFontStyle === opt.id
+                              ? 'bg-[var(--cf-orange)] text-white font-medium shadow-[var(--shadow-btn-primary)]'
+                              : 'text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)]'
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* 阅读字号密度 */}
+                  <div className="flex flex-wrap items-center justify-between gap-4 py-3">
+                    <div className="space-y-0.5">
+                      <div className="text-[14px] font-medium text-[var(--gsc-ink-primary)]">
+                        {t.settings.general.densityLabel}
+                      </div>
+                      <div className="text-[12px] text-[var(--gsc-ink-muted)]">
+                        {t.settings.general.densityHint}
+                      </div>
+                    </div>
+
+                    <div
+                      className="inline-flex rounded-[6px] border border-[var(--gsc-border)] bg-[var(--gsc-surface-muted)] p-0.5 shrink-0"
+                      style={{ boxShadow: 'var(--gsc-well-inset)' }}
+                    >
+                      {(
+                        [
+                          { id: 'compact', label: t.settings.general.densityCompact },
+                          { id: 'comfortable', label: t.settings.general.densityComfortable },
+                          { id: 'spacious', label: t.settings.general.densitySpacious },
+                        ] as const
+                      ).map((opt) => (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() => {
+                            gscActions.updateSettings({ fontDensity: opt.id });
+                            flashSaved();
+                          }}
+                          className={`px-3 h-7 rounded-[4px] text-[12px] whitespace-nowrap cursor-pointer transition-all duration-75 ${
+                            s.fontDensity === opt.id
+                              ? 'bg-[var(--cf-orange)] text-white font-medium shadow-[var(--shadow-btn-primary)]'
+                              : 'text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)]'
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              </section>
+            </div>
+          )}
+
+          {/* ============================================================== */}
+          {/* 1. 模型与路由 */}
           {/* ============================================================== */}
           {activeSection === 'model' && (
             <div className="space-y-6">
@@ -313,7 +605,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                 </div>
               </section>
 
-              {/* ② 服务商与凭证配置区（12 家第三方模型服务商 Logo 阵列） */}
+              {/* ② 服务商与凭证配置区 */}
               <section className="space-y-4">
                 <div className="flex flex-wrap items-baseline justify-between gap-2">
                   <h2 className="text-[16px] font-semibold">第三方服务商与凭证</h2>
@@ -484,7 +776,6 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                       </div>
                     </form>
 
-                    {/* 内联探测反馈流（三枚渐变光球或明确诊断文字） */}
                     <div className="pt-3 border-t border-[var(--gsc-border)]">
                       {s.probeStatus === 'probing' ? (
                         <ThinkingOrbs label="正在向模型端点发送健康探测…" />
@@ -507,7 +798,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                 )}
               </section>
 
-              {/* ③ GSC 任务路由矩阵（44px 紧凑表格） */}
+              {/* ③ GSC 任务路由矩阵 */}
               <section className="space-y-3">
                 <div className="flex items-baseline justify-between gap-4">
                   <h2 className="text-[16px] font-semibold">任务路由矩阵</h2>
@@ -611,7 +902,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                 </p>
               </section>
 
-              {/* ④ 模型切换提案（体现机器只提议、人裁决才生效） */}
+              {/* ④ 模型切换提案 */}
               {s.modelSuggestion.status === 'pending' && (
                 <section className="cf-card border-[var(--gsc-tau)]/55 p-4 space-y-2.5">
                   <div className="flex items-center justify-between gap-2">
@@ -650,7 +941,195 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
           )}
 
           {/* ============================================================== */}
-          {/* 2. 标签体系（支持增删值 + 自动标牌提案开关） */}
+          {/* 2. 工作流与通知偏好 */}
+          {/* ============================================================== */}
+          {activeSection === 'preferences' && (
+            <div className="space-y-6">
+              <section className="cf-card p-6 space-y-3">
+                <h2 className="text-[16px] font-semibold">
+                  {t.settings.preferences.motionAndLandingHeading}
+                </h2>
+
+                <div className="divide-y divide-[var(--gsc-border)]">
+                  <ToggleRow
+                    title={t.settings.preferences.reduceMotion}
+                    description={t.settings.preferences.reduceMotionHint}
+                    checked={s.reduceMotion}
+                    onToggle={() => {
+                      gscActions.updateSettings({ reduceMotion: !s.reduceMotion });
+                      flashSaved();
+                    }}
+                  />
+                  <ToggleRow
+                    title={t.settings.preferences.toastLabel}
+                    description={t.settings.preferences.toastHint}
+                    checked={s.toastNotifications}
+                    onToggle={() => {
+                      gscActions.updateSettings({
+                        toastNotifications: !s.toastNotifications,
+                      });
+                      flashSaved();
+                    }}
+                  />
+                  <ToggleRow
+                    title={t.settings.preferences.sidebarBadgeLabel}
+                    description={t.settings.preferences.sidebarBadgeHint}
+                    checked={s.sidebarPendingBadge}
+                    onToggle={() => {
+                      gscActions.updateSettings({
+                        sidebarPendingBadge: !s.sidebarPendingBadge,
+                      });
+                      flashSaved();
+                    }}
+                  />
+                  <div className="flex min-h-[44px] items-center justify-between gap-4 py-2.5">
+                    <div>
+                      <div className="text-[14px] font-medium">
+                        {t.settings.preferences.defaultLanding}
+                      </div>
+                      <div className="text-[12px] text-[var(--gsc-ink-muted)]">
+                        {t.settings.preferences.defaultLandingHint}
+                      </div>
+                    </div>
+                    <select
+                      aria-label={t.settings.preferences.defaultLanding}
+                      value={s.defaultLanding}
+                      onChange={(e) => {
+                        gscActions.updateSettings({
+                          defaultLanding: e.target.value as typeof s.defaultLanding,
+                        });
+                        flashSaved();
+                      }}
+                      className="cf-input-well h-8 px-3 rounded-[6px] border border-[var(--gsc-border)] bg-[var(--gsc-surface-muted)] text-[12px] focus:outline-none focus:border-[var(--cf-orange)]"
+                    >
+                      <option value="/">{t.settings.preferences.landingStart}</option>
+                      <option value="/overview">
+                        {t.settings.preferences.landingOverview}
+                      </option>
+                      <option value="/clusters/cluster_001">
+                        {t.settings.preferences.landingCluster}
+                      </option>
+                    </select>
+                  </div>
+                </div>
+              </section>
+
+              <section className="cf-card p-6 space-y-2">
+                <h2 className="text-[16px] font-semibold pb-2">
+                  {t.settings.preferences.governanceHeading}
+                </h2>
+                <div className="divide-y divide-[var(--gsc-border)]">
+                  <div className="flex flex-wrap min-h-[44px] items-center justify-between gap-4 py-3">
+                    <div className="space-y-0.5 min-w-0 max-w-[460px]">
+                      <div className="text-[14px] font-medium text-[var(--gsc-ink-primary)]">
+                        {t.settings.preferences.governanceMode}
+                      </div>
+                      <div className="text-[12px] text-[var(--gsc-ink-muted)]">
+                        {t.settings.preferences.governanceModeHint}
+                      </div>
+                    </div>
+                    <div
+                      className="inline-flex rounded-[6px] border border-[var(--gsc-border)] bg-[var(--gsc-surface-muted)] p-0.5 shrink-0"
+                      style={{ boxShadow: 'var(--gsc-well-inset)' }}
+                    >
+                      {(
+                        [
+                          { id: 'tiered', label: t.settings.preferences.governanceTiered },
+                          { id: 'strict', label: t.settings.preferences.governanceStrict },
+                        ] as const
+                      ).map((opt) => (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() => {
+                            gscActions.updateSettings({ governanceMode: opt.id });
+                            flashSaved();
+                          }}
+                          className={`px-3 h-7 rounded-[4px] text-[12px] whitespace-nowrap shrink-0 cursor-pointer transition-all duration-75 ${
+                            s.governanceMode === opt.id
+                              ? 'bg-[var(--cf-orange)] text-white font-medium shadow-[var(--shadow-btn-primary)]'
+                              : 'text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)]'
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap min-h-[44px] items-center justify-between gap-4 py-3">
+                    <div className="space-y-0.5 min-w-0">
+                      <div className="text-[14px] font-medium text-[var(--gsc-ink-primary)]">
+                        {t.settings.preferences.undoWindow}
+                      </div>
+                      <div className="text-[12px] text-[var(--gsc-ink-muted)]">
+                        {t.settings.preferences.undoWindowHint}
+                      </div>
+                    </div>
+                    <div
+                      className="inline-flex rounded-[6px] border border-[var(--gsc-border)] bg-[var(--gsc-surface-muted)] p-0.5 shrink-0"
+                      style={{ boxShadow: 'var(--gsc-well-inset)' }}
+                    >
+                      {([5, 10, 30] as const).map((sec) => (
+                        <button
+                          key={sec}
+                          type="button"
+                          onClick={() => {
+                            gscActions.updateSettings({ undoWindowSeconds: sec });
+                            flashSaved();
+                          }}
+                          className={`px-3 h-7 rounded-[4px] font-mono-tabular text-[12px] cursor-pointer transition-all duration-75 ${
+                            s.undoWindowSeconds === sec
+                              ? 'bg-[var(--cf-orange)] text-white font-medium shadow-[var(--shadow-btn-primary)]'
+                              : 'text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)]'
+                          }`}
+                        >
+                          {sec}s
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <ToggleRow
+                    title={t.settings.preferences.lowConfidence}
+                    description={t.settings.preferences.lowConfidenceHint}
+                    checked={s.lowConfidenceGuard}
+                    onToggle={() => {
+                      gscActions.updateSettings({
+                        lowConfidenceGuard: !s.lowConfidenceGuard,
+                      });
+                      flashSaved();
+                    }}
+                  />
+                  <ToggleRow
+                    title={t.settings.preferences.expandPlan}
+                    description={t.settings.preferences.expandPlanHint}
+                    checked={s.expandPlanByDefault}
+                    onToggle={() => {
+                      gscActions.updateSettings({
+                        expandPlanByDefault: !s.expandPlanByDefault,
+                      });
+                      flashSaved();
+                    }}
+                  />
+                  <ToggleRow
+                    title={t.settings.preferences.narrowCollapse}
+                    description={t.settings.preferences.narrowCollapseHint}
+                    checked={s.rememberLeftCollapsed}
+                    onToggle={() => {
+                      gscActions.updateSettings({
+                        rememberLeftCollapsed: !s.rememberLeftCollapsed,
+                      });
+                      flashSaved();
+                    }}
+                  />
+                </div>
+              </section>
+            </div>
+          )}
+
+          {/* ============================================================== */}
+          {/* 3. 标签体系 */}
           {/* ============================================================== */}
           {activeSection === 'tags' && (
             <div className="space-y-6">
@@ -750,266 +1229,353 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
           )}
 
           {/* ============================================================== */}
-          {/* 3. 工作台偏好（外观、动效、默认落点、防误触） */}
+          {/* 4. 账户与伴灵 */}
           {/* ============================================================== */}
-          {activeSection === 'preferences' && (
+          {activeSection === 'account' && (
             <div className="space-y-6">
-              <section className="cf-card p-6 space-y-4">
-                <h2 className="text-[16px] font-semibold">外观与动效</h2>
-
-                <div className="flex items-center justify-between gap-4 py-1">
-                  <div>
-                    <div className="text-[14px] font-medium">界面主题</div>
-                    <div className="text-[12px] text-[var(--gsc-ink-muted)]">
-                      Cloudflare 纯白浅色与深邃冷黑双主题，保留伴灵提案识别色
-                    </div>
+              <section className="cf-card p-6 space-y-6">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div className="space-y-1">
+                    <h2 className="text-[16px] font-semibold">{t.settings.account.heading}</h2>
+                    <p className="text-[12px] text-[var(--gsc-ink-muted)]">
+                      {t.settings.account.desc}
+                    </p>
                   </div>
-                  <div
-                    className="inline-flex rounded-[6px] border border-[var(--gsc-border)] bg-[var(--gsc-surface-muted)] p-0.5"
-                    style={{ boxShadow: 'var(--gsc-well-inset)' }}
+                  <ActionButton
+                    size="sm"
+                    variant="outline"
+                    onClick={() => navigate('/login')}
                   >
-                    {(
-                      [
-                        { id: 'light', label: '浅色纸墨' },
-                        { id: 'dark', label: '深邃冷黑' },
-                      ] as const
-                    ).map((opt) => (
-                      <button
-                        key={opt.id}
-                        type="button"
-                        onClick={() => gscActions.updateSettings({ theme: opt.id })}
-                        className={`px-3 h-7 rounded-[4px] text-[12px] cursor-pointer transition-all duration-75 ${
-                          s.theme === opt.id
-                            ? 'bg-[var(--cf-orange)] text-white font-medium shadow-[var(--shadow-btn-primary)]'
-                            : 'text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)]'
-                        }`}
-                      >
-                        {opt.label}
-                      </button>
-                    ))}
+                    {t.settings.account.switchOrRegister}
+                  </ActionButton>
+                </div>
+
+                {/* 快速切换本地成员身份 */}
+                <div className="space-y-2">
+                  <div className="text-[12px] font-medium text-[var(--gsc-ink-muted)]">
+                    {t.settings.account.quickSwitchUser}
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                    {store.users.map((u) => {
+                      const isCurrent = store.loggedInUserId === u.id;
+                      return (
+                        <button
+                          key={u.id}
+                          type="button"
+                          onClick={() => {
+                            gscActions.loginLocal(u.id);
+                            flashSaved(`已切换至 ${u.name}`);
+                          }}
+                          className={`cf-card-interactive flex items-center gap-2.5 p-3 text-left cursor-pointer ${
+                            isCurrent
+                              ? 'border-[var(--cf-orange)] ring-1 ring-[var(--cf-orange)]/25'
+                              : ''
+                          }`}
+                        >
+                          <span
+                            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[12px] font-semibold text-white"
+                            style={{ backgroundColor: u.color }}
+                          >
+                            {u.initial}
+                          </span>
+                          <div className="min-w-0 flex-1">
+                            <div className="text-[13px] font-semibold text-[var(--gsc-ink-primary)] truncate">
+                              {u.name}
+                            </div>
+                            <div className="text-[11px] text-[var(--gsc-ink-muted)] truncate">
+                              {u.roleLabel}
+                            </div>
+                          </div>
+                          {isCurrent && (
+                            <Check className="h-3.5 w-3.5 text-[var(--cf-orange)] shrink-0" />
+                          )}
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
 
-                <div className="border-t border-[var(--gsc-border)] pt-2 divide-y divide-[var(--gsc-border)]">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-[var(--gsc-border)]">
+                  <div className="space-y-1.5">
+                    <label
+                      className="text-[12px] text-[var(--gsc-ink-muted)]"
+                      htmlFor="acct-name"
+                    >
+                      {t.settings.account.localAccountName}
+                    </label>
+                    <input
+                      id="acct-name"
+                      type="text"
+                      value={s.localAccountName}
+                      onChange={(e) =>
+                        gscActions.updateSettings({ localAccountName: e.target.value })
+                      }
+                      className="cf-input-well w-full h-9 px-3 rounded-[6px] border border-[var(--gsc-border)] bg-[var(--gsc-surface-muted)] text-[13px] focus:outline-none focus:border-[var(--cf-orange)]"
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <label
+                      className="text-[12px] text-[var(--gsc-ink-muted)]"
+                      htmlFor="comp-name"
+                    >
+                      {t.settings.account.companionName}
+                    </label>
+                    <input
+                      id="comp-name"
+                      type="text"
+                      value={s.companionName}
+                      onChange={(e) =>
+                        gscActions.updateSettings({ companionName: e.target.value })
+                      }
+                      className="cf-input-well w-full h-9 px-3 rounded-[6px] border border-[var(--gsc-border)] bg-[var(--gsc-surface-muted)] text-[13px] focus:outline-none focus:border-[var(--cf-orange)]"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-[var(--gsc-border)]">
+                  <div className="cf-panel p-4 flex items-start gap-3">
+                    <TauSpirit size={40} className="shrink-0" />
+                    <div className="space-y-1">
+                      <div className="text-[13px] font-semibold">
+                        {s.companionName}
+                      </div>
+                      <p className="text-[12px] text-[var(--gsc-ink-muted)]">
+                        {t.settings.account.tauRole}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="cf-panel p-4 flex items-start gap-3">
+                    <GammaSpirit size={40} className="shrink-0" />
+                    <div className="space-y-1">
+                      <div className="text-[13px] font-semibold">Gamma</div>
+                      <p className="text-[12px] text-[var(--gsc-ink-muted)]">
+                        {t.settings.account.gammaRole}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="border-t border-[var(--gsc-border)] pt-2">
                   <ToggleRow
-                    title="减少动态效果"
-                    description="关闭页面转场位移、数字滚动计数及思考试球脉冲，即时响应。"
-                    checked={s.reduceMotion}
+                    title={t.settings.account.gammaToggle}
+                    description={t.settings.account.gammaToggleHint}
+                    checked={s.gammaContrastAlert}
                     onToggle={() => {
-                      gscActions.updateSettings({ reduceMotion: !s.reduceMotion });
+                      gscActions.updateSettings({
+                        gammaContrastAlert: !s.gammaContrastAlert,
+                      });
                       flashSaved();
                     }}
                   />
-                  <div className="flex min-h-[44px] items-center justify-between gap-4 py-2.5">
-                    <div>
-                      <div className="text-[14px] font-medium">启动默认落点</div>
-                      <div className="text-[12px] text-[var(--gsc-ink-muted)]">
-                        进入工作台时优先呈现的视图
-                      </div>
-                    </div>
-                    <select
-                      aria-label="启动默认落点"
-                      value={s.defaultLanding}
-                      onChange={(e) => {
-                        gscActions.updateSettings({
-                          defaultLanding: e.target.value as typeof s.defaultLanding,
-                        });
-                        flashSaved();
-                      }}
-                      className="cf-input-well h-8 px-3 rounded-[6px] border border-[var(--gsc-border)] bg-[var(--gsc-surface-muted)] text-[12px] focus:outline-none focus:border-[var(--cf-orange)]"
-                    >
-                      <option value="/">开始（一句话 + 输入框）</option>
-                      <option value="/overview">概览（今日动态 + 待裁决）</option>
-                      <option value="/clusters/cluster_001">「智能床垫」产品线</option>
-                    </select>
-                  </div>
                 </div>
               </section>
 
-              <section className="cf-card p-6 space-y-2">
-                <h2 className="text-[16px] font-semibold pb-2">人机裁决与工作流保护</h2>
-                <div className="divide-y divide-[var(--gsc-border)]">
-                  <div className="flex flex-wrap min-h-[44px] items-center justify-between gap-4 py-3">
-                    <div className="space-y-0.5 min-w-0 max-w-[460px]">
-                      <div className="text-[14px] font-medium text-[var(--gsc-ink-primary)]">
-                        裁决闸门策略（分级治理）
-                      </div>
-                      <div className="text-[12px] text-[var(--gsc-ink-muted)]">
-                        分级治理下，随手投喂的碎片先存为可撤回草稿；仅修改 Cluster 定义或对外共享时触发严格待确认。
-                      </div>
-                    </div>
-                    <div
-                      className="inline-flex rounded-[6px] border border-[var(--gsc-border)] bg-[var(--gsc-surface-muted)] p-0.5 shrink-0"
-                      style={{ boxShadow: 'var(--gsc-well-inset)' }}
+              {/* 浏览器拓展账号绑定摘要卡片 */}
+              <section className="cf-card p-5 flex flex-wrap items-center justify-between gap-4">
+                <div className="space-y-1 min-w-0">
+                  <div className="flex items-center gap-2">
+                    <span className="text-[14px] font-semibold text-[var(--gsc-ink-primary)]">
+                      {t.settings.account.extBoundHeading}
+                    </span>
+                    <span
+                      className={`inline-flex items-center gap-1 text-[11.5px] font-medium ${
+                        ext.boundAccount.isBound
+                          ? 'text-[var(--gsc-emerald)]'
+                          : 'text-[var(--gsc-amber)]'
+                      }`}
                     >
-                      {(
-                        [
-                          { id: 'tiered', label: '分级治理（推荐）' },
-                          { id: 'strict', label: '严格全锁' },
-                        ] as const
-                      ).map((opt) => (
-                        <button
-                          key={opt.id}
-                          type="button"
-                          onClick={() => {
-                            gscActions.updateSettings({ governanceMode: opt.id });
-                            flashSaved(`已切至「${opt.label}」`);
-                          }}
-                          className={`px-3 h-7 rounded-[4px] text-[12px] whitespace-nowrap shrink-0 cursor-pointer transition-all duration-75 ${
-                            s.governanceMode === opt.id
-                              ? 'bg-[var(--cf-orange)] text-white font-medium shadow-[var(--shadow-btn-primary)]'
-                              : 'text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)]'
-                          }`}
-                        >
-                          {opt.label}
-                        </button>
-                      ))}
-                    </div>
+                      {ext.boundAccount.isBound ? (
+                        <>
+                          <ShieldCheck className="h-3.5 w-3.5" />
+                          <span>{t.settings.account.extBound}</span>
+                        </>
+                      ) : (
+                        <>
+                          <Unlink className="h-3.5 w-3.5" />
+                          <span>{t.settings.account.extUnbound}</span>
+                        </>
+                      )}
+                    </span>
                   </div>
-                  <ToggleRow
-                    title="低置信度提案醒目标注"
-                    description="机器按文件名或弱规则生成的重命名建议标出黄色警示，降低误点采用。"
-                    checked={s.lowConfidenceGuard}
-                    onToggle={() => {
-                      gscActions.updateSettings({
-                        lowConfidenceGuard: !s.lowConfidenceGuard,
-                      });
-                      flashSaved();
-                    }}
-                  />
-                  <ToggleRow
-                    title="对话流默认展开计划卡步骤"
-                    description="进入对话时直接展开 ≤ 5 步执行清单，便于检查每步来源与撤销。"
-                    checked={s.expandPlanByDefault}
-                    onToggle={() => {
-                      gscActions.updateSettings({
-                        expandPlanByDefault: !s.expandPlanByDefault,
-                      });
-                      flashSaved();
-                    }}
-                  />
-                  <ToggleRow
-                    title="在 1280px 窄屏自动收起 Cluster 左栏"
-                    description="优先保障中间“理解与能力问题”区不低于 560pt 阅读宽度。"
-                    checked={s.rememberLeftCollapsed}
-                    onToggle={() => {
-                      gscActions.updateSettings({
-                        rememberLeftCollapsed: !s.rememberLeftCollapsed,
-                      });
-                      flashSaved();
-                    }}
-                  />
+                  <p className="text-[12px] text-[var(--gsc-ink-muted)]">
+                    {ext.boundAccount.isBound
+                      ? `${ext.boundAccount.accountName} · ${ext.boundAccount.email} · ${ext.boundAccount.workspaceName}`
+                      : t.settings.account.extBoundDesc}
+                  </p>
                 </div>
+
+                <ActionButton
+                  size="sm"
+                  variant="outline"
+                  onClick={() => navigate('/extension/settings')}
+                >
+                  {t.settings.account.extManageBtn}
+                </ActionButton>
               </section>
             </div>
           )}
 
           {/* ============================================================== */}
-          {/* 4. 账户与伴灵 */}
+          {/* 5. 拓展与同步 */}
           {/* ============================================================== */}
-          {activeSection === 'account' && (
-            <section className="cf-card p-6 space-y-6">
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div className="space-y-1">
-                  <h2 className="text-[16px] font-semibold">账户与伴灵</h2>
-                  <p className="text-[12px] text-[var(--gsc-ink-muted)]">
-                    所有身份仅存在于本机工作台，不联网注册或上传个人画像。
-                  </p>
-                </div>
-                <ActionButton
-                  size="sm"
-                  variant="outline"
-                  onClick={() => navigate('/login')}
-                >
-                  切换 / 注册本地账户
-                </ActionButton>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div className="space-y-1.5">
-                  <label className="text-[12px] text-[var(--gsc-ink-muted)]" htmlFor="acct-name">
-                    本地账户名称
-                  </label>
-                  <input
-                    id="acct-name"
-                    type="text"
-                    value={s.localAccountName}
-                    onChange={(e) =>
-                      gscActions.updateSettings({ localAccountName: e.target.value })
-                    }
-                    className="cf-input-well w-full h-9 px-3 rounded-[6px] border border-[var(--gsc-border)] bg-[var(--gsc-surface-muted)] text-[13px] focus:outline-none focus:border-[var(--cf-orange)]"
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <label className="text-[12px] text-[var(--gsc-ink-muted)]" htmlFor="comp-name">
-                    主伴灵称呼
-                  </label>
-                  <input
-                    id="comp-name"
-                    type="text"
-                    value={s.companionName}
-                    onChange={(e) =>
-                      gscActions.updateSettings({ companionName: e.target.value })
-                    }
-                    className="cf-input-well w-full h-9 px-3 rounded-[6px] border border-[var(--gsc-border)] bg-[var(--gsc-surface-muted)] text-[13px] focus:outline-none focus:border-[var(--cf-orange)]"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-[var(--gsc-border)]">
-                <div className="cf-panel p-4 flex items-start gap-3">
-                  <TauSpirit size={40} className="shrink-0" />
-                  <div className="space-y-1">
-                    <div className="text-[13px] font-semibold">
-                      伴灵 {s.companionName}（主）
+          {activeSection === 'integrations' && (
+            <div className="space-y-6">
+              <section className="cf-card p-6 space-y-5">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div className="flex items-start gap-3">
+                    <div className="mt-0.5 rounded-[7px] border border-[var(--gsc-border)] bg-[var(--gsc-surface-muted)] p-2 text-[var(--cf-orange)]">
+                      <PanelRight className="h-4 w-4" strokeWidth={1.7} />
                     </div>
-                    <p className="text-[12px] text-[var(--gsc-ink-muted)]">
-                      承担空态引导、思考态光球与“待确认”提案发起。
-                    </p>
+                    <div className="space-y-0.5">
+                      <h2 className="text-[16px] font-semibold">
+                        {t.settings.integrations.extHeading}
+                      </h2>
+                      <p className="text-[12px] text-[var(--gsc-ink-muted)]">
+                        {t.settings.integrations.extDesc}
+                      </p>
+                    </div>
                   </div>
-                </div>
-                <div className="cf-panel p-4 flex items-start gap-3">
-                  <GammaSpirit size={40} className="shrink-0" />
-                  <div className="space-y-1">
-                    <div className="text-[13px] font-semibold">伴灵 Gamma（备）</div>
-                    <p className="text-[12px] text-[var(--gsc-ink-muted)]">
-                      在多文档观点冲突时切入提供“另一个视角”。
-                    </p>
-                  </div>
-                </div>
-              </div>
 
-              <div className="border-t border-[var(--gsc-border)] pt-2">
-                <ToggleRow
-                  title="文档结论冲突时唤醒伴灵 Gamma 提示"
-                  description="例如检测到《架构备忘 A》与《架构备忘 B》立论相反时，自动保留双视角而非强行合并。"
-                  checked={s.gammaContrastAlert}
-                  onToggle={() =>
-                    gscActions.updateSettings({
-                      gammaContrastAlert: !s.gammaContrastAlert,
-                    })
-                  }
-                />
-              </div>
-            </section>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <ActionButton
+                      size="sm"
+                      variant="outline"
+                      onClick={() => navigate('/extension/settings')}
+                    >
+                      <span>{t.settings.integrations.openExtSettings}</span>
+                      <ArrowUpRight className="h-3.5 w-3.5" />
+                    </ActionButton>
+                    <ActionButton
+                      size="sm"
+                      variant="cf-primary"
+                      onClick={() => navigate('/extension')}
+                    >
+                      {t.settings.integrations.openExtPrototype}
+                    </ActionButton>
+                  </div>
+                </div>
+
+                <div className="divide-y divide-[var(--gsc-border)]">
+                  <div className="flex flex-wrap items-center justify-between gap-3 py-3">
+                    <div className="flex items-center gap-2 text-[13px] font-medium text-[var(--gsc-ink-primary)]">
+                      {ext.connectionStatus === 'connected' ? (
+                        <>
+                          <Wifi className="h-4 w-4 text-[var(--gsc-emerald)]" />
+                          <span>{t.settings.integrations.extStatusOnline}</span>
+                        </>
+                      ) : (
+                        <>
+                          <WifiOff className="h-4 w-4 text-[var(--gsc-amber)]" />
+                          <span>{t.settings.integrations.extStatusOffline}</span>
+                        </>
+                      )}
+                    </div>
+                    <ActionButton
+                      size="sm"
+                      variant="outline"
+                      onClick={() => {
+                        gscActions.setExtensionConnection(
+                          ext.connectionStatus === 'connected' ? 'offline' : 'connected'
+                        );
+                        flashSaved();
+                      }}
+                    >
+                      {ext.connectionStatus === 'connected' ? '切换离线演示' : '恢复连接'}
+                    </ActionButton>
+                  </div>
+
+                  <ToggleRow
+                    title={t.settings.integrations.extAutoMode}
+                    description={t.settings.integrations.extAutoModeHint}
+                    checked={ext.autoModeEnabled}
+                    onToggle={() => {
+                      gscActions.toggleExtensionAutoMode();
+                      flashSaved();
+                    }}
+                  />
+
+                  <div className="flex flex-wrap items-center justify-between gap-3 py-3">
+                    <span className="text-[13.5px] font-medium text-[var(--gsc-ink-primary)]">
+                      {t.settings.integrations.extDefaultMode}
+                    </span>
+                    <SegmentedControl<ExtensionCaptureMode>
+                      size="xs"
+                      tone="orange"
+                      ariaLabel={t.settings.integrations.extDefaultMode}
+                      value={ext.defaultCaptureMode}
+                      onChange={(mode) => {
+                        gscActions.updateExtensionPreferences({ defaultCaptureMode: mode });
+                        flashSaved();
+                      }}
+                      options={[
+                        { id: 'page', label: 'Page' },
+                        { id: 'selection', label: 'Selection' },
+                        { id: 'link', label: 'Link' },
+                      ]}
+                    />
+                  </div>
+                </div>
+              </section>
+
+              <section className="cf-card p-6 space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="space-y-0.5">
+                    <h2 className="text-[16px] font-semibold">
+                      {t.settings.integrations.syncHeading}
+                    </h2>
+                    <p className="text-[12px] text-[var(--gsc-ink-muted)]">
+                      {t.settings.integrations.syncDesc}
+                    </p>
+                  </div>
+                  <ActionButton size="sm" variant="outline" onClick={() => navigate('/sync')}>
+                    <span>{t.settings.integrations.openSyncCenter}</span>
+                    <ArrowUpRight className="h-3.5 w-3.5" />
+                  </ActionButton>
+                </div>
+
+                <ul className="divide-y divide-[var(--gsc-border)]">
+                  {store.syncSources.map((src) => (
+                    <li
+                      key={src.id}
+                      className="flex items-center justify-between gap-3 py-2.5 text-[13px]"
+                    >
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <Globe className="h-3.5 w-3.5 text-[var(--gsc-ink-muted)] shrink-0" />
+                        <span className="font-medium text-[var(--gsc-ink-primary)] truncate">
+                          {src.name}
+                        </span>
+                        <span className="text-[11.5px] text-[var(--gsc-ink-muted)] shrink-0">
+                          · {src.type}
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-3 text-[12px] font-mono-tabular text-[var(--gsc-ink-muted)] shrink-0">
+                        <span>{src.itemCount} 条</span>
+                        <span>{formatRelativeTime(src.lastSyncedAt)}</span>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            </div>
           )}
 
           {/* ============================================================== */}
-          {/* 5. 快捷键与存储 */}
+          {/* 6. 快捷键与数据备份 */}
           {/* ============================================================== */}
           {activeSection === 'storage' && (
             <div className="space-y-6">
               <section className="cf-card p-6 space-y-4">
-                <h2 className="text-[16px] font-semibold">键盘快捷键</h2>
+                <h2 className="text-[16px] font-semibold">{t.settings.storage.shortcutsHeading}</h2>
                 <dl className="divide-y divide-[var(--gsc-border)] text-[13px]">
                   {[
                     { key: 'Esc', desc: '关闭当前打开的裁决浮层、新建 Cluster 弹层或引用面板' },
                     { key: '← / →', desc: '在「概览」Cluster 视图或横滑区切换焦点 Cluster' },
                     { key: '@', desc: '在对话输入框中呼出条目 / Cluster / 提案引用选择器' },
+                    { key: '⌘ K / ⌘ ⏎', desc: '在浏览器拓展 Side Panel 中快速搜索 Context 或执行捕获' },
                     { key: '鼠标滚轮', desc: '在「用户画像」画布中平滑缩放 L0–L3 四个层级' },
                   ].map((item) => (
                     <div key={item.key} className="flex items-center justify-between gap-4 py-2.5">
-                      <dt className="font-mono-tabular text-[12px] font-medium px-2 py-0.5 rounded-[4px] border border-[var(--gsc-border)] bg-[var(--gsc-surface-muted)] shadow-[var(--shadow-btn-secondary)]">
+                      <dt className="font-mono-tabular text-[12px] font-medium px-2 py-0.5 rounded-[4px] border border-[var(--gsc-border)] bg-[var(--gsc-surface-muted)] shadow-[var(--shadow-btn-secondary)] shrink-0">
                         {item.key}
                       </dt>
                       <dd className="text-[var(--gsc-ink-secondary)] text-right">
@@ -1021,41 +1587,49 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
               </section>
 
               <section className="cf-card p-6 space-y-4">
-                <div className="flex items-center justify-between">
+                <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
-                    <h2 className="text-[16px] font-semibold">本地存储快照</h2>
+                    <h2 className="text-[16px] font-semibold">{t.settings.storage.backupHeading}</h2>
                     <p className="mt-0.5 text-[12px] text-[var(--gsc-ink-muted)] tabular-nums">
-                      当前浏览器 localStorage 占用约 {storageSizeKb} KB · 共 {store.items.length} 条目 / {store.clusters.length} Cluster
+                      localStorage 占用约 {storageSizeKb} KB · {store.items.length} 材料 ·{' '}
+                      {store.clusters.length} Cluster · {store.chats.length} 对话 ·{' '}
+                      {store.proposals.length} 提案
                     </p>
                   </div>
-                  <ActionButton size="sm" variant="outline" onClick={handleExportSettingsSnapshot}>
-                    <Download className="h-3.5 w-3.5" strokeWidth={1.5} />
-                    <span>导出设置快照</span>
-                  </ActionButton>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <ActionButton size="sm" variant="outline" onClick={handleExportSettingsSnapshot}>
+                      <Download className="h-3.5 w-3.5" strokeWidth={1.5} />
+                      <span>{t.settings.storage.exportSettings}</span>
+                    </ActionButton>
+                    <ActionButton size="sm" variant="cf-primary" onClick={handleExportFullWorkspace}>
+                      <Download className="h-3.5 w-3.5" strokeWidth={1.5} />
+                      <span>{t.settings.storage.exportWorkspace}</span>
+                    </ActionButton>
+                  </div>
                 </div>
                 {snapshotNotice && (
-                  <p className="text-[12px] text-[var(--gsc-ink-primary)]">{snapshotNotice}</p>
+                  <p className="text-[12px] text-[var(--gsc-emerald)]">{snapshotNotice}</p>
                 )}
               </section>
             </div>
           )}
 
           {/* ============================================================== */}
-          {/* 6. 产品自述（嵌入设置子页面） */}
+          {/* 7. 产品自述 */}
           {/* ============================================================== */}
           {activeSection === 'docs' && <DocsPage embedded />}
 
           {/* ============================================================== */}
-          {/* 7. 危险区 */}
+          {/* 8. 危险区 */}
           {/* ============================================================== */}
           {activeSection === 'danger' && (
             <section className="rounded-[8px] border border-[var(--gsc-crimson)]/40 bg-[var(--gsc-crimson-soft)] p-6 space-y-4 shadow-[var(--shadow-card)]">
               <div className="flex items-center gap-2 text-[var(--gsc-crimson)]">
                 <AlertTriangle className="h-4 w-4" strokeWidth={1.5} />
-                <h2 className="text-[16px] font-semibold">危险区</h2>
+                <h2 className="text-[16px] font-semibold">{t.settings.danger.heading}</h2>
               </div>
               <p className="text-[13px] text-[var(--gsc-ink-secondary)]">
-                清空本地工作台数据将移除所有 Cluster、条目与提案（可用于验证全站空态表现）。之后可随时点击“恢复演示默认数据”。
+                {t.settings.danger.desc}
               </p>
 
               <div className="flex flex-wrap gap-2">
@@ -1064,14 +1638,14 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                   size="sm"
                   onClick={() => setConfirmClearOpen(true)}
                 >
-                  清空全部数据
+                  {t.settings.danger.clearBtn}
                 </ActionButton>
                 <ActionButton
                   variant="outline"
                   size="sm"
                   onClick={() => gscActions.resetDemoData()}
                 >
-                  恢复演示默认数据
+                  {t.settings.danger.resetBtn}
                 </ActionButton>
               </div>
 

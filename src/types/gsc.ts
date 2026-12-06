@@ -320,6 +320,8 @@ export interface ModelSuggestion {
   status: 'pending' | 'accepted' | 'rejected';
 }
 
+export type AppLanguage = 'zh-CN' | 'zh-TW' | 'en-US';
+
 export interface AppSettings {
   providerId: ModelProviderId;
   provider: string;
@@ -339,8 +341,16 @@ export interface AppSettings {
   modelSuggestion: ModelSuggestion;
   companionName: string;
   localAccountName: string;
+  language: AppLanguage;
   theme: 'light' | 'dark';
+  themeMode: 'light' | 'dark' | 'system';
+  dateFormat: 'relative' | 'absolute';
+  fontDensity: 'compact' | 'comfortable' | 'spacious';
+  englishFontStyle: 'serif' | 'sans';
   reduceMotion: boolean;
+  toastNotifications: boolean;
+  sidebarPendingBadge: boolean;
+  undoWindowSeconds: 5 | 10 | 30;
   defaultLanding: '/' | '/overview' | '/clusters/cluster_001';
   gammaContrastAlert: boolean;
   lowConfidenceGuard: boolean;

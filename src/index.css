@@ -18,10 +18,15 @@
     color: var(--gsc-ink-primary);
     font-family: "Anthropic Serif", "Newsreader", "Source Serif 4", "PingFang SC", "Microsoft YaHei", "Noto Sans SC", Georgia, serif;
     font-optical-sizing: auto;
-    font-size: 14px;
+    font-size: var(--gsc-base-font-size, 14px);
     font-weight: 400;
     line-height: 1.55;
     text-rendering: optimizeLegibility;
+  }
+
+  .gsc-font-sans,
+  .gsc-font-sans body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif;
   }
 
   .dark body {
@@ -792,3 +797,49 @@
 .dark .gsc-block-recent:focus-within {
   border-color: rgba(16, 185, 129, 0.4);
 }
+
+/* Editorial Document Stage & Elevated Reader Sheet for RawPage */
+.gsc-doc-stage {
+  background-color: var(--gsc-canvas);
+  background-image:
+    radial-gradient(62% 45% at 50% 0%, rgba(243, 128, 32, 0.045) 0%, transparent 72%),
+    radial-gradient(48% 38% at 92% 18%, rgba(0, 81, 195, 0.038) 0%, transparent 72%);
+  background-repeat: no-repeat;
+}
+
+.dark .gsc-doc-stage {
+  background-color: var(--gsc-canvas);
+  background-image:
+    radial-gradient(62% 45% at 50% 0%, rgba(251, 146, 60, 0.075) 0%, transparent 72%),
+    radial-gradient(48% 38% at 92% 18%, rgba(96, 165, 250, 0.055) 0%, transparent 72%);
+  background-repeat: no-repeat;
+}
+
+.gsc-doc-sheet {
+  position: relative;
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.98) 0%,
+    rgba(252, 253, 255, 0.94) 100%
+  );
+  border: 1px solid rgba(15, 23, 42, 0.09);
+  border-radius: 16px;
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, 1),
+    0 1px 2px rgba(15, 23, 42, 0.04),
+    0 14px 36px -14px rgba(15, 23, 42, 0.11);
+}
+
+.dark .gsc-doc-sheet {
+  background: linear-gradient(
+    180deg,
+    rgba(22, 22, 27, 0.96) 0%,
+    rgba(17, 17, 21, 0.94) 100%
+  );
+  border: 1px solid rgba(255, 255, 255, 0.095);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    0 2px 6px rgba(0, 0, 0, 0.45),
+    0 20px 48px -16px rgba(0, 0, 0, 0.72);
+}
+

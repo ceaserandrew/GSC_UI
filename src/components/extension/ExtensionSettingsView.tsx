@@ -689,6 +689,50 @@ export const ExtensionSettingsView: React.FC<ExtensionSettingsViewProps> = ({
                 )}
               </ActionButton>
             </div>
+
+            <div className="gsc-inner-well rounded-[10px] p-3 flex items-center justify-between gap-3">
+              <div className="space-y-0.5">
+                <div className="text-[12.5px] font-medium text-[var(--gsc-ink-primary)]">
+                  界面语言 / Language
+                </div>
+                <div className="text-[11.5px] text-[var(--gsc-ink-muted)]">
+                  同步切换主工作台导航与时间戳语言
+                </div>
+              </div>
+
+              <div className="flex items-center gap-1 rounded-[7px] border border-[var(--gsc-border)] bg-[var(--gsc-surface)]/80 p-0.5">
+                {(
+                  [
+                    { id: 'zh-CN', label: '简中' },
+                    { id: 'zh-TW', label: '繁中' },
+                    { id: 'en-US', label: 'EN' },
+                  ] as const
+                ).map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => {
+                      gscActions.updateSettings({ language: opt.id });
+                      emitTactileToast(
+                        opt.id === 'en-US'
+                          ? 'Switched to English'
+                          : opt.id === 'zh-TW'
+                          ? '已切換為繁體中文'
+                          : '已切换为简体中文',
+                        'success'
+                      );
+                    }}
+                    className={`rounded-[5px] px-2 py-1 text-[11px] font-medium transition-colors cursor-pointer ${
+                      store.settings.language === opt.id
+                        ? 'bg-[var(--cf-orange)] text-white'
+                        : 'text-[var(--gsc-ink-secondary)] hover:text-[var(--gsc-ink-primary)]'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+            </div>
           </div>
 
           <div className="flex items-center justify-between text-[12px] text-[var(--gsc-ink-secondary)] pt-1">

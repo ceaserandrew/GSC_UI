@@ -1,18 +1,21 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import {
-  Check,
-  Cloud,
-  Copy,
+  ChevronDown,
+  ChevronRight,
+  ChevronUp,
   FolderPlus,
-  MessageSquarePlus,
-  PanelRightClose,
+  PanelLeftClose,
+  PanelLeftOpen,
   PanelRightOpen,
   Pencil,
+  RotateCcw,
   Search,
+  X,
 } from 'lucide-react';
-import { EmptyState, ActionButton } from '../components/ui/Primitives';
+import { RawDocumentInspector } from '../components/materials/RawDocumentInspector';
 import { MaterialFormatLogo } from '../components/ui/MaterialFormatLogo';
-import { TypeIcon, getKindLabel } from '../components/ui/TypeIcon';
+import { ActionButton, EmptyState, emitTactileToast } from '../components/ui/Primitives';
+import { getKindLabel } from '../components/ui/TypeIcon';
 import { navigate } from '../router';
 import { gscActions, useGscStore } from '../store/store';
 import type { Item, RawItemKind } from '../types/gsc';
@@ -30,13 +33,21 @@ export const RawPage: React.FC<RawPageProps> = ({ selectedId }) => {
   const [timeFilter, setTimeFilter] = useState<'all' | '24h' | '7d'>('all');
   const [searchText, setSearchText] = useState('');
   const [onlyUngrouped, setOnlyUngrouped] = useState(false);
-  const [previewSurfaceDark, setPreviewSurfaceDark] = useState(false);
-  const [copiedUri, setCopiedUri] = useState(false);
+
+  // 三个子页均可独立收缩
+  const [filtersCollapsed, setFiltersCollapsed] = useState(false);
+  const [listCollapsed, setListCollapsed] = useState(false);
+  const [rightCollapsed, setRightCollapsed] = useState(false);
+  const preFocusStateRef = useRef<{ filters: boolean; list: boolean } | null>(null);
+
+  // 左侧筛选项内部折叠态，避免纵向拥挤
+  const [kindGroupOpen, setKindGroupOpen] = useState(true);
+  const [domainGroupOpen, setDomainGroupOpen] = useState(true);
+  const [timeGroupOpen, setTimeGroupOpen] = useState(false);
 
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [renameText, setRenameText] = useState('');
   const [groupingId, setGroupingId] = useState<string | null>(null);
-  const [rightCollapsed, setRightCollapsed] = useState(false);
 
   const rawItems = useMemo(
     () =>
@@ -83,9 +94,54 @@ export const RawPage: React.FC<RawPageProps> = ({ selectedId }) => {
     rawItems.find((i) => i.id === selectedId) ??
     filtered[0];
 
+  const activeIndex = activeItem
+    ? filtered.findIndex((i) => i.id === activeItem.id)
+    : -1;
+
+  const hasActiveFilter =
+    kindFilter !== 'all' ||
+    domainFilter !== 'all' ||
+    timeFilter !== 'all' ||
+    onlyUngrouped ||
+    searchText.trim().length > 0;
+
+  const resetFilters = () => {
+    setKindFilter('all');
+    setDomainFilter('all');
+    setTimeFilter('all');
+    setSearchText('');
+    setOnlyUngrouped(false);
+  };
+
+  const isFocusMode = filtersCollapsed && listCollapsed && !rightCollapsed;
+
+  const handleToggleFocusMode = () => {
+    if (isFocusMode) {
+      const prev = preFocusStateRef.current;
+      setFiltersCollapsed(prev ? prev.filters : false);
+      setListCollapsed(prev ? prev.list : false);
+      preFocusStateRef.current = null;
+    } else {
+      preFocusStateRef.current = {
+        filters: filtersCollapsed,
+        list: listCollapsed,
+      };
+      setFiltersCollapsed(true);
+      setListCollapsed(true);
+      setRightCollapsed(false);
+    }
+  };
+
+  const stepActiveItem = (delta: -1 | 1) => {
+    if (filtered.length === 0) return;
+    const baseIdx = activeIndex >= 0 ? activeIndex : 0;
+    const nextIdx = (baseIdx + delta + filtered.length) % filtered.length;
+    navigate(`/raw/${filtered[nextIdx].id}`);
+  };
+
   if (rawItems.length === 0) {
     return (
-      <div className="gsc-page-enter max-w-[960px]">
+      <div className="gsc-page-enter mx-auto max-w-[960px] px-6 py-8">
         <h1 className="text-[28px] font-semibold tracking-tight mb-6">原始信息</h1>
         <EmptyState
           description="工作台里还没有原始文档、对话或文件。"
@@ -98,534 +154,586 @@ export const RawPage: React.FC<RawPageProps> = ({ selectedId }) => {
     );
   }
 
+  const allCollapsed = filtersCollapsed && listCollapsed && rightCollapsed;
+
   return (
-    <div
-      className={`gsc-page-enter grid grid-cols-1 gap-6 min-h-[calc(100vh-112px)] transition-[grid-template-columns] duration-[380ms] [transition-timing-function:var(--ease-glide-lag)] ${
-        rightCollapsed
-          ? 'lg:grid-cols-[210px_1fr_44px]'
-          : 'lg:grid-cols-[210px_1fr_360px]'
-      }`}
-    >
-      <aside className="space-y-5">
-        <div>
-          <h1 className="text-[28px] font-semibold tracking-tight">原始信息</h1>
-          <p className="mt-1 text-[12px] text-[var(--gsc-ink-muted)] tabular-nums">
-            共 {rawItems.length} 份材料 · 当前显示 {filtered.length} 份
-          </p>
-        </div>
+    <div className="gsc-page-enter flex h-full w-full flex-col md:flex-row overflow-hidden bg-[var(--gsc-canvas)]">
+      {/* 子页 1：筛选与分类面板（可独立收缩为 44px 窄轨） */}
+      {filtersCollapsed ? (
+        <aside
+          aria-label="筛选面板已收起"
+          className="flex md:w-[44px] shrink-0 items-center justify-between md:justify-start md:flex-col border-b md:border-b-0 md:border-r border-[var(--gsc-border)] bg-[var(--gsc-surface)]/75 px-3 py-2 md:px-0 md:py-3 gap-3"
+        >
+          <button
+            type="button"
+            onClick={() => setFiltersCollapsed(false)}
+            className="cf-keycap relative rounded-[6px] p-1.5 text-[var(--gsc-ink-secondary)] hover:bg-[var(--gsc-surface-muted)] hover:text-[var(--cf-orange)] transition-colors cursor-pointer"
+            title="展开筛选视图"
+            aria-label="展开筛选视图"
+          >
+            <PanelLeftOpen className="h-4 w-4" strokeWidth={1.7} />
+            {hasActiveFilter && (
+              <span
+                aria-hidden="true"
+                className="absolute right-0.5 top-0.5 h-1.5 w-1.5 rounded-full bg-[var(--cf-orange)]"
+              />
+            )}
+          </button>
+          <button
+            type="button"
+            onClick={() => setFiltersCollapsed(false)}
+            className="text-[11px] font-medium text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)] md:[writing-mode:vertical-rl] tracking-widest py-1 cursor-pointer"
+          >
+            筛选视图
+          </button>
+        </aside>
+      ) : (
+        <aside
+          aria-label="筛选与分类"
+          className="flex w-full md:w-[204px] xl:w-[222px] shrink-0 flex-col border-b md:border-b-0 md:border-r border-[var(--gsc-border)] bg-[var(--gsc-surface)]/65 overflow-hidden max-h-[260px] md:max-h-none"
+        >
+          {/* 顶部栏 */}
+          <div className="flex h-12 shrink-0 items-center justify-between gap-2 border-b border-[var(--gsc-border-subtle)] px-4">
+            <div className="flex items-center gap-2 min-w-0">
+              <span className="text-[13px] font-semibold text-[var(--gsc-ink-primary)] truncate">
+                筛选视图
+              </span>
+              {hasActiveFilter && (
+                <button
+                  type="button"
+                  onClick={resetFilters}
+                  className="inline-flex items-center gap-0.5 text-[11px] font-medium text-[var(--cf-blue)] hover:underline shrink-0 cursor-pointer"
+                  title="重置筛选条件"
+                >
+                  <RotateCcw className="h-2.5 w-2.5" />
+                  <span>重置</span>
+                </button>
+              )}
+            </div>
 
-        <div className="relative">
-          <Search
-            className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-[var(--gsc-ink-muted)]"
-            strokeWidth={1.5}
-          />
-          <input
-            type="text"
-            value={searchText}
-            onChange={(e) => setSearchText(e.target.value)}
-            placeholder="搜索标题或正文…"
-            className="cf-input-well w-full h-8 pl-8 pr-2.5 rounded-[6px] bg-[var(--gsc-surface)] border border-[var(--gsc-border)] text-[12px] focus:outline-none focus:border-[var(--cf-orange)]"
-          />
-        </div>
-
-        <label className="flex items-center gap-2 px-1 text-[12px] text-[var(--gsc-ink-secondary)] cursor-pointer select-none">
-          <input
-            type="checkbox"
-            checked={onlyUngrouped}
-            onChange={(e) => setOnlyUngrouped(e.target.checked)}
-            className="h-3.5 w-3.5 accent-[var(--cf-orange)]"
-          />
-          <span>仅看尚未归组材料</span>
-        </label>
-
-        <div className="space-y-2">
-          <div className="text-[12px] font-medium text-[var(--gsc-ink-muted)]">类型</div>
-          <div className="flex flex-col gap-1">
-            {[
-              { id: 'all', label: '全部类型' },
-              { id: 'cloud_visual', label: '云端视觉资产' },
-              { id: 'document', label: '文档' },
-              { id: 'conversation', label: '对话' },
-              { id: 'file', label: '文件' },
-            ].map((opt) => (
-              <button
-                key={opt.id}
-                type="button"
-                onClick={() =>
-                  setKindFilter(opt.id as 'all' | RawItemKind | 'cloud_visual')
-                }
-                className={`text-left px-2.5 h-8 rounded-[6px] border text-[13px] transition-all duration-75 cursor-pointer ${
-                  kindFilter === opt.id
-                    ? 'bg-[var(--gsc-surface)] border-[var(--cf-orange)] font-medium text-[var(--gsc-ink-primary)] shadow-[var(--shadow-btn-secondary)]'
-                    : 'border-transparent text-[var(--gsc-ink-secondary)] hover:bg-[var(--gsc-surface)]/70'
-                }`}
-              >
-                {opt.label}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        <div className="space-y-2">
-          <div className="text-[12px] font-medium text-[var(--gsc-ink-muted)]">域</div>
-          <div className="flex flex-col gap-1">
             <button
               type="button"
-              onClick={() => setDomainFilter('all')}
-              className={`text-left px-2.5 h-8 rounded-[6px] border text-[13px] transition-all duration-75 cursor-pointer ${
-                domainFilter === 'all'
-                  ? 'bg-[var(--gsc-surface)] border-[var(--cf-orange)] font-medium text-[var(--gsc-ink-primary)] shadow-[var(--shadow-btn-secondary)]'
-                  : 'border-transparent text-[var(--gsc-ink-secondary)] hover:bg-[var(--gsc-surface)]/70'
-              }`}
+              onClick={() => setFiltersCollapsed(true)}
+              className="cf-keycap rounded-[6px] p-1.5 text-[var(--gsc-ink-muted)] hover:bg-[var(--gsc-surface-muted)] hover:text-[var(--gsc-ink-primary)] transition-colors cursor-pointer shrink-0"
+              title="收起筛选子页"
+              aria-label="收起筛选子页"
             >
-              全部领域
+              <PanelLeftClose className="h-4 w-4" strokeWidth={1.7} />
             </button>
-            {domains.map((dom) => (
-              <button
-                key={dom}
-                type="button"
-                onClick={() => setDomainFilter(dom)}
-                className={`text-left px-2.5 h-8 rounded-[6px] border text-[13px] truncate transition-all duration-75 cursor-pointer ${
-                  domainFilter === dom
-                    ? 'bg-[var(--gsc-surface)] border-[var(--cf-orange)] font-medium text-[var(--gsc-ink-primary)] shadow-[var(--shadow-btn-secondary)]'
-                    : 'border-transparent text-[var(--gsc-ink-secondary)] hover:bg-[var(--gsc-surface)]/70'
-                }`}
-              >
-                {dom}
-              </button>
-            ))}
           </div>
-        </div>
 
-        <div className="space-y-2">
-          <div className="text-[12px] font-medium text-[var(--gsc-ink-muted)]">时间</div>
-          <div className="flex flex-col gap-1">
-            {[
-              { id: 'all', label: '全部时间' },
-              { id: '24h', label: '24 小时内' },
-              { id: '7d', label: '最近 7 天' },
-            ].map((opt) => (
+          <div className="flex-1 overflow-y-auto px-3.5 py-3.5 space-y-4">
+            <div className="space-y-2.5">
+              <div className="relative">
+                <Search
+                  className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-[var(--gsc-ink-muted)]"
+                  strokeWidth={1.5}
+                />
+                <input
+                  type="text"
+                  value={searchText}
+                  onChange={(e) => setSearchText(e.target.value)}
+                  placeholder="搜索标题或正文…"
+                  className="cf-input-well w-full h-8 pl-8 pr-7 rounded-[7px] bg-[var(--gsc-surface)] border border-[var(--gsc-border)] text-[12px] focus:outline-none focus:border-[var(--cf-orange)]"
+                />
+                {searchText && (
+                  <button
+                    type="button"
+                    onClick={() => setSearchText('')}
+                    aria-label="清空搜索"
+                    className="absolute right-2 top-2 text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)] cursor-pointer"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                )}
+              </div>
+
+              <label className="flex items-center gap-2 px-1 text-[12px] text-[var(--gsc-ink-secondary)] cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={onlyUngrouped}
+                  onChange={(e) => setOnlyUngrouped(e.target.checked)}
+                  className="h-3.5 w-3.5 accent-[var(--cf-orange)]"
+                />
+                <span>仅看尚未归组材料</span>
+              </label>
+            </div>
+
+            {/* 筛选分组：类型 */}
+            <div className="space-y-1.5 pt-1 border-t border-[var(--gsc-border-subtle)]">
               <button
-                key={opt.id}
                 type="button"
-                onClick={() => setTimeFilter(opt.id as 'all' | '24h' | '7d')}
-                className={`text-left px-2.5 h-8 rounded-[6px] border text-[13px] transition-all duration-75 cursor-pointer ${
-                  timeFilter === opt.id
-                    ? 'bg-[var(--gsc-surface)] border-[var(--cf-orange)] font-medium text-[var(--gsc-ink-primary)] shadow-[var(--shadow-btn-secondary)]'
-                    : 'border-transparent text-[var(--gsc-ink-secondary)] hover:bg-[var(--gsc-surface)]/70'
-                }`}
+                onClick={() => setKindGroupOpen((v) => !v)}
+                className="flex w-full items-center justify-between px-1 py-1 text-[11.5px] font-medium text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)] cursor-pointer"
               >
-                {opt.label}
+                <span>类型</span>
+                {kindGroupOpen ? (
+                  <ChevronDown className="h-3.5 w-3.5" />
+                ) : (
+                  <ChevronRight className="h-3.5 w-3.5" />
+                )}
               </button>
-            ))}
-          </div>
-        </div>
-      </aside>
+              {kindGroupOpen && (
+                <div className="flex flex-col gap-0.5">
+                  {[
+                    { id: 'all', label: '全部类型' },
+                    { id: 'cloud_visual', label: '云端视觉资产' },
+                    { id: 'document', label: '文档' },
+                    { id: 'conversation', label: '对话' },
+                    { id: 'file', label: '文件' },
+                  ].map((opt) => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() =>
+                        setKindFilter(opt.id as 'all' | RawItemKind | 'cloud_visual')
+                      }
+                      className={`text-left px-2.5 h-8 rounded-[7px] border text-[12.5px] transition-all duration-100 cursor-pointer ${
+                        kindFilter === opt.id
+                          ? 'bg-[var(--gsc-surface)] border-[var(--cf-orange)]/75 font-medium text-[var(--gsc-ink-primary)] shadow-[var(--shadow-btn-secondary)]'
+                          : 'border-transparent text-[var(--gsc-ink-secondary)] hover:bg-[var(--gsc-surface)]/75 hover:text-[var(--gsc-ink-primary)]'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
 
-      <section className="min-w-0">
-        {filtered.length === 0 ? (
-          <EmptyState
-            description="当前筛选条件下没有匹配的原始材料。"
-            actionLabel="重置筛选"
-            onAction={() => {
-              setKindFilter('all');
-              setDomainFilter('all');
-              setTimeFilter('all');
-              setSearchText('');
-              setOnlyUngrouped(false);
-            }}
-          />
-        ) : (
-          <ul className="divide-y divide-[var(--gsc-border)]">
-            {filtered.map((item) => {
-              const isSelected = activeItem?.id === item.id;
-              return (
-                <li key={item.id} className="group relative">
-                  {renamingId === item.id ? (
-                    <div className="flex h-[44px] items-center gap-2 px-3 bg-[var(--gsc-surface)]">
-                        <input
-                          type="text"
-                          value={renameText}
-                          onChange={(e) => setRenameText(e.target.value)}
-                          onKeyDown={(e) => {
-                            if (e.key === 'Enter') {
+            {/* 筛选分组：领域 */}
+            <div className="space-y-1.5 pt-1 border-t border-[var(--gsc-border-subtle)]">
+              <button
+                type="button"
+                onClick={() => setDomainGroupOpen((v) => !v)}
+                className="flex w-full items-center justify-between px-1 py-1 text-[11.5px] font-medium text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)] cursor-pointer"
+              >
+                <span>域 ({domains.length})</span>
+                {domainGroupOpen ? (
+                  <ChevronDown className="h-3.5 w-3.5" />
+                ) : (
+                  <ChevronRight className="h-3.5 w-3.5" />
+                )}
+              </button>
+              {domainGroupOpen && (
+                <div className="flex flex-col gap-0.5">
+                  <button
+                    type="button"
+                    onClick={() => setDomainFilter('all')}
+                    className={`text-left px-2.5 h-8 rounded-[7px] border text-[12.5px] transition-all duration-100 cursor-pointer ${
+                      domainFilter === 'all'
+                        ? 'bg-[var(--gsc-surface)] border-[var(--cf-orange)]/75 font-medium text-[var(--gsc-ink-primary)] shadow-[var(--shadow-btn-secondary)]'
+                        : 'border-transparent text-[var(--gsc-ink-secondary)] hover:bg-[var(--gsc-surface)]/75 hover:text-[var(--gsc-ink-primary)]'
+                    }`}
+                  >
+                    全部领域
+                  </button>
+                  {domains.map((dom) => (
+                    <button
+                      key={dom}
+                      type="button"
+                      onClick={() => setDomainFilter(dom)}
+                      className={`text-left px-2.5 h-8 rounded-[7px] border text-[12.5px] truncate transition-all duration-100 cursor-pointer ${
+                        domainFilter === dom
+                          ? 'bg-[var(--gsc-surface)] border-[var(--cf-orange)]/75 font-medium text-[var(--gsc-ink-primary)] shadow-[var(--shadow-btn-secondary)]'
+                          : 'border-transparent text-[var(--gsc-ink-secondary)] hover:bg-[var(--gsc-surface)]/75 hover:text-[var(--gsc-ink-primary)]'
+                      }`}
+                    >
+                      {dom}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* 筛选分组：时间 */}
+            <div className="space-y-1.5 pt-1 border-t border-[var(--gsc-border-subtle)]">
+              <button
+                type="button"
+                onClick={() => setTimeGroupOpen((v) => !v)}
+                className="flex w-full items-center justify-between px-1 py-1 text-[11.5px] font-medium text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)] cursor-pointer"
+              >
+                <span>时间范围</span>
+                {timeGroupOpen ? (
+                  <ChevronDown className="h-3.5 w-3.5" />
+                ) : (
+                  <ChevronRight className="h-3.5 w-3.5" />
+                )}
+              </button>
+              {timeGroupOpen && (
+                <div className="flex flex-col gap-0.5">
+                  {[
+                    { id: 'all', label: '全部时间' },
+                    { id: '24h', label: '24 小时内' },
+                    { id: '7d', label: '最近 7 天' },
+                  ].map((opt) => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => setTimeFilter(opt.id as 'all' | '24h' | '7d')}
+                      className={`text-left px-2.5 h-8 rounded-[7px] border text-[12.5px] transition-all duration-100 cursor-pointer ${
+                        timeFilter === opt.id
+                          ? 'bg-[var(--gsc-surface)] border-[var(--cf-orange)]/75 font-medium text-[var(--gsc-ink-primary)] shadow-[var(--shadow-btn-secondary)]'
+                          : 'border-transparent text-[var(--gsc-ink-secondary)] hover:bg-[var(--gsc-surface)]/75 hover:text-[var(--gsc-ink-primary)]'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        </aside>
+      )}
+
+      {/* 子页 2：材料目录列表（可独立收缩为 44px 窄轨并附上下篇快速翻页） */}
+      {listCollapsed ? (
+        <aside
+          aria-label="材料列表已收起"
+          className="flex md:w-[44px] shrink-0 items-center justify-between md:justify-start md:flex-col border-b md:border-b-0 md:border-r border-[var(--gsc-border)] bg-[var(--gsc-surface)]/75 px-3 py-2 md:px-0 md:py-3 gap-2.5"
+        >
+          <button
+            type="button"
+            onClick={() => setListCollapsed(false)}
+            className="cf-keycap rounded-[6px] p-1.5 text-[var(--gsc-ink-secondary)] hover:bg-[var(--gsc-surface-muted)] hover:text-[var(--cf-orange)] transition-colors cursor-pointer"
+            title="展开材料目录"
+            aria-label="展开材料目录"
+          >
+            <PanelLeftOpen className="h-4 w-4" strokeWidth={1.7} />
+          </button>
+
+          {filtered.length > 1 && (
+            <div className="flex md:flex-col items-center gap-1 md:border-y md:border-[var(--gsc-border-subtle)] md:py-1.5">
+              <button
+                type="button"
+                onClick={() => stepActiveItem(-1)}
+                className="rounded-[5px] p-1 text-[var(--gsc-ink-muted)] hover:bg-[var(--gsc-surface-muted)] hover:text-[var(--gsc-ink-primary)] cursor-pointer"
+                title="上一份材料"
+                aria-label="上一份材料"
+              >
+                <ChevronUp className="h-3.5 w-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => stepActiveItem(1)}
+                className="rounded-[5px] p-1 text-[var(--gsc-ink-muted)] hover:bg-[var(--gsc-surface-muted)] hover:text-[var(--gsc-ink-primary)] cursor-pointer"
+                title="下一份材料"
+                aria-label="下一份材料"
+              >
+                <ChevronDown className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          )}
+
+          <button
+            type="button"
+            onClick={() => setListCollapsed(false)}
+            className="text-[11px] font-medium text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)] md:[writing-mode:vertical-rl] tracking-widest py-1 cursor-pointer"
+          >
+            材料目录 · {filtered.length}
+          </button>
+        </aside>
+      ) : (
+        <section
+          aria-label="原始材料列表"
+          className={`flex flex-col border-b md:border-b-0 md:border-r border-[var(--gsc-border)] bg-[var(--gsc-surface)]/35 overflow-hidden ${
+            rightCollapsed
+              ? 'flex-1 min-w-0'
+              : 'h-[280px] md:h-full w-full md:w-[270px] lg:w-[310px] xl:w-[350px] shrink-0'
+          }`}
+        >
+          {/* 列表顶栏 */}
+          <div className="flex h-12 shrink-0 items-center justify-between gap-2 border-b border-[var(--gsc-border)] bg-[var(--gsc-surface)]/75 px-4">
+            <div className="flex items-center gap-2 min-w-0">
+              <h1 className="text-[14px] font-semibold text-[var(--gsc-ink-primary)] truncate">
+                原始信息
+              </h1>
+              <span className="font-mono-tabular text-[11.5px] text-[var(--gsc-ink-muted)] shrink-0">
+                {filtered.length}/{rawItems.length}
+              </span>
+            </div>
+
+            <div className="flex items-center gap-1 shrink-0">
+              {filtersCollapsed && (
+                <button
+                  type="button"
+                  onClick={() => setFiltersCollapsed(false)}
+                  className="inline-flex items-center gap-1 rounded-[6px] px-2 h-7 text-[11.5px] font-medium text-[var(--gsc-ink-secondary)] hover:bg-[var(--gsc-surface-muted)] cursor-pointer"
+                >
+                  筛选
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setListCollapsed(true)}
+                className="cf-keycap rounded-[6px] p-1.5 text-[var(--gsc-ink-muted)] hover:bg-[var(--gsc-surface-muted)] hover:text-[var(--gsc-ink-primary)] transition-colors cursor-pointer"
+                title="收起材料列表子页"
+                aria-label="收起材料列表子页"
+              >
+                <PanelLeftClose className="h-4 w-4" strokeWidth={1.7} />
+              </button>
+            </div>
+          </div>
+
+          <div className="flex-1 overflow-y-auto px-2.5 py-2.5">
+            {filtered.length === 0 ? (
+              <div className="p-4">
+                <EmptyState
+                  description="当前筛选条件下没有匹配的原始材料。"
+                  actionLabel="重置筛选"
+                  onAction={resetFilters}
+                />
+              </div>
+            ) : (
+              <ul className="space-y-1">
+                {filtered.map((item) => {
+                  const isSelected = activeItem?.id === item.id;
+                  return (
+                    <li key={item.id} className="group relative">
+                      {renamingId === item.id ? (
+                        <div className="flex min-h-[54px] items-center gap-2 rounded-[9px] border border-[var(--cf-orange)] bg-[var(--gsc-surface)] px-3 py-2">
+                          <input
+                            type="text"
+                            value={renameText}
+                            onChange={(e) => setRenameText(e.target.value)}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter') {
+                                gscActions.renameItem(item.id, renameText);
+                                setRenamingId(null);
+                                emitTactileToast('已更新材料标题', 'success');
+                              } else if (e.key === 'Escape') {
+                                setRenamingId(null);
+                              }
+                            }}
+                            autoFocus
+                            className="cf-input-well flex-1 bg-[var(--gsc-surface-muted)] px-2.5 py-1 text-[13px] rounded-[6px] border border-[var(--gsc-border)] focus:outline-none focus:border-[var(--cf-orange)]"
+                          />
+                          <ActionButton
+                            size="sm"
+                            variant="cf-primary"
+                            onClick={() => {
                               gscActions.renameItem(item.id, renameText);
                               setRenamingId(null);
-                            } else if (e.key === 'Escape') {
-                              setRenamingId(null);
-                            }
-                          }}
-                          autoFocus
-                          className="cf-input-well flex-1 bg-[var(--gsc-surface-muted)] px-2 py-1 text-[13px] rounded-[6px] border border-[var(--gsc-border)] focus:outline-none focus:border-[var(--cf-orange)]"
-                        />
-                        <ActionButton
-                          size="sm"
-                          variant="cf-primary"
-                          onClick={() => {
-                            gscActions.renameItem(item.id, renameText);
-                            setRenamingId(null);
-                          }}
-                        >
-                          保存
-                        </ActionButton>
-                      </div>
-                    ) : (
-                      <div
-                        role="button"
-                        tabIndex={0}
-                        onClick={() => navigate(`/raw/${item.id}`)}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter' || e.key === ' ') {
-                            e.preventDefault();
-                            navigate(`/raw/${item.id}`);
-                          }
-                        }}
-                        className={`flex min-h-[44px] items-center justify-between gap-3 px-3 py-1.5 rounded-[6px] border transition-all duration-75 cursor-pointer ${
-                          isSelected
-                            ? 'bg-[var(--gsc-surface)] border-[var(--gsc-border)] shadow-[var(--shadow-card)]'
-                            : 'border-transparent hover:bg-[var(--gsc-surface)]/75'
-                        }`}
-                      >
-                      <div className="flex items-center gap-3 min-w-0 flex-1">
-                        {item.cloudAsset?.previewDataUrl ? (
-                          <div
-                            className="h-9 w-9 shrink-0 rounded-[6px] border border-[var(--gsc-border)] flex items-center justify-center overflow-hidden p-1"
-                            style={{
-                              backgroundImage:
-                                'repeating-conic-gradient(var(--gsc-surface-muted) 0% 25%, transparent 0% 50%)',
-                              backgroundSize: '8px 8px',
+                              emitTactileToast('已更新材料标题', 'success');
                             }}
                           >
-                            <img
-                              src={item.cloudAsset.previewDataUrl}
-                              alt={item.title}
-                              className="max-h-full max-w-full object-contain"
-                            />
-                          </div>
-                        ) : (
-                          <MaterialFormatLogo item={item} size={26} />
-                        )}
-                        <div className="min-w-0 flex-1">
-                          <div className="text-[14px] font-medium text-[var(--gsc-ink-primary)] line-clamp-2 leading-snug">
-                            {item.title}
-                          </div>
-                          <div className="text-[12px] text-[var(--gsc-ink-muted)] truncate">
-                            {item.storageMode === 'cloud_visual' ? '云端视觉原件' : getKindLabel(item.kind)} ·{' '}
-                            {item.cloudAsset ? (
-                              <span className="font-mono-tabular">
-                                {formatBytes(item.cloudAsset.fileSizeBytes)}
-                              </span>
+                            保存
+                          </ActionButton>
+                        </div>
+                      ) : (
+                        <div
+                          role="button"
+                          tabIndex={0}
+                          onClick={() => navigate(`/raw/${item.id}`)}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter' || e.key === ' ') {
+                              e.preventDefault();
+                              navigate(`/raw/${item.id}`);
+                            }
+                          }}
+                          className={`relative flex items-start gap-3 rounded-[10px] border px-3 py-2.5 transition-all duration-150 cursor-pointer ${
+                            isSelected
+                              ? 'bg-[var(--gsc-surface)] border-[var(--gsc-border-strong)] shadow-[var(--shadow-card)]'
+                              : 'border-transparent hover:bg-[var(--gsc-surface)]/80 hover:border-[var(--gsc-border-subtle)]'
+                          }`}
+                        >
+                          <div className="mt-0.5 shrink-0">
+                            {item.cloudAsset?.previewDataUrl ? (
+                              <div
+                                className="h-8 w-8 rounded-[6px] border border-[var(--gsc-border)] flex items-center justify-center overflow-hidden p-1"
+                                style={{
+                                  backgroundImage:
+                                    'repeating-conic-gradient(var(--gsc-surface-muted) 0% 25%, transparent 0% 50%)',
+                                  backgroundSize: '8px 8px',
+                                }}
+                              >
+                                <img
+                                  src={item.cloudAsset.previewDataUrl}
+                                  alt={item.title}
+                                  className="max-h-full max-w-full object-contain"
+                                />
+                              </div>
                             ) : (
-                              item.sourceName
-                            )}{' '}
-                            ·{' '}
-                            <span className="tabular-nums">
-                              {formatRelativeTime(item.lastTouchedAt)}
-                            </span>
-                            {item.clusterIds.length === 0 && ' · 未归组'}
+                              <MaterialFormatLogo item={item} size={24} />
+                            )}
+                          </div>
+
+                          <div className="min-w-0 flex-1 space-y-1">
+                            <div className="text-[13.5px] font-medium text-[var(--gsc-ink-primary)] line-clamp-2 leading-[1.4]">
+                              {item.title}
+                            </div>
+                            <div className="flex items-center gap-1.5 text-[11.5px] text-[var(--gsc-ink-muted)] truncate">
+                              <span className="truncate">
+                                {item.storageMode === 'cloud_visual'
+                                  ? '云端视觉'
+                                  : getKindLabel(item.kind)}
+                              </span>
+                              <span aria-hidden="true">·</span>
+                              <span className="truncate">
+                                {item.cloudAsset
+                                  ? formatBytes(item.cloudAsset.fileSizeBytes)
+                                  : item.sourceName}
+                              </span>
+                              <span aria-hidden="true">·</span>
+                              <span className="font-mono-tabular shrink-0">
+                                {formatRelativeTime(item.lastTouchedAt)}
+                              </span>
+                              {item.clusterIds.length === 0 && (
+                                <>
+                                  <span aria-hidden="true">·</span>
+                                  <span className="text-[var(--gsc-amber)] shrink-0">
+                                    未归组
+                                  </span>
+                                </>
+                              )}
+                            </div>
+                          </div>
+
+                          {/* 悬浮操作胶囊：绝对定位叠层，绝不挤压标题宽度 */}
+                          <div
+                            className="absolute right-2 top-2 z-10 flex items-center gap-0.5 rounded-[7px] border border-[var(--gsc-border)] bg-[var(--gsc-surface)]/95 backdrop-blur-md p-0.5 shadow-sm opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto group-focus-within:opacity-100 group-focus-within:pointer-events-auto transition-opacity duration-150"
+                            onClick={(e) => e.stopPropagation()}
+                          >
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setGroupingId(groupingId === item.id ? null : item.id)
+                              }
+                              className="inline-flex items-center gap-1 rounded-[5px] px-1.5 h-6 text-[11px] font-medium text-[var(--gsc-ink-secondary)] hover:bg-[var(--gsc-surface-muted)] hover:text-[var(--gsc-ink-primary)] cursor-pointer"
+                              title="加进 Cluster"
+                            >
+                              <FolderPlus className="h-3 w-3" strokeWidth={1.6} />
+                              <span>归组</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setRenamingId(item.id);
+                                setRenameText(item.title);
+                              }}
+                              className="inline-flex items-center justify-center rounded-[5px] w-6 h-6 text-[var(--gsc-ink-secondary)] hover:bg-[var(--gsc-surface-muted)] hover:text-[var(--gsc-ink-primary)] cursor-pointer"
+                              title="重命名"
+                              aria-label="重命名"
+                            >
+                              <Pencil className="h-3 w-3" strokeWidth={1.6} />
+                            </button>
                           </div>
                         </div>
-                      </div>
+                      )}
 
-                      <div
-                        className="flex items-center gap-1 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity shrink-0"
-                        onClick={(e) => e.stopPropagation()}
-                      >
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setGroupingId(groupingId === item.id ? null : item.id)
-                          }
-                          className="inline-flex items-center gap-1 rounded-[6px] px-2 h-7 text-[12px] text-[var(--gsc-ink-secondary)] hover:bg-[var(--gsc-surface-muted)] cursor-pointer"
-                          title="加进 Cluster"
+                      {groupingId === item.id && (
+                        <div
+                          className="cf-card mt-1.5 mb-2 mx-1 p-3 space-y-2"
+                          onClick={(e) => e.stopPropagation()}
                         >
-                          <FolderPlus className="h-3.5 w-3.5" strokeWidth={1.5} />
-                          <span>加进 Cluster</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setRenamingId(item.id);
-                            setRenameText(item.title);
-                          }}
-                          className="inline-flex items-center gap-1 rounded-[6px] px-2 h-7 text-[12px] text-[var(--gsc-ink-secondary)] hover:bg-[var(--gsc-surface-muted)] cursor-pointer"
-                          title="重命名"
-                        >
-                          <Pencil className="h-3.5 w-3.5" strokeWidth={1.5} />
-                          <span>重命名</span>
-                        </button>
-                      </div>
-                    </div>
-                  )}
-
-                  {groupingId === item.id && (
-                    <div
-                      className="cf-card mt-1 mb-2 ml-8 p-3 space-y-2"
-                      onClick={(e) => e.stopPropagation()}
-                    >
-                      <div className="text-[12px] text-[var(--gsc-ink-muted)]">
-                        选择要归入的 Cluster：
-                      </div>
-                      <div className="flex flex-wrap gap-2">
-                        {store.clusters.map((c) => {
-                          const alreadyIn = c.itemIds.includes(item.id);
-                          return (
-                            <ActionButton
-                              key={c.id}
-                              size="sm"
-                              variant={alreadyIn ? 'ghost' : 'outline'}
-                              disabled={alreadyIn}
-                              onClick={() => {
-                                gscActions.addMaterialToCluster(c.id, {
-                                  existingItemId: item.id,
-                                });
-                                setGroupingId(null);
-                              }}
+                          <div className="flex items-center justify-between text-[11.5px] text-[var(--gsc-ink-muted)]">
+                            <span>选择要归入的 Cluster：</span>
+                            <button
+                              type="button"
+                              onClick={() => setGroupingId(null)}
+                              className="hover:text-[var(--gsc-ink-primary)] cursor-pointer"
                             >
-                              {alreadyIn ? `已在 ${c.name}` : `收入 ${c.name}`}
-                            </ActionButton>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </section>
+                              关闭
+                            </button>
+                          </div>
+                          <div className="flex flex-wrap gap-1.5">
+                            {store.clusters.map((c) => {
+                              const alreadyIn = c.itemIds.includes(item.id);
+                              return (
+                                <ActionButton
+                                  key={c.id}
+                                  size="sm"
+                                  variant={alreadyIn ? 'ghost' : 'outline'}
+                                  disabled={alreadyIn}
+                                  onClick={() => {
+                                    gscActions.addMaterialToCluster(c.id, {
+                                      existingItemId: item.id,
+                                    });
+                                    setGroupingId(null);
+                                    emitTactileToast(`已收入「${c.name}」`, 'success');
+                                  }}
+                                >
+                                  {alreadyIn ? `已在 ${c.name}` : `收入 ${c.name}`}
+                                </ActionButton>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </div>
+        </section>
+      )}
 
+      {/* 子页 3：最右侧文档阅读器（10x 质感编辑阅读器，可独立收缩） */}
       {rightCollapsed ? (
-        <aside className="cf-card hidden lg:flex flex-col items-center py-3 gap-3 h-fit lg:sticky lg:top-6">
+        <aside
+          aria-label="文档面板已收起"
+          className="flex md:w-[44px] shrink-0 items-center justify-between md:justify-start md:flex-col border-t md:border-t-0 md:border-l border-[var(--gsc-border)] bg-[var(--gsc-surface)]/75 px-3 py-2 md:px-0 md:py-3 gap-3"
+        >
           <button
             type="button"
             onClick={() => setRightCollapsed(false)}
             className="cf-keycap rounded-[6px] p-1.5 text-[var(--gsc-ink-secondary)] hover:bg-[var(--gsc-surface-muted)] hover:text-[var(--cf-orange)] transition-colors cursor-pointer"
-            title="展开右侧详情"
-            aria-label="展开右侧详情"
+            title="展开文档正文"
+            aria-label="展开文档正文"
           >
             <PanelRightOpen className="h-4 w-4" strokeWidth={1.7} />
           </button>
           <button
             type="button"
             onClick={() => setRightCollapsed(false)}
-            className="text-[11px] font-medium text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)] [writing-mode:vertical-rl] tracking-widest py-1 cursor-pointer"
+            className="text-[11px] font-medium text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)] md:[writing-mode:vertical-rl] tracking-widest py-1 cursor-pointer"
           >
-            材料详情
+            文档阅读
           </button>
         </aside>
       ) : (
-      <aside className="cf-card p-5 h-fit lg:sticky lg:top-6">
-        {activeItem ? (
-          <div className="space-y-5">
-            <div className="space-y-2">
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2 text-[12px] text-[var(--gsc-ink-muted)] min-w-0">
-                  {activeItem.storageMode === 'cloud_visual' ? (
-                    <Cloud className="h-3.5 w-3.5 text-[var(--cf-blue)] shrink-0" strokeWidth={1.6} />
-                  ) : (
-                    <TypeIcon kind={activeItem.kind} size={14} />
-                  )}
-                  <span className="truncate">
-                    {activeItem.storageMode === 'cloud_visual'
-                      ? '云端视觉资产'
-                      : getKindLabel(activeItem.kind)}
-                  </span>
-                  <span aria-hidden="true">·</span>
-                  <span className="truncate">{activeItem.domain}</span>
-                  {activeItem.axis && (
-                    <>
-                      <span aria-hidden="true">·</span>
-                      <span className="shrink-0">{activeItem.axis}轴</span>
-                    </>
-                  )}
-                </div>
+        <section aria-label="文档阅读区" className="flex-1 min-w-0 h-full overflow-hidden">
+          <RawDocumentInspector
+            item={activeItem}
+            isFocusMode={isFocusMode}
+            onToggleFocusMode={handleToggleFocusMode}
+            onCollapseRight={() => setRightCollapsed(true)}
+          />
+        </section>
+      )}
 
-                <button
-                  type="button"
-                  onClick={() => setRightCollapsed(true)}
-                  className="hidden lg:inline-flex cf-keycap rounded-[6px] p-1.5 text-[var(--gsc-ink-muted)] hover:bg-[var(--gsc-surface-muted)] hover:text-[var(--gsc-ink-primary)] transition-colors cursor-pointer shrink-0"
-                  title="收起右侧详情"
-                  aria-label="收起右侧详情"
-                >
-                  <PanelRightClose className="h-4 w-4" strokeWidth={1.7} />
-                </button>
-              </div>
-              <h2 className="text-[16px] font-semibold text-[var(--gsc-ink-primary)] text-balance">
-                {activeItem.title}
-              </h2>
-            </div>
-
-            {activeItem.cloudAsset && (
-              <div className="space-y-2.5">
-                <div className="flex items-center justify-between text-[11.5px] text-[var(--gsc-ink-muted)]">
-                  <span>视觉高保真预览</span>
-                  <button
-                    type="button"
-                    onClick={() => setPreviewSurfaceDark((v) => !v)}
-                    className="rounded-[4px] border border-[var(--gsc-border)] bg-[var(--gsc-surface-muted)] px-2 py-0.5 text-[11px] text-[var(--gsc-ink-secondary)] hover:text-[var(--gsc-ink-primary)] cursor-pointer"
-                  >
-                    {previewSurfaceDark ? '切换浅色底板' : '切换深色底板'}
-                  </button>
-                </div>
-
-                {activeItem.cloudAsset.previewDataUrl && (
-                  <div
-                    className={`flex min-h-[168px] max-h-[240px] items-center justify-center rounded-[8px] border border-[var(--gsc-border)] p-4 overflow-hidden ${
-                      previewSurfaceDark ? 'bg-[#09090B]' : 'bg-[#F8FAFC]'
-                    }`}
-                    style={{
-                      backgroundImage: previewSurfaceDark
-                        ? 'radial-gradient(rgba(244,244,245,0.08) 1px, transparent 1px)'
-                        : 'radial-gradient(rgba(15,23,42,0.08) 1px, transparent 1px)',
-                      backgroundSize: '14px 14px',
-                    }}
-                  >
-                    <img
-                      src={activeItem.cloudAsset.previewDataUrl}
-                      alt={activeItem.title}
-                      className="max-h-[200px] max-w-full object-contain"
-                    />
-                  </div>
-                )}
-
-                <div className="cf-panel p-2.5 flex items-center justify-between gap-2">
-                  <span className="font-mono-tabular text-[11.5px] text-[var(--gsc-ink-secondary)] truncate">
-                    {activeItem.cloudAsset.uri}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      navigator.clipboard?.writeText(activeItem.cloudAsset!.uri).catch(() => {});
-                      setCopiedUri(true);
-                      window.setTimeout(() => setCopiedUri(false), 1600);
-                    }}
-                    className="inline-flex items-center gap-1 rounded-[5px] border border-[var(--gsc-border)] bg-[var(--gsc-surface)] px-2 h-6 text-[11px] text-[var(--gsc-ink-primary)] hover:border-[var(--gsc-border-strong)] shrink-0 cursor-pointer"
-                  >
-                    {copiedUri ? (
-                      <Check className="h-3 w-3 text-[var(--cf-orange)]" />
-                    ) : (
-                      <Copy className="h-3 w-3" />
-                    )}
-                    <span>{copiedUri ? '已复制' : '复制地址'}</span>
-                  </button>
-                </div>
-              </div>
-            )}
-
-            <div className="text-[13px] text-[var(--gsc-ink-secondary)] leading-relaxed whitespace-pre-line">
-              {activeItem.content}
-            </div>
-
-            {activeItem.tags.length > 0 && (
-              <div className="text-[12px] text-[var(--gsc-ink-muted)]">
-                标签：{activeItem.tags.join(' · ')}
-              </div>
-            )}
-
-            <div className="pt-4 border-t border-[var(--gsc-border)] space-y-2 text-[12px]">
-              <div className="flex justify-between text-[var(--gsc-ink-muted)]">
-                <span>来源</span>
-                <span className="text-[var(--gsc-ink-primary)]">{activeItem.sourceName}</span>
-              </div>
-              {activeItem.cloudAsset && (
-                <div className="flex justify-between text-[var(--gsc-ink-muted)]">
-                  <span>规格与体积</span>
-                  <span className="font-mono-tabular text-[var(--gsc-ink-primary)]">
-                    {activeItem.cloudAsset.width && activeItem.cloudAsset.height
-                      ? `${activeItem.cloudAsset.width}×${activeItem.cloudAsset.height} · `
-                      : ''}
-                    {formatBytes(activeItem.cloudAsset.fileSizeBytes)}
-                  </span>
-                </div>
-              )}
-              <div className="flex justify-between text-[var(--gsc-ink-muted)]">
-                <span>最后更新</span>
-                <span className="text-[var(--gsc-ink-primary)] tabular-nums">
-                  {formatRelativeTime(activeItem.lastTouchedAt)}
-                </span>
-              </div>
-            </div>
-
-            <div className="pt-4 border-t border-[var(--gsc-border)] space-y-2">
-              <div className="text-[12px] font-medium text-[var(--gsc-ink-muted)]">所属 Cluster</div>
-              {activeItem.clusterIds.length === 0 ? (
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-[12px] text-[var(--gsc-ink-secondary)]">
-                    尚未归入任何 Cluster
-                  </span>
-                  <ActionButton
-                    size="sm"
-                    variant="secondary"
-                    onClick={() => navigate('/knowledge/lightup')}
-                  >
-                    手动点亮归类
-                  </ActionButton>
-                </div>
-              ) : (
-                <div className="flex flex-wrap gap-2">
-                  {activeItem.clusterIds.map((cid) => {
-                    const c = store.clusters.find((cl) => cl.id === cid);
-                    if (!c) return null;
-                    return (
-                      <ActionButton
-                        key={cid}
-                        size="sm"
-                        variant="outline"
-                        onClick={() => navigate(`/clusters/${cid}`)}
-                      >
-                        {c.name}
-                      </ActionButton>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-
-            <div className="pt-3 border-t border-[var(--gsc-border)]">
-              <ActionButton
-                size="sm"
-                variant="cf-primary"
-                onClick={() => {
-                  const chatId = gscActions.startChatFromPrompt(
-                    `围绕「${activeItem.title}」梳理关键依据`,
-                    activeItem.clusterIds[0],
-                    [
-                      {
-                        id: activeItem.id,
-                        label: activeItem.title,
-                        kind: 'raw',
-                        itemKind: activeItem.kind,
-                        clusterId: activeItem.clusterIds[0],
-                      },
-                    ]
-                  );
-                  navigate(`/chat/${chatId}`);
-                }}
-              >
-                <MessageSquarePlus className="h-3.5 w-3.5" strokeWidth={1.5} />
-                <span>带着此材料起对话</span>
-              </ActionButton>
-            </div>
-          </div>
-        ) : (
-          <div className="flex items-start justify-between gap-2">
-            <p className="text-[13px] text-[var(--gsc-ink-muted)]">
-              选择左侧任一条目查看正文与归属 Cluster。
-            </p>
-            <button
-              type="button"
-              onClick={() => setRightCollapsed(true)}
-              className="hidden lg:inline-flex cf-keycap rounded-[6px] p-1.5 text-[var(--gsc-ink-muted)] hover:bg-[var(--gsc-surface-muted)] hover:text-[var(--gsc-ink-primary)] transition-colors cursor-pointer shrink-0"
-              title="收起右侧详情"
-              aria-label="收起右侧详情"
+      {/* 当三个子页全部被用户主动收起时，展示柔和的恢复引导区 */}
+      {allCollapsed && (
+        <div className="flex flex-1 flex-col items-center justify-center gap-4 p-8 text-center">
+          <p className="text-[14px] text-[var(--gsc-ink-secondary)]">
+            三个子页均已收起，可随时按需展开任意工作面板。
+          </p>
+          <div className="flex flex-wrap items-center justify-center gap-2.5">
+            <ActionButton
+              size="sm"
+              variant="outline"
+              onClick={() => setFiltersCollapsed(false)}
             >
-              <PanelRightClose className="h-4 w-4" strokeWidth={1.7} />
-            </button>
+              展开筛选视图
+            </ActionButton>
+            <ActionButton
+              size="sm"
+              variant="outline"
+              onClick={() => setListCollapsed(false)}
+            >
+              展开材料目录
+            </ActionButton>
+            <ActionButton
+              size="sm"
+              variant="cf-primary"
+              onClick={() => setRightCollapsed(false)}
+            >
+              展开文档阅读
+            </ActionButton>
           </div>
-        )}
-      </aside>
+        </div>
       )}
     </div>
   );

@@ -22,6 +22,7 @@ import { GlobalAddMaterialModal } from '../materials/GlobalAddMaterialModal';
 import { TactileToastHost, useInertialScroll } from '../ui/Primitives';
 import { navigate } from '../../router';
 import { gscActions, useGscStore } from '../../store/store';
+import { getLocaleStrings } from '../../i18n/locale';
 
 interface AppShellProps {
   currentPath: string;
@@ -32,24 +33,6 @@ interface AppShellProps {
   children: React.ReactNode;
   fullBleed?: boolean;
 }
-
-const WORKSPACE_ITEMS = [
-  { to: '/', base: '/', label: '开始', icon: Compass },
-  { to: '/overview', base: '/overview', label: '概览', icon: Layers },
-  { to: '/recent', base: '/recent', label: '最近', icon: Clock },
-];
-
-const LIBRARY_ITEMS = [
-  { to: '/clusters', base: '/clusters', label: 'Cluster', icon: FolderKanban },
-  { to: '/raw', base: '/raw', label: '原始材料', icon: FileText },
-  { to: '/knowledge', base: '/knowledge', label: '知识台', icon: Sparkles },
-];
-
-const SYSTEM_ITEMS = [
-  { to: '/user', base: '/user', label: '用户画像', icon: UserCircle2 },
-  { to: '/sync', base: '/sync', label: '同步与导出', icon: RefreshCw },
-  { to: '/extension', base: '/extension', label: '浏览器拓展', icon: PanelRight },
-];
 
 const KNOWLEDGE_BASES = new Set(['/knowledge', '/objects', '/contexts', '/lightup']);
 const SETTINGS_BASES = new Set(['/settings', '/models', '/docs']);
@@ -63,7 +46,35 @@ export const AppShell: React.FC<AppShellProps> = ({
   fullBleed = false,
 }) => {
   const store = useGscStore();
+  const t = getLocaleStrings(store.settings.language);
   const pendingCount = store.proposals.filter((p) => p.status === 'pending').length;
+
+  const WORKSPACE_ITEMS = useMemo(
+    () => [
+      { to: '/', base: '/', label: t.nav.start, icon: Compass },
+      { to: '/overview', base: '/overview', label: t.nav.overview, icon: Layers },
+      { to: '/recent', base: '/recent', label: t.nav.recent, icon: Clock },
+    ],
+    [t]
+  );
+
+  const LIBRARY_ITEMS = useMemo(
+    () => [
+      { to: '/clusters', base: '/clusters', label: t.nav.clusters, icon: FolderKanban },
+      { to: '/raw', base: '/raw', label: t.nav.raw, icon: FileText },
+      { to: '/knowledge', base: '/knowledge', label: t.nav.knowledge, icon: Sparkles },
+    ],
+    [t]
+  );
+
+  const SYSTEM_ITEMS = useMemo(
+    () => [
+      { to: '/user', base: '/user', label: t.nav.profile, icon: UserCircle2 },
+      { to: '/sync', base: '/sync', label: t.nav.sync, icon: RefreshCw },
+      { to: '/extension', base: '/extension', label: t.nav.extension, icon: PanelRight },
+    ],
+    [t]
+  );
   const mainRef = useRef<HTMLDivElement>(null);
   const navRef = useRef<HTMLElement>(null);
   const navBtnRefs = useRef<Record<string, HTMLButtonElement | null>>({});
@@ -184,7 +195,7 @@ export const AppShell: React.FC<AppShellProps> = ({
             />
             <span className="truncate">{item.label}</span>
           </span>
-          {item.base === '/overview' && pendingCount > 0 && (
+          {item.base === '/overview' && store.settings.sidebarPendingBadge && pendingCount > 0 && (
             <span
               className="text-[11px] font-semibold font-mono-tabular text-[var(--gsc-tau)]"
               title={`${pendingCount} 条待裁决建议`}
@@ -207,7 +218,7 @@ export const AppShell: React.FC<AppShellProps> = ({
               type="button"
               onClick={() => navigate('/')}
               className="flex items-center py-1 text-[var(--gsc-ink-primary)] cursor-pointer"
-              aria-label="回到开始页"
+              aria-label={t.nav.start}
             >
               <GSCLogo height={20} />
             </button>
@@ -220,7 +231,7 @@ export const AppShell: React.FC<AppShellProps> = ({
               className="cf-keycap cf-keycap-secondary flex w-full items-center justify-center gap-2 rounded-[6px] border border-[var(--gsc-border)] bg-[var(--gsc-surface-muted)] px-2.5 h-8 text-[12.5px] font-medium text-[var(--gsc-ink-primary)] hover:border-[var(--cf-orange)] hover:bg-[var(--cf-orange-soft)] cursor-pointer whitespace-nowrap"
             >
               <FilePlus2 className="h-3.5 w-3.5 text-[var(--cf-orange)] shrink-0" strokeWidth={1.7} />
-              <span>添加资料</span>
+              <span>{t.nav.addMaterial}</span>
             </button>
           </div>
 
@@ -249,7 +260,7 @@ export const AppShell: React.FC<AppShellProps> = ({
             {/* 1. 工作台 */}
             <div>
               <div className="px-2 pb-1 text-[11px] font-medium text-[var(--gsc-ink-muted)]">
-                工作台
+                {t.nav.workspace}
               </div>
               <ul className="space-y-0.5">
                 {WORKSPACE_ITEMS.map(renderNavItem)}
@@ -260,14 +271,14 @@ export const AppShell: React.FC<AppShellProps> = ({
             <div className="pt-1 border-t border-[var(--gsc-border)]/70">
               <div className="flex items-center justify-between px-2 pb-1.5 pt-2">
                 <span className="text-[11px] font-medium text-[var(--gsc-ink-muted)]">
-                  对话
+                  {t.nav.chat}
                 </span>
                 <button
                   type="button"
                   onClick={() => navigate('/chat')}
                   className="text-[11px] text-[var(--gsc-ink-muted)] hover:text-[var(--cf-blue)] transition-colors duration-100 cursor-pointer"
                 >
-                  全部 →
+                  {t.nav.allChats}
                 </button>
               </div>
 
@@ -278,13 +289,13 @@ export const AppShell: React.FC<AppShellProps> = ({
                   className="cf-keycap cf-keycap-secondary flex w-full items-center gap-2 rounded-[6px] border border-[var(--gsc-border)] bg-[var(--gsc-surface)] px-2.5 h-8 text-[12.5px] font-medium text-[var(--gsc-ink-primary)] hover:border-[var(--cf-orange)] hover:text-[var(--cf-orange)] cursor-pointer whitespace-nowrap"
                 >
                   <Plus className="h-3.5 w-3.5 text-[var(--cf-orange)] shrink-0" strokeWidth={1.8} />
-                  <span>新对话</span>
+                  <span>{t.nav.newChat}</span>
                 </button>
               </div>
 
               {recentChats.length === 0 ? (
                 <div className="px-2.5 py-2 text-[11.5px] text-[var(--gsc-ink-muted)]">
-                  暂无历史对话
+                  {t.nav.noChats}
                 </div>
               ) : (
                 <ul className="space-y-0.5">
@@ -346,7 +357,7 @@ export const AppShell: React.FC<AppShellProps> = ({
             {/* 3. 信息库 */}
             <div className="pt-1 border-t border-[var(--gsc-border)]/70">
               <div className="px-2 pb-1 pt-2 text-[11px] font-medium text-[var(--gsc-ink-muted)]">
-                信息库
+                {t.nav.library}
               </div>
               <ul className="space-y-0.5">
                 {LIBRARY_ITEMS.map(renderNavItem)}
@@ -356,7 +367,7 @@ export const AppShell: React.FC<AppShellProps> = ({
             {/* 4. 系统 */}
             <div className="pt-1 border-t border-[var(--gsc-border)]/70">
               <div className="px-2 pb-1 pt-2 text-[11px] font-medium text-[var(--gsc-ink-muted)]">
-                系统
+                {t.nav.system}
               </div>
               <ul className="space-y-0.5">
                 {SYSTEM_ITEMS.map(renderNavItem)}
@@ -371,8 +382,8 @@ export const AppShell: React.FC<AppShellProps> = ({
             <button
               type="button"
               onClick={() => navigate('/settings/account')}
-              title="打开设置（账户与伴灵）"
-              aria-label="打开设置（账户与伴灵）"
+              title={t.nav.settings}
+              aria-label={t.nav.settings}
               className="flex items-center gap-2 min-w-0 text-[12px] text-[var(--gsc-ink-secondary)] hover:text-[var(--gsc-ink-primary)] cursor-pointer truncate"
             >
               <span
@@ -394,8 +405,8 @@ export const AppShell: React.FC<AppShellProps> = ({
                     ? 'bg-[var(--cf-orange-soft)] text-[var(--cf-orange)]'
                     : 'text-[var(--gsc-ink-muted)] hover:bg-[var(--gsc-surface)] hover:text-[var(--gsc-ink-primary)]'
                 }`}
-                title="工作台设置与产品自述"
-                aria-label="工作台设置与产品自述"
+                title={t.nav.settings}
+                aria-label={t.nav.settings}
               >
                 <Settings className="h-3.5 w-3.5" strokeWidth={1.6} />
               </button>
@@ -403,8 +414,8 @@ export const AppShell: React.FC<AppShellProps> = ({
                 type="button"
                 onClick={() => gscActions.toggleTheme()}
                 className="cf-keycap rounded-[6px] p-1.5 text-[var(--gsc-ink-muted)] hover:bg-[var(--gsc-surface)] hover:text-[var(--gsc-ink-primary)] cursor-pointer"
-                title={store.settings.theme === 'light' ? '切换深色模式' : '切换浅色模式'}
-                aria-label="切换明暗主题"
+                title={store.settings.theme === 'light' ? t.nav.darkMode : t.nav.lightMode}
+                aria-label={t.nav.darkMode}
               >
                 {store.settings.theme === 'light' ? (
                   <Moon className="h-3.5 w-3.5" strokeWidth={1.5} />
@@ -420,7 +431,7 @@ export const AppShell: React.FC<AppShellProps> = ({
               onClick={() => navigate('/onboarding')}
               className="hover:text-[var(--cf-blue)] transition-colors duration-150 cursor-pointer"
             >
-              重走引导
+              {t.nav.replayTour}
             </button>
             <span aria-hidden="true">·</span>
             <button
@@ -428,7 +439,7 @@ export const AppShell: React.FC<AppShellProps> = ({
               onClick={() => gscActions.resetDemoData()}
               className="hover:text-[var(--cf-blue)] transition-colors duration-150 cursor-pointer"
             >
-              重置演示
+              {t.nav.resetDemo}
             </button>
           </div>
         </div>

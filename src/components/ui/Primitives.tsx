@@ -564,6 +564,11 @@ interface TactileToastDetail {
 }
 
 const TOAST_EVENT_NAME = 'gsc:tactile-toast';
+let tactileToastEnabled = true;
+
+export function setTactileToastEnabled(enabled: boolean) {
+  tactileToastEnabled = enabled;
+}
 
 /**
  * 全局静默纯视觉确认信号（零声音、阻尼浮出与收起）
@@ -572,7 +577,7 @@ export function emitTactileToast(
   message: string,
   tone: TactileToastTone = 'success'
 ) {
-  if (typeof window === 'undefined') return;
+  if (typeof window === 'undefined' || !tactileToastEnabled) return;
   window.dispatchEvent(
     new CustomEvent<TactileToastDetail>(TOAST_EVENT_NAME, {
       detail: { id: Date.now() + Math.random(), message, tone },
