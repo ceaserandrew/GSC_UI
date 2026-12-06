@@ -20,6 +20,10 @@ import type {
   Item,
   ItemKind,
   LastVerdictSnapshot,
+  PersonalNodeStatus,
+  PersonalOrigin,
+  PersonalRelationType,
+  PersonalTopicCategory,
   PipelinePresetId,
   PortraitFragmentKind,
   ProjectHomeStyle,
@@ -93,72 +97,349 @@ const DEFAULT_SYNC_SOURCES: SyncSource[] = [
 
 const DEFAULT_CANVAS_FRAGMENTS: UserCanvasFragment[] = [
   {
-    id: 'frag_001',
-    clusterLabel: '「智能床垫」产品线',
-    assertion: '做硬件产品时优先压低用户的置换沉没成本，反对无感知的参数堆料',
-    evidenceItemId: 'item_001',
+    id: 'frag_007',
+    clusterLabel: '「Agent 架构研究」',
+    title: 'Distributed Cognition & 共享心智模型',
+    assertion: '持续关注分布式认知、人机共享心智模型与可追溯语义边界',
+    whyUnderstood:
+      '你在多份研究笔记与盲测反馈中持续探讨「可见过程」对人机信任的决定性作用，并将语义兼容性视为核心指标。',
+    topicCategory: 'interests',
+    origin: 'inferred',
+    status: 'confirmed',
+    firstObservedAt: '2026-10-12T09:00:00.000Z',
+    updatedAt: '2026-11-29T14:20:00.000Z',
+    evidenceItemId: 'item_018',
+    evidenceItemIds: ['item_018', 'item_023'],
+    agentAccess: ['Tau 伴灵', 'Gamma 对照引擎'],
+    relations: [
+      { targetId: 'frag_008', type: 'related_to', note: '共同构成 Agent 协作心智基础' },
+      { targetId: 'frag_003', type: 'supported_by', note: '支撑状态锁交互边界' },
+    ],
+    historyLog: [
+      {
+        id: 'hist_007_1',
+        timestamp: '2026-10-12T09:00:00.000Z',
+        event: '从盲测研究记录首次提取候选兴趣',
+        status: 'proposed',
+      },
+      {
+        id: 'hist_007_2',
+        timestamp: '2026-11-29T14:20:00.000Z',
+        event: '跨 3 个 Context 复现并确认纳入长期兴趣',
+        status: 'confirmed',
+      },
+    ],
     kind: 'trait',
     axis: '方向',
-    x: 140,
-    y: 120,
+    x: 88,
+    y: 132,
   },
   {
-    id: 'frag_002',
-    clusterLabel: '「智能床垫」产品线',
-    assertion: '线下门店 5 分钟体感验证比功能清单更有说服力',
-    evidenceItemId: 'item_007',
+    id: 'frag_008',
+    clusterLabel: '「Agent 架构研究」',
+    title: 'Agent Frameworks & 可逆工具链',
+    assertion: '长期跟踪多智能体编排、上下文窗隔离与可逆 Undo Log 结构',
+    whyUnderstood:
+      '近四周高频导入架构备忘、Multi-Agent 幻觉传播案例与工具可逆性清单，重点关注错误隔离而非纯生成能力。',
+    topicCategory: 'interests',
+    origin: 'inferred',
+    status: 'confirmed',
+    firstObservedAt: '2026-10-20T10:30:00.000Z',
+    updatedAt: '2026-11-30T11:15:00.000Z',
+    evidenceItemId: 'item_017',
+    evidenceItemIds: ['item_017', 'item_016', 'item_013'],
+    agentAccess: ['Tau 伴灵', 'Gamma 对照引擎', 'Claude Code 协作者'],
+    relations: [
+      { targetId: 'frag_009', type: 'evolved_from', note: '正延伸出记忆演化研究分支' },
+    ],
+    historyLog: [
+      {
+        id: 'hist_008_1',
+        timestamp: '2026-10-20T10:30:00.000Z',
+        event: '由架构备忘 A 建立初始兴趣节点',
+        status: 'confirmed',
+      },
+      {
+        id: 'hist_008_2',
+        timestamp: '2026-11-30T11:15:00.000Z',
+        event: '补充 Multi-Agent 幻觉传播案例作为强实证',
+        status: 'confirmed',
+      },
+    ],
     kind: 'trait',
     axis: '信息',
-    x: 420,
-    y: 165,
+    x: 376,
+    y: 132,
   },
   {
-    id: 'frag_003',
+    id: 'frag_009',
     clusterLabel: '「Agent 架构研究」',
-    assertion: '坚决反对 AI 静默修改事实库，坚持“机器提议 → 人裁决”状态锁',
-    evidenceItemId: 'item_015',
-    kind: 'rule',
-    axis: '立场',
-    x: 260,
-    y: 330,
-  },
-  {
-    id: 'frag_006',
-    clusterLabel: '「Agent 架构研究」',
-    assertion: '长文研报拆解先列核心分歧点与原始来源，再给出推荐结论',
-    evidenceItemId: 'item_014',
-    kind: 'rule',
-    axis: '信息',
-    x: 120,
-    y: 260,
-  },
-  {
-    id: 'frag_004',
-    clusterLabel: '「Novbee 项目」',
-    assertion: '偏好左来源/中理解/右产出的三栏推进结构，关注 1280px 下的可用性',
-    evidenceItemId: 'item_020',
+    title: 'Cognitive Architecture & 记忆退火',
+    assertion: '近期对认知架构中“长期个人模型如何随时间沉淀与遗忘”出现明显聚焦',
+    whyUnderstood:
+      '从近期对话与个人模型构想笔记中检测到对“演化时间线而非静态标签”的反复追问，目前标记为候选理解等待你确认。',
+    topicCategory: 'interests',
+    origin: 'inferred',
+    status: 'proposed',
+    firstObservedAt: '2026-11-28T16:40:00.000Z',
+    updatedAt: '2026-12-01T08:10:00.000Z',
+    evidenceItemId: 'item_016',
+    evidenceItemIds: ['item_016', 'item_025'],
+    agentAccess: ['Tau 伴灵'],
+    relations: [
+      { targetId: 'frag_008', type: 'evolved_from', note: '从可逆工具链讨论自然分化' },
+    ],
+    historyLog: [
+      {
+        id: 'hist_009_1',
+        timestamp: '2026-11-28T16:40:00.000Z',
+        event: 'GSC 从近期研究轨迹识别到新的研究重心偏移',
+        status: 'proposed',
+      },
+    ],
     kind: 'trait',
     axis: '轨迹',
-    x: 580,
-    y: 260,
+    x: 230,
+    y: 280,
+  },
+  {
+    id: 'frag_001',
+    clusterLabel: '「智能床垫」产品线',
+    title: '低置换沉没成本硬件准则',
+    assertion: '做硬件产品时优先压低用户的置换沉没成本，反对无感知的参数堆料',
+    whyUnderstood:
+      '在华东复访与分体薄垫路径争论中明确提出该产品方向约束，直接影响首代 SKU 与定价边界。',
+    topicCategory: 'goals',
+    origin: 'explicit',
+    status: 'confirmed',
+    firstObservedAt: '2026-10-08T11:00:00.000Z',
+    updatedAt: '2026-11-27T15:30:00.000Z',
+    evidenceItemId: 'item_001',
+    evidenceItemIds: ['item_001', 'item_002', 'item_024'],
+    agentAccess: ['Tau 伴灵', 'Gamma 对照引擎'],
+    relations: [
+      { targetId: 'frag_002', type: 'supported_by', note: '线下体验验证支撑该定价取舍' },
+    ],
+    historyLog: [
+      {
+        id: 'hist_001_1',
+        timestamp: '2026-10-08T11:00:00.000Z',
+        event: '用户明确设定产品方向目标',
+        status: 'confirmed',
+      },
+    ],
+    kind: 'trait',
+    axis: '方向',
+    x: 752,
+    y: 132,
   },
   {
     id: 'frag_005',
     clusterLabel: '「课程大纲」',
-    assertion: '正在沉淀面向设计师的人机共治课程方法论',
+    title: '人机共治设计课程体系化沉淀',
+    assertion: '正在沉淀面向设计师的人机共治课程方法论与六周教学路径',
+    whyUnderstood:
+      '围绕信息架构与人机共治公开课草案，持续将个人实践转化为可复用的教学模块与案例库。',
+    topicCategory: 'goals',
+    origin: 'explicit',
+    status: 'confirmed',
+    firstObservedAt: '2026-11-05T14:00:00.000Z',
+    updatedAt: '2026-11-28T10:15:00.000Z',
     evidenceItemId: 'item_022',
+    evidenceItemIds: ['item_022'],
+    agentAccess: ['Tau 伴灵'],
+    relations: [
+      { targetId: 'frag_007', type: 'related_to', note: '分布式认知概念直接服务课程模块' },
+    ],
+    historyLog: [
+      {
+        id: 'hist_005_1',
+        timestamp: '2026-11-05T14:00:00.000Z',
+        event: '导入公开课模块草案并确立中期目标',
+        status: 'confirmed',
+      },
+    ],
     kind: 'trait',
     axis: '轨迹',
-    x: 690,
-    y: 120,
+    x: 1036,
+    y: 132,
+  },
+  {
+    id: 'frag_003',
+    clusterLabel: '「Agent 架构研究」',
+    title: '提案状态锁 · 禁止 AI 静默改写',
+    assertion: '坚决反对 AI 静默修改事实库，坚持“机器提议 → 人裁决”状态锁',
+    whyUnderstood:
+      '作为核心协作红线由你亲自确立，所有连接 GSC 的 Agent 在执行写回前必须停在待裁决状态。',
+    topicCategory: 'preferences',
+    origin: 'explicit',
+    status: 'confirmed',
+    firstObservedAt: '2026-09-25T09:30:00.000Z',
+    updatedAt: '2026-11-30T09:00:00.000Z',
+    evidenceItemId: 'item_015',
+    evidenceItemIds: ['item_015', 'item_025'],
+    agentAccess: ['Tau 伴灵', 'Gamma 对照引擎', 'Claude Code 协作者'],
+    relations: [
+      { targetId: 'frag_006', type: 'related_to', note: '共同规范 Agent 输出结构' },
+    ],
+    historyLog: [
+      {
+        id: 'hist_003_1',
+        timestamp: '2026-09-25T09:30:00.000Z',
+        event: '写入最高优先级协作边界红线',
+        status: 'confirmed',
+      },
+    ],
+    kind: 'rule',
+    axis: '立场',
+    x: 88,
+    y: 520,
+  },
+  {
+    id: 'frag_006',
+    clusterLabel: '「Agent 架构研究」',
+    title: '分歧点与原始出处前置',
+    assertion: '长文研报拆解先列核心分歧点与原始来源，再给出推荐结论',
+    whyUnderstood:
+      '在跨材料冲突排查中多次手动驳回“直接给结论”的摘要，要求把反方论据与出处留在首屏。',
+    topicCategory: 'preferences',
+    origin: 'explicit',
+    status: 'confirmed',
+    firstObservedAt: '2026-10-18T16:10:00.000Z',
+    updatedAt: '2026-11-26T18:45:00.000Z',
+    evidenceItemId: 'item_014',
+    evidenceItemIds: ['item_014', 'item_003'],
+    agentAccess: ['Tau 伴灵', 'Gamma 对照引擎'],
+    relations: [],
+    historyLog: [
+      {
+        id: 'hist_006_1',
+        timestamp: '2026-10-18T16:10:00.000Z',
+        event: '根据用户批注偏好写入协作准则',
+        status: 'confirmed',
+      },
+    ],
+    kind: 'rule',
+    axis: '信息',
+    x: 376,
+    y: 520,
+  },
+  {
+    id: 'frag_004',
+    clusterLabel: '「Novbee 项目」',
+    title: '三栏渐进式工作台心智',
+    assertion: '偏好左来源/中理解/右产出的三栏推进结构，关注 1280px 下的可用性',
+    whyUnderstood:
+      '在 Novbee 首屏密度对比实测中，持续选择可保留引用上下文与右栏检验空间的三栏排版。',
+    topicCategory: 'preferences',
+    origin: 'explicit',
+    status: 'confirmed',
+    firstObservedAt: '2026-11-02T12:00:00.000Z',
+    updatedAt: '2026-11-25T10:20:00.000Z',
+    evidenceItemId: 'item_020',
+    evidenceItemIds: ['item_020', 'item_019'],
+    agentAccess: ['Tau 伴灵', 'Claude Code 协作者'],
+    relations: [
+      { targetId: 'frag_003', type: 'related_to', note: 'UI 结构显式承接可逆裁决流程' },
+    ],
+    historyLog: [
+      {
+        id: 'hist_004_1',
+        timestamp: '2026-11-02T12:00:00.000Z',
+        event: '从 Novbee 界面评审记录沉淀设计偏好',
+        status: 'confirmed',
+      },
+    ],
+    kind: 'trait',
+    axis: '轨迹',
+    x: 88,
+    y: 676,
+  },
+  {
+    id: 'frag_002',
+    clusterLabel: '「智能床垫」产品线',
+    title: '体感实证驱动决策倾向',
+    assertion: '线下门店 5 分钟体感验证比功能清单更有说服力',
+    whyUnderstood:
+      '对比杭州买手店首月转化数据与 App 睡眠评分改版记录，反复删减虚构分数指标，转向真实体感验证。',
+    topicCategory: 'patterns',
+    origin: 'inferred',
+    status: 'confirmed',
+    firstObservedAt: '2026-10-15T13:20:00.000Z',
+    updatedAt: '2026-11-24T17:00:00.000Z',
+    evidenceItemId: 'item_007',
+    evidenceItemIds: ['item_007', 'item_009'],
+    agentAccess: ['Tau 伴灵'],
+    relations: [],
+    historyLog: [
+      {
+        id: 'hist_002_1',
+        timestamp: '2026-10-15T13:20:00.000Z',
+        event: '由渠道复盘与产品减法行为总结模式',
+        status: 'confirmed',
+      },
+    ],
+    kind: 'trait',
+    axis: '信息',
+    x: 752,
+    y: 520,
+  },
+  {
+    id: 'frag_010',
+    clusterLabel: '「Agent 架构研究」',
+    title: '历史判断：纯长上下文替代索引',
+    assertion: '早期曾探索以纯长上下文全量注入完全替代检索结构，现已被证据推翻为需分区隔离',
+    whyUnderstood:
+      '保留该历史认知轨迹以防止 Agent 再次向你推荐无隔离全量注入方案。',
+    topicCategory: 'background',
+    origin: 'inferred',
+    status: 'outdated',
+    firstObservedAt: '2026-09-12T08:40:00.000Z',
+    updatedAt: '2026-11-20T19:15:00.000Z',
+    evidenceItemId: 'item_014',
+    evidenceItemIds: ['item_014', 'item_013'],
+    agentAccess: [],
+    relations: [
+      { targetId: 'frag_008', type: 'evolved_from', note: '已演化为 Context Boundary 分区架构' },
+    ],
+    historyLog: [
+      {
+        id: 'hist_010_1',
+        timestamp: '2026-09-12T08:40:00.000Z',
+        event: '初期架构实验曾采信纯长上下文方案',
+        status: 'confirmed',
+      },
+      {
+        id: 'hist_010_2',
+        timestamp: '2026-11-20T19:15:00.000Z',
+        event: '对比延迟实测与冲突备忘后标记为已过时',
+        status: 'outdated',
+      },
+    ],
+    kind: 'trait',
+    axis: '轨迹',
+    x: 1036,
+    y: 520,
   },
   {
     id: 'frag_placeholder_1',
     clusterLabel: '「个人知识工作流」',
-    assertion: '这里还缺一条关于长期归档习惯的依据',
+    title: '长期归档习惯与遗忘规则',
+    assertion: '这里还缺一条关于长期归档习惯与过时材料淘汰周期的明确依据',
+    whyUnderstood:
+      '系统尚未观察到你对过期研究资料的统一处理策略，补全后可减少低价值上下文噪音。',
+    topicCategory: 'patterns',
+    origin: 'inferred',
+    status: 'proposed',
+    firstObservedAt: '2026-11-26T10:00:00.000Z',
+    updatedAt: '2026-11-26T10:00:00.000Z',
+    evidenceItemIds: [],
+    agentAccess: [],
+    relations: [],
+    historyLog: [],
     axis: '轨迹',
-    x: 520,
-    y: 410,
+    x: 752,
+    y: 676,
     isPlaceholder: true,
   },
 ];
@@ -407,15 +688,51 @@ function loadState(): GscState {
       return seeded?.homeStyle ? { ...c, homeStyle: seeded.homeStyle } : c;
     });
     const rawFragments = parsed.canvasFragments ?? fallback.canvasFragments;
-    const mergedFragments = rawFragments.map((f) => {
+    const mergedSeedFragments: UserCanvasFragment[] = rawFragments.map((f) => {
       const seeded = fallback.canvasFragments.find((sf) => sf.id === f.id);
-      if (!seeded) return f;
+      if (!seeded) {
+        return {
+          ...f,
+          topicCategory:
+            f.topicCategory ?? (f.kind === 'rule' ? 'preferences' : 'patterns'),
+          origin: f.origin ?? 'explicit',
+          status: f.status ?? (f.isPlaceholder ? 'proposed' : 'confirmed'),
+        };
+      }
       return {
+        ...seeded,
         ...f,
+        title: f.title ?? seeded.title,
+        whyUnderstood: f.whyUnderstood ?? seeded.whyUnderstood,
+        topicCategory: f.topicCategory ?? seeded.topicCategory,
+        origin: f.origin ?? seeded.origin,
+        status: f.status ?? seeded.status,
+        firstObservedAt: f.firstObservedAt ?? seeded.firstObservedAt,
+        updatedAt: f.updatedAt ?? seeded.updatedAt,
+        evidenceItemIds: f.evidenceItemIds ?? seeded.evidenceItemIds,
+        agentAccess: f.agentAccess ?? seeded.agentAccess,
+        relations: f.relations ?? seeded.relations,
+        historyLog: f.historyLog ?? seeded.historyLog,
         kind: f.kind ?? seeded.kind,
         axis: f.axis ?? seeded.axis,
       };
     });
+    const PERSONAL_MODEL_V2_KEY = 'gsc_personal_model_v2';
+    let mergedFragments: UserCanvasFragment[] = mergedSeedFragments;
+    if (!window.localStorage.getItem(PERSONAL_MODEL_V2_KEY)) {
+      const missingNewSeeds = fallback.canvasFragments.filter(
+        (sf) => !mergedSeedFragments.some((mf) => mf.id === sf.id)
+      );
+      mergedFragments = [...mergedSeedFragments, ...missingNewSeeds].map((f) => {
+        const seeded = fallback.canvasFragments.find((sf) => sf.id === f.id);
+        return seeded ? { ...f, x: seeded.x, y: seeded.y } : f;
+      });
+      try {
+        window.localStorage.setItem(PERSONAL_MODEL_V2_KEY, '1');
+      } catch {
+        // Ignore storage write errors
+      }
+    }
     const parsedProposals = parsed.proposals ?? fallback.proposals;
     const missingPortraitProposals = fallback.proposals.filter(
       (fp) => fp.type === 'portrait' && !parsedProposals.some((pp) => pp.id === fp.id)
@@ -2108,16 +2425,39 @@ export const gscActions = {
       } else if (prop.type === 'portrait' && prop.proposedPortrait) {
         const pInfo = prop.proposedPortrait;
         const count = nextCanvasFragments.length;
+        const topicCategory: PersonalTopicCategory =
+          pInfo.topicCategory ?? (pInfo.kind === 'rule' ? 'preferences' : 'interests');
         const newFrag: UserCanvasFragment = {
           id: makeId('frag'),
           clusterLabel: pInfo.clusterLabel,
+          title: pInfo.title || pInfo.assertion.slice(0, 18),
           assertion: pInfo.assertion,
+          whyUnderstood:
+            pInfo.whyUnderstood || prop.reason || '由人工裁决确认后写入个人理解模型。',
+          topicCategory,
+          origin: pInfo.origin ?? 'inferred',
+          status: 'confirmed',
+          firstObservedAt: now,
           kind: pInfo.kind,
           axis: pInfo.axis,
           evidenceItemId: pInfo.evidenceItemId ?? prop.targetItemId,
+          evidenceItemIds:
+            pInfo.evidenceItemId ?? prop.targetItemId
+              ? [pInfo.evidenceItemId ?? prop.targetItemId!]
+              : [],
+          agentAccess: ['Tau 伴灵', 'Gamma 对照引擎'],
+          relations: [],
+          historyLog: [
+            {
+              id: makeId('hist'),
+              timestamp: now,
+              event: `人工裁决采用建议并写入「${pInfo.clusterLabel}」`,
+              status: 'confirmed',
+            },
+          ],
           updatedAt: now,
           x: 110 + ((count % 3) * 280),
-          y: 90 + (Math.floor(count / 3) * 185),
+          y: 120 + (Math.floor(count / 3) * 185),
         };
         nextCanvasFragments = [...nextCanvasFragments, newFrag];
         resultRoute = '/user';
@@ -3163,8 +3503,15 @@ export const gscActions = {
 
   addCanvasFragment(payload: {
     clusterLabel: string;
+    title?: string;
     assertion: string;
+    whyUnderstood?: string;
+    topicCategory?: PersonalTopicCategory;
+    origin?: PersonalOrigin;
+    status?: PersonalNodeStatus;
     evidenceItemId?: string;
+    evidenceItemIds?: string[];
+    agentAccess?: string[];
     kind?: PortraitFragmentKind;
     axis?: AxisType;
   }): string | undefined {
@@ -3172,26 +3519,71 @@ export const gscActions = {
     if (!cleanAssertion) return undefined;
     const now = nowIsoString();
     const actorName = getActiveActorName(state);
-    const count = state.canvasFragments.length;
+    const topicCategory: PersonalTopicCategory =
+      payload.topicCategory ?? (payload.kind === 'rule' ? 'preferences' : 'interests');
+    const origin: PersonalOrigin = payload.origin ?? 'explicit';
+    const status: PersonalNodeStatus = payload.status ?? 'confirmed';
+    const sameCategoryCount = state.canvasFragments.filter(
+      (f) => (f.topicCategory ?? 'patterns') === topicCategory
+    ).length;
+
+    const baseRegion =
+      topicCategory === 'interests'
+        ? { bx: 88, by: 132 }
+        : topicCategory === 'goals'
+        ? { bx: 752, by: 132 }
+        : topicCategory === 'preferences'
+        ? { bx: 88, by: 520 }
+        : { bx: 752, by: 520 };
+
+    const evidenceIds =
+      payload.evidenceItemIds && payload.evidenceItemIds.length > 0
+        ? payload.evidenceItemIds
+        : payload.evidenceItemId
+        ? [payload.evidenceItemId]
+        : [];
+
     const newFrag: UserCanvasFragment = {
       id: makeId('frag'),
-      clusterLabel: payload.clusterLabel.trim() || '自定义画像断言',
+      clusterLabel: payload.clusterLabel.trim() || '个人理解模型',
+      title: payload.title?.trim() || cleanAssertion.slice(0, 20),
       assertion: cleanAssertion,
-      evidenceItemId: payload.evidenceItemId || undefined,
+      whyUnderstood:
+        payload.whyUnderstood?.trim() ||
+        (origin === 'explicit'
+          ? '由你在 Personal Model 中直接陈述并确认。'
+          : '由系统结合关联上下文梳理生成。'),
+      topicCategory,
+      origin,
+      status,
+      firstObservedAt: now,
+      evidenceItemId: payload.evidenceItemId || evidenceIds[0],
+      evidenceItemIds: evidenceIds,
+      agentAccess: payload.agentAccess ?? ['Tau 伴灵'],
+      relations: [],
+      historyLog: [
+        {
+          id: makeId('hist'),
+          timestamp: now,
+          event:
+            origin === 'explicit'
+              ? `${actorName} 明确录入该理解节点`
+              : '系统提取候选理解节点',
+          status,
+        },
+      ],
       kind: payload.kind ?? 'trait',
       axis: payload.axis,
       updatedAt: now,
-      x: 110 + ((count % 3) * 280),
-      y: 90 + (Math.floor(count / 3) * 185),
+      x: baseRegion.bx + (sameCategoryCount % 2) * 288,
+      y: baseRegion.by + Math.floor(sameCategoryCount / 2) * 156,
     };
     const evt: TraceEvent = {
       id: makeId('evt'),
-      itemId: payload.evidenceItemId || undefined,
+      itemId: newFrag.evidenceItemId || undefined,
       actorId: state.loggedInUserId,
       actorName,
-      narrative: `${actorName} 在用户画像新增了${
-        payload.kind === 'rule' ? '一条协作红线' : '一条断言'
-      }：「${cleanAssertion.slice(0, 24)}」`,
+      narrative: `${actorName} 在 Personal Model 新增了「${newFrag.title}」`,
       sourceIcon: 'concept',
       createdAt: now,
     };
@@ -3208,11 +3600,46 @@ export const gscActions = {
     patch: Partial<
       Pick<
         UserCanvasFragment,
-        'clusterLabel' | 'assertion' | 'evidenceItemId' | 'kind' | 'axis' | 'isPlaceholder'
+        | 'clusterLabel'
+        | 'title'
+        | 'assertion'
+        | 'whyUnderstood'
+        | 'topicCategory'
+        | 'origin'
+        | 'status'
+        | 'evidenceItemId'
+        | 'evidenceItemIds'
+        | 'agentAccess'
+        | 'kind'
+        | 'axis'
+        | 'isPlaceholder'
       >
     >
   ) {
     const now = nowIsoString();
+    const target = state.canvasFragments.find((f) => f.id === id);
+    if (!target) return;
+    const nextStatus = patch.status ?? target.status ?? 'confirmed';
+    const nextHistory =
+      patch.status && patch.status !== target.status
+        ? [
+            ...(target.historyLog ?? []),
+            {
+              id: makeId('hist'),
+              timestamp: now,
+              event:
+                patch.status === 'confirmed'
+                  ? '已人工确认并生效'
+                  : patch.status === 'outdated'
+                  ? '标记为历史已过时状态'
+                  : patch.status === 'rejected'
+                  ? '驳回该理解'
+                  : '恢复为待确认状态',
+              status: patch.status,
+            },
+          ]
+        : target.historyLog;
+
     commit({
       ...state,
       canvasFragments: state.canvasFragments.map((f) =>
@@ -3220,6 +3647,8 @@ export const gscActions = {
           ? {
               ...f,
               ...patch,
+              status: nextStatus,
+              historyLog: nextHistory,
               isPlaceholder:
                 patch.isPlaceholder !== undefined
                   ? patch.isPlaceholder
@@ -3233,18 +3662,156 @@ export const gscActions = {
     });
   },
 
+  setPersonalFragmentStatus(id: string, status: PersonalNodeStatus, note?: string) {
+    const now = nowIsoString();
+    const actorName = getActiveActorName(state);
+    const target = state.canvasFragments.find((f) => f.id === id);
+    if (!target) return;
+
+    const statusLabel =
+      status === 'confirmed'
+        ? '确认有效'
+        : status === 'outdated'
+        ? '标为已过时'
+        : status === 'rejected'
+        ? '驳回'
+        : '转回待确认';
+
+    const historyEntry = {
+      id: makeId('hist'),
+      timestamp: now,
+      event: note || `${actorName} 将节点状态变更为「${statusLabel}」`,
+      status,
+    };
+
+    const evt: TraceEvent = {
+      id: makeId('evt'),
+      actorId: state.loggedInUserId,
+      actorName,
+      narrative: `${actorName} 在 Personal Model 中将「${
+        target.title || target.assertion.slice(0, 18)
+      }」${statusLabel}`,
+      sourceIcon: 'decision',
+      createdAt: now,
+    };
+
+    commit({
+      ...state,
+      canvasFragments: state.canvasFragments.map((f) =>
+        f.id === id
+          ? {
+              ...f,
+              status,
+              isPlaceholder: status === 'confirmed' ? false : f.isPlaceholder,
+              updatedAt: now,
+              historyLog: [...(f.historyLog ?? []), historyEntry],
+            }
+          : f
+      ),
+      events: [evt, ...state.events],
+    });
+  },
+
+  togglePersonalFragmentAgentAccess(id: string, agentName: string) {
+    const now = nowIsoString();
+    commit({
+      ...state,
+      canvasFragments: state.canvasFragments.map((f) => {
+        if (f.id !== id) return f;
+        const current = f.agentAccess ?? [];
+        const nextAccess = current.includes(agentName)
+          ? current.filter((a) => a !== agentName)
+          : [...current, agentName];
+        return { ...f, agentAccess: nextAccess, updatedAt: now };
+      }),
+    });
+  },
+
+  addPersonalFragmentRelation(
+    sourceId: string,
+    targetId: string,
+    type: PersonalRelationType,
+    note?: string
+  ) {
+    if (sourceId === targetId) return;
+    const now = nowIsoString();
+    const actorName = getActiveActorName(state);
+    const sourceNode = state.canvasFragments.find((f) => f.id === sourceId);
+    const targetNode = state.canvasFragments.find((f) => f.id === targetId);
+    if (!sourceNode || !targetNode) return;
+
+    const evt: TraceEvent = {
+      id: makeId('evt'),
+      actorId: state.loggedInUserId,
+      actorName,
+      narrative: `${actorName} 建立理解关联：「${
+        sourceNode.title || sourceNode.assertion.slice(0, 12)
+      }」→「${targetNode.title || targetNode.assertion.slice(0, 12)}」`,
+      sourceIcon: 'concept',
+      createdAt: now,
+    };
+
+    commit({
+      ...state,
+      canvasFragments: state.canvasFragments.map((f) => {
+        if (f.id !== sourceId) return f;
+        const existing = f.relations ?? [];
+        const filtered = existing.filter((r) => r.targetId !== targetId);
+        return {
+          ...f,
+          relations: [...filtered, { targetId, type, note }],
+          updatedAt: now,
+        };
+      }),
+      events: [evt, ...state.events],
+    });
+  },
+
+  removePersonalFragmentRelation(sourceId: string, targetId: string) {
+    const now = nowIsoString();
+    commit({
+      ...state,
+      canvasFragments: state.canvasFragments.map((f) =>
+        f.id === sourceId
+          ? {
+              ...f,
+              relations: (f.relations ?? []).filter((r) => r.targetId !== targetId),
+              updatedAt: now,
+            }
+          : f
+      ),
+    });
+  },
+
   arrangeCanvasFragmentsGrid() {
-    const sorted = [...state.canvasFragments].sort((a, b) => {
-      const rank = (f: UserCanvasFragment) =>
-        f.isPlaceholder ? 2 : f.kind === 'rule' ? 0 : 1;
-      return rank(a) - rank(b);
+    const buckets: Record<string, UserCanvasFragment[]> = {
+      interests: [],
+      goals: [],
+      preferences: [],
+      patterns: [],
+    };
+    state.canvasFragments.forEach((f) => {
+      const cat = f.topicCategory ?? (f.kind === 'rule' ? 'preferences' : 'patterns');
+      if (cat === 'interests') buckets.interests.push(f);
+      else if (cat === 'goals') buckets.goals.push(f);
+      else if (cat === 'preferences') buckets.preferences.push(f);
+      else buckets.patterns.push(f);
     });
+
     const posMap = new Map<string, { x: number; y: number }>();
-    sorted.forEach((f, idx) => {
-      const col = idx % 3;
-      const row = Math.floor(idx / 3);
-      posMap.set(f.id, { x: 84 + col * 290, y: 80 + row * 190 });
-    });
+    const layoutBucket = (list: UserCanvasFragment[], bx: number, by: number) => {
+      list.forEach((f, idx) => {
+        const col = idx % 2;
+        const row = Math.floor(idx / 2);
+        posMap.set(f.id, { x: bx + col * 288, y: by + row * 156 });
+      });
+    };
+
+    layoutBucket(buckets.interests, 88, 132);
+    layoutBucket(buckets.goals, 752, 132);
+    layoutBucket(buckets.preferences, 88, 520);
+    layoutBucket(buckets.patterns, 752, 520);
+
     commit({
       ...state,
       canvasFragments: state.canvasFragments.map((f) => {
@@ -3257,7 +3824,12 @@ export const gscActions = {
   deleteCanvasFragment(id: string) {
     commit({
       ...state,
-      canvasFragments: state.canvasFragments.filter((f) => f.id !== id),
+      canvasFragments: state.canvasFragments
+        .filter((f) => f.id !== id)
+        .map((f) => ({
+          ...f,
+          relations: (f.relations ?? []).filter((r) => r.targetId !== id),
+        })),
     });
   },
 

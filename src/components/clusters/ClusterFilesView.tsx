@@ -4,11 +4,17 @@ import {
   Check,
   ChevronDown,
   ChevronRight,
+  ChevronsDownUp,
+  ChevronsUpDown,
   Folder,
   FolderOpen,
+  FolderTree,
   GitBranch,
+  Maximize2,
   Monitor,
   Plus,
+  Search,
+  X,
 } from 'lucide-react';
 import { gscActions } from '../../store/store';
 import type { Cluster, Item } from '../../types/gsc';
@@ -26,6 +32,7 @@ interface ClusterFilesViewProps {
   clusterObjects: Item[];
   selectedFileId: string | null;
   onSelectFile: (itemId: string) => void;
+  onOpenPreviewer: (itemId: string) => void;
   onOpenDeepSource: (itemId: string) => void;
 }
 
@@ -35,6 +42,7 @@ export const ClusterFilesView: React.FC<ClusterFilesViewProps> = ({
   clusterObjects,
   selectedFileId,
   onSelectFile,
+  onOpenPreviewer,
   onOpenDeepSource,
 }) => {
   const folderGroups = useMemo(
@@ -43,6 +51,23 @@ export const ClusterFilesView: React.FC<ClusterFilesViewProps> = ({
   );
 
   const [collapsedFolders, setCollapsedFolders] = useState<Record<string, boolean>>({});
+  const [treeQuery, setTreeQuery] = useState('');
+
+  const filteredFolderGroups = useMemo(() => {
+    const q = treeQuery.trim().toLowerCase();
+    if (!q) return folderGroups;
+    return folderGroups
+      .map((folder) => ({
+        ...folder,
+        files: folder.files.filter(
+          (f) =>
+            f.fileName.toLowerCase().includes(q) ||
+            f.item.title.toLowerCase().includes(q) ||
+            folder.name.toLowerCase().includes(q)
+        ),
+      }))
+      .filter((folder) => folder.files.length > 0);
+  }, [folderGroups, treeQuery]);
 
   const allFiles = useMemo(
     () => folderGroups.flatMap((g) => g.files),
@@ -57,8 +82,24 @@ export const ClusterFilesView: React.FC<ClusterFilesViewProps> = ({
     return allFiles[0] ?? null;
   }, [selectedFileId, allFiles]);
 
+  const allFoldersClosed =
+    filteredFolderGroups.length > 0 &&
+    filteredFolderGroups.every((g) => Boolean(collapsedFolders[g.id]));
+
   const toggleFolder = (folderId: string) => {
     setCollapsedFolders((prev) => ({ ...prev, [folderId]: !prev[folderId] }));
+  };
+
+  const toggleAllFolders = () => {
+    if (allFoldersClosed) {
+      setCollapsedFolders({});
+    } else {
+      const next: Record<string, boolean> = {};
+      folderGroups.forEach((g) => {
+        next[g.id] = true;
+      });
+      setCollapsedFolders(next);
+    }
   };
 
   if (allFiles.length === 0) {
@@ -74,137 +115,246 @@ export const ClusterFilesView: React.FC<ClusterFilesViewProps> = ({
   }
 
   const workspaceSlug = cluster.id.replace('cluster_', 'cluster-');
+  const selectedFileCount = allFiles.filter((f) => f.selected).length;
 
   return (
     <div className="flex h-full min-h-0 flex-col md:flex-row overflow-hidden">
-      {/* Left Repo Directory Tree Card (inspired by sketch preview) */}
-      <div className="flex w-full md:w-[320px] lg:w-[340px] shrink-0 flex-col border-b md:border-b-0 md:border-r border-[var(--gsc-border)] bg-[var(--gsc-surface)]/55">
-        {/* Repo Header Strip */}
-        <div className="px-4 py-3 border-b border-[var(--gsc-border-subtle)] space-y-1.5">
+      {/* Left Repo Directory Tree */}
+      <div className="flex w-full md:w-[328px] lg:w-[352px] shrink-0 flex-col border-b md:border-b-0 md:border-r border-[var(--gsc-border)] bg-[var(--gsc-rail)]/45">
+        {/* Machined Repo Header Toolbar */}
+        <div className="px-3.5 py-3 border-b border-[var(--gsc-border-subtle)] space-y-2.5 bg-[var(--gsc-surface)]/45">
           <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2 text-[12.5px] font-bold text-[var(--gsc-ink-primary)]">
-              <Folder className="h-3.5 w-3.5 text-[var(--gsc-ink-muted)]" strokeWidth={2.2} />
-              <span>项目文件树</span>
+            <div className="flex items-center gap-2 min-w-0">
+              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-[6px] bg-[var(--gsc-surface-muted)] border border-[var(--gsc-border)] text-[var(--gsc-ink-secondary)]">
+                <FolderTree className="h-3.5 w-3.5" strokeWidth={2.2} />
+              </span>
+              <span className="text-[12.5px] font-bold text-[var(--gsc-ink-primary)] truncate">
+                项目文件树
+              </span>
+              <span className="text-[10.5px] font-mono-tabular text-[var(--gsc-ink-muted)] shrink-0">
+                {folderGroups.length}d · {allFiles.length}f
+              </span>
             </div>
-            <button
-              type="button"
-              onClick={() => gscActions.openAddMaterialModal(cluster.id)}
-              className="inline-flex items-center gap-1 rounded-[6px] px-2 py-1 text-[11px] font-semibold text-[var(--gsc-ink-secondary)] hover:bg-[var(--gsc-surface-muted)] hover:text-[var(--gsc-ink-primary)] cursor-pointer transition-colors"
-            >
-              <Plus className="h-3 w-3" strokeWidth={2.2} />
-              <span>添加文件</span>
-            </button>
+
+            <div className="flex items-center gap-1 shrink-0">
+              <button
+                type="button"
+                onClick={toggleAllFolders}
+                className="rounded-[6px] p-1.5 text-[var(--gsc-ink-muted)] hover:bg-[var(--gsc-surface-muted)] hover:text-[var(--gsc-ink-primary)] cursor-pointer transition-colors"
+                title={allFoldersClosed ? '全部展开目录' : '全部折叠目录'}
+                aria-label={allFoldersClosed ? '全部展开目录' : '全部折叠目录'}
+              >
+                {allFoldersClosed ? (
+                  <ChevronsUpDown className="h-3.5 w-3.5" strokeWidth={2.2} />
+                ) : (
+                  <ChevronsDownUp className="h-3.5 w-3.5" strokeWidth={2.2} />
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={() => gscActions.openAddMaterialModal(cluster.id)}
+                className="inline-flex items-center gap-1 rounded-[6px] border border-[var(--gsc-border)] bg-[var(--gsc-surface)] px-2 h-6 text-[11px] font-bold text-[var(--gsc-ink-primary)] hover:border-[var(--cf-orange)] hover:text-[var(--cf-orange)] shadow-[var(--shadow-btn-secondary)] cursor-pointer transition-colors whitespace-nowrap"
+              >
+                <Plus className="h-3 w-3" strokeWidth={2.2} />
+                <span>添加</span>
+              </button>
+            </div>
           </div>
 
-          <div className="flex items-center justify-between gap-2 text-[11px] text-[var(--gsc-ink-muted)] font-mono-tabular">
+          {/* Inline File Filter Input */}
+          <div className="relative">
+            <Search
+              className="absolute left-2.5 top-2 h-3.5 w-3.5 text-[var(--gsc-ink-muted)] pointer-events-none"
+              strokeWidth={2.2}
+            />
+            <input
+              type="text"
+              value={treeQuery}
+              onChange={(e) => setTreeQuery(e.target.value)}
+              placeholder="过滤文件名或目录…"
+              className="cf-input-well w-full h-7.5 pl-8 pr-7 rounded-[7px] bg-[var(--gsc-surface-muted)]/90 border border-[var(--gsc-border)] text-[11.5px] text-[var(--gsc-ink-primary)] placeholder:text-[var(--gsc-ink-muted)] focus:outline-none focus:border-[var(--cf-blue)]"
+            />
+            {treeQuery && (
+              <button
+                type="button"
+                onClick={() => setTreeQuery('')}
+                className="absolute right-2 top-1.5 rounded p-0.5 text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)] cursor-pointer"
+                aria-label="清除文件树过滤"
+              >
+                <X className="h-3 w-3" strokeWidth={2.2} />
+              </button>
+            )}
+          </div>
+
+          {/* Repo URI & Branch Meta Strip */}
+          <div className="flex items-center justify-between gap-2 text-[10.5px] text-[var(--gsc-ink-muted)] font-mono-tabular px-0.5">
             <span className="flex items-center gap-1.5 min-w-0 truncate">
-              <span className="h-1.5 w-1.5 rounded-full bg-[var(--gsc-emerald)] shrink-0" />
+              <span
+                className="h-1.5 w-1.5 rounded-full bg-[var(--gsc-emerald)] shrink-0"
+                style={{ boxShadow: '0 0 6px var(--gsc-emerald)' }}
+              />
               <Monitor className="h-3 w-3 shrink-0" strokeWidth={2.2} />
               <span className="truncate">gsc://{workspaceSlug}</span>
             </span>
             <span className="flex items-center gap-1.5 shrink-0">
               <GitBranch className="h-3 w-3" strokeWidth={2.2} />
               <span>main</span>
-              <span className="text-[var(--cf-orange)] font-bold">
-                +{allFiles.length}
+              <span className="text-[var(--cf-orange)] font-bold" title="已纳入边界文件数">
+                +{selectedFileCount}
               </span>
             </span>
           </div>
         </div>
 
-        {/* Scrollable Folder & File Hierarchy */}
-        <div className="gsc-no-scrollbar flex-1 overflow-y-auto p-2.5 space-y-1">
-          {folderGroups.map((folder) => {
-            const isClosed = Boolean(collapsedFolders[folder.id]);
-            return (
-              <div key={folder.id} className="space-y-0.5">
-                <button
-                  type="button"
-                  onClick={() => toggleFolder(folder.id)}
-                  className="flex w-full items-center justify-between gap-2 rounded-[8px] px-2 py-1.5 text-left hover:bg-[var(--gsc-surface-muted)]/70 transition-colors cursor-pointer"
-                >
-                  <span className="flex items-center gap-2 min-w-0">
-                    {isClosed ? (
-                      <ChevronRight className="h-3.5 w-3.5 text-[var(--gsc-ink-muted)] shrink-0" strokeWidth={2.2} />
-                    ) : (
-                      <ChevronDown className="h-3.5 w-3.5 text-[var(--gsc-ink-muted)] shrink-0" strokeWidth={2.2} />
-                    )}
-                    {isClosed ? (
-                      <Folder
-                        className="h-4 w-4 shrink-0"
-                        style={{ color: folder.tintColor }}
-                        strokeWidth={2.2}
-                      />
-                    ) : (
-                      <FolderOpen
-                        className="h-4 w-4 shrink-0"
-                        style={{ color: folder.tintColor }}
-                        strokeWidth={2.2}
-                      />
-                    )}
-                    <span className="text-[12.5px] font-bold text-[var(--gsc-ink-primary)] truncate">
-                      {folder.name}
-                    </span>
-                  </span>
-                  <span className="text-[11px] font-mono-tabular text-[var(--gsc-ink-muted)] shrink-0">
-                    {folder.files.length}
-                  </span>
-                </button>
+        {/* Scrollable Folder & File Hierarchy with Crisp Vertical Guide Rails */}
+        <div className="gsc-no-scrollbar flex-1 overflow-y-auto p-2.5 space-y-1.5">
+          {filteredFolderGroups.length === 0 ? (
+            <div className="px-3 py-6 text-center text-[12px] text-[var(--gsc-ink-muted)]">
+              没有匹配「{treeQuery}」的目录或文件
+            </div>
+          ) : (
+            filteredFolderGroups.map((folder) => {
+              const isClosed = !treeQuery.trim() && Boolean(collapsedFolders[folder.id]);
+              const selectedInFolder = folder.files.filter((f) => f.selected).length;
 
-                {!isClosed && (
-                  <ul className="pl-5 space-y-0.5">
-                    {folder.files.map((file) => {
-                      const isActive = activeFile?.id === file.id;
-                      return (
-                        <li key={file.id}>
-                          <button
-                            type="button"
-                            onClick={() => onSelectFile(file.id)}
-                            className={`flex w-full items-center justify-between gap-2 rounded-[8px] px-2.5 py-1.5 text-left cursor-pointer transition-colors ${
-                              isActive
-                                ? 'bg-[var(--gsc-surface-muted)] border border-[var(--gsc-border-strong)] text-[var(--gsc-ink-primary)]'
-                                : 'border border-transparent text-[var(--gsc-ink-secondary)] hover:bg-[var(--gsc-surface-muted)]/50 hover:text-[var(--gsc-ink-primary)]'
-                            }`}
-                          >
-                            <span className="flex items-center gap-2 min-w-0">
-                              <MaterialFormatLogo item={file.item} size={17} />
-                              <span className="truncate text-[12px] font-semibold">
-                                {file.fileName}
-                              </span>
-                            </span>
-                            <span className="flex items-center gap-1.5 shrink-0">
-                              {file.selected && (
+              return (
+                <div key={folder.id} className="space-y-0.5">
+                  <button
+                    type="button"
+                    onClick={() => toggleFolder(folder.id)}
+                    className="group flex w-full items-center justify-between gap-2 rounded-[8px] px-2 py-1.5 text-left hover:bg-[var(--gsc-surface)]/80 transition-colors cursor-pointer"
+                    title={folder.description}
+                  >
+                    <span className="flex items-center gap-2 min-w-0">
+                      {isClosed ? (
+                        <ChevronRight
+                          className="h-3.5 w-3.5 text-[var(--gsc-ink-muted)] group-hover:text-[var(--gsc-ink-primary)] shrink-0 transition-colors"
+                          strokeWidth={2.2}
+                        />
+                      ) : (
+                        <ChevronDown
+                          className="h-3.5 w-3.5 text-[var(--gsc-ink-muted)] group-hover:text-[var(--gsc-ink-primary)] shrink-0 transition-colors"
+                          strokeWidth={2.2}
+                        />
+                      )}
+                      <span
+                        className="flex h-5.5 w-5.5 shrink-0 items-center justify-center rounded-[6px] border"
+                        style={{
+                          backgroundColor: `${folder.tintColor}18`,
+                          borderColor: `${folder.tintColor}38`,
+                          color: folder.tintColor,
+                        }}
+                      >
+                        {isClosed ? (
+                          <Folder className="h-3.5 w-3.5" strokeWidth={2.2} />
+                        ) : (
+                          <FolderOpen className="h-3.5 w-3.5" strokeWidth={2.2} />
+                        )}
+                      </span>
+                      <span className="text-[12px] font-bold font-mono-tabular text-[var(--gsc-ink-primary)] truncate">
+                        {folder.pathLabel}
+                      </span>
+                    </span>
+                    <span className="text-[10.5px] font-mono-tabular text-[var(--gsc-ink-muted)] shrink-0">
+                      {selectedInFolder > 0 ? (
+                        <span>
+                          <span className="text-[var(--cf-orange)] font-bold">{selectedInFolder}</span>
+                          /{folder.files.length}
+                        </span>
+                      ) : (
+                        folder.files.length
+                      )}
+                    </span>
+                  </button>
+
+                  {!isClosed && (
+                    <ul className="relative ml-[15px] pl-3 border-l border-[var(--gsc-border-strong)]/60 space-y-0.5 py-0.5">
+                      {folder.files.map((file) => {
+                        const isActive = activeFile?.id === file.id;
+                        return (
+                          <li key={file.id} className="relative">
+                            {/* Branch connector tick */}
+                            <span
+                              aria-hidden="true"
+                              className={`pointer-events-none absolute -left-3 top-1/2 h-px w-2.5 transition-colors ${
+                                isActive
+                                  ? 'bg-[var(--cf-orange)]'
+                                  : 'bg-[var(--gsc-border-strong)]/50'
+                              }`}
+                            />
+                            <button
+                              type="button"
+                              onClick={() => onSelectFile(file.id)}
+                              onDoubleClick={() => onOpenPreviewer(file.id)}
+                              title="单击在右侧查看，双击打开文件预览器"
+                              className={`relative flex w-full items-center justify-between gap-2 rounded-[8px] px-2.5 py-1.5 text-left cursor-pointer transition-all duration-100 ${
+                                isActive
+                                  ? 'bg-[var(--gsc-surface-elevated)] border border-[var(--gsc-border-strong)] text-[var(--gsc-ink-primary)] shadow-[var(--shadow-btn-secondary)]'
+                                  : 'border border-transparent text-[var(--gsc-ink-secondary)] hover:bg-[var(--gsc-surface)]/75 hover:border-[var(--gsc-border)] hover:text-[var(--gsc-ink-primary)]'
+                              }`}
+                            >
+                              {isActive && (
                                 <span
-                                  className="h-1.5 w-1.5 rounded-full bg-[var(--cf-orange)]"
-                                  title="已纳入当前推理边界"
+                                  aria-hidden="true"
+                                  className="absolute left-0 top-1.5 bottom-1.5 w-[2.5px] rounded-full bg-[var(--cf-orange)]"
                                 />
                               )}
-                              <span className="text-[10.5px] font-mono-tabular text-[var(--gsc-ink-muted)]">
-                                {file.sizeLabel}
+                              <span className="flex items-center gap-2 min-w-0">
+                                <MaterialFormatLogo item={file.item} size={17} />
+                                <span className="truncate text-[12px] font-semibold">
+                                  {file.fileName}
+                                </span>
                               </span>
-                            </span>
-                          </button>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                )}
-              </div>
-            );
-          })}
+                              <span className="flex items-center gap-1.5 shrink-0">
+                                {file.selected && (
+                                  <span
+                                    className="h-1.5 w-1.5 rounded-full bg-[var(--cf-orange)]"
+                                    title="已纳入当前推理边界"
+                                  />
+                                )}
+                                {file.isDraft && (
+                                  <span
+                                    className="h-1.5 w-1.5 rounded-full bg-[var(--gsc-tau)]"
+                                    title="随手草稿"
+                                  />
+                                )}
+                                <span className="text-[10.5px] font-mono-tabular text-[var(--gsc-ink-muted)]">
+                                  {file.sizeLabel}
+                                </span>
+                              </span>
+                            </button>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  )}
+                </div>
+              );
+            })
+          )}
         </div>
       </div>
 
       {/* Right Inline File Preview & Boundary Inspector */}
-      <div className="flex-1 min-w-0 overflow-y-auto p-5 lg:p-6">
+      <div className="flex-1 min-w-0 overflow-y-auto p-5 lg:p-6 bg-[var(--gsc-surface)]/30">
         {activeFile && (
           <div className="space-y-4">
-            <div className="flex flex-wrap items-start justify-between gap-3 pb-3 border-b border-[var(--gsc-border-subtle)]">
-              <div className="flex items-start gap-3 min-w-0">
-                <MaterialFormatLogo item={activeFile.item} size={34} />
+            <div className="flex flex-wrap items-start justify-between gap-3 pb-3.5 border-b border-[var(--gsc-border-subtle)]">
+              <div className="flex items-start gap-3.5 min-w-0">
+                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[11px] border border-[var(--gsc-border)] bg-[var(--gsc-surface)] shadow-[var(--shadow-btn-secondary)]">
+                  <MaterialFormatLogo item={activeFile.item} size={28} />
+                </div>
                 <div className="min-w-0 space-y-1">
-                  <div className="text-[11px] font-mono-tabular text-[var(--gsc-ink-muted)] truncate">
-                    {activeFile.folderId}/{activeFile.fileName} · {activeFile.sizeLabel}
+                  <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-mono-tabular text-[var(--gsc-ink-muted)]">
+                    <span className="text-[var(--gsc-ink-secondary)]">{workspaceSlug}</span>
+                    <span aria-hidden="true">/</span>
+                    <span>{activeFile.folderId}</span>
+                    <span aria-hidden="true">/</span>
+                    <span className="font-bold text-[var(--gsc-ink-primary)] truncate">
+                      {activeFile.fileName}
+                    </span>
+                    <span aria-hidden="true">·</span>
+                    <span>{activeFile.sizeLabel}</span>
                   </div>
                   <h3 className="text-[16px] font-bold text-[var(--gsc-ink-primary)] leading-snug">
                     {activeFile.item.title}
@@ -220,6 +370,14 @@ export const ClusterFilesView: React.FC<ClusterFilesViewProps> = ({
               </div>
 
               <div className="flex flex-wrap items-center gap-2 shrink-0">
+                <ActionButton
+                  size="sm"
+                  variant="outline"
+                  onClick={() => onOpenPreviewer(activeFile.item.id)}
+                >
+                  <Maximize2 className="h-3.5 w-3.5" strokeWidth={2.2} />
+                  <span>打开预览器</span>
+                </ActionButton>
                 {activeFile.item.category === 'raw' && (
                   <ActionButton
                     size="sm"
@@ -245,7 +403,9 @@ export const ClusterFilesView: React.FC<ClusterFilesViewProps> = ({
 
             {activeFile.item.cloudAsset?.previewDataUrl && (
               <div
-                className="rounded-[12px] border border-[var(--gsc-border)] p-4 flex items-center justify-center max-h-[220px] overflow-hidden"
+                onClick={() => onOpenPreviewer(activeFile.item.id)}
+                title="点击在文件预览器中查看大图"
+                className="rounded-[12px] border border-[var(--gsc-border)] p-4 flex items-center justify-center max-h-[220px] overflow-hidden cursor-pointer hover:border-[var(--gsc-border-strong)] transition-colors"
                 style={{
                   backgroundImage:
                     'repeating-conic-gradient(var(--gsc-surface-muted) 0% 25%, transparent 0% 50%)',
@@ -260,8 +420,8 @@ export const ClusterFilesView: React.FC<ClusterFilesViewProps> = ({
               </div>
             )}
 
-            <div className="rounded-[12px] border border-[var(--gsc-border)] bg-[var(--gsc-surface-muted)]/60 p-4 space-y-2">
-              <div className="text-[11px] font-bold text-[var(--gsc-ink-muted)]">
+            <div className="rounded-[12px] border border-[var(--gsc-border)] border-l-2 border-l-[var(--cf-blue)] bg-[var(--gsc-surface)]/80 p-4 space-y-1.5 shadow-[var(--shadow-card)]">
+              <div className="text-[11px] font-bold text-[var(--cf-blue)]">
                 结构化摘要
               </div>
               <p className="text-[13.5px] font-semibold text-[var(--gsc-ink-primary)] leading-relaxed">
@@ -269,7 +429,7 @@ export const ClusterFilesView: React.FC<ClusterFilesViewProps> = ({
               </p>
             </div>
 
-            <div className="rounded-[12px] border border-[var(--gsc-border)] bg-[var(--gsc-canvas)]/70 p-4 text-[13px] text-[var(--gsc-ink-secondary)] leading-relaxed whitespace-pre-wrap">
+            <div className="rounded-[12px] border border-[var(--gsc-border)] bg-[var(--gsc-rail)]/55 p-4 text-[13px] text-[var(--gsc-ink-secondary)] leading-relaxed whitespace-pre-wrap">
               {activeFile.item.content}
             </div>
           </div>
@@ -278,3 +438,4 @@ export const ClusterFilesView: React.FC<ClusterFilesViewProps> = ({
     </div>
   );
 };
+

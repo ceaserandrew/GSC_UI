@@ -143,10 +143,44 @@ export type ProposalStatus = 'pending' | 'accepted' | 'rejected';
 
 export type PortraitFragmentKind = 'rule' | 'trait';
 
+export type PersonalTopicCategory =
+  | 'interests'
+  | 'goals'
+  | 'preferences'
+  | 'patterns'
+  | 'background';
+
+export type PersonalOrigin = 'explicit' | 'inferred';
+
+export type PersonalNodeStatus = 'confirmed' | 'proposed' | 'outdated' | 'rejected';
+
+export type PersonalRelationType =
+  | 'belongs_to'
+  | 'related_to'
+  | 'supported_by'
+  | 'evolved_from';
+
+export interface PersonalRelation {
+  targetId: string;
+  type: PersonalRelationType;
+  note?: string;
+}
+
+export interface PersonalHistoryEntry {
+  id: string;
+  timestamp: string;
+  event: string;
+  status: PersonalNodeStatus;
+}
+
 export interface ProposedPortraitPayload {
   clusterLabel: string;
+  title?: string;
   assertion: string;
+  whyUnderstood?: string;
   kind: PortraitFragmentKind;
+  topicCategory?: PersonalTopicCategory;
+  origin?: PersonalOrigin;
   axis?: AxisType;
   evidenceItemId?: string;
 }
@@ -283,8 +317,18 @@ export interface SyncSource {
 export interface UserCanvasFragment {
   id: string;
   clusterLabel: string;
+  title?: string;
   assertion: string;
+  whyUnderstood?: string;
+  topicCategory?: PersonalTopicCategory;
+  origin?: PersonalOrigin;
+  status?: PersonalNodeStatus;
+  firstObservedAt?: string;
   evidenceItemId?: string;
+  evidenceItemIds?: string[];
+  agentAccess?: string[];
+  relations?: PersonalRelation[];
+  historyLog?: PersonalHistoryEntry[];
   kind?: PortraitFragmentKind;
   axis?: AxisType;
   updatedAt?: string;

@@ -3,17 +3,23 @@ import {
   Check,
   Eye,
   FolderMinus,
+  LayoutGrid,
+  List,
+  Maximize2,
+  Minimize2,
   PanelLeftClose,
   PanelLeftOpen,
   Plus,
   Search,
+  X,
 } from 'lucide-react';
 import { gscActions } from '../../store/store';
 import type { Cluster, Item } from '../../types/gsc';
-import { MaterialFormatLogo } from '../ui/MaterialFormatLogo';
+import { MaterialFormatLogo, resolveMaterialFormat } from '../ui/MaterialFormatLogo';
 import { ActionButton, EmptyState } from '../ui/Primitives';
 
 export type LeftSourceFilter = 'all' | 'selected' | 'draft' | 'shared';
+export type LibraryViewMode = 'list' | 'grid';
 
 interface MaterialLibraryPaneProps {
   cluster: Cluster;
@@ -24,8 +30,10 @@ interface MaterialLibraryPaneProps {
   sourceFilter: LeftSourceFilter;
   sourceSearch: string;
   collapsed: boolean;
+  expanded: boolean;
   activeFocusedItemId: string | null;
   onToggleCollapse: (collapsed: boolean) => void;
+  onToggleExpand: () => void;
   onChangeFilter: (filter: LeftSourceFilter) => void;
   onChangeSearch: (q: string) => void;
   onOpenItem: (itemId: string) => void;
@@ -40,12 +48,15 @@ export const MaterialLibraryPane: React.FC<MaterialLibraryPaneProps> = ({
   sourceFilter,
   sourceSearch,
   collapsed,
+  expanded,
   activeFocusedItemId,
   onToggleCollapse,
+  onToggleExpand,
   onChangeFilter,
   onChangeSearch,
   onOpenItem,
 }) => {
+  const [viewMode, setViewMode] = useState<LibraryViewMode>('list');
   const [showAddMenu, setShowAddMenu] = useState(false);
   const [newMatTitle, setNewMatTitle] = useState('');
   const [newMatContent, setNewMatContent] = useState('');
@@ -91,7 +102,15 @@ export const MaterialLibraryPane: React.FC<MaterialLibraryPaneProps> = ({
     setShowAddMenu(false);
   };
 
-  if (collapsed) {
+  const handleToggleExpand = () => {
+    if (!expanded && viewMode === 'list') {
+      // Automatically present gallery grid when expanding to full stage
+      setViewMode('grid');
+    }
+    onToggleExpand();
+  };
+
+  if (collapsed && !expanded) {
     return (
       <button
         type="button"
@@ -109,6 +128,13 @@ export const MaterialLibraryPane: React.FC<MaterialLibraryPaneProps> = ({
     );
   }
 
+  const filterTabs: Array<{ id: LeftSourceFilter; label: string }> = [
+    { id: 'all', label: '全部' },
+    { id: 'selected', label: '已选' },
+    { id: 'draft', label: draftCount > 0 ? `草稿 ${draftCount}` : '草稿' },
+    { id: 'shared', label: '跨项目' },
+  ];
+
   return (
     <aside
       onDragOver={(e) => {
@@ -117,54 +143,164 @@ export const MaterialLibraryPane: React.FC<MaterialLibraryPaneProps> = ({
       }}
       onDragLeave={() => setDragOverLeft(false)}
       onDrop={handleDropFiles}
-      className={`flex w-full lg:w-[292px] shrink-0 flex-col rounded-[16px] border border-[var(--gsc-border)] bg-[var(--gsc-surface)]/65 transition-colors max-h-[380px] lg:max-h-none overflow-hidden ${
-        dragOverLeft ? 'border-[var(--gsc-tau)] bg-[var(--gsc-tau-soft)]/30' : ''
-      }`}
+      aria-label="资料库"
+      className={`flex flex-col rounded-[18px] border border-[var(--gsc-border)] bg-[var(--gsc-surface)]/75 transition-all overflow-hidden ${
+        expanded
+          ? 'flex-1 w-full h-full min-h-0'
+          : 'w-full lg:w-[304px] shrink-0 max-h-[420px] lg:max-h-none'
+      } ${dragOverLeft ? 'border-[var(--gsc-tau)] bg-[var(--gsc-tau-soft)]/25' : ''}`}
     >
       {/* Header + Controls */}
-      <div className="p-3.5 space-y-2.5 border-b border-[var(--gsc-border-subtle)]">
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-baseline gap-2">
-            <span className="text-[14px] font-bold text-[var(--gsc-ink-primary)]">
+      <div
+        className={`border-b border-[var(--gsc-border-subtle)] ${
+          expanded ? 'px-5 py-4 space-y-3.5' : 'p-3.5 space-y-2.5'
+        }`}
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2.5">
+          <div className="flex items-baseline gap-2.5 min-w-0">
+            <span
+              className={`font-bold tracking-tight text-[var(--gsc-ink-primary)] ${
+                expanded ? 'text-[19px]' : 'text-[14px]'
+              }`}
+            >
               资料库
             </span>
-            <span className="text-[12px] font-semibold text-[var(--gsc-ink-muted)] tabular-nums">
+            <span className="text-[12px] font-semibold font-mono-tabular text-[var(--gsc-ink-muted)] tabular-nums shrink-0">
               {clusterItems.length} 份
             </span>
+            {expanded && (
+              <span className="hidden sm:inline text-[12px] text-[var(--gsc-ink-muted)] truncate">
+                · {cluster.name}
+              </span>
+            )}
           </div>
 
-          <div className="flex items-center gap-1">
+          <div className="flex flex-wrap items-center gap-1.5">
+            {/* Expanded Inline Search */}
+            {expanded && (
+              <div className="relative w-48 sm:w-64 mr-1">
+                <Search
+                  className="absolute left-3 top-2.5 h-3.5 w-3.5 text-[var(--gsc-ink-muted)] pointer-events-none"
+                  strokeWidth={2.2}
+                />
+                <input
+                  type="text"
+                  value={sourceSearch}
+                  onChange={(e) => onChangeSearch(e.target.value)}
+                  placeholder="搜索资料库…"
+                  className="cf-input-well w-full h-8.5 pl-8.5 pr-7 rounded-[9px] bg-[var(--gsc-rail)]/80 border border-[var(--gsc-border)] text-[12.5px] text-[var(--gsc-ink-primary)] placeholder:text-[var(--gsc-ink-muted)] focus:outline-none focus:border-[var(--cf-orange)]"
+                />
+                {sourceSearch && (
+                  <button
+                    type="button"
+                    onClick={() => onChangeSearch('')}
+                    className="absolute right-2.5 top-2 text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)] cursor-pointer"
+                    aria-label="清除搜索"
+                  >
+                    <X className="h-3.5 w-3.5" strokeWidth={2.2} />
+                  </button>
+                )}
+              </div>
+            )}
+
+            {/* Grid / List View Switcher */}
+            <div
+              className="inline-flex items-center rounded-[8px] bg-[var(--gsc-surface-muted)] border border-[var(--gsc-border)] p-0.5"
+              style={{ boxShadow: 'var(--gsc-well-inset)' }}
+              role="group"
+              aria-label="资料库视角切换"
+            >
+              <button
+                type="button"
+                onClick={() => setViewMode('grid')}
+                className={`flex h-6 w-6 items-center justify-center rounded-[6px] cursor-pointer transition-all duration-100 ${
+                  viewMode === 'grid'
+                    ? 'bg-[var(--gsc-surface)] text-[var(--gsc-ink-primary)] border border-[var(--gsc-border-strong)] shadow-[var(--shadow-btn-secondary)]'
+                    : 'text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)] border border-transparent'
+                }`}
+                title="网格视角"
+                aria-label="网格视角"
+                aria-pressed={viewMode === 'grid'}
+              >
+                <LayoutGrid className="h-3.5 w-3.5" strokeWidth={2.2} />
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewMode('list')}
+                className={`flex h-6 w-6 items-center justify-center rounded-[6px] cursor-pointer transition-all duration-100 ${
+                  viewMode === 'list'
+                    ? 'bg-[var(--gsc-surface)] text-[var(--gsc-ink-primary)] border border-[var(--gsc-border-strong)] shadow-[var(--shadow-btn-secondary)]'
+                    : 'text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)] border border-transparent'
+                }`}
+                title="列表视角"
+                aria-label="列表视角"
+                aria-pressed={viewMode === 'list'}
+              >
+                <List className="h-3.5 w-3.5" strokeWidth={2.2} />
+              </button>
+            </div>
+
             <button
               type="button"
               onClick={() => gscActions.openAddMaterialModal(cluster.id)}
-              className="rounded-[6px] px-2 h-7 text-[11.5px] font-bold text-[var(--cf-orange)] hover:bg-[var(--cf-orange-soft)] transition-colors duration-75 cursor-pointer whitespace-nowrap"
+              className={`rounded-[7px] px-2.5 font-bold cursor-pointer whitespace-nowrap transition-colors duration-75 ${
+                expanded
+                  ? 'h-8 bg-[var(--gsc-ink-primary)] text-[var(--gsc-canvas)] hover:opacity-90 text-[12px]'
+                  : 'h-7 text-[11.5px] text-[var(--cf-orange)] hover:bg-[var(--cf-orange-soft)]'
+              }`}
               title="上传文件并智能分流"
             >
               + 导入
             </button>
+
             <button
               type="button"
               onClick={() => setShowAddMenu((v) => !v)}
-              className="rounded-[6px] p-1.5 text-[var(--gsc-ink-secondary)] hover:bg-[var(--gsc-surface-muted)] hover:text-[var(--gsc-ink-primary)] transition-colors duration-75 cursor-pointer"
+              className="rounded-[7px] p-1.5 text-[var(--gsc-ink-secondary)] hover:bg-[var(--gsc-surface-muted)] hover:text-[var(--gsc-ink-primary)] transition-colors duration-75 cursor-pointer"
               title="快速文本录入或关联已有材料"
               aria-label="快速文本录入或关联已有材料"
             >
               <Plus className="h-3.5 w-3.5" strokeWidth={2.2} />
             </button>
+
+            {/* Expand / Restore Split View Toggle */}
             <button
               type="button"
-              onClick={() => onToggleCollapse(true)}
-              className="rounded-[6px] p-1.5 text-[var(--gsc-ink-muted)] hover:bg-[var(--gsc-surface-muted)] hover:text-[var(--gsc-ink-primary)] transition-colors duration-75 cursor-pointer"
-              title="折叠资料库"
-              aria-label="折叠资料库"
+              onClick={handleToggleExpand}
+              className={`inline-flex items-center gap-1 rounded-[7px] px-1.5 h-7 text-[11.5px] font-bold transition-colors duration-75 cursor-pointer whitespace-nowrap ${
+                expanded
+                  ? 'border border-[var(--gsc-border-strong)] bg-[var(--gsc-surface-muted)] text-[var(--gsc-ink-primary)] hover:border-[var(--cf-orange)]'
+                  : 'text-[var(--gsc-ink-muted)] hover:bg-[var(--gsc-surface-muted)] hover:text-[var(--gsc-ink-primary)]'
+              }`}
+              title={expanded ? '退出展开，恢复工作台分栏' : '展开资料库全屏视图'}
+              aria-label={expanded ? '退出展开，恢复工作台分栏' : '展开资料库全屏视图'}
             >
-              <PanelLeftClose className="h-3.5 w-3.5" strokeWidth={2.2} />
+              {expanded ? (
+                <>
+                  <Minimize2 className="h-3.5 w-3.5" strokeWidth={2.2} />
+                  <span className="hidden sm:inline">收起</span>
+                </>
+              ) : (
+                <Maximize2 className="h-3.5 w-3.5" strokeWidth={2.2} />
+              )}
             </button>
+
+            {!expanded && (
+              <button
+                type="button"
+                onClick={() => onToggleCollapse(true)}
+                className="rounded-[7px] p-1.5 text-[var(--gsc-ink-muted)] hover:bg-[var(--gsc-surface-muted)] hover:text-[var(--gsc-ink-primary)] transition-colors duration-75 cursor-pointer"
+                title="折叠资料库"
+                aria-label="折叠资料库"
+              >
+                <PanelLeftClose className="h-3.5 w-3.5" strokeWidth={2.2} />
+              </button>
+            )}
           </div>
         </div>
 
         {showAddMenu && (
-          <div className="cf-card p-3 space-y-2.5">
+          <div className="cf-card p-3 space-y-2.5 max-w-xl">
             <div className="text-[12px] font-bold text-[var(--gsc-ink-primary)]">
               录入或关联材料（支持直接拖入文件）
             </div>
@@ -231,64 +367,96 @@ export const MaterialLibraryPane: React.FC<MaterialLibraryPaneProps> = ({
           </div>
         )}
 
-        {/* 4 Segmented Tabs */}
-        <div
-          className="grid grid-cols-4 gap-0.5 rounded-[8px] bg-[var(--gsc-surface-muted)] p-0.5 border border-[var(--gsc-border)]"
-          style={{ boxShadow: 'var(--gsc-well-inset)' }}
-          role="tablist"
-          aria-label="资料库筛选"
-        >
-          {(
-            [
-              { id: 'all', label: '全部' },
-              { id: 'selected', label: '已选' },
-              {
-                id: 'draft',
-                label: draftCount > 0 ? `草稿${draftCount}` : '草稿',
-              },
-              { id: 'shared', label: '跨项目' },
-            ] as const
-          ).map((tab) => (
-            <button
-              key={tab.id}
-              type="button"
-              role="tab"
-              aria-selected={sourceFilter === tab.id}
-              onClick={() => onChangeFilter(tab.id)}
-              className={`h-7 rounded-[6px] text-[11px] font-semibold whitespace-nowrap cursor-pointer transition-all duration-100 ${
-                sourceFilter === tab.id
-                  ? 'bg-[var(--gsc-surface)] text-[var(--gsc-ink-primary)] border border-[var(--gsc-border)] shadow-[var(--shadow-btn-secondary)]'
-                  : 'text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)] border border-transparent'
-              }`}
+        {/* Filter Tabs Row (Compact 4-tab well when narrow; spacious horizontal bar when expanded) */}
+        {expanded ? (
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div
+              className="inline-flex items-center gap-1 rounded-[10px] bg-[var(--gsc-surface-muted)] p-1 border border-[var(--gsc-border)]"
+              style={{ boxShadow: 'var(--gsc-well-inset)' }}
+              role="tablist"
+              aria-label="资料库筛选"
             >
-              {tab.label}
-            </button>
-          ))}
-        </div>
+              {filterTabs.map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={sourceFilter === tab.id}
+                  onClick={() => onChangeFilter(tab.id)}
+                  className={`h-7 px-3.5 rounded-[7px] text-[12px] font-bold whitespace-nowrap cursor-pointer transition-all duration-100 ${
+                    sourceFilter === tab.id
+                      ? 'bg-[var(--gsc-surface)] text-[var(--gsc-ink-primary)] border border-[var(--gsc-border-strong)] shadow-[var(--shadow-btn-secondary)]'
+                      : 'text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)] border border-transparent'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
 
-        {/* Search + Select All */}
-        <div className="flex items-center gap-2">
-          <div className="relative flex-1">
-            <Search
-              className="absolute left-2.5 top-2 h-3.5 w-3.5 text-[var(--gsc-ink-muted)]"
-              strokeWidth={2.2}
-            />
-            <input
-              type="text"
-              value={sourceSearch}
-              onChange={(e) => onChangeSearch(e.target.value)}
-              placeholder="搜索材料…"
-              className="cf-input-well w-full h-8 pl-8 pr-2.5 rounded-[8px] bg-[var(--gsc-surface-muted)] border border-[var(--gsc-border)] text-[12px] focus:outline-none focus:border-[var(--cf-orange)]"
-            />
+            <div className="flex items-center gap-3 text-[12px] text-[var(--gsc-ink-muted)]">
+              <span className="font-mono-tabular tabular-nums">
+                已勾选 {cluster.selectedSourceIds.length} / {clusterItems.length} 份进入推理边界
+              </span>
+              <button
+                type="button"
+                onClick={() => gscActions.toggleAllClusterSources(cluster.id)}
+                className="rounded-[7px] border border-[var(--gsc-border)] bg-[var(--gsc-surface)] px-2.5 h-7 text-[11.5px] font-bold text-[var(--gsc-ink-secondary)] hover:text-[var(--gsc-ink-primary)] hover:border-[var(--gsc-border-strong)] whitespace-nowrap cursor-pointer"
+              >
+                {allSelected ? '全部取消' : '全选边界'}
+              </button>
+            </div>
           </div>
-          <button
-            type="button"
-            onClick={() => gscActions.toggleAllClusterSources(cluster.id)}
-            className="text-[11.5px] font-semibold text-[var(--gsc-ink-secondary)] hover:text-[var(--gsc-ink-primary)] whitespace-nowrap cursor-pointer px-1.5"
-          >
-            {allSelected ? '全不选' : '全选'}
-          </button>
-        </div>
+        ) : (
+          <>
+            <div
+              className="grid grid-cols-4 gap-0.5 rounded-[8px] bg-[var(--gsc-surface-muted)] p-0.5 border border-[var(--gsc-border)]"
+              style={{ boxShadow: 'var(--gsc-well-inset)' }}
+              role="tablist"
+              aria-label="资料库筛选"
+            >
+              {filterTabs.map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={sourceFilter === tab.id}
+                  onClick={() => onChangeFilter(tab.id)}
+                  className={`h-7 rounded-[6px] text-[11px] font-semibold whitespace-nowrap cursor-pointer transition-all duration-100 ${
+                    sourceFilter === tab.id
+                      ? 'bg-[var(--gsc-surface)] text-[var(--gsc-ink-primary)] border border-[var(--gsc-border)] shadow-[var(--shadow-btn-secondary)]'
+                      : 'text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)] border border-transparent'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+
+            <div className="flex items-center gap-2">
+              <div className="relative flex-1">
+                <Search
+                  className="absolute left-2.5 top-2 h-3.5 w-3.5 text-[var(--gsc-ink-muted)]"
+                  strokeWidth={2.2}
+                />
+                <input
+                  type="text"
+                  value={sourceSearch}
+                  onChange={(e) => onChangeSearch(e.target.value)}
+                  placeholder="搜索材料…"
+                  className="cf-input-well w-full h-8 pl-8 pr-2.5 rounded-[8px] bg-[var(--gsc-surface-muted)] border border-[var(--gsc-border)] text-[12px] focus:outline-none focus:border-[var(--cf-orange)]"
+                />
+              </div>
+              <button
+                type="button"
+                onClick={() => gscActions.toggleAllClusterSources(cluster.id)}
+                className="text-[11.5px] font-semibold text-[var(--gsc-ink-secondary)] hover:text-[var(--gsc-ink-primary)] whitespace-nowrap cursor-pointer px-1.5"
+              >
+                {allSelected ? '全不选' : '全选'}
+              </button>
+            </div>
+          </>
+        )}
 
         {sourceFilter === 'draft' && draftCount > 0 && (
           <div className="flex items-center justify-between pt-0.5 text-[11px]">
@@ -306,10 +474,14 @@ export const MaterialLibraryPane: React.FC<MaterialLibraryPaneProps> = ({
         )}
       </div>
 
-      {/* Logo-First Material Rows (Checkbox + Format Logo + Title + Hover Actions) */}
-      <div className="gsc-no-scrollbar flex-1 overflow-y-auto p-2 space-y-1">
+      {/* Body: Grid View or List View */}
+      <div
+        className={`gsc-no-scrollbar flex-1 overflow-y-auto ${
+          expanded ? 'p-5' : 'p-2.5'
+        }`}
+      >
         {filteredSources.length === 0 ? (
-          <div className="p-2">
+          <div className="p-4">
             <EmptyState
               description={
                 clusterItems.length === 0
@@ -329,116 +501,273 @@ export const MaterialLibraryPane: React.FC<MaterialLibraryPaneProps> = ({
               }}
             />
           </div>
-        ) : (
-          filteredSources.map((item) => {
-            const checked = cluster.selectedSourceIds.includes(item.id);
-            const isFocused = activeFocusedItemId === item.id;
-            const sharedAcross = item.clusterIds.length > 1;
-            return (
-              <div
-                key={item.id}
-                className={`group flex h-[44px] items-center gap-2 rounded-[10px] border px-2.5 transition-all duration-100 ${
-                  isFocused
-                    ? 'bg-[var(--gsc-tau-soft)]/35 border-[var(--gsc-tau)]/55 shadow-[var(--shadow-card)]'
-                    : checked
-                    ? 'bg-[var(--gsc-surface)] border-[var(--gsc-border)] shadow-[var(--shadow-btn-secondary)]'
-                    : 'border-transparent hover:bg-[var(--gsc-surface-muted)]/60'
-                }`}
-              >
-                <input
-                  type="checkbox"
-                  checked={checked}
-                  onChange={() =>
-                    gscActions.toggleClusterSource(cluster.id, item.id)
-                  }
-                  aria-label={`勾选 ${item.title}`}
-                  className="h-3.5 w-3.5 accent-[var(--cf-orange)] cursor-pointer shrink-0 rounded"
-                />
+        ) : viewMode === 'grid' ? (
+          <div
+            className={
+              expanded
+                ? 'grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3.5'
+                : 'grid grid-cols-2 gap-2'
+            }
+          >
+            {filteredSources.map((item) => {
+              const checked = cluster.selectedSourceIds.includes(item.id);
+              const isFocused = activeFocusedItemId === item.id;
+              const sharedAcross = item.clusterIds.length > 1;
+              const { badgeLabel } = resolveMaterialFormat(item);
 
-                <button
-                  type="button"
+              return (
+                <div
+                  key={item.id}
                   onClick={() => onOpenItem(item.id)}
+                  role="button"
+                  tabIndex={0}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      onOpenItem(item.id);
+                    }
+                  }}
                   title={item.title}
-                  className="flex flex-1 items-center gap-2.5 min-w-0 text-left cursor-pointer"
+                  className={`group relative flex flex-col rounded-[14px] border overflow-hidden cursor-pointer transition-all duration-150 ${
+                    isFocused
+                      ? 'bg-[var(--gsc-surface)] border-[var(--gsc-tau)]/65 shadow-[var(--shadow-card-hover)]'
+                      : checked
+                      ? 'bg-[var(--gsc-surface)] border-[var(--gsc-border-strong)] shadow-[var(--shadow-card)] hover:-translate-y-0.5 hover:shadow-[var(--shadow-card-hover)]'
+                      : 'bg-[var(--gsc-surface)]/80 border-[var(--gsc-border)] opacity-85 hover:opacity-100 hover:-translate-y-0.5 hover:border-[var(--gsc-border-strong)]'
+                  }`}
                 >
-                  {item.cloudAsset?.previewDataUrl ? (
+                  {/* Card Top Bar: Mini Format Logo + Title + Selection Checkbox */}
+                  <div
+                    className={`flex items-center gap-2 border-b border-[var(--gsc-border-subtle)] bg-[var(--gsc-surface)] ${
+                      expanded ? 'px-3 py-2.5' : 'px-2 py-1.5'
+                    }`}
+                  >
+                    <MaterialFormatLogo item={item} size={expanded ? 16 : 14} />
                     <span
-                      className="flex h-6 w-6 shrink-0 items-center justify-center rounded-[5px] border border-[var(--gsc-border)] overflow-hidden p-0.5"
-                      style={{
-                        backgroundImage:
-                          'repeating-conic-gradient(var(--gsc-surface-muted) 0% 25%, transparent 0% 50%)',
-                        backgroundSize: '8px 8px',
-                      }}
+                      className={`flex-1 truncate font-bold text-[var(--gsc-ink-primary)] ${
+                        expanded ? 'text-[12px]' : 'text-[11px]'
+                      }`}
                     >
+                      {item.title}
+                    </span>
+                    <input
+                      type="checkbox"
+                      checked={checked}
+                      onClick={(e) => e.stopPropagation()}
+                      onChange={() =>
+                        gscActions.toggleClusterSource(cluster.id, item.id)
+                      }
+                      aria-label={`勾选 ${item.title}`}
+                      className="h-3.5 w-3.5 accent-[var(--cf-orange)] cursor-pointer shrink-0 rounded"
+                    />
+                  </div>
+
+                  {/* Visual Thumbnail / Oversized Matte Format Canvas */}
+                  <div
+                    className={`relative flex items-center justify-center overflow-hidden bg-[var(--gsc-rail)] ${
+                      expanded ? 'h-[146px]' : 'h-[86px]'
+                    }`}
+                  >
+                    {item.cloudAsset?.previewDataUrl ? (
                       <img
                         src={item.cloudAsset.previewDataUrl}
                         alt={item.title}
-                        className="max-h-full max-w-full object-contain"
+                        className="h-full w-full object-contain p-2.5 transition-transform duration-200 group-hover:scale-[1.03]"
                       />
-                    </span>
-                  ) : (
-                    <MaterialFormatLogo item={item} size={22} />
-                  )}
+                    ) : (
+                      <div className="flex flex-col items-center justify-center gap-1.5 transition-transform duration-200 group-hover:scale-105">
+                        <MaterialFormatLogo
+                          item={item}
+                          size={expanded ? 48 : 32}
+                        />
+                        {expanded && (
+                          <span className="text-[10.5px] font-mono-tabular font-bold tracking-wide text-[var(--gsc-ink-muted)]">
+                            {badgeLabel}
+                          </span>
+                        )}
+                      </div>
+                    )}
 
-                  <span className="truncate text-[12.5px] font-semibold text-[var(--gsc-ink-primary)] group-hover:text-[var(--gsc-ink-primary)]">
-                    {item.title}
-                  </span>
+                    {/* Status dot corner */}
+                    {(item.isDraft || sharedAcross || checked) && (
+                      <span
+                        className={`absolute top-2 left-2 h-1.5 w-1.5 rounded-full ${
+                          item.isDraft
+                            ? 'bg-[var(--gsc-tau)]'
+                            : checked
+                            ? 'bg-[var(--cf-orange)]'
+                            : 'bg-[var(--cf-blue)]'
+                        }`}
+                        title={
+                          item.isDraft
+                            ? '草稿'
+                            : checked
+                            ? '已纳入推理边界'
+                            : '跨项目复用'
+                        }
+                      />
+                    )}
 
-                  {(item.isDraft || sharedAcross) && (
-                    <span
-                      className={`h-1.5 w-1.5 rounded-full shrink-0 ${
-                        item.isDraft
-                          ? 'bg-[var(--gsc-tau)]'
-                          : 'bg-[var(--cf-blue)]'
-                      }`}
-                      title={item.isDraft ? '草稿' : '跨项目复用材料'}
-                    />
-                  )}
-                </button>
-
-                {/* Hover Quick Actions */}
-                <div className="flex items-center gap-0.5 shrink-0 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity">
-                  {item.isDraft && (
-                    <button
-                      type="button"
-                      onClick={() => gscActions.confirmDraftItem(item.id)}
-                      className="p-1 rounded-[6px] text-[var(--gsc-tau)] hover:bg-[var(--gsc-surface-muted)] cursor-pointer"
-                      title="转为正式材料"
-                      aria-label={`转正 ${item.title}`}
+                    {/* Hover Quick Actions */}
+                    <div
+                      onClick={(e) => e.stopPropagation()}
+                      className="absolute bottom-2 right-2 flex items-center gap-0.5 rounded-[8px] border border-[var(--gsc-border-strong)] bg-[var(--gsc-surface)]/92 backdrop-blur-sm p-0.5 shadow-[var(--shadow-btn-secondary)] opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity"
                     >
-                      <Check className="h-3.5 w-3.5" strokeWidth={2.2} />
-                    </button>
-                  )}
+                      {item.isDraft && (
+                        <button
+                          type="button"
+                          onClick={() => gscActions.confirmDraftItem(item.id)}
+                          className="p-1 rounded-[6px] text-[var(--gsc-tau)] hover:bg-[var(--gsc-surface-muted)] cursor-pointer"
+                          title="转为正式材料"
+                          aria-label={`转正 ${item.title}`}
+                        >
+                          <Check className="h-3 w-3" strokeWidth={2.2} />
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => onOpenItem(item.id)}
+                        className="p-1 rounded-[6px] text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)] hover:bg-[var(--gsc-surface-muted)] cursor-pointer"
+                        title="打开文件预览器"
+                        aria-label={`预览 ${item.title}`}
+                      >
+                        <Eye className="h-3 w-3" strokeWidth={2.2} />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          gscActions.removeMaterialFromCluster(cluster.id, item.id)
+                        }
+                        className="p-1 rounded-[6px] text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-crimson)] hover:bg-[var(--gsc-surface-muted)] cursor-pointer"
+                        title="从当前 Cluster 移出"
+                        aria-label={`移出 ${item.title}`}
+                      >
+                        <FolderMinus className="h-3 w-3" strokeWidth={2.2} />
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        ) : (
+          <div
+            className={
+              expanded
+                ? 'grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-2'
+                : 'space-y-1'
+            }
+          >
+            {filteredSources.map((item) => {
+              const checked = cluster.selectedSourceIds.includes(item.id);
+              const isFocused = activeFocusedItemId === item.id;
+              const sharedAcross = item.clusterIds.length > 1;
+              return (
+                <div
+                  key={item.id}
+                  className={`group flex h-[44px] items-center gap-2 rounded-[10px] border px-2.5 transition-all duration-100 ${
+                    isFocused
+                      ? 'bg-[var(--gsc-tau-soft)]/35 border-[var(--gsc-tau)]/55 shadow-[var(--shadow-card)]'
+                      : checked
+                      ? 'bg-[var(--gsc-surface)] border-[var(--gsc-border)] shadow-[var(--shadow-btn-secondary)]'
+                      : 'border-transparent hover:bg-[var(--gsc-surface-muted)]/60'
+                  }`}
+                >
+                  <input
+                    type="checkbox"
+                    checked={checked}
+                    onChange={() =>
+                      gscActions.toggleClusterSource(cluster.id, item.id)
+                    }
+                    aria-label={`勾选 ${item.title}`}
+                    className="h-3.5 w-3.5 accent-[var(--cf-orange)] cursor-pointer shrink-0 rounded"
+                  />
+
                   <button
                     type="button"
                     onClick={() => onOpenItem(item.id)}
-                    className="p-1 rounded-[6px] text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)] hover:bg-[var(--gsc-surface-muted)] cursor-pointer"
-                    title="在工作台打开"
-                    aria-label={`打开 ${item.title}`}
+                    title={item.title}
+                    className="flex flex-1 items-center gap-2.5 min-w-0 text-left cursor-pointer"
                   >
-                    <Eye className="h-3.5 w-3.5" strokeWidth={2.2} />
+                    {item.cloudAsset?.previewDataUrl ? (
+                      <span
+                        className="flex h-6 w-6 shrink-0 items-center justify-center rounded-[5px] border border-[var(--gsc-border)] overflow-hidden p-0.5"
+                        style={{
+                          backgroundImage:
+                            'repeating-conic-gradient(var(--gsc-surface-muted) 0% 25%, transparent 0% 50%)',
+                          backgroundSize: '8px 8px',
+                        }}
+                      >
+                        <img
+                          src={item.cloudAsset.previewDataUrl}
+                          alt={item.title}
+                          className="max-h-full max-w-full object-contain"
+                        />
+                      </span>
+                    ) : (
+                      <MaterialFormatLogo item={item} size={22} />
+                    )}
+
+                    <span className="truncate text-[12.5px] font-semibold text-[var(--gsc-ink-primary)] group-hover:text-[var(--gsc-ink-primary)]">
+                      {item.title}
+                    </span>
+
+                    {(item.isDraft || sharedAcross) && (
+                      <span
+                        className={`h-1.5 w-1.5 rounded-full shrink-0 ${
+                          item.isDraft
+                            ? 'bg-[var(--gsc-tau)]'
+                            : 'bg-[var(--cf-blue)]'
+                        }`}
+                        title={item.isDraft ? '草稿' : '跨项目复用材料'}
+                      />
+                    )}
                   </button>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      gscActions.removeMaterialFromCluster(cluster.id, item.id)
-                    }
-                    className="p-1 rounded-[6px] text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-crimson)] hover:bg-[var(--gsc-surface-muted)] cursor-pointer"
-                    title="从当前 Cluster 移出"
-                    aria-label={`移出 ${item.title}`}
-                  >
-                    <FolderMinus className="h-3.5 w-3.5" strokeWidth={2.2} />
-                  </button>
+
+                  {/* Hover Quick Actions */}
+                  <div className="flex items-center gap-0.5 shrink-0 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity">
+                    {item.isDraft && (
+                      <button
+                        type="button"
+                        onClick={() => gscActions.confirmDraftItem(item.id)}
+                        className="p-1 rounded-[6px] text-[var(--gsc-tau)] hover:bg-[var(--gsc-surface-muted)] cursor-pointer"
+                        title="转为正式材料"
+                        aria-label={`转正 ${item.title}`}
+                      >
+                        <Check className="h-3.5 w-3.5" strokeWidth={2.2} />
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => onOpenItem(item.id)}
+                      className="p-1 rounded-[6px] text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)] hover:bg-[var(--gsc-surface-muted)] cursor-pointer"
+                      title="打开文件预览器"
+                      aria-label={`预览 ${item.title}`}
+                    >
+                      <Eye className="h-3.5 w-3.5" strokeWidth={2.2} />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        gscActions.removeMaterialFromCluster(cluster.id, item.id)
+                      }
+                      className="p-1 rounded-[6px] text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-crimson)] hover:bg-[var(--gsc-surface-muted)] cursor-pointer"
+                      title="从当前 Cluster 移出"
+                      aria-label={`移出 ${item.title}`}
+                    >
+                      <FolderMinus className="h-3.5 w-3.5" strokeWidth={2.2} />
+                    </button>
+                  </div>
                 </div>
-              </div>
-            );
-          })
+              );
+            })}
+          </div>
         )}
       </div>
 
       {/* Footer Boundary Summary */}
-      <div className="px-3.5 py-2.5 border-t border-[var(--gsc-border-subtle)] text-[11px] font-semibold text-[var(--gsc-ink-muted)] flex items-center justify-between">
-        <span>勾选即推理边界</span>
+      <div className="px-4 py-2.5 border-t border-[var(--gsc-border-subtle)] text-[11px] font-semibold text-[var(--gsc-ink-muted)] flex items-center justify-between">
+        <span>勾选即推理边界 · 点击直接预览文件</span>
         <span className="font-mono-tabular tabular-nums">
           {cluster.selectedSourceIds.length}/{clusterItems.length}
         </span>
@@ -446,3 +775,4 @@ export const MaterialLibraryPane: React.FC<MaterialLibraryPaneProps> = ({
     </aside>
   );
 };
+

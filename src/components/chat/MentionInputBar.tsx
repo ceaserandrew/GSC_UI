@@ -159,6 +159,7 @@ interface MentionInputBarProps {
   variant?: 'default' | 'dock';
   isGenerating?: boolean;
   hintText?: string;
+  dockFooterLeftSlot?: React.ReactNode;
 }
 
 export const MentionInputBar: React.FC<MentionInputBarProps> = ({
@@ -175,12 +176,13 @@ export const MentionInputBar: React.FC<MentionInputBarProps> = ({
   inputRef: externalInputRef,
   textareaRef: externalTextareaRef,
   inputClassName = 'h-9 text-[13px]',
-  formClassName = 'cf-card cf-input-well p-2.5 space-y-2',
+  formClassName,
   ariaLabel = '指令输入框',
   multiline = false,
   variant = 'default',
   isGenerating = false,
   hintText,
+  dockFooterLeftSlot,
 }) => {
   const store = useGscStore();
   const internalInputRef = useRef<HTMLInputElement>(null);
@@ -500,9 +502,11 @@ export const MentionInputBar: React.FC<MentionInputBarProps> = ({
       : undefined;
 
   const isDock = variant === 'dock';
-  const resolvedFormClass = isDock
-    ? 'gsc-matte-composer px-4 pt-3.5 pb-3 space-y-2.5'
-    : formClassName;
+  const resolvedFormClass =
+    formClassName ??
+    (isDock
+      ? 'gsc-matte-composer px-4 pt-3.5 pb-3 space-y-2.5'
+      : 'cf-card cf-input-well p-2.5 space-y-2');
 
   return (
     <div ref={containerRef} className="relative w-full">
@@ -710,27 +714,33 @@ export const MentionInputBar: React.FC<MentionInputBarProps> = ({
             )}
 
             <div className="flex items-center justify-between gap-2 pt-0.5">
-              <div className="flex items-center gap-2 min-w-0">
-                <button
-                  type="button"
-                  onClick={handleToggleAtButton}
-                  className={`inline-flex items-center gap-1 rounded-[8px] px-2 h-7 text-[12px] whitespace-nowrap shrink-0 transition-colors cursor-pointer border ${
-                    isOpen
-                      ? 'bg-[var(--gsc-surface-muted)] border-[var(--gsc-border)] text-[var(--gsc-tau)]'
-                      : 'border-transparent text-[var(--gsc-ink-muted)] hover:bg-[var(--gsc-surface-muted)] hover:text-[var(--gsc-ink-primary)]'
-                  }`}
-                  title="键入 @ 引用 Cluster、材料、对象、提案或伴灵"
-                  aria-label="插入 @ 引用"
-                >
-                  <AtSign className="h-3.5 w-3.5" strokeWidth={1.6} />
-                  <span>引用</span>
-                </button>
-                {hintText && (
-                  <span className="hidden sm:inline text-[11px] text-[var(--gsc-ink-muted)] truncate">
-                    {hintText}
-                  </span>
-                )}
-              </div>
+              {dockFooterLeftSlot ? (
+                <div className="flex items-center gap-2 min-w-0">
+                  {dockFooterLeftSlot}
+                </div>
+              ) : (
+                <div className="flex items-center gap-2 min-w-0">
+                  <button
+                    type="button"
+                    onClick={handleToggleAtButton}
+                    className={`inline-flex items-center gap-1 rounded-[8px] px-2 h-7 text-[12px] whitespace-nowrap shrink-0 transition-colors cursor-pointer border ${
+                      isOpen
+                        ? 'bg-[var(--gsc-surface-muted)] border-[var(--gsc-border)] text-[var(--gsc-tau)]'
+                        : 'border-transparent text-[var(--gsc-ink-muted)] hover:bg-[var(--gsc-surface-muted)] hover:text-[var(--gsc-ink-primary)]'
+                    }`}
+                    title="键入 @ 引用 Cluster、材料、对象、提案或伴灵"
+                    aria-label="插入 @ 引用"
+                  >
+                    <AtSign className="h-3.5 w-3.5" strokeWidth={1.6} />
+                    <span>引用</span>
+                  </button>
+                  {hintText && (
+                    <span className="hidden sm:inline text-[11px] text-[var(--gsc-ink-muted)] truncate">
+                      {hintText}
+                    </span>
+                  )}
+                </div>
+              )}
 
               <div className="flex items-center gap-2 shrink-0">
                 {rightSlot}

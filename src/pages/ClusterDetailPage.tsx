@@ -1,5 +1,13 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ArrowUp, FileCode2, FolderTree, Network, RefreshCw } from 'lucide-react';
+import {
+  ArrowUp,
+  FileCode2,
+  FolderTree,
+  Maximize2,
+  Minimize2,
+  Network,
+  RefreshCw,
+} from 'lucide-react';
 import { MentionInputBar } from '../components/chat/MentionInputBar';
 import { ClusterArchGraphView } from '../components/clusters/ClusterArchGraphView';
 import { ClusterBriefHeader } from '../components/clusters/ClusterBriefHeader';
@@ -8,6 +16,7 @@ import {
   ClusterSourcesWorkbench,
   type SourcesSubTab,
 } from '../components/clusters/ClusterSourcesWorkbench';
+import { FilePreviewModal } from '../components/clusters/FilePreviewModal';
 import {
   GovernanceMembersDrawer,
   type GovernanceDrawerTab,
@@ -48,6 +57,7 @@ export const ClusterDetailPage: React.FC<ClusterDetailPageProps> = ({ clusterId 
     store.settings.rememberLeftCollapsed &&
     window.innerWidth < 1280
   );
+  const [expandedPane, setExpandedPane] = useState<'none' | 'library' | 'workbench'>('none');
   const [sourceFilter, setSourceFilter] = useState<LeftSourceFilter>('all');
   const [sourceSearch, setSourceSearch] = useState('');
 
@@ -55,6 +65,7 @@ export const ClusterDetailPage: React.FC<ClusterDetailPageProps> = ({ clusterId 
   const [workbenchView, setWorkbenchView] = useState<WorkbenchView>('files');
   const [sourcesSubTab, setSourcesSubTab] = useState<SourcesSubTab>('reader');
   const [focusedSourceId, setFocusedSourceId] = useState<string | null>(null);
+  const [previewItemId, setPreviewItemId] = useState<string | null>(null);
 
   // Overview 滑动抽屉 & 视觉风格实时预览
   const [overviewOpen, setOverviewOpen] = useState(false);
@@ -96,7 +107,27 @@ export const ClusterDetailPage: React.FC<ClusterDetailPageProps> = ({ clusterId 
     setExpandedCqIds([]);
     setSourceFilter('all');
     setSourceSearch('');
+    setExpandedPane('none');
+    setPreviewItemId(null);
   }, [cluster?.id]);
+
+  useEffect(() => {
+    if (expandedPane === 'none') return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (
+        e.key === 'Escape' &&
+        !previewItemId &&
+        !overviewOpen &&
+        !governanceOpen &&
+        !passportOpen &&
+        !verdictTarget
+      ) {
+        setExpandedPane('none');
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [expandedPane, previewItemId, overviewOpen, governanceOpen, passportOpen, verdictTarget]);
 
   if (!cluster) {
     return (
@@ -284,11 +315,9 @@ export const ClusterDetailPage: React.FC<ClusterDetailPageProps> = ({ clusterId 
     setGovernanceOpen(true);
   };
 
-  const openItemInWorkbench = (itemId: string) => {
+  const openFilePreviewer = (itemId: string) => {
     setFocusedSourceId(itemId);
-    if (workbenchView === 'architecture') {
-      setWorkbenchView('files');
-    }
+    setPreviewItemId(itemId);
   };
 
   const openDeepSource = (itemId: string) => {
@@ -297,30 +326,42 @@ export const ClusterDetailPage: React.FC<ClusterDetailPageProps> = ({ clusterId 
     setSourcesSubTab('reader');
   };
 
+  const isLibraryExpanded = expandedPane === 'library';
+  const isWorkbenchExpanded = expandedPane === 'workbench';
+  const isAnyExpanded = expandedPane !== 'none';
+
   return (
     <div className="gsc-page-enter relative flex h-full w-full flex-col overflow-hidden">
-      {/* Main Cluster Stage Body (Scrollable vertically on compact viewports, clean split on desktop) */}
-      <div className="flex-1 min-h-0 flex flex-col gap-4 px-5 lg:px-7 pt-5 pb-3 overflow-y-auto lg:overflow-hidden">
-        {/* 1. 大头像 + 名称/组织 + 动态定位摘要胶囊 & 右下角物理滑块 */}
-        <ClusterBriefHeader
-          cluster={cluster}
-          allClusters={store.clusters}
-          users={store.users}
-          itemCount={clusterItems.length}
-          objectCount={clusterObjects.length}
-          pendingCount={pendingProposals.length}
-          activeHomeStyle={activeHomeStyle}
-          isDark={isDark}
-          recomputing={recomputing}
-          overviewOpen={overviewOpen}
-          onOpenOverview={() => setOverviewOpen(true)}
-          onOpenGovernanceDrawer={openGovernanceDrawer}
-          onOpenPassport={() => setPassportOpen(true)}
-          onRecompute={handleRecompute}
-        />
+      {/* Main Cluster Stage Body (Full-page when either Library or Workbench is expanded) */}
+      <div
+        className={`flex-1 min-h-0 flex flex-col gap-4 ${
+          isAnyExpanded
+            ? 'px-4 sm:px-6 py-4 overflow-hidden'
+            : 'px-5 lg:px-7 pt-5 pb-3 overflow-y-auto lg:overflow-hidden'
+        }`}
+      >
+        {/* 1. 大头像 + 名称/组织 + 动态简介胶囊 & 右下角物理滑块 (hidden in full-page expand mode) */}
+        {!isAnyExpanded && (
+          <ClusterBriefHeader
+            cluster={cluster}
+            allClusters={store.clusters}
+            users={store.users}
+            clusterItems={clusterItems}
+            clusterObjects={clusterObjects}
+            pendingCount={pendingProposals.length}
+            activeHomeStyle={activeHomeStyle}
+            isDark={isDark}
+            recomputing={recomputing}
+            overviewOpen={overviewOpen}
+            onOpenOverview={() => setOverviewOpen(true)}
+            onOpenGovernanceDrawer={openGovernanceDrawer}
+            onOpenPassport={() => setPassportOpen(true)}
+            onRecompute={handleRecompute}
+          />
+        )}
 
         {/* Needs recompute quiet notification ribbon */}
-        {(cluster.needsRecompute || recomputing) && (
+        {!isAnyExpanded && (cluster.needsRecompute || recomputing) && (
           <div className="shrink-0 flex items-center justify-between rounded-[12px] border border-[var(--gsc-tau)]/35 bg-[var(--gsc-tau-soft)] px-4 py-2 text-[12px]">
             <span className="font-semibold text-[var(--gsc-ink-primary)]">
               {recomputing
@@ -336,35 +377,60 @@ export const ClusterDetailPage: React.FC<ClusterDetailPageProps> = ({ clusterId 
           </div>
         )}
 
-        {/* 2. 下方主体重构双栏：左资料库（Logo 化） + 右工作台（文件 / 架构图 / 来源） */}
-        <div className="flex-1 min-h-[380px] lg:min-h-0 flex flex-col lg:flex-row gap-4 overflow-visible lg:overflow-hidden">
-          <MaterialLibraryPane
-            cluster={cluster}
-            clusterItems={clusterItems}
-            filteredSources={filteredSources}
-            draftCount={draftItems.length}
-            unattachedGlobalItems={unattachedGlobalItems}
-            sourceFilter={sourceFilter}
-            sourceSearch={sourceSearch}
-            collapsed={leftCollapsed}
-            activeFocusedItemId={focusedSourceId}
-            onToggleCollapse={setLeftCollapsed}
-            onChangeFilter={setSourceFilter}
-            onChangeSearch={setSourceSearch}
-            onOpenItem={openItemInWorkbench}
-          />
+        {/* 2. 下方主体重构双栏 / 整页展开：左资料库 + 右工作台 */}
+        <div
+          className={`flex-1 flex flex-col lg:flex-row gap-4 ${
+            isAnyExpanded
+              ? 'min-h-0 h-full overflow-hidden'
+              : 'min-h-[380px] lg:min-h-0 overflow-visible lg:overflow-hidden'
+          }`}
+        >
+          {!isWorkbenchExpanded && (
+            <MaterialLibraryPane
+              cluster={cluster}
+              clusterItems={clusterItems}
+              filteredSources={filteredSources}
+              draftCount={draftItems.length}
+              unattachedGlobalItems={unattachedGlobalItems}
+              sourceFilter={sourceFilter}
+              sourceSearch={sourceSearch}
+              collapsed={leftCollapsed}
+              expanded={isLibraryExpanded}
+              activeFocusedItemId={focusedSourceId}
+              onToggleCollapse={setLeftCollapsed}
+              onToggleExpand={() => {
+                setLeftCollapsed(false);
+                setExpandedPane((prev) =>
+                  prev === 'library' ? 'none' : 'library'
+                );
+              }}
+              onChangeFilter={setSourceFilter}
+              onChangeSearch={setSourceSearch}
+              onOpenItem={openFilePreviewer}
+            />
+          )}
 
           {/* Right Workbench Shell */}
-          <section
-            aria-label="Cluster 工作台"
-            className="gsc-workbench-shell flex flex-1 min-w-0 flex-col overflow-hidden"
-          >
-            {/* Top Header of Workbench: 「工作台」 + 右上三视图切换器（文件 / 架构图 / 来源） */}
+          {!isLibraryExpanded && (
+            <section
+              aria-label="Cluster 工作台"
+              className="gsc-workbench-shell flex flex-1 min-w-0 h-full flex-col overflow-hidden"
+            >
+            {/* Top Header of Workbench: 「工作台」 + 右上三视图切换器 + 全页展开按钮 */}
             <div className="shrink-0 flex flex-wrap items-center justify-between gap-3 border-b border-[var(--gsc-border-subtle)] px-5 py-3">
               <div className="flex items-center gap-3 min-w-0">
-                <h2 className="text-[16px] font-bold tracking-tight text-[var(--gsc-ink-primary)]">
+                <h2
+                  className={`font-bold tracking-tight text-[var(--gsc-ink-primary)] ${
+                    isWorkbenchExpanded ? 'text-[18px]' : 'text-[16px]'
+                  }`}
+                >
                   工作台
                 </h2>
+                {isWorkbenchExpanded && (
+                  <span className="hidden sm:inline text-[12px] text-[var(--gsc-ink-muted)] truncate">
+                    · {cluster.name}
+                  </span>
+                )}
                 <span className="hidden sm:inline-block text-[11.5px] font-mono-tabular text-[var(--gsc-ink-muted)]">
                   {workbenchView === 'files'
                     ? `${clusterItems.length} files mapped`
@@ -374,40 +440,68 @@ export const ClusterDetailPage: React.FC<ClusterDetailPageProps> = ({ clusterId 
                 </span>
               </div>
 
-              {/* 3-View Toggle Capsule */}
-              <div
-                className="inline-flex items-center gap-1 rounded-[10px] bg-[var(--gsc-surface-muted)] border border-[var(--gsc-border)] p-1"
-                style={{ boxShadow: 'var(--gsc-well-inset)' }}
-                role="tablist"
-                aria-label="工作台视图切换"
-              >
-                {(
-                  [
-                    { id: 'files', label: '文件', icon: FolderTree },
-                    { id: 'architecture', label: '架构图', icon: Network },
-                    { id: 'sources', label: '来源', icon: FileCode2 },
-                  ] as const
-                ).map((view) => {
-                  const Icon = view.icon;
-                  const active = workbenchView === view.id;
-                  return (
-                    <button
-                      key={view.id}
-                      type="button"
-                      role="tab"
-                      aria-selected={active}
-                      onClick={() => setWorkbenchView(view.id)}
-                      className={`inline-flex items-center gap-1.5 rounded-[7px] px-3 h-7 text-[12px] font-bold whitespace-nowrap cursor-pointer transition-all duration-150 ${
-                        active
-                          ? 'bg-[var(--gsc-surface)] text-[var(--gsc-ink-primary)] border border-[var(--gsc-border-strong)] shadow-[var(--shadow-btn-secondary)]'
-                          : 'text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)] border border-transparent'
-                      }`}
-                    >
-                      <Icon className="h-3.5 w-3.5 shrink-0" strokeWidth={2.2} />
-                      <span>{view.label}</span>
-                    </button>
-                  );
-                })}
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                {/* 3-View Toggle Capsule */}
+                <div
+                  className="inline-flex items-center gap-1 rounded-[10px] bg-[var(--gsc-surface-muted)] border border-[var(--gsc-border)] p-1"
+                  style={{ boxShadow: 'var(--gsc-well-inset)' }}
+                  role="tablist"
+                  aria-label="工作台视图切换"
+                >
+                  {(
+                    [
+                      { id: 'files', label: '文件', icon: FolderTree },
+                      { id: 'architecture', label: '架构图', icon: Network },
+                      { id: 'sources', label: '来源', icon: FileCode2 },
+                    ] as const
+                  ).map((view) => {
+                    const Icon = view.icon;
+                    const active = workbenchView === view.id;
+                    return (
+                      <button
+                        key={view.id}
+                        type="button"
+                        role="tab"
+                        aria-selected={active}
+                        onClick={() => setWorkbenchView(view.id)}
+                        className={`inline-flex items-center gap-1.5 rounded-[7px] px-3 h-7 text-[12px] font-bold whitespace-nowrap cursor-pointer transition-all duration-150 ${
+                          active
+                            ? 'bg-[var(--gsc-surface)] text-[var(--gsc-ink-primary)] border border-[var(--gsc-border-strong)] shadow-[var(--shadow-btn-secondary)]'
+                            : 'text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)] border border-transparent'
+                        }`}
+                      >
+                        <Icon className="h-3.5 w-3.5 shrink-0" strokeWidth={2.2} />
+                        <span>{view.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* Workbench Full-Page Expand / Collapse Button */}
+                <button
+                  type="button"
+                  onClick={() =>
+                    setExpandedPane((prev) =>
+                      prev === 'workbench' ? 'none' : 'workbench'
+                    )
+                  }
+                  className={`inline-flex items-center gap-1.5 rounded-[9px] px-2.5 h-8 text-[12px] font-bold transition-colors duration-100 cursor-pointer whitespace-nowrap ${
+                    isWorkbenchExpanded
+                      ? 'border border-[var(--gsc-border-strong)] bg-[var(--gsc-surface-muted)] text-[var(--gsc-ink-primary)] hover:border-[var(--cf-orange)] shadow-[var(--shadow-btn-secondary)]'
+                      : 'border border-[var(--gsc-border)] bg-[var(--gsc-surface)] text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)] hover:border-[var(--gsc-border-strong)]'
+                  }`}
+                  title={isWorkbenchExpanded ? '收起全页，恢复 Cluster 视图' : '全页展开工作区'}
+                  aria-label={isWorkbenchExpanded ? '收起全页，恢复 Cluster 视图' : '全页展开工作区'}
+                >
+                  {isWorkbenchExpanded ? (
+                    <>
+                      <Minimize2 className="h-3.5 w-3.5" strokeWidth={2.2} />
+                      <span>收起</span>
+                    </>
+                  ) : (
+                    <Maximize2 className="h-3.5 w-3.5" strokeWidth={2.2} />
+                  )}
+                </button>
               </div>
             </div>
 
@@ -420,6 +514,7 @@ export const ClusterDetailPage: React.FC<ClusterDetailPageProps> = ({ clusterId 
                   clusterObjects={clusterObjects}
                   selectedFileId={focusedSourceId}
                   onSelectFile={(id) => setFocusedSourceId(id)}
+                  onOpenPreviewer={openFilePreviewer}
                   onOpenDeepSource={openDeepSource}
                 />
               )}
@@ -476,6 +571,7 @@ export const ClusterDetailPage: React.FC<ClusterDetailPageProps> = ({ clusterId 
               )}
             </div>
           </section>
+          )}
         </div>
       </div>
 
@@ -499,34 +595,36 @@ export const ClusterDetailPage: React.FC<ClusterDetailPageProps> = ({ clusterId 
         }}
       />
 
-      <div className="cf-glass-bar shrink-0 border-t border-[var(--gsc-border-subtle)] px-5 lg:px-7 py-2.5">
-        <MentionInputBar
-          value={bottomPrompt}
-          onChange={setBottomPrompt}
-          mentions={bottomMentions}
-          onMentionsChange={setBottomMentions}
-          onSubmit={handleBottomSubmit}
-          preferredClusterId={cluster.id}
-          placeholder={`基于这 ${cluster.selectedSourceIds.length} 份材料向 ${companionName} 提问或起草提案，键入 @ 引用…`}
-          ariaLabel="Cluster 上下文指令输入框"
-          rightSlot={
-            <span className="text-[11.5px] font-mono-tabular text-[var(--gsc-ink-muted)] whitespace-nowrap hidden sm:inline">
-              {cluster.selectedSourceIds.length} 份边界
-            </span>
-          }
-          submitSlot={
-            <ActionButton
-              type="submit"
-              size="sm"
-              variant="cf-primary"
-              disabled={!bottomPrompt.trim() && bottomMentions.length === 0}
-              aria-label="发送 Cluster 指令"
-            >
-              <ArrowUp className="h-3.5 w-3.5" strokeWidth={2.2} />
-            </ActionButton>
-          }
-        />
-      </div>
+      {!isAnyExpanded && (
+        <div className="cf-glass-bar shrink-0 border-t border-[var(--gsc-border-subtle)] px-5 lg:px-7 py-2.5">
+          <MentionInputBar
+            value={bottomPrompt}
+            onChange={setBottomPrompt}
+            mentions={bottomMentions}
+            onMentionsChange={setBottomMentions}
+            onSubmit={handleBottomSubmit}
+            preferredClusterId={cluster.id}
+            placeholder={`基于这 ${cluster.selectedSourceIds.length} 份材料向 ${companionName} 提问或起草提案，键入 @ 引用…`}
+            ariaLabel="Cluster 上下文指令输入框"
+            rightSlot={
+              <span className="text-[11.5px] font-mono-tabular text-[var(--gsc-ink-muted)] whitespace-nowrap hidden sm:inline">
+                {cluster.selectedSourceIds.length} 份边界
+              </span>
+            }
+            submitSlot={
+              <ActionButton
+                type="submit"
+                size="sm"
+                variant="cf-primary"
+                disabled={!bottomPrompt.trim() && bottomMentions.length === 0}
+                aria-label="发送 Cluster 指令"
+              >
+                <ArrowUp className="h-3.5 w-3.5" strokeWidth={2.2} />
+              </ActionButton>
+            }
+          />
+        </div>
+      )}
 
       {/* Full-Page Overview Document Drawer (triggered by dragging right on Brief Capsule slider) */}
       <OverviewDocDrawer
@@ -634,6 +732,29 @@ export const ClusterDetailPage: React.FC<ClusterDetailPageProps> = ({ clusterId 
         open={passportOpen}
         onClose={() => setPassportOpen(false)}
         initialClusterId={cluster.id}
+      />
+
+      <FilePreviewModal
+        item={
+          previewItemId
+            ? clusterItems.find((i) => i.id === previewItemId) ??
+              clusterObjects.find((i) => i.id === previewItemId) ??
+              store.items.find((i) => i.id === previewItemId) ??
+              null
+            : null
+        }
+        items={filteredSources.length > 0 ? filteredSources : clusterItems}
+        cluster={cluster}
+        users={store.users}
+        onClose={() => setPreviewItemId(null)}
+        onSelectItem={(id) => {
+          setPreviewItemId(id);
+          setFocusedSourceId(id);
+        }}
+        onOpenInWorkbench={(id) => {
+          setExpandedPane('none');
+          openDeepSource(id);
+        }}
       />
     </div>
   );

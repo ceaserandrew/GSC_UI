@@ -184,7 +184,7 @@ export const ProjectHomeOverview: React.FC<ProjectHomeOverviewProps> = ({
                 0{idx}.
               </span>
             )}
-            <span>Cluster 定位与目标范围</span>
+            <span>Cluster 项目简介</span>
             <span aria-hidden="true">·</span>
             <span>风格：{presetInfo.label}</span>
             {homeStyle.styledBy && (

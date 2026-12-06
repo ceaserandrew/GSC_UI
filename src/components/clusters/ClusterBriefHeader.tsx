@@ -9,10 +9,12 @@ import {
   ShieldCheck,
   Sparkles,
   Users,
+  Wand2,
 } from 'lucide-react';
 import { navigate } from '../../router';
 import { gscActions } from '../../store/store';
-import type { Cluster, ProjectHomeStyle, User } from '../../types/gsc';
+import type { Cluster, Item, ProjectHomeStyle, User } from '../../types/gsc';
+import { generateClusterIntroVariant } from '../../utils/clusterWorkspaceProjection';
 import { ACCENT_META } from '../../utils/projectHomeStyle';
 import { formatRelativeTime } from '../../utils/time';
 import { ActionButton, MemberDots } from '../ui/Primitives';
@@ -23,8 +25,8 @@ interface ClusterBriefHeaderProps {
   cluster: Cluster;
   allClusters: Cluster[];
   users: User[];
-  itemCount: number;
-  objectCount: number;
+  clusterItems: Item[];
+  clusterObjects: Item[];
   pendingCount: number;
   activeHomeStyle: ProjectHomeStyle;
   isDark: boolean;
@@ -40,8 +42,8 @@ export const ClusterBriefHeader: React.FC<ClusterBriefHeaderProps> = ({
   cluster,
   allClusters,
   users,
-  itemCount,
-  objectCount,
+  clusterItems,
+  clusterObjects,
   pendingCount,
   activeHomeStyle,
   isDark,
@@ -55,6 +57,9 @@ export const ClusterBriefHeader: React.FC<ClusterBriefHeaderProps> = ({
   const [switcherOpen, setSwitcherOpen] = useState(false);
   const [editingDef, setEditingDef] = useState(false);
   const [defDraft, setDefDraft] = useState(cluster.definition);
+  const [introVariantIdx, setIntroVariantIdx] = useState(0);
+  const [activeAngleLabel, setActiveAngleLabel] = useState<string | null>(null);
+  const [isSpinningIntro, setIsSpinningIntro] = useState(false);
   const switcherRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -62,6 +67,11 @@ export const ClusterBriefHeader: React.FC<ClusterBriefHeaderProps> = ({
     setEditingDef(false);
     setDefDraft(cluster.definition);
   }, [cluster.id, cluster.definition]);
+
+  useEffect(() => {
+    setIntroVariantIdx(0);
+    setActiveAngleLabel(null);
+  }, [cluster.id]);
 
   useEffect(() => {
     if (!switcherOpen) return;
@@ -85,6 +95,25 @@ export const ClusterBriefHeader: React.FC<ClusterBriefHeaderProps> = ({
   const answeredCount = cluster.questions.filter(
     (q) => q.supportingItemIds.length > 0
   ).length;
+
+  const handleGenerateNextIntro = () => {
+    const generated = generateClusterIntroVariant(
+      cluster,
+      clusterItems,
+      clusterObjects,
+      ownerName,
+      cluster.definition,
+      introVariantIdx
+    );
+    setIntroVariantIdx(generated.nextIndex);
+    setActiveAngleLabel(generated.angleLabel);
+    setIsSpinningIntro(true);
+    window.setTimeout(() => setIsSpinningIntro(false), 260);
+    gscActions.updateClusterDefinition(cluster.id, generated.intro);
+    if (editingDef) {
+      setDefDraft(generated.intro);
+    }
+  };
 
   return (
     <div className="shrink-0 space-y-4">
@@ -195,7 +224,7 @@ export const ClusterBriefHeader: React.FC<ClusterBriefHeaderProps> = ({
                 ·
               </span>
               <span className="hidden md:inline text-[var(--gsc-ink-muted)]">
-                {itemCount} 份材料 / {objectCount} 项对象
+                {clusterItems.length} 份材料 / {clusterObjects.length} 项对象
               </span>
             </div>
           </div>
@@ -241,15 +270,34 @@ export const ClusterBriefHeader: React.FC<ClusterBriefHeaderProps> = ({
       </div>
 
       {/* ================================================================= */}
-      {/* 2. 简要信息胶囊（含定位目标 + 定时更新提示 + 右下拖拽滑块）       */}
+      {/* 2. 简要信息胶囊（项目简介 + 一键迭代生成新简介 + 右下拖拽滑块）  */}
       {/* ================================================================= */}
       <div className="gsc-brief-capsule px-5 py-4">
         <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
           <div className="min-w-0 flex-1 space-y-2">
             <div className="flex flex-wrap items-center gap-2 text-[11.5px] text-[var(--gsc-ink-muted)]">
               <span className="font-bold text-[var(--cf-blue)]">
-                项目定位与目标
+                项目简介
               </span>
+              <button
+                type="button"
+                onClick={handleGenerateNextIntro}
+                className="cf-keycap inline-flex items-center gap-1.5 rounded-[7px] border border-[var(--gsc-border-strong)] bg-[var(--gsc-surface)] px-2.5 h-6 text-[11px] font-bold text-[var(--gsc-ink-primary)] hover:border-[var(--cf-blue)] hover:text-[var(--cf-blue)] shadow-[var(--shadow-btn-secondary)] cursor-pointer whitespace-nowrap transition-colors"
+                title="点击基于当前材料与问题不断生成新角度的项目简介"
+              >
+                <Wand2
+                  className={`h-3 w-3 text-[var(--cf-orange)] transition-transform duration-200 ${
+                    isSpinningIntro ? 'rotate-180 scale-110' : ''
+                  }`}
+                  strokeWidth={2.2}
+                />
+                <span>生成新简介</span>
+                {activeAngleLabel && (
+                  <span className="font-mono-tabular text-[10px] text-[var(--gsc-ink-muted)]">
+                    · {activeAngleLabel}
+                  </span>
+                )}
+              </button>
               <span aria-hidden="true">·</span>
               <span className="inline-flex items-center gap-1 tabular-nums">
                 <Clock className="h-3 w-3" strokeWidth={2.2} />
@@ -279,7 +327,7 @@ export const ClusterBriefHeader: React.FC<ClusterBriefHeaderProps> = ({
                       setEditingDef(false);
                     }}
                   >
-                    保存定位
+                    保存简介
                   </ActionButton>
                   <ActionButton
                     size="sm"
@@ -297,7 +345,7 @@ export const ClusterBriefHeader: React.FC<ClusterBriefHeaderProps> = ({
                     setDefDraft(cluster.definition);
                     setEditingDef(true);
                   }}
-                  title="点击可修订项目定位与目标"
+                  title="点击可编辑项目简介"
                   className="text-[14px] font-semibold text-[var(--gsc-ink-primary)] leading-relaxed cursor-text"
                 >
                   {cluster.definition}
@@ -309,7 +357,7 @@ export const ClusterBriefHeader: React.FC<ClusterBriefHeaderProps> = ({
                     setEditingDef(true);
                   }}
                   className="mt-0.5 rounded-[6px] p-1 text-[var(--gsc-ink-muted)] opacity-0 group-hover:opacity-100 focus:opacity-100 hover:bg-[var(--gsc-surface-muted)] hover:text-[var(--gsc-ink-primary)] cursor-pointer shrink-0 transition-opacity"
-                  aria-label="编辑项目定位"
+                  aria-label="编辑项目简介"
                 >
                   <Pencil className="h-3.5 w-3.5" strokeWidth={2.2} />
                 </button>
@@ -336,3 +384,4 @@ export const ClusterBriefHeader: React.FC<ClusterBriefHeaderProps> = ({
     </div>
   );
 };
+

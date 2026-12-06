@@ -32,7 +32,7 @@ interface RawDocumentInspectorProps {
   onCollapseRight: () => void;
 }
 
-type DocBlock =
+export type DocBlock =
   | { type: 'section'; title: string }
   | { type: 'excerpt'; text: string }
   | { type: 'note'; text: string }
@@ -42,13 +42,13 @@ type DocBlock =
   | { type: 'bullet'; items: string[] }
   | { type: 'paragraph'; text: string };
 
-interface ParsedDocumentContent {
+export interface ParsedDocumentContent {
   extractedSourceUrl?: string;
   extractedCaptureMode?: string;
   blocks: DocBlock[];
 }
 
-function parseStructuredContent(item: Item): ParsedDocumentContent {
+export function parseStructuredContent(item: Item): ParsedDocumentContent {
   const raw = (item.content || '').trim();
   if (!raw) return { blocks: [] };
 

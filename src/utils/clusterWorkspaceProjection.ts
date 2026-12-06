@@ -491,3 +491,96 @@ export function projectClusterArchitectureGraph(
     deploymentTargets,
   };
 }
+
+export interface GeneratedIntroVariant {
+  angleLabel: string;
+  intro: string;
+  nextIndex: number;
+}
+
+export function generateClusterIntroVariant(
+  cluster: Cluster,
+  clusterItems: Item[],
+  clusterObjects: Item[],
+  ownerName: string,
+  currentDefinition: string,
+  stepIndex: number
+): GeneratedIntroVariant {
+  const selectedItems = clusterItems.filter((it) =>
+    cluster.selectedSourceIds.includes(it.id)
+  );
+  const activePool = selectedItems.length > 0 ? selectedItems : clusterItems;
+  const domains = Array.from(
+    new Set(activePool.map((it) => it.domain).filter(Boolean))
+  ).slice(0, 3);
+  const domainPhrase =
+    domains.length > 0 ? domains.join('、') : '多源上下文协同';
+  const sourceNames = Array.from(
+    new Set(activePool.map((it) => it.sourceName).filter(Boolean))
+  ).slice(0, 3);
+  const sourcePhrase =
+    sourceNames.length > 0 ? sourceNames.join(' / ') : '本地与云端材料';
+
+  const answeredQs = cluster.questions.filter(
+    (q) => q.supportingItemIds.length > 0
+  );
+  const openQs = cluster.questions.filter(
+    (q) => q.supportingItemIds.length === 0
+  );
+  const topHighlightTitles = activePool
+    .slice(0, 2)
+    .map((it) => `「${it.title}」`)
+    .join('与');
+  const topObjectTitles = clusterObjects
+    .slice(0, 2)
+    .map((o) => `「${o.title}」`)
+    .join('、');
+  const draftCount = clusterItems.filter((it) => Boolean(it.isDraft)).length;
+  const sharedCount = clusterItems.filter((it) => it.clusterIds.length > 1).length;
+
+  const variants: Array<{ angleLabel: string; intro: string }> = [
+    {
+      angleLabel: '全景概览',
+      intro: `${cluster.name}聚焦${domainPhrase}方向，当前已汇集 ${clusterItems.length} 份原始材料（其中 ${selectedItems.length} 份已纳入推理边界），沉淀 ${clusterObjects.length} 项结构化共识，并完成 ${answeredQs.length}/${cluster.questions.length} 项核心能力问题实证。`,
+    },
+    {
+      angleLabel: '共识主线',
+      intro:
+        clusterObjects.length > 0
+          ? `围绕「${cluster.name}」的核心推演已收敛出 ${clusterObjects.length} 项关键结论，重点依托${topObjectTitles}建立团队共享口径；所有变更均遵循「机器只提议、人裁决后生效」的边界治理原则。`
+          : `「${cluster.name}」正处于原始证据聚合与能力问题对齐阶段，已围绕 ${cluster.questions.length} 项关键问题建立索引，待进一步裁决沉淀结构化决策对象。`,
+    },
+    {
+      angleLabel: '证据版图',
+      intro: `该项目主要采集自 ${sourcePhrase} 等渠道${topHighlightTitles ? `（含核心资料${topHighlightTitles}）` : ''}，覆盖${domainPhrase}领域的一手实证与规范文档，支持随时增删勾选来动态划定 AI 伴灵与外部代理的可见范围。`,
+    },
+    {
+      angleLabel: '待解卡点',
+      intro:
+        openQs.length > 0
+          ? `当前「${cluster.name}」仍保留 ${openQs.length} 项待补齐能力问题（如「${openQs[0].prompt}」）${draftCount > 0 ? `，另有 ${draftCount} 份随手草稿待转正归档` : ''}；优先围绕已实证线索推进下一轮验证即可收口。`
+          : `「${cluster.name}」现有的 ${cluster.questions.length} 项能力问题均已挂接支撑材料${draftCount > 0 ? `，当前还有 ${draftCount} 份新捕获草稿等待人工审阅转正` : '，整体证据链条已闭环，可直接对外生成 Context Passport'}。`,
+    },
+    {
+      angleLabel: '协同与交付',
+      intro: `由 ${ownerName} 主导、共 ${cluster.members.length} 位成员参与的${cluster.sharedPublic ? '团队共享' : '个人专属'}上下文空间${sharedCount > 0 ? `（含 ${sharedCount} 份跨项目复用资料）` : ''}，可通过右侧工作台实时查阅项目文件树与来源—部署拓扑，并一键导出标准化携带卡。`,
+    },
+    {
+      angleLabel: '精炼名片',
+      intro: `${cluster.name}：以 ${selectedItems.length} 份高可信边界资料为底座、持续校准${domainPhrase}关键决策的活体项目记忆体。`,
+    },
+  ];
+
+  // Ensure clicking repeatedly always produces a visibly different introduction
+  let chosenIdx = ((stepIndex % variants.length) + variants.length) % variants.length;
+  if (variants[chosenIdx].intro.trim() === currentDefinition.trim()) {
+    chosenIdx = (chosenIdx + 1) % variants.length;
+  }
+
+  return {
+    angleLabel: variants[chosenIdx].angleLabel,
+    intro: variants[chosenIdx].intro,
+    nextIndex: chosenIdx + 1,
+  };
+}
+
