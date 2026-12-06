@@ -29,6 +29,8 @@ import { formatRelativeTime } from '../../utils/time';
 interface ExtensionSettingsViewProps {
   /** 当嵌入 /extension 模拟浏览器页签中时提供返回当前网页的能力 */
   embeddedInBrowser?: boolean;
+  /** 当嵌入 /sync 同步与接入中心页签中时隐藏独立外链头栏 */
+  embeddedInSync?: boolean;
   onBackToWebPage?: () => void;
   onCaptureModeChanged?: (mode: ExtensionCaptureMode) => void;
 }
@@ -42,6 +44,7 @@ const PROVIDER_LABELS: Record<ExtensionBoundAccount['authProvider'], string> = {
 
 export const ExtensionSettingsView: React.FC<ExtensionSettingsViewProps> = ({
   embeddedInBrowser = false,
+  embeddedInSync = false,
   onBackToWebPage,
   onCaptureModeChanged,
 }) => {
@@ -167,64 +170,85 @@ export const ExtensionSettingsView: React.FC<ExtensionSettingsViewProps> = ({
   };
 
   return (
-    <div className="mx-auto w-full max-w-[820px] space-y-5 pb-10">
+    <div
+      className={
+        embeddedInSync
+          ? 'w-full space-y-5 pb-4'
+          : 'mx-auto w-full max-w-[820px] space-y-5 pb-10'
+      }
+    >
       {/* 顶部标题行 */}
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--gsc-border-subtle)] pb-4">
         <div className="space-y-1">
-          <div className="flex items-center gap-2.5">
-            {embeddedInBrowser && onBackToWebPage ? (
-              <button
-                type="button"
-                onClick={onBackToWebPage}
-                className="inline-flex items-center gap-1 text-[12.5px] font-medium text-[var(--gsc-ink-secondary)] hover:text-[var(--gsc-ink-primary)] cursor-pointer"
-              >
-                <ArrowLeft className="h-3.5 w-3.5" />
-                <span>返回网页</span>
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={() => navigate('/extension')}
-                className="inline-flex items-center gap-1 text-[12.5px] font-medium text-[var(--gsc-ink-secondary)] hover:text-[var(--gsc-ink-primary)] cursor-pointer"
-              >
-                <ArrowLeft className="h-3.5 w-3.5" />
-                <span>返回浏览器拓展</span>
-              </button>
-            )}
-            <span aria-hidden="true" className="text-[var(--gsc-border-strong)]">
-              /
-            </span>
-            <span className="text-[12.5px] font-medium text-[var(--gsc-ink-muted)]">
-              Gateway Options
-            </span>
-          </div>
-          <h1 className="text-[22px] font-semibold tracking-tight text-[var(--gsc-ink-primary)] [text-wrap:balance]">
-            GSC 浏览器拓展设置
-          </h1>
+          {!embeddedInSync && (
+            <div className="flex items-center gap-2.5">
+              {embeddedInBrowser && onBackToWebPage ? (
+                <button
+                  type="button"
+                  onClick={onBackToWebPage}
+                  className="inline-flex items-center gap-1 text-[12.5px] font-medium text-[var(--gsc-ink-secondary)] hover:text-[var(--gsc-ink-primary)] cursor-pointer"
+                >
+                  <ArrowLeft className="h-3.5 w-3.5" />
+                  <span>返回网页</span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => navigate('/extension')}
+                  className="inline-flex items-center gap-1 text-[12.5px] font-medium text-[var(--gsc-ink-secondary)] hover:text-[var(--gsc-ink-primary)] cursor-pointer"
+                >
+                  <ArrowLeft className="h-3.5 w-3.5" />
+                  <span>返回浏览器拓展</span>
+                </button>
+              )}
+              <span aria-hidden="true" className="text-[var(--gsc-border-strong)]">
+                /
+              </span>
+              <span className="text-[12.5px] font-medium text-[var(--gsc-ink-muted)]">
+                Gateway Options
+              </span>
+            </div>
+          )}
+          <h2 className="text-[18px] font-semibold tracking-tight text-[var(--gsc-ink-primary)] [text-wrap:balance]">
+            Chrome 浏览器拓展与采集网关
+          </h2>
           <p className="text-[13px] text-[var(--gsc-ink-secondary)]">
             管理绑定的 GSC 工作台账户、同步端点、默认采集方式与自动收录规则。
           </p>
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
-          {embeddedInBrowser && (
+          {embeddedInSync ? (
             <ActionButton
-              variant="outline"
+              variant="cf-primary"
               size="sm"
-              onClick={() => navigate('/extension/settings')}
+              onClick={() => navigate('/extension')}
             >
-              <ExternalLink className="h-3.5 w-3.5" />
-              <span>独立页面打开</span>
+              <span>打开 Side Panel 交互原型</span>
+              <ArrowUpRight className="h-3.5 w-3.5" />
             </ActionButton>
+          ) : (
+            <>
+              {embeddedInBrowser && (
+                <ActionButton
+                  variant="outline"
+                  size="sm"
+                  onClick={() => navigate('/extension/settings')}
+                >
+                  <ExternalLink className="h-3.5 w-3.5" />
+                  <span>独立页面打开</span>
+                </ActionButton>
+              )}
+              <ActionButton
+                variant="outline"
+                size="sm"
+                onClick={() => navigate('/settings')}
+              >
+                <span>主应用设置</span>
+                <ArrowUpRight className="h-3.5 w-3.5" />
+              </ActionButton>
+            </>
           )}
-          <ActionButton
-            variant="outline"
-            size="sm"
-            onClick={() => navigate('/settings')}
-          >
-            <span>主应用设置</span>
-            <ArrowUpRight className="h-3.5 w-3.5" />
-          </ActionButton>
         </div>
       </div>
 

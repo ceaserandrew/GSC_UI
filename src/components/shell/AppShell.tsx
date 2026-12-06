@@ -12,7 +12,6 @@ import {
   Moon,
   PanelLeftClose,
   PanelLeftOpen,
-  PanelRight,
   Plus,
   RefreshCw,
   Settings,
@@ -77,7 +76,6 @@ export const AppShell: React.FC<AppShellProps> = ({
     () => [
       { to: '/user', base: '/user', label: t.nav.profile, icon: UserCircle2 },
       { to: '/sync', base: '/sync', label: t.nav.sync, icon: RefreshCw },
-      { to: '/extension', base: '/extension', label: t.nav.extension, icon: PanelRight },
     ],
     [t]
   );

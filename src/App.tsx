@@ -17,7 +17,7 @@ import { RawPage } from './pages/RawPage';
 import { RecentlyPage } from './pages/RecentlyPage';
 import { SettingsPage, type SettingsSectionId } from './pages/SettingsPage';
 import { StartPage } from './pages/StartPage';
-import { SyncPage } from './pages/SyncPage';
+import { SyncPage, type SyncTabId } from './pages/SyncPage';
 import { UserCanvasPage } from './pages/UserCanvasPage';
 import { navigate, useRouter } from './router';
 import { gscActions, useGscStore } from './store/store';
@@ -176,10 +176,14 @@ export default function App() {
       content = <UserCanvasPage />;
       break;
 
-    case '/sync':
+    case '/sync': {
+      const validTabs: SyncTabId[] = ['sources', 'extension', 'mcp', 'cli', 'apis'];
+      const tabParam = (route.paramId ?? route.query.get('tab')) as SyncTabId;
+      const syncTab: SyncTabId = validTabs.includes(tabParam) ? tabParam : 'sources';
       breadcrumb = [t.crumbs.system, t.crumbs.sync];
-      content = <SyncPage />;
+      content = <SyncPage initialTab={syncTab} />;
       break;
+    }
 
     case '/models':
       breadcrumb = [t.crumbs.system, t.crumbs.settings, t.crumbs.modelRouting];

@@ -370,6 +370,7 @@ export interface AppSettings {
   providerId: ModelProviderId;
   provider: string;
   modelName: string;
+  reasoningEffort?: 'xhigh' | 'high' | 'balanced';
   baseUrl: string;
   apiKeyMasked: string;
   keyConfigured: boolean;
@@ -475,4 +476,86 @@ export interface ExtensionGatewayState {
   excludedDomains: string[];
   recentCaptures: ExtensionCaptureRecord[];
 }
+
+export type McpToolName =
+  | 'search_context'
+  | 'read_cluster'
+  | 'submit_proposal'
+  | 'read_personal_model'
+  | 'export_passport';
+
+export interface McpServerConfig {
+  id: string;
+  name: string;
+  clientTarget: 'claude_desktop' | 'cursor' | 'claude_code' | 'codex' | 'custom';
+  transport: 'stdio' | 'streamable_http' | 'sse';
+  endpoint: string;
+  enabled: boolean;
+  readOnlyMode: boolean;
+  allowedTools: McpToolName[];
+  scopedClusterIds: string[];
+  lastPingAt?: string;
+  pingLatencyMs?: number;
+}
+
+export interface CliGatewayConfig {
+  installed: boolean;
+  version: string;
+  binaryPath: string;
+  defaultClusterId: string;
+  outputFormat: 'json' | 'markdown' | 'table';
+  requireConfirmOnWrite: boolean;
+  lastRunCommand?: string;
+  lastRunAt?: string;
+}
+
+export type ApiScope = 'read' | 'propose' | 'sync' | 'export';
+
+export interface ApiTokenRecord {
+  id: string;
+  name: string;
+  maskedToken: string;
+  scopes: ApiScope[];
+  enabled: boolean;
+  createdAt: string;
+  lastUsedAt?: string;
+}
+
+export type WebhookEventType =
+  | 'proposal.created'
+  | 'proposal.accepted'
+  | 'item.captured'
+  | 'cluster.updated';
+
+export interface WebhookEndpointRecord {
+  id: string;
+  name: string;
+  url: string;
+  events: WebhookEventType[];
+  enabled: boolean;
+  lastTriggeredAt?: string;
+  lastStatusCode?: number;
+}
+
+export interface ConnectorInterfaceRecord {
+  id: string;
+  name: string;
+  category: 'oauth' | 'local_bridge' | 'webhook' | 'sdk';
+  protocol: string;
+  endpoint: string;
+  description: string;
+  enabled: boolean;
+  status: 'connected' | 'paused' | 'setup_needed';
+  lastSyncedAt?: string;
+}
+
+export interface IntegrationsGatewayState {
+  mcpServers: McpServerConfig[];
+  cli: CliGatewayConfig;
+  restBaseUrl: string;
+  apiTokens: ApiTokenRecord[];
+  webhooks: WebhookEndpointRecord[];
+  connectors: ConnectorInterfaceRecord[];
+}
+
 

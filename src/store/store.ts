@@ -6,20 +6,27 @@ import initialProposals from '../data/proposals.json';
 import initialEvents from '../data/events.json';
 import initialChats from '../data/chats.json';
 import type {
+  ApiScope,
+  ApiTokenRecord,
   AppSettings,
   AxisType,
   CapabilityQuestion,
   ChatBlock,
   ChatMentionRef,
   ChatSession,
+  CliGatewayConfig,
   Cluster,
   ClusterTemplateId,
+  ConnectorInterfaceRecord,
   ExtensionCaptureMode,
   ExtensionCaptureRecord,
   ExtensionGatewayState,
+  IntegrationsGatewayState,
   Item,
   ItemKind,
   LastVerdictSnapshot,
+  McpServerConfig,
+  McpToolName,
   PersonalNodeStatus,
   PersonalOrigin,
   PersonalRelationType,
@@ -33,6 +40,8 @@ import type {
   TraceEvent,
   User,
   UserCanvasFragment,
+  WebhookEndpointRecord,
+  WebhookEventType,
 } from '../types/gsc';
 import { normalizeUrlForDedup } from '../data/extensionPages';
 import {
@@ -60,6 +69,7 @@ export interface GscState {
   canvasFragments: UserCanvasFragment[];
   settings: AppSettings;
   extensionGateway: ExtensionGatewayState;
+  integrationsGateway: IntegrationsGatewayState;
   onboardingCompleted: boolean;
   loggedInUserId: string;
   lastVerdict: LastVerdictSnapshot | null;
@@ -448,6 +458,7 @@ const DEFAULT_SETTINGS: AppSettings = {
   providerId: 'gemini',
   provider: 'Google Gemini',
   modelName: 'gemini-4-carbon',
+  reasoningEffort: 'xhigh',
   baseUrl: 'https://generativelanguage.googleapis.com/v1beta',
   apiKeyMasked: 'AIza••••••••••••••••9K2x',
   keyConfigured: true,
@@ -572,6 +583,148 @@ const DEFAULT_EXTENSION_GATEWAY: ExtensionGatewayState = {
   ],
 };
 
+const DEFAULT_INTEGRATIONS_GATEWAY: IntegrationsGatewayState = {
+  restBaseUrl: 'https://api.gsc.local/v1',
+  mcpServers: [
+    {
+      id: 'mcp_claude_stdio',
+      name: 'GSC Local Context Server (Stdio)',
+      clientTarget: 'claude_desktop',
+      transport: 'stdio',
+      endpoint: 'npx -y @gsc/mcp-server --workspace default',
+      enabled: true,
+      readOnlyMode: true,
+      allowedTools: [
+        'search_context',
+        'read_cluster',
+        'submit_proposal',
+        'read_personal_model',
+      ],
+      scopedClusterIds: [],
+      lastPingAt: '2026-12-06T03:45:00.000Z',
+      pingLatencyMs: 14,
+    },
+    {
+      id: 'mcp_cursor_http',
+      name: 'Cursor / IDE Streamable HTTP',
+      clientTarget: 'cursor',
+      transport: 'streamable_http',
+      endpoint: 'http://127.0.0.1:3840/mcp',
+      enabled: true,
+      readOnlyMode: true,
+      allowedTools: ['search_context', 'read_cluster', 'submit_proposal', 'export_passport'],
+      scopedClusterIds: ['cluster_002', 'cluster_004'],
+      lastPingAt: '2026-12-06T04:10:00.000Z',
+      pingLatencyMs: 19,
+    },
+    {
+      id: 'mcp_codex_sse',
+      name: 'Claude Code & Codex 远端工单 SSE',
+      clientTarget: 'claude_code',
+      transport: 'sse',
+      endpoint: 'https://gateway.gsc.local/mcp/sse',
+      enabled: false,
+      readOnlyMode: true,
+      allowedTools: ['search_context', 'submit_proposal'],
+      scopedClusterIds: ['cluster_001'],
+    },
+  ],
+  cli: {
+    installed: true,
+    version: 'gsc-cli 2.4.0',
+    binaryPath: '/usr/local/bin/gsc',
+    defaultClusterId: 'cluster_002',
+    outputFormat: 'json',
+    requireConfirmOnWrite: true,
+    lastRunCommand: 'gsc status --cluster cluster_002',
+    lastRunAt: '2026-12-06T03:20:00.000Z',
+  },
+  apiTokens: [
+    {
+      id: 'tok_raycast',
+      name: 'Raycast 快捷摘录客户端',
+      maskedToken: 'gsc_live_84f2••••••••9d1a',
+      scopes: ['read', 'propose'],
+      enabled: true,
+      createdAt: '2026-11-24T10:00:00.000Z',
+      lastUsedAt: '2026-12-05T19:30:00.000Z',
+    },
+    {
+      id: 'tok_ci_archive',
+      name: 'Obsidian & GitHub 夜间归档脚本',
+      maskedToken: 'gsc_live_3c7e••••••••40b8',
+      scopes: ['read', 'sync', 'export'],
+      enabled: true,
+      createdAt: '2026-11-18T14:20:00.000Z',
+      lastUsedAt: '2026-12-06T02:00:00.000Z',
+    },
+  ],
+  webhooks: [
+    {
+      id: 'wh_feishu_verdict',
+      name: '飞书工作群 · 提案裁决播报',
+      url: 'https://open.feishu.cn/open-apis/bot/v2/hook/gsc-demo-channel',
+      events: ['proposal.accepted', 'cluster.updated'],
+      enabled: true,
+      lastTriggeredAt: '2026-12-05T16:40:00.000Z',
+      lastStatusCode: 200,
+    },
+    {
+      id: 'wh_agent_handoff',
+      name: '外部设计 Agent 交接通知队列',
+      url: 'https://hooks.internal.gsc.local/v1/handoff-trigger',
+      events: ['proposal.created', 'item.captured'],
+      enabled: false,
+      lastStatusCode: 200,
+    },
+  ],
+  connectors: [
+    {
+      id: 'conn_obsidian',
+      name: 'Obsidian Vault 本地桥接',
+      category: 'local_bridge',
+      protocol: 'Filesystem Watcher · Markdown Frontmatter',
+      endpoint: '~/Documents/ObsidianVault/GSC-Inbox',
+      description: '双向监听本地笔记变更，自动抽取双链结构并生成待裁决归组提案。',
+      enabled: true,
+      status: 'connected',
+      lastSyncedAt: '2026-12-06T04:15:00.000Z',
+    },
+    {
+      id: 'conn_github',
+      name: 'GitHub Repository & RFC 同步',
+      category: 'oauth',
+      protocol: 'GitHub REST / GraphQL v4',
+      endpoint: 'github.com/ceaserzhao/gsc-architecture-notes',
+      description: '拉取架构 RFC、PR 讨论与 Issue 决断记录到「Agent 架构研究」。',
+      enabled: true,
+      status: 'connected',
+      lastSyncedAt: '2026-12-05T21:10:00.000Z',
+    },
+    {
+      id: 'conn_raycast',
+      name: 'Raycast Quick Capture 桌面接口',
+      category: 'sdk',
+      protocol: 'Local HTTP IPC (:3840)',
+      endpoint: 'http://127.0.0.1:3840/v1/items/ingest',
+      description: '全局快捷键将剪贴板与瞬时灵感以草稿形式投递进 GSC 资料库。',
+      enabled: true,
+      status: 'connected',
+      lastSyncedAt: '2026-12-06T01:05:00.000Z',
+    },
+    {
+      id: 'conn_zapier',
+      name: 'RSS / Readwise / 外部自动化网关',
+      category: 'webhook',
+      protocol: 'Signed Inbound Webhook (HMAC-SHA256)',
+      endpoint: 'https://api.gsc.local/v1/webhooks/inbound',
+      description: '接收来自 Readwise Reader、Linear 或 Zapier 的结构化高亮流。',
+      enabled: false,
+      status: 'paused',
+    },
+  ],
+};
+
 function enrichSeededWebUrls(items: Item[]): Item[] {
   return items.map((item) => {
     if (item.sourceUrl) return item;
@@ -603,6 +756,7 @@ function createDefaultState(): GscState {
     canvasFragments: JSON.parse(JSON.stringify(DEFAULT_CANVAS_FRAGMENTS)),
     settings: JSON.parse(JSON.stringify(DEFAULT_SETTINGS)),
     extensionGateway: JSON.parse(JSON.stringify(DEFAULT_EXTENSION_GATEWAY)),
+    integrationsGateway: JSON.parse(JSON.stringify(DEFAULT_INTEGRATIONS_GATEWAY)),
     onboardingCompleted: true,
     loggedInUserId: 'user_ceaser',
     lastVerdict: null,
@@ -756,6 +910,28 @@ function loadState(): GscState {
       recentCaptures:
         parsed.extensionGateway?.recentCaptures ?? fallback.extensionGateway.recentCaptures,
     };
+    const mergedIntegrations: IntegrationsGatewayState = {
+      ...fallback.integrationsGateway,
+      ...(parsed.integrationsGateway ?? {}),
+      mcpServers:
+        parsed.integrationsGateway?.mcpServers &&
+        parsed.integrationsGateway.mcpServers.length > 0
+          ? parsed.integrationsGateway.mcpServers
+          : fallback.integrationsGateway.mcpServers,
+      cli: {
+        ...fallback.integrationsGateway.cli,
+        ...(parsed.integrationsGateway?.cli ?? {}),
+      },
+      apiTokens:
+        parsed.integrationsGateway?.apiTokens ?? fallback.integrationsGateway.apiTokens,
+      webhooks:
+        parsed.integrationsGateway?.webhooks ?? fallback.integrationsGateway.webhooks,
+      connectors:
+        parsed.integrationsGateway?.connectors &&
+        parsed.integrationsGateway.connectors.length > 0
+          ? parsed.integrationsGateway.connectors
+          : fallback.integrationsGateway.connectors,
+    };
     const OBSIDIAN_PRESET_KEY = 'gsc_ui_preset_v4_inter_bold';
     if (!window.localStorage.getItem(OBSIDIAN_PRESET_KEY)) {
       mergedSettings.theme = 'dark';
@@ -779,6 +955,7 @@ function loadState(): GscState {
           : parsedProposals,
       settings: mergedSettings,
       extensionGateway: mergedExtension,
+      integrationsGateway: mergedIntegrations,
       lastVerdict: null,
       addMaterialModalOpen: false,
       addMaterialDefaultClusterId: undefined,
@@ -883,16 +1060,28 @@ function clearChatTimer(chatId: string) {
   }
 }
 
+type StartDemoMode = 'execute' | 'explore' | 'handoff' | 'style' | 'gamma' | 'default';
+
 function buildAssistantProse(opts: {
   prompt: string;
   usesGamma: boolean;
   isStyleIntent?: boolean;
+  demoMode?: StartDemoMode;
   clusterName?: string;
   sources: Array<{ itemId: string; title: string; excerpt: string }>;
   proposalTitle: string;
   proposalReason: string;
 }): string {
-  const { prompt, usesGamma, isStyleIntent, clusterName, sources, proposalTitle, proposalReason } = opts;
+  const {
+    prompt,
+    usesGamma,
+    isStyleIntent,
+    demoMode,
+    clusterName,
+    sources,
+    proposalTitle,
+    proposalReason,
+  } = opts;
   const sourceNames =
     sources.length > 0
       ? sources.map((s) => `《${s.title}》`).join('、')
@@ -900,9 +1089,33 @@ function buildAssistantProse(opts: {
 
   if (isStyleIntent && clusterName) {
     return [
-      `已按你的要求「${prompt.slice(0, 32)}」重新编排 **${clusterName}** 的概览排版与视觉密度。`,
-      `1. **对齐依据**：综合参考 ${sourceNames} 的结构重点，调整了首屏摘要与板块排列。`,
-      `2. **下一步建议**：你可以先在右侧提案中点击「先预览」体验效果，确认满意后再「采用」写入 Cluster 主页配置。`,
+      `已按你的要求「${prompt.slice(0, 36)}」重新编排 **${clusterName}** 的概览排版与视觉密度。`,
+      `1. **对齐依据**：综合参考 ${sourceNames} 的结构重点，重排了首屏摘要、高管共识与待裁决板块。`,
+      `2. **下一步建议**：你可以先在右侧提案中点击「采用」写入 Cluster 主页视觉配置，或在所属工作区随时微调。`,
+    ].join('\n\n');
+  }
+
+  if (demoMode === 'explore') {
+    return [
+      `围绕你对 **Personal Model（个人模型）** 的探索请求，我检索了 ${sourceNames} 的跨上下文痕迹：`,
+      `1. **模式识别**：${proposalReason}`,
+      `2. **演化提案**：已起草画像节点「**${proposalTitle}**」。按照 Evidence-first 原则，推断结论在未获得你裁决前不会自动写回个人模型。`,
+    ].join('\n\n');
+  }
+
+  if (demoMode === 'handoff') {
+    return [
+      `已为 **${clusterName || '当前工作区'}** 梳理跨端交接上下文（Context Handoff Brief），核对来源 ${sourceNames}：`,
+      `1. **已收敛核心与阻塞**：${proposalReason}`,
+      `2. **交接动作**：已生成交接口径提案「**${proposalTitle}**」。采纳后将同步更新项目摘要，方便外部 Agent 或协作者零偏差接手。`,
+    ].join('\n\n');
+  }
+
+  if (demoMode === 'execute') {
+    return [
+      `已进入 **执行工作流**，围绕 ${sourceNames} 检视约束规则与核心取舍：`,
+      `1. **执行梳理**：${proposalReason}`,
+      `2. **待裁决提案**：已起草「**${proposalTitle}**」。按 GSC 状态锁约定，请在下方点击「采用」或「不用」完成写回裁决。`,
     ].join('\n\n');
   }
 
@@ -1075,6 +1288,42 @@ export const gscActions = {
         probeMessage: hasKey
           ? '配置已保存，状态重置为「已配置，未验证」，请点击探测连接。'
           : '已清空密钥，当前处于未配置状态。',
+      },
+    });
+  },
+
+  selectStartModel(payload: {
+    providerId: AppSettings['providerId'];
+    provider: string;
+    modelName: string;
+    baseUrl: string;
+  }) {
+    const isLocal = payload.providerId === 'local_demo' || payload.providerId === 'ollama';
+    const switchedProvider = payload.providerId !== state.settings.providerId;
+    commit({
+      ...state,
+      settings: {
+        ...state.settings,
+        providerId: payload.providerId,
+        provider: payload.provider,
+        modelName: payload.modelName,
+        baseUrl: payload.baseUrl,
+        keyConfigured: isLocal ? true : state.settings.keyConfigured,
+        keyVerified: isLocal ? true : switchedProvider ? false : state.settings.keyVerified,
+        probeStatus: isLocal
+          ? 'verified'
+          : switchedProvider
+          ? state.settings.keyConfigured
+            ? 'unverified'
+            : 'idle'
+          : state.settings.probeStatus,
+        taskRoutes: {
+          ...state.settings.taskRoutes,
+          chat: {
+            ...state.settings.taskRoutes.chat,
+            model: payload.modelName,
+          },
+        },
       },
     });
   },
@@ -2650,6 +2899,35 @@ export const gscActions = {
         cleanPrompt
       ) && Boolean(targetCluster);
 
+    const isExploreIntent =
+      !isStyleIntent &&
+      /(Personal Model|个人模型|画像|思维方式|兴趣演化|认知|假设是否|推断是否)/.test(
+        cleanPrompt
+      );
+
+    const isHandoffIntent =
+      !isStyleIntent &&
+      !isExploreIntent &&
+      /(交接|打包|接手|上下文护照|Context Passport|继续.*梳理)/.test(cleanPrompt);
+
+    const isExecuteRuleOrDefIntent =
+      !isStyleIntent &&
+      !isExploreIntent &&
+      !isHandoffIntent &&
+      /(红线|规则|协议|防幻觉|约束|定义|取舍|对比|BOM|路线)/.test(cleanPrompt);
+
+    const demoMode: StartDemoMode = isStyleIntent
+      ? 'style'
+      : isExploreIntent
+      ? 'explore'
+      : isHandoffIntent
+      ? 'handoff'
+      : isExecuteRuleOrDefIntent
+      ? 'execute'
+      : usesGamma
+      ? 'gamma'
+      : 'default';
+
     const newPropId = makeId('prop');
     const sampleItem = mentionedItems[0] ?? combinedItems[0] ?? state.items[0];
     const proposedStyle =
@@ -2675,7 +2953,7 @@ export const gscActions = {
             type: 'style',
             typeLabel: '主页视觉',
             title: `将「${targetCluster.name}」主页设为「${PRESET_META[proposedStyle.preset].label}」风格`,
-            reason: `依据你的指令“${cleanPrompt.slice(0, 26)}”，重新编排 Cluster 概览排版与视觉层次。`,
+            reason: `依据你的指令“${cleanPrompt.slice(0, 30)}”，重新编排 Cluster 概览排版与视觉层次，优化信息交接与审阅效率。`,
             impactScope: `更新「${targetCluster.name}」主页气质、密度与板块顺序（支持随时撤销或调整）`,
             targetClusterId: targetCluster.id,
             proposedValue: PRESET_META[proposedStyle.preset].label,
@@ -2683,6 +2961,100 @@ export const gscActions = {
             status: 'pending',
             createdAt: now,
           }
+        : demoMode === 'explore'
+        ? {
+            id: newPropId,
+            type: 'portrait',
+            typeLabel: usesGamma ? '画像校验' : '画像演化',
+            title: usesGamma
+              ? '校验推断：线下 5 分钟无感体感验证比参数清单更具决策权重'
+              : '沉淀兴趣演化：分布式认知与状态锁驱动的可信人机协作',
+            reason: usesGamma
+              ? 'Gamma 核对了《杭州两家买手店首月转化数据》(6.2%→19.4%) 与《App 睡眠报告改版》，正反材料均支持“体感优先、去虚构评分”的行为倾向，但线下样本仍集中于华东区域。'
+              : '横跨《用户对“可见过程”的信任度盲测》(2.3× 慎重度提升) 与《提案驱动写回协议》，你在个人模型中持续强化“可追溯过程优先于黑盒结论”的心智。',
+            impactScope: '写入「Personal Model」作为可追溯节点（附来源依据，可随时修正或标为过时）',
+            targetClusterId: targetCluster?.id,
+            targetItemId: sampleItem?.id,
+            proposedValue: usesGamma
+              ? '线下 5 分钟体感验证比参数清单更具决策权重（需持续观察跨区域样本）'
+              : '持续关注分布式认知、状态锁与可追溯过程对人机信任的塑造',
+            proposedPortrait: {
+              clusterLabel: targetCluster?.name ?? '「Agent 架构研究」',
+              title: usesGamma ? '体感验证优先与去评分倾向' : '分布式认知与可见过程信任',
+              assertion: usesGamma
+                ? '产品判断持续偏向“线下真实体感验证”并删减无意义数字评分，但需警惕华东样本偏差'
+                : '将“提案状态锁 + 可见推理过程”视为人机共同思考的核心基础设施而非辅助 UI',
+              whyUnderstood: usesGamma
+                ? '由杭州试销转化跃升实证与睡眠评分删减记录交叉归纳，经 Gamma 核验区域局限后提出。'
+                : '结合盲测结果与写回协议手稿多轮出现同向主张，建议纳入长期兴趣图谱。',
+              kind: 'trait',
+              topicCategory: usesGamma ? 'patterns' : 'interests',
+              origin: 'inferred',
+              axis: '方向',
+              evidenceItemId: sampleItem?.id,
+            },
+            status: 'pending',
+            createdAt: now,
+          }
+        : demoMode === 'handoff'
+        ? {
+            id: newPropId,
+            type: 'definition',
+            typeLabel: '交接简报',
+            title: `固化「${targetCluster?.name ?? '智能床垫'}」交接上下文摘要（含已定取舍与未决项）`,
+            reason:
+              '已将三轮华东访谈(42%置换床架顾虑)、BOM 测算(薄垫 ¥2,380 / 54% 毛利) 与杭州试销转化(19.4%) 浓缩为跨端交接边界，明确标注“渠道一线实证待补齐”阻塞点，避免接手 Agent 偏离既有路线。',
+            impactScope: `更新「${targetCluster?.name ?? '当前项目'}」项目定位摘要，生成可直接对外交付的交接基线`,
+            targetClusterId: targetCluster?.id ?? 'cluster_001',
+            proposedValue:
+              '聚焦“不换旧床架的 5 分钟体感薄垫”路线（BOM ¥2,380 · 毛利 54% · 杭州试销转化 19.4%）；当前待外部设计/渠道 Agent 优先补齐“5 年漏水赔付卡与陈列体验台”交付物。',
+            status: 'pending',
+            createdAt: now,
+          }
+        : demoMode === 'execute'
+        ? /(红线|规则|协议|防幻觉|约束)/.test(cleanPrompt)
+          ? {
+              id: newPropId,
+              type: 'portrait',
+              typeLabel: '协作红线',
+              title: '制定两条防幻觉写回红线：未裁决提案隔离 + 强制附带原始出处',
+              reason:
+                '基于《提案驱动写回协议》与上周 Multi-Agent 幻觉传播事故复盘，明确要求：1) 任何未由人类点击“采用”的提案严禁对下游 Planner 可见；2) 跨材料结论必须附带具体条目 ID 或原文出处。',
+              impactScope: '写入「协作偏好红线」并在所有连接 GSC 的 Agent 会话中默认生效',
+              targetClusterId: targetCluster?.id ?? 'cluster_002',
+              targetItemId: sampleItem?.id ?? 'item_015',
+              proposedValue:
+                '红线 1：未裁决提案禁止被下游 Agent 当作事实读取；红线 2：结论必须绑定原始条目出处。',
+              proposedPortrait: {
+                clusterLabel: targetCluster?.name ?? '「Agent 架构研究」',
+                title: '防幻觉双红线 · 状态锁与出处绑定',
+                assertion:
+                  '红线 1：未裁决提案对下游 Planner 不可见为事实；红线 2：跨材料断言必须显式绑定原始出处',
+                whyUnderstood:
+                  '结合《提案驱动写回协议》与 Multi-Agent 幻觉传播复盘由你主动制定。',
+                kind: 'rule',
+                topicCategory: 'preferences',
+                origin: 'explicit',
+                axis: '立场',
+                evidenceItemId: sampleItem?.id ?? 'item_015',
+              },
+              status: 'pending',
+              createdAt: now,
+            }
+          : {
+              id: newPropId,
+              type: 'definition',
+              typeLabel: '项目定义',
+              title: `更新「${targetCluster?.name ?? '智能床垫'}」定义：锁定分体薄垫优先路线`,
+              reason:
+                '对比《成本模型 v2》(分体薄垫 BOM ¥2,380 / 履约 ¥68 vs 一体床 BOM ¥5,640 / 履约 ¥620) 与《产品方向争议》量产窗口(提前 6 周且噪音 ≤26dB)，分体薄垫兼顾 54% 毛利与 28 点渠道返佣。',
+              impactScope: `更新「${targetCluster?.name ?? '智能床垫'}」一句定位定义，保留 3 条能力问题链路`,
+              targetClusterId: targetCluster?.id ?? 'cluster_001',
+              proposedValue:
+                '首代锁定“分体薄垫 + 静音水冷主机”路线（BOM ¥2,380 · 毛利 54% · 提前 6 周量产），绕开整床置换阻力并用 3 分钟降温体验台说服线下渠道。',
+              status: 'pending',
+              createdAt: now,
+            }
         : usesGamma
         ? {
             id: newPropId,
@@ -2691,9 +3063,9 @@ export const gscActions = {
             title: sampleItem
               ? `标记「${sampleItem.title.slice(0, 18)}…」存在待核实反方视角`
               : '补充跨材料冲突对照标记「存在反证」',
-            reason: `伴灵 Gamma 响应“${cleanPrompt.slice(0, 22)}”，建议先在事实库中保留可证伪冲突标记。`,
+            reason: `伴灵 Gamma 响应“${cleanPrompt.slice(0, 26)}”，检测到实验日志 A（45 份后中段召回跌至 61%）与外部长上下文主张直接冲突，建议在事实库中保留可证伪对照标记。`,
             impactScope: sampleItem
-              ? `为条目 ${sampleItem.id} 增补对照标签（待你裁决）`
+              ? `为条目 ${sampleItem.id} 增补「冲突对照」标签（待你裁决）`
               : '更新 Cluster 标签集',
             targetClusterId: targetCluster?.id,
             targetItemId: sampleItem?.id,
@@ -2752,6 +3124,7 @@ export const gscActions = {
         prompt: cleanPrompt,
         usesGamma,
         isStyleIntent,
+        demoMode,
         clusterName: targetCluster?.name,
         sources,
         proposalTitle: newProp.title,
@@ -2766,8 +3139,12 @@ export const gscActions = {
         assistantText,
         isStreaming: !isInstant,
         planTitle: usesGamma
-          ? `Gamma 跨视角对照：${cleanPrompt.slice(0, 16)}`
-          : `执行路径：${cleanPrompt.slice(0, 16)}`,
+          ? `Gamma 跨视角对照：${cleanPrompt.slice(0, 18)}`
+          : demoMode === 'explore'
+          ? `Personal Model 演化推演：${cleanPrompt.slice(0, 16)}`
+          : demoMode === 'handoff'
+          ? `交接简报封装：${cleanPrompt.slice(0, 18)}`
+          : `执行路径：${cleanPrompt.slice(0, 18)}`,
         sources: sources.length > 0 ? sources : undefined,
         noSourceReason: sources.length === 0,
         steps: [
@@ -2790,19 +3167,27 @@ export const gscActions = {
             id: makeId('step'),
             title: usesGamma
               ? 'Gamma 反方检视与冲突定位'
-              : '交叉比对材料并提取候选建议',
+              : demoMode === 'explore'
+              ? '比对跨 Context 证据链与已有个人断言'
+              : demoMode === 'handoff'
+              ? '提炼已收敛共识、阻塞点与外部接手约束'
+              : '交叉比对材料并起草可执行提案',
             detail: usesGamma
-              ? '重点排查前置假设是否与既有材料冲突，生成可裁决质询标签。'
+              ? '重点排查前置假设是否与既有材料冲突，生成可裁决质询提案。'
+              : demoMode === 'explore'
+              ? '区分系统推断与用户明确表达，确保每条新增理解都附带可溯源证据。'
+              : demoMode === 'handoff'
+              ? '打包核心指标与未决问题，防止下游 Agent 丢失既有边界。'
               : mentionedProposalRef
               ? `已关联待裁决提案「${mentionedProposalRef.label}」，等待核验影响范围。`
-              : '生成结构化标签提案，遵守“未经裁决不写回”原则。',
+              : '生成结构化提案，严格遵守“未经人类裁决不写回”原则。',
             status: 'active',
             canUndo: true,
           },
           {
             id: makeId('step'),
             title: '等待你在消息流中就地裁决',
-            detail: '点击 ✓ 采用 或 ✗ 不用，决定是否写入事实库。',
+            detail: '点击 ✓ 采用 或 ✗ 不用，决定是否写入事实库或个人模型。',
             status: 'pending',
             canUndo: false,
           },
@@ -4802,6 +5187,276 @@ export const gscActions = {
       extensionGateway: {
         ...state.extensionGateway,
         recentCaptures: nextRecent,
+      },
+    });
+  },
+
+  // --------------------------------------------------------------------------
+  // Integrations Gateway Actions (MCP / CLI / REST API / Webhooks / Connectors)
+  // --------------------------------------------------------------------------
+  toggleMcpServer(serverId: string) {
+    commit({
+      ...state,
+      integrationsGateway: {
+        ...state.integrationsGateway,
+        mcpServers: state.integrationsGateway.mcpServers.map((s) =>
+          s.id === serverId ? { ...s, enabled: !s.enabled } : s
+        ),
+      },
+    });
+  },
+
+  updateMcpServer(serverId: string, patch: Partial<McpServerConfig>) {
+    commit({
+      ...state,
+      integrationsGateway: {
+        ...state.integrationsGateway,
+        mcpServers: state.integrationsGateway.mcpServers.map((s) =>
+          s.id === serverId ? { ...s, ...patch } : s
+        ),
+      },
+    });
+  },
+
+  toggleMcpTool(serverId: string, tool: McpToolName) {
+    commit({
+      ...state,
+      integrationsGateway: {
+        ...state.integrationsGateway,
+        mcpServers: state.integrationsGateway.mcpServers.map((s) => {
+          if (s.id !== serverId) return s;
+          const exists = s.allowedTools.includes(tool);
+          const allowedTools = exists
+            ? s.allowedTools.filter((t) => t !== tool)
+            : [...s.allowedTools, tool];
+          return { ...s, allowedTools };
+        }),
+      },
+    });
+  },
+
+  addMcpServer(payload: {
+    name: string;
+    clientTarget: McpServerConfig['clientTarget'];
+    transport: McpServerConfig['transport'];
+    endpoint: string;
+  }) {
+    const newServer: McpServerConfig = {
+      id: makeId('mcp'),
+      name: payload.name.trim() || '自定义 MCP 端点',
+      clientTarget: payload.clientTarget,
+      transport: payload.transport,
+      endpoint:
+        payload.endpoint.trim() ||
+        (payload.transport === 'stdio'
+          ? 'npx -y @gsc/mcp-server --workspace default'
+          : 'http://127.0.0.1:3840/mcp'),
+      enabled: true,
+      readOnlyMode: true,
+      allowedTools: ['search_context', 'read_cluster', 'submit_proposal'],
+      scopedClusterIds: [],
+    };
+    commit({
+      ...state,
+      integrationsGateway: {
+        ...state.integrationsGateway,
+        mcpServers: [newServer, ...state.integrationsGateway.mcpServers],
+      },
+    });
+  },
+
+  removeMcpServer(serverId: string) {
+    commit({
+      ...state,
+      integrationsGateway: {
+        ...state.integrationsGateway,
+        mcpServers: state.integrationsGateway.mcpServers.filter((s) => s.id !== serverId),
+      },
+    });
+  },
+
+  pingMcpServer(serverId: string): number {
+    const latency = 11 + Math.floor(Math.random() * 19);
+    const now = nowIsoString();
+    commit({
+      ...state,
+      integrationsGateway: {
+        ...state.integrationsGateway,
+        mcpServers: state.integrationsGateway.mcpServers.map((s) =>
+          s.id === serverId
+            ? { ...s, enabled: true, lastPingAt: now, pingLatencyMs: latency }
+            : s
+        ),
+      },
+    });
+    return latency;
+  },
+
+  updateCliConfig(patch: Partial<CliGatewayConfig>) {
+    commit({
+      ...state,
+      integrationsGateway: {
+        ...state.integrationsGateway,
+        cli: {
+          ...state.integrationsGateway.cli,
+          ...patch,
+        },
+      },
+    });
+  },
+
+  recordCliCommand(command: string) {
+    commit({
+      ...state,
+      integrationsGateway: {
+        ...state.integrationsGateway,
+        cli: {
+          ...state.integrationsGateway.cli,
+          lastRunCommand: command,
+          lastRunAt: nowIsoString(),
+        },
+      },
+    });
+  },
+
+  updateRestBaseUrl(url: string) {
+    commit({
+      ...state,
+      integrationsGateway: {
+        ...state.integrationsGateway,
+        restBaseUrl: url.trim() || 'https://api.gsc.local/v1',
+      },
+    });
+  },
+
+  createApiToken(name: string, scopes: ApiScope[]): { record: ApiTokenRecord; rawSecret: string } {
+    const randHex = () => Math.random().toString(16).slice(2, 6);
+    const prefix = randHex();
+    const suffix = randHex();
+    const rawSecret = `gsc_live_${prefix}${randHex()}${randHex()}${suffix}`;
+    const record: ApiTokenRecord = {
+      id: makeId('tok'),
+      name: name.trim() || '未命名接入令牌',
+      maskedToken: `gsc_live_${prefix}••••••••${suffix}`,
+      scopes: scopes.length > 0 ? scopes : ['read'],
+      enabled: true,
+      createdAt: nowIsoString(),
+    };
+    commit({
+      ...state,
+      integrationsGateway: {
+        ...state.integrationsGateway,
+        apiTokens: [record, ...state.integrationsGateway.apiTokens],
+      },
+    });
+    return { record, rawSecret };
+  },
+
+  toggleApiToken(tokenId: string) {
+    commit({
+      ...state,
+      integrationsGateway: {
+        ...state.integrationsGateway,
+        apiTokens: state.integrationsGateway.apiTokens.map((t) =>
+          t.id === tokenId ? { ...t, enabled: !t.enabled } : t
+        ),
+      },
+    });
+  },
+
+  revokeApiToken(tokenId: string) {
+    commit({
+      ...state,
+      integrationsGateway: {
+        ...state.integrationsGateway,
+        apiTokens: state.integrationsGateway.apiTokens.filter((t) => t.id !== tokenId),
+      },
+    });
+  },
+
+  addWebhookEndpoint(name: string, url: string, events: WebhookEventType[]) {
+    const newHook: WebhookEndpointRecord = {
+      id: makeId('wh'),
+      name: name.trim() || '自定义 Webhook',
+      url: url.trim(),
+      events: events.length > 0 ? events : ['proposal.accepted'],
+      enabled: true,
+    };
+    commit({
+      ...state,
+      integrationsGateway: {
+        ...state.integrationsGateway,
+        webhooks: [newHook, ...state.integrationsGateway.webhooks],
+      },
+    });
+  },
+
+  toggleWebhookEndpoint(webhookId: string) {
+    commit({
+      ...state,
+      integrationsGateway: {
+        ...state.integrationsGateway,
+        webhooks: state.integrationsGateway.webhooks.map((w) =>
+          w.id === webhookId ? { ...w, enabled: !w.enabled } : w
+        ),
+      },
+    });
+  },
+
+  removeWebhookEndpoint(webhookId: string) {
+    commit({
+      ...state,
+      integrationsGateway: {
+        ...state.integrationsGateway,
+        webhooks: state.integrationsGateway.webhooks.filter((w) => w.id !== webhookId),
+      },
+    });
+  },
+
+  testWebhookEndpoint(webhookId: string) {
+    const now = nowIsoString();
+    commit({
+      ...state,
+      integrationsGateway: {
+        ...state.integrationsGateway,
+        webhooks: state.integrationsGateway.webhooks.map((w) =>
+          w.id === webhookId
+            ? { ...w, lastTriggeredAt: now, lastStatusCode: 200 }
+            : w
+        ),
+      },
+    });
+  },
+
+  toggleConnectorInterface(connectorId: string) {
+    commit({
+      ...state,
+      integrationsGateway: {
+        ...state.integrationsGateway,
+        connectors: state.integrationsGateway.connectors.map((c) => {
+          if (c.id !== connectorId) return c;
+          const nextEnabled = !c.enabled;
+          return {
+            ...c,
+            enabled: nextEnabled,
+            status: nextEnabled ? 'connected' : 'paused',
+            lastSyncedAt: nextEnabled ? nowIsoString() : c.lastSyncedAt,
+          };
+        }),
+      },
+    });
+  },
+
+  pingConnectorInterface(connectorId: string) {
+    commit({
+      ...state,
+      integrationsGateway: {
+        ...state.integrationsGateway,
+        connectors: state.integrationsGateway.connectors.map((c) =>
+          c.id === connectorId
+            ? { ...c, enabled: true, status: 'connected', lastSyncedAt: nowIsoString() }
+            : c
+        ),
       },
     });
   },

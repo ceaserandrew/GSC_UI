@@ -1409,7 +1409,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                 <ActionButton
                   size="sm"
                   variant="outline"
-                  onClick={() => navigate('/extension/settings')}
+                  onClick={() => navigate('/sync/extension')}
                 >
                   {t.settings.account.extManageBtn}
                 </ActionButton>
@@ -1442,7 +1442,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                     <ActionButton
                       size="sm"
                       variant="outline"
-                      onClick={() => navigate('/extension/settings')}
+                      onClick={() => navigate('/sync/extension')}
                     >
                       <span>{t.settings.integrations.openExtSettings}</span>
                       <ArrowUpRight className="h-3.5 w-3.5" />
@@ -1557,6 +1557,21 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                     </li>
                   ))}
                 </ul>
+
+                <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-[var(--gsc-border)]">
+                  <span className="text-[12px] text-[var(--gsc-ink-muted)] mr-1">
+                    更多协议与开发接口：
+                  </span>
+                  <ActionButton size="sm" variant="outline" onClick={() => navigate('/sync/mcp')}>
+                    MCP 服务管理
+                  </ActionButton>
+                  <ActionButton size="sm" variant="outline" onClick={() => navigate('/sync/cli')}>
+                    CLI 命令行
+                  </ActionButton>
+                  <ActionButton size="sm" variant="outline" onClick={() => navigate('/sync/apis')}>
+                    REST API 与 Webhook
+                  </ActionButton>
+                </div>
               </section>
             </div>
           )}
