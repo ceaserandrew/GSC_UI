@@ -397,10 +397,22 @@ export interface ExtensionCaptureRecord {
   createdAt: string;
 }
 
+export interface ExtensionBoundAccount {
+  isBound: boolean;
+  accountName: string;
+  email: string;
+  workspaceName: string;
+  authProvider: 'gsc_local' | 'google' | 'github' | 'email';
+  boundAt: string;
+  syncEndpoint: string;
+}
+
 export interface ExtensionGatewayState {
   connectionStatus: 'connected' | 'offline';
   defaultCaptureMode: ExtensionCaptureMode;
   rememberLastContext: boolean;
+  floatingPopoverEnabled: boolean;
+  boundAccount: ExtensionBoundAccount;
   lastContextIds: string[];
   lastUncategorized: boolean;
   autoModeEnabled: boolean;

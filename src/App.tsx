@@ -5,6 +5,7 @@ import { ChatPage } from './pages/ChatPage';
 import { ClusterDetailPage } from './pages/ClusterDetailPage';
 import { ClustersPage } from './pages/ClustersPage';
 import { ExtensionPrototypePage } from './pages/ExtensionPrototypePage';
+import { ExtensionSettingsPage } from './pages/ExtensionSettingsPage';
 import {
   KnowledgeWorkspacePage,
   type KnowledgeViewId,
@@ -36,6 +37,9 @@ export default function App() {
     return <LoginPage initialMode="register" />;
   }
   if (route.base === '/extension') {
+    if (route.paramId === 'settings') {
+      return <ExtensionSettingsPage />;
+    }
     return <ExtensionPrototypePage />;
   }
 

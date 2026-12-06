@@ -3,10 +3,12 @@
 @import "./styles/tokens.css";
 
 @theme {
-  --font-weight-normal: 500;
-  --font-weight-medium: 600;
-  --font-weight-semibold: 700;
-  --font-weight-bold: 800;
+  --font-sans: "Anthropic Serif", "Newsreader", "Source Serif 4", "PingFang SC", "Microsoft YaHei", "Noto Sans SC", Georgia, serif;
+  --font-serif: "Anthropic Serif", "Newsreader", "Source Serif 4", "PingFang SC", "Microsoft YaHei", "Noto Sans SC", Georgia, serif;
+  --font-weight-normal: 400;
+  --font-weight-medium: 500;
+  --font-weight-semibold: 600;
+  --font-weight-bold: 700;
 }
 
 @layer base {
@@ -14,9 +16,10 @@
   body {
     background-color: var(--gsc-canvas);
     color: var(--gsc-ink-primary);
-    font-family: "Plus Jakarta Sans", "PingFang SC", "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif;
+    font-family: "Anthropic Serif", "Newsreader", "Source Serif 4", "PingFang SC", "Microsoft YaHei", "Noto Sans SC", Georgia, serif;
+    font-optical-sizing: auto;
     font-size: 14px;
-    font-weight: 500;
+    font-weight: 400;
     line-height: 1.55;
     text-rendering: optimizeLegibility;
   }
@@ -24,7 +27,7 @@
   .dark body {
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
-    letter-spacing: 0.008em;
+    letter-spacing: 0.004em;
   }
 
   .font-mono-tabular {
@@ -371,4 +374,421 @@
 ::-webkit-scrollbar-thumb {
   background: var(--gsc-border-strong);
   border-radius: 3px;
+}
+
+/* Liquid Glass Optical Surfaces & Minimalist Damped Motion for Extension Gateway */
+.gsc-liquid-glass {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.84) 0%,
+    rgba(248, 250, 252, 0.74) 100%
+  );
+  backdrop-filter: blur(24px) saturate(165%);
+  -webkit-backdrop-filter: blur(24px) saturate(165%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.92),
+    inset 1px 0 0 rgba(255, 255, 255, 0.65),
+    -12px 0 36px -12px rgba(15, 23, 42, 0.08);
+}
+
+.dark .gsc-liquid-glass {
+  background: linear-gradient(
+    180deg,
+    rgba(22, 22, 28, 0.82) 0%,
+    rgba(14, 14, 18, 0.78) 100%
+  );
+  backdrop-filter: blur(26px) saturate(160%);
+  -webkit-backdrop-filter: blur(26px) saturate(160%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.09),
+    inset 1px 0 0 rgba(255, 255, 255, 0.05),
+    -16px 0 42px -10px rgba(0, 0, 0, 0.55);
+}
+
+.gsc-glass-popover {
+  background: rgba(255, 255, 255, 0.86);
+  backdrop-filter: blur(20px) saturate(180%);
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  box-shadow:
+    0 12px 30px -6px rgba(15, 23, 42, 0.16),
+    0 2px 6px rgba(15, 23, 42, 0.06),
+    inset 0 1px 0 rgba(255, 255, 255, 0.95);
+}
+
+.dark .gsc-glass-popover {
+  background: rgba(24, 24, 30, 0.84);
+  backdrop-filter: blur(22px) saturate(175%);
+  -webkit-backdrop-filter: blur(22px) saturate(175%);
+  box-shadow:
+    0 16px 36px -6px rgba(0, 0, 0, 0.72),
+    0 2px 8px rgba(0, 0, 0, 0.45),
+    inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+
+.gsc-glass-pill-well {
+  background: rgba(241, 245, 249, 0.62);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.06);
+}
+
+.dark .gsc-glass-pill-well {
+  background: rgba(255, 255, 255, 0.045);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.35);
+}
+
+.gsc-kbd {
+  font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-variant-numeric: tabular-nums;
+  font-size: 10.5px;
+  line-height: 1;
+  padding: 2px 5px;
+  border-radius: 4px;
+  border: 1px solid var(--gsc-border);
+  background: rgba(255, 255, 255, 0.55);
+  color: var(--gsc-ink-muted);
+  box-shadow: 0 1px 0 rgba(15, 23, 42, 0.05);
+}
+
+.dark .gsc-kbd {
+  background: rgba(255, 255, 255, 0.06);
+  box-shadow: 0 1px 0 rgba(0, 0, 0, 0.4);
+}
+
+@keyframes gsc-popover-in {
+  from {
+    opacity: 0;
+    transform: translate3d(-50%, 6px, 0) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(-50%, 0, 0) scale(1);
+  }
+}
+
+.gsc-popover-enter {
+  animation: gsc-popover-in 210ms var(--ease-detent) both;
+}
+
+@keyframes gsc-row-drop-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, -10px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.gsc-row-drop-in {
+  animation: gsc-row-drop-in 320ms var(--ease-glide-lag) both;
+}
+
+@keyframes gsc-capture-sweep {
+  0% {
+    opacity: 0;
+    transform: translate3d(-100%, 0, 0);
+  }
+  25% {
+    opacity: 0.9;
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(100%, 0, 0);
+  }
+}
+
+.gsc-capture-sweep {
+  animation: gsc-capture-sweep 760ms var(--ease-glide-lag) both;
+}
+
+.gsc-ext-ambient {
+  background-image:
+    radial-gradient(46% 42% at 88% 12%, rgba(243, 128, 32, 0.09) 0%, transparent 72%),
+    radial-gradient(40% 44% at 76% 86%, rgba(0, 81, 195, 0.065) 0%, transparent 72%);
+  background-repeat: no-repeat;
+}
+
+.dark .gsc-ext-ambient {
+  background-image:
+    radial-gradient(46% 42% at 88% 12%, rgba(251, 146, 60, 0.12) 0%, transparent 72%),
+    radial-gradient(40% 44% at 76% 86%, rgba(96, 165, 250, 0.09) 0%, transparent 72%);
+  background-repeat: no-repeat;
+}
+
+/* 10x Liquid Glass Optical Color Blocks for Extension Side Panel & Settings */
+.gsc-color-block {
+  position: relative;
+  border-radius: 14px;
+  backdrop-filter: blur(22px) saturate(168%);
+  -webkit-backdrop-filter: blur(22px) saturate(168%);
+  transition:
+    transform 240ms var(--ease-detent),
+    background 240ms var(--ease-glide),
+    border-color 240ms var(--ease-glide),
+    box-shadow 260ms var(--ease-detent);
+  will-change: transform;
+}
+
+.gsc-color-block::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, 0.56) 0%,
+    rgba(255, 255, 255, 0.08) 38%,
+    transparent 65%
+  );
+  opacity: 0.45;
+  transition: opacity 240ms var(--ease-glide);
+}
+
+.dark .gsc-color-block::before {
+  background: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, 0.11) 0%,
+    rgba(255, 255, 255, 0.02) 38%,
+    transparent 65%
+  );
+  opacity: 0.5;
+}
+
+.gsc-color-block:hover,
+.gsc-color-block:focus-within {
+  transform: translate3d(0, -1px, 0);
+}
+
+.gsc-color-block:hover::before,
+.gsc-color-block:focus-within::before {
+  opacity: 0.85;
+}
+
+/* Inner recessed/frosted optical well inside tinted color blocks */
+.gsc-inner-well {
+  background: rgba(255, 255, 255, 0.72);
+  border: 1px solid rgba(15, 23, 42, 0.07);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.92),
+    0 1px 2px rgba(15, 23, 42, 0.035);
+  transition:
+    background-color 180ms var(--ease-glide),
+    border-color 180ms var(--ease-glide),
+    box-shadow 180ms var(--ease-glide);
+}
+
+.dark .gsc-inner-well {
+  background: rgba(9, 10, 14, 0.36);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.05),
+    0 1px 3px rgba(0, 0, 0, 0.28);
+}
+
+/* 1. Current Page — Cool Pearl Slate Optical Glass */
+.gsc-block-page {
+  background:
+    radial-gradient(125% 110% at 6% 0%, rgba(255, 255, 255, 0.92) 0%, rgba(235, 242, 250, 0.78) 52%, rgba(219, 231, 245, 0.88) 100%);
+  border: 1px solid rgba(100, 116, 139, 0.22);
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.96),
+    inset 1px 0 0 rgba(255, 255, 255, 0.7),
+    inset 0 -1px 0 rgba(71, 85, 105, 0.09),
+    0 6px 18px -10px rgba(30, 41, 59, 0.16),
+    0 1px 3px rgba(15, 23, 42, 0.04);
+}
+.gsc-block-page:hover,
+.gsc-block-page:focus-within {
+  border-color: rgba(71, 85, 105, 0.34);
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, 1),
+    inset 1px 0 0 rgba(255, 255, 255, 0.82),
+    inset 0 -1px 0 rgba(71, 85, 105, 0.14),
+    0 10px 24px -10px rgba(30, 41, 59, 0.2),
+    0 2px 6px rgba(15, 23, 42, 0.05);
+}
+.dark .gsc-block-page {
+  background:
+    radial-gradient(125% 110% at 8% 0%, rgba(56, 73, 99, 0.42) 0%, rgba(25, 31, 43, 0.88) 56%, rgba(19, 23, 33, 0.94) 100%);
+  border: 1px solid rgba(148, 163, 184, 0.2);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.11),
+    inset 1px 0 0 rgba(255, 255, 255, 0.05),
+    0 10px 24px -10px rgba(0, 0, 0, 0.58);
+}
+.dark .gsc-block-page:hover,
+.dark .gsc-block-page:focus-within {
+  border-color: rgba(148, 163, 184, 0.34);
+}
+
+/* 2. Capture — Sunlit Apricot & Amber Optical Glass */
+.gsc-block-capture {
+  background:
+    radial-gradient(130% 115% at 8% 0%, rgba(255, 251, 246, 0.95) 0%, rgba(255, 237, 215, 0.88) 52%, rgba(254, 224, 190, 0.9) 100%);
+  border: 1px solid rgba(243, 128, 32, 0.28);
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.96),
+    inset 1px 0 0 rgba(255, 255, 255, 0.72),
+    inset 0 -1px 0 rgba(243, 128, 32, 0.14),
+    0 8px 22px -10px rgba(243, 128, 32, 0.24),
+    0 1px 3px rgba(15, 23, 42, 0.04);
+}
+.gsc-block-capture:hover,
+.gsc-block-capture:focus-within {
+  border-color: rgba(243, 128, 32, 0.45);
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, 1),
+    inset 1px 0 0 rgba(255, 255, 255, 0.82),
+    inset 0 -1px 0 rgba(243, 128, 32, 0.2),
+    0 12px 26px -10px rgba(243, 128, 32, 0.3),
+    0 2px 6px rgba(15, 23, 42, 0.05);
+}
+.dark .gsc-block-capture {
+  background:
+    radial-gradient(130% 115% at 8% 0%, rgba(251, 146, 60, 0.22) 0%, rgba(44, 27, 17, 0.9) 55%, rgba(31, 19, 13, 0.95) 100%);
+  border: 1px solid rgba(251, 146, 60, 0.28);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 224, 190, 0.14),
+    inset 1px 0 0 rgba(255, 224, 190, 0.05),
+    0 12px 26px -10px rgba(0, 0, 0, 0.62);
+}
+.dark .gsc-block-capture:hover,
+.dark .gsc-block-capture:focus-within {
+  border-color: rgba(251, 146, 60, 0.46);
+}
+
+/* 3. Context Selector & Account — Cobalt Azure Crystal Glass */
+.gsc-block-context {
+  background:
+    radial-gradient(130% 115% at 8% 0%, rgba(248, 251, 255, 0.95) 0%, rgba(226, 239, 255, 0.88) 52%, rgba(210, 230, 255, 0.92) 100%);
+  border: 1px solid rgba(0, 81, 195, 0.24);
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.96),
+    inset 1px 0 0 rgba(255, 255, 255, 0.72),
+    inset 0 -1px 0 rgba(0, 81, 195, 0.12),
+    0 8px 22px -10px rgba(0, 81, 195, 0.2),
+    0 1px 3px rgba(15, 23, 42, 0.04);
+}
+.gsc-block-context:hover,
+.gsc-block-context:focus-within {
+  border-color: rgba(0, 81, 195, 0.38);
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, 1),
+    inset 1px 0 0 rgba(255, 255, 255, 0.82),
+    inset 0 -1px 0 rgba(0, 81, 195, 0.18),
+    0 12px 26px -10px rgba(0, 81, 195, 0.26),
+    0 2px 6px rgba(15, 23, 42, 0.05);
+}
+.dark .gsc-block-context {
+  background:
+    radial-gradient(130% 115% at 8% 0%, rgba(96, 165, 250, 0.2) 0%, rgba(20, 31, 51, 0.9) 55%, rgba(14, 22, 38, 0.95) 100%);
+  border: 1px solid rgba(96, 165, 250, 0.26);
+  box-shadow:
+    inset 0 1px 0 rgba(191, 219, 254, 0.14),
+    inset 1px 0 0 rgba(191, 219, 254, 0.05),
+    0 12px 26px -10px rgba(0, 0, 0, 0.62);
+}
+.dark .gsc-block-context:hover,
+.dark .gsc-block-context:focus-within {
+  border-color: rgba(96, 165, 250, 0.42);
+}
+
+/* 4. Auto Mode — Tau Rose Quartz Optical Glass */
+.gsc-block-auto {
+  background:
+    radial-gradient(130% 115% at 8% 0%, rgba(255, 249, 252, 0.95) 0%, rgba(253, 229, 240, 0.88) 52%, rgba(250, 215, 231, 0.92) 100%);
+  border: 1px solid rgba(227, 93, 148, 0.26);
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.96),
+    inset 1px 0 0 rgba(255, 255, 255, 0.72),
+    inset 0 -1px 0 rgba(227, 93, 148, 0.14),
+    0 8px 22px -10px rgba(227, 93, 148, 0.22),
+    0 1px 3px rgba(15, 23, 42, 0.04);
+}
+.gsc-block-auto:hover,
+.gsc-block-auto:focus-within {
+  border-color: rgba(227, 93, 148, 0.44);
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, 1),
+    inset 1px 0 0 rgba(255, 255, 255, 0.82),
+    inset 0 -1px 0 rgba(227, 93, 148, 0.2),
+    0 12px 26px -10px rgba(227, 93, 148, 0.28),
+    0 2px 6px rgba(15, 23, 42, 0.05);
+}
+.dark .gsc-block-auto {
+  background:
+    radial-gradient(130% 115% at 8% 0%, rgba(236, 120, 168, 0.2) 0%, rgba(41, 21, 33, 0.9) 55%, rgba(30, 16, 25, 0.95) 100%);
+  border: 1px solid rgba(236, 120, 168, 0.28);
+  box-shadow:
+    inset 0 1px 0 rgba(251, 207, 232, 0.13),
+    inset 1px 0 0 rgba(251, 207, 232, 0.05),
+    0 12px 26px -10px rgba(0, 0, 0, 0.62);
+}
+.dark .gsc-block-auto:hover,
+.dark .gsc-block-auto:focus-within {
+  border-color: rgba(236, 120, 168, 0.44);
+}
+
+.gsc-block-auto-off {
+  background:
+    radial-gradient(125% 110% at 8% 0%, rgba(255, 255, 255, 0.85) 0%, rgba(241, 245, 249, 0.78) 60%, rgba(232, 238, 245, 0.84) 100%);
+  border: 1px solid rgba(15, 23, 42, 0.12);
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.92),
+    0 4px 12px -8px rgba(15, 23, 42, 0.12);
+}
+.gsc-block-auto-off:hover,
+.gsc-block-auto-off:focus-within {
+  border-color: rgba(15, 23, 42, 0.22);
+}
+.dark .gsc-block-auto-off {
+  background:
+    radial-gradient(125% 110% at 8% 0%, rgba(255, 255, 255, 0.05) 0%, rgba(24, 24, 30, 0.84) 60%, rgba(18, 18, 23, 0.9) 100%);
+  border: 1px solid rgba(244, 244, 245, 0.11);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.07),
+    0 8px 20px -10px rgba(0, 0, 0, 0.5);
+}
+.dark .gsc-block-auto-off:hover,
+.dark .gsc-block-auto-off:focus-within {
+  border-color: rgba(244, 244, 245, 0.22);
+}
+
+/* 5. Recent Captures — Jade Mint Optical Glass */
+.gsc-block-recent {
+  background:
+    radial-gradient(130% 115% at 8% 0%, rgba(246, 253, 249, 0.95) 0%, rgba(224, 246, 235, 0.88) 52%, rgba(206, 239, 223, 0.92) 100%);
+  border: 1px solid rgba(5, 150, 105, 0.24);
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.96),
+    inset 1px 0 0 rgba(255, 255, 255, 0.72),
+    inset 0 -1px 0 rgba(5, 150, 105, 0.12),
+    0 8px 22px -10px rgba(5, 150, 105, 0.2),
+    0 1px 3px rgba(15, 23, 42, 0.04);
+}
+.gsc-block-recent:hover,
+.gsc-block-recent:focus-within {
+  border-color: rgba(5, 150, 105, 0.38);
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, 1),
+    inset 1px 0 0 rgba(255, 255, 255, 0.82),
+    inset 0 -1px 0 rgba(5, 150, 105, 0.18),
+    0 12px 26px -10px rgba(5, 150, 105, 0.25),
+    0 2px 6px rgba(15, 23, 42, 0.05);
+}
+.dark .gsc-block-recent {
+  background:
+    radial-gradient(130% 115% at 8% 0%, rgba(16, 185, 129, 0.19) 0%, rgba(16, 34, 28, 0.9) 55%, rgba(12, 25, 20, 0.95) 100%);
+  border: 1px solid rgba(16, 185, 129, 0.25);
+  box-shadow:
+    inset 0 1px 0 rgba(167, 243, 208, 0.12),
+    inset 1px 0 0 rgba(167, 243, 208, 0.05),
+    0 12px 26px -10px rgba(0, 0, 0, 0.62);
+}
+.dark .gsc-block-recent:hover,
+.dark .gsc-block-recent:focus-within {
+  border-color: rgba(16, 185, 129, 0.4);
 }

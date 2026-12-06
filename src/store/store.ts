@@ -206,6 +206,16 @@ const DEFAULT_EXTENSION_GATEWAY: ExtensionGatewayState = {
   connectionStatus: 'connected',
   defaultCaptureMode: 'page',
   rememberLastContext: true,
+  floatingPopoverEnabled: true,
+  boundAccount: {
+    isBound: true,
+    accountName: 'Ceaser',
+    email: 'zhaoceaser@gmail.com',
+    workspaceName: 'Ceaser 的全局上下文工作台',
+    authProvider: 'google',
+    boundAt: '2026-11-28T09:15:00.000Z',
+    syncEndpoint: 'https://gateway.gsc.local/v1',
+  },
   lastContextIds: ['cluster_002'],
   lastUncategorized: false,
   autoModeEnabled: true,
@@ -404,6 +414,13 @@ function loadState(): GscState {
     const mergedExtension: ExtensionGatewayState = {
       ...fallback.extensionGateway,
       ...(parsed.extensionGateway ?? {}),
+      floatingPopoverEnabled:
+        parsed.extensionGateway?.floatingPopoverEnabled ??
+        fallback.extensionGateway.floatingPopoverEnabled,
+      boundAccount: {
+        ...fallback.extensionGateway.boundAccount,
+        ...(parsed.extensionGateway?.boundAccount ?? {}),
+      },
       autoRules:
         parsed.extensionGateway?.autoRules && parsed.extensionGateway.autoRules.length > 0
           ? parsed.extensionGateway.autoRules
@@ -3705,13 +3722,70 @@ export const gscActions = {
   },
 
   updateExtensionPreferences(
-    patch: Partial<Pick<ExtensionGatewayState, 'defaultCaptureMode' | 'rememberLastContext'>>
+    patch: Partial<
+      Pick<
+        ExtensionGatewayState,
+        'defaultCaptureMode' | 'rememberLastContext' | 'floatingPopoverEnabled'
+      >
+    >
   ) {
     commit({
       ...state,
       extensionGateway: {
         ...state.extensionGateway,
         ...patch,
+      },
+    });
+  },
+
+  bindExtensionAccount(payload: {
+    accountName: string;
+    email: string;
+    workspaceName?: string;
+    authProvider?: ExtensionGatewayState['boundAccount']['authProvider'];
+    syncEndpoint?: string;
+    userId?: string;
+  }) {
+    const prevBound = state.extensionGateway.boundAccount;
+    const nextUserId =
+      payload.userId && state.users.some((u) => u.id === payload.userId)
+        ? payload.userId
+        : state.loggedInUserId;
+    commit({
+      ...state,
+      loggedInUserId: nextUserId,
+      extensionGateway: {
+        ...state.extensionGateway,
+        connectionStatus: 'connected',
+        boundAccount: {
+          isBound: true,
+          accountName: payload.accountName.trim() || prevBound.accountName || 'Ceaser',
+          email: payload.email.trim() || prevBound.email || 'zhaoceaser@gmail.com',
+          workspaceName:
+            payload.workspaceName?.trim() ||
+            prevBound.workspaceName ||
+            'GSC 全局工作台',
+          authProvider: payload.authProvider ?? prevBound.authProvider,
+          boundAt: nowIsoString(),
+          syncEndpoint:
+            payload.syncEndpoint?.trim() ||
+            prevBound.syncEndpoint ||
+            'https://gateway.gsc.local/v1',
+        },
+      },
+    });
+  },
+
+  unbindExtensionAccount() {
+    commit({
+      ...state,
+      extensionGateway: {
+        ...state.extensionGateway,
+        connectionStatus: 'offline',
+        boundAccount: {
+          ...state.extensionGateway.boundAccount,
+          isBound: false,
+        },
       },
     });
   },
@@ -4045,5 +4119,44 @@ export const gscActions = {
     });
 
     return { status: 'saved', record: captureRecord, item: newItem };
+  },
+
+  undoExtensionCapture(recordId: string) {
+    const rec = state.extensionGateway.recentCaptures.find((r) => r.id === recordId);
+    if (!rec) return;
+    const itemId = rec.itemId;
+    const nextRecent = state.extensionGateway.recentCaptures.filter(
+      (r) => r.id !== recordId
+    );
+
+    if (!itemId || rec.status === 'dedup_skipped' || rec.status === 'queued_offline') {
+      commit({
+        ...state,
+        extensionGateway: {
+          ...state.extensionGateway,
+          recentCaptures: nextRecent,
+        },
+      });
+      return;
+    }
+
+    const nextItems = state.items.filter((i) => i.id !== itemId);
+    const nextClusters = state.clusters.map((c) => ({
+      ...c,
+      itemIds: c.itemIds.filter((id) => id !== itemId),
+      selectedSourceIds: c.selectedSourceIds.filter((id) => id !== itemId),
+    }));
+    const nextEvents = state.events.filter((e) => e.itemId !== itemId);
+
+    commit({
+      ...state,
+      items: nextItems,
+      clusters: nextClusters,
+      events: nextEvents,
+      extensionGateway: {
+        ...state.extensionGateway,
+        recentCaptures: nextRecent,
+      },
+    });
   },
 };
