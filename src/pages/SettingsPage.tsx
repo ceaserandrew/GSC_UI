@@ -3,11 +3,13 @@ import {
   AlertTriangle,
   ArrowUpRight,
   Check,
+  Crown,
   Download,
   Eye,
   EyeOff,
   Globe,
   Languages,
+  Lock,
   PanelRight,
   Plus,
   RefreshCw,
@@ -25,7 +27,9 @@ import {
   EmptyState,
   PendingMarker,
   SegmentedControl,
+  emitTactileToast,
 } from '../components/ui/Primitives';
+import { MODEL_TIERS, getPlanSpec } from '../data/plans';
 import { getLocaleStrings } from '../i18n/locale';
 import { navigate } from '../router';
 import { gscActions, useGscStore } from '../store/store';
@@ -143,6 +147,12 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
     return () => window.clearTimeout(timer);
   }, [savedNotice]);
 
+  const sub = store.subscription;
+  const planSpec = getPlanSpec(sub.plan);
+  const canCustomApi = planSpec.allowCustomApi;
+  const activeTier = s.modelTier ?? 'heavy';
+  const isCustomApiMode = s.modelSourceMode === 'custom_api' && canCustomApi;
+
   const activeProviderMeta =
     PROVIDER_CATALOG.find((p) => p.id === draftProviderId) ?? PROVIDER_CATALOG[0];
 
@@ -150,6 +160,11 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
     PROVIDER_CATALOG.find((p) => p.id === s.providerId) ?? PROVIDER_CATALOG[0];
 
   const handleSelectProvider = (pid: ModelProviderId) => {
+    if (!canCustomApi) {
+      emitTactileToast('自定义外部模型仅限 Plus 及以上套餐使用', 'info');
+      navigate('/billing?plan=plus');
+      return;
+    }
     const meta = PROVIDER_CATALOG.find((p) => p.id === pid) ?? PROVIDER_CATALOG[0];
     setDraftProviderId(pid);
     setDraftModelName(meta.models[0]);
@@ -165,6 +180,11 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
 
   const handleSaveCredentials = (e: React.FormEvent) => {
     e.preventDefault();
+    if (!canCustomApi) {
+      emitTactileToast('升级至 Plus 及以上套餐后可绑定自有 API 密钥', 'info');
+      navigate('/billing?plan=plus');
+      return;
+    }
     gscActions.saveModelConfig({
       providerId: draftProviderId,
       provider: activeProviderMeta.label,
@@ -529,98 +549,227 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
           {/* ============================================================== */}
           {activeSection === 'model' && (
             <div className="space-y-6">
-              {/* ① 顶部状态总览带 */}
-              <section className="cf-card px-5 py-4 flex flex-wrap items-center justify-between gap-4">
-                <div className="flex items-center gap-3.5 min-w-0">
-                  <ProviderLogo id={savedProviderMeta.id} size={36} />
-                  <div className="space-y-0.5 min-w-0">
-                    <div className="text-[12px] text-[var(--gsc-ink-muted)]">当前主模型路由</div>
-                    <div className="text-[15px] font-semibold text-[var(--gsc-ink-primary)] truncate">
-                      {savedProviderMeta.label} ·{' '}
-                      <span className="font-mono-tabular text-[13px] font-medium">
-                        {s.modelName}
-                      </span>
+              {/* ① 默认托管 DeepSeek 挡位与额度 */}
+              <section className="cf-card p-5 space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex items-center gap-3.5 min-w-0">
+                    <ProviderLogo
+                      id={isCustomApiMode ? savedProviderMeta.id : 'deepseek'}
+                      size={36}
+                    />
+                    <div className="space-y-0.5 min-w-0">
+                      <div className="text-[12px] text-[var(--gsc-ink-muted)]">
+                        {isCustomApiMode
+                          ? '当前使用自定义外部 API 路由'
+                          : '默认托管模型引擎 · DeepSeek 三挡位'}
+                      </div>
+                      <div className="text-[15px] font-semibold text-[var(--gsc-ink-primary)] truncate">
+                        {isCustomApiMode
+                          ? `${savedProviderMeta.label} · ${s.modelName}`
+                          : `DeepSeek ${
+                              activeTier === 'fast'
+                                ? 'Fast'
+                                : activeTier === 'max'
+                                ? 'MAX'
+                                : 'Heavy'
+                            } · ${s.modelName}`}
+                      </div>
                     </div>
+                  </div>
+
+                  <div className="flex items-center gap-2 shrink-0">
+                    <span className="font-mono-tabular text-[12px] font-semibold text-[var(--gsc-ink-secondary)]">
+                      方案：{planSpec.name}
+                    </span>
+                    <ActionButton
+                      size="sm"
+                      variant={canCustomApi ? 'outline' : 'cf-primary'}
+                      onClick={() => navigate('/billing')}
+                    >
+                      <Crown className="h-3.5 w-3.5" />
+                      <span>{canCustomApi ? '管理额度与账单' : '升级 Plus 扩容与解锁 API'}</span>
+                    </ActionButton>
                   </div>
                 </div>
 
-                {/* 独立分离的双状态指示：已配置 vs 已验证 */}
-                <div className="flex flex-wrap items-center gap-4">
-                  <div className="flex items-center gap-3 text-[12px]">
-                    <span className="text-[var(--gsc-ink-secondary)]">
-                      密钥：{s.keyConfigured ? '已配置' : '未配置'}
-                    </span>
-                    <span className="text-[var(--gsc-border)]" aria-hidden="true">|</span>
-                    {s.probeStatus === 'probing' ? (
-                      <span className="font-medium text-[var(--gsc-tau)]">探测中</span>
-                    ) : s.keyVerified ? (
-                      <span
-                        className="inline-flex items-center gap-1.5 font-medium"
-                        style={{ color: 'var(--gsc-emerald)' }}
+                {/* Fast / Heavy / MAX 直接切换卡片 */}
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                  {MODEL_TIERS.map((tier) => {
+                    const usage = sub.tierUsage[tier.id];
+                    const active = !isCustomApiMode && activeTier === tier.id;
+                    const pct = Math.min(
+                      100,
+                      Math.round((usage.used / Math.max(1, usage.limit)) * 100)
+                    );
+                    return (
+                      <button
+                        key={tier.id}
+                        type="button"
+                        onClick={() => {
+                          gscActions.selectModelTier(tier.id);
+                          flashSaved(`已切换至 DeepSeek ${tier.label} 挡位`);
+                        }}
+                        className={`rounded-[10px] border p-3.5 text-left transition-all cursor-pointer ${
+                          active
+                            ? 'border-[var(--cf-orange)] bg-[var(--gsc-surface-muted)]/60 ring-1 ring-[var(--cf-orange)]/25'
+                            : 'border-[var(--gsc-border)] bg-[var(--gsc-surface-muted)]/25 hover:border-[var(--gsc-border-strong)]'
+                        }`}
                       >
-                        <span
-                          className="h-2 w-2 rounded-full"
-                          style={{ backgroundColor: 'var(--gsc-emerald)' }}
-                          aria-hidden="true"
-                        />
-                        <span>已验证</span>
-                      </span>
-                    ) : s.keyConfigured ? (
-                      <span
-                        className="inline-flex items-center gap-1.5 font-medium"
-                        style={{ color: 'var(--gsc-amber)' }}
-                      >
-                        <span
-                          className="h-2 w-2 rounded-full"
-                          style={{ backgroundColor: 'var(--gsc-amber)' }}
-                          aria-hidden="true"
-                        />
-                        <span>已配置，未验证</span>
-                      </span>
-                    ) : (
-                      <span
-                        className="inline-flex items-center gap-1.5 font-medium"
-                        style={{ color: 'var(--gsc-crimson)' }}
-                      >
-                        <span
-                          className="h-2 w-2 rounded-full"
-                          style={{ backgroundColor: 'var(--gsc-crimson)' }}
-                          aria-hidden="true"
-                        />
-                        <span>未连接</span>
-                      </span>
-                    )}
-                  </div>
-
-                  <ActionButton
-                    size="sm"
-                    variant="cf-primary"
-                    disabled={s.probeStatus === 'probing'}
-                    onClick={() => gscActions.probeModelConnection(true)}
-                  >
-                    <RefreshCw
-                      className={`h-3.5 w-3.5 ${s.probeStatus === 'probing' ? 'animate-spin' : ''}`}
-                      strokeWidth={1.5}
-                    />
-                    <span>探测连接</span>
-                  </ActionButton>
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-[13.5px] font-bold text-[var(--gsc-ink-primary)]">
+                            {tier.label}
+                          </span>
+                          <span className="font-mono-tabular text-[11px] text-[var(--gsc-ink-muted)]">
+                            {tier.engineLabel}
+                          </span>
+                        </div>
+                        <div className="mt-1 text-[11.5px] text-[var(--gsc-ink-muted)] line-clamp-1">
+                          {tier.description}
+                        </div>
+                        <div className="mt-2.5 h-1.5 w-full rounded-full bg-[var(--gsc-border)] overflow-hidden">
+                          <div
+                            className="h-full rounded-full bg-[var(--cf-orange)]"
+                            style={{ width: `${pct}%` }}
+                          />
+                        </div>
+                        <div className="mt-1.5 flex items-center justify-between text-[11px] font-mono-tabular text-[var(--gsc-ink-muted)]">
+                          <span>
+                            {usage.used} / {usage.limit} 次
+                          </span>
+                          {active && (
+                            <span className="font-sans font-semibold text-[var(--cf-orange)]">
+                              当前默认
+                            </span>
+                          )}
+                        </div>
+                      </button>
+                    );
+                  })}
                 </div>
               </section>
 
-              {/* ② 服务商与凭证配置区 */}
+              {/* ② 第三方服务商与自定义 API 凭证区（仅 Plus 及以上解锁） */}
               <section className="space-y-4">
                 <div className="flex flex-wrap items-baseline justify-between gap-2">
-                  <h2 className="text-[16px] font-semibold">第三方服务商与凭证</h2>
+                  <div className="flex items-center gap-2">
+                    <h2 className="text-[16px] font-semibold">自定义第三方 API 与端点</h2>
+                    {!canCustomApi && (
+                      <span className="inline-flex items-center gap-1 text-[11.5px] font-semibold text-[var(--cf-orange)]">
+                        <Lock className="h-3 w-3" />
+                        <span>仅 Plus 及以上可用</span>
+                      </span>
+                    )}
+                  </div>
                   <span className="text-[12px] text-[var(--gsc-ink-muted)]">
-                    已接入 {PROVIDER_CATALOG.length} 个模型提供方 · 点击图标切换主连接
+                    支持 {PROVIDER_CATALOG.length} 个主流模型与本地 Ollama
                   </span>
                 </div>
 
-                <div
-                  className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2.5"
-                  role="radiogroup"
-                  aria-label="第三方模型服务商列表"
-                >
+                {!canCustomApi ? (
+                  <div className="cf-card p-6 space-y-4 border-[var(--gsc-border-strong)]">
+                    <div className="flex flex-wrap items-start justify-between gap-4">
+                      <div className="space-y-1.5 max-w-[560px]">
+                        <div className="flex items-center gap-2 text-[15px] font-bold text-[var(--gsc-ink-primary)]">
+                          <Lock className="h-4 w-4 text-[var(--cf-orange)]" />
+                          <span>升级至 Plus 解锁自定义 API 密钥与多模型路由</span>
+                        </div>
+                        <p className="text-[12.5px] text-[var(--gsc-ink-secondary)] leading-relaxed">
+                          当前为 Free 免费版，内置 DeepSeek Fast / Heavy / MAX 挡位可直接使用。如需接入个人 OpenAI、Anthropic Claude、Google Gemini、Kimi 或本地 Ollama 端点，请先升级至 Plus 或 Pro 套餐。
+                        </p>
+                      </div>
+                      <ActionButton
+                        size="md"
+                        variant="cf-primary"
+                        onClick={() => navigate('/billing?plan=plus')}
+                      >
+                        <Crown className="h-4 w-4" />
+                        <span>升级 Plus（¥68/月）</span>
+                      </ActionButton>
+                    </div>
+
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 opacity-60">
+                      {PROVIDER_CATALOG.slice(0, 8).map((p) => (
+                        <button
+                          key={p.id}
+                          type="button"
+                          onClick={() => navigate('/billing?plan=plus')}
+                          className="flex items-center gap-2 rounded-[9px] border border-[var(--gsc-border)] bg-[var(--gsc-surface-muted)]/40 px-3 py-2 text-left cursor-pointer hover:opacity-90 transition-opacity"
+                        >
+                          <ProviderLogo id={p.id} size={18} />
+                          <span className="text-[12px] font-medium text-[var(--gsc-ink-secondary)] truncate">
+                            {p.label}
+                          </span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                ) : (
+                  <>
+                    <div className="cf-card px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+                      <div className="flex items-center gap-3 text-[12px]">
+                        <span className="text-[var(--gsc-ink-secondary)]">
+                          自有密钥：{s.keyConfigured ? '已配置' : '未配置'}
+                        </span>
+                        <span className="text-[var(--gsc-border)]" aria-hidden="true">|</span>
+                        {s.probeStatus === 'probing' ? (
+                          <span className="font-medium text-[var(--gsc-tau)]">探测中</span>
+                        ) : s.keyVerified ? (
+                          <span
+                            className="inline-flex items-center gap-1.5 font-medium"
+                            style={{ color: 'var(--gsc-emerald)' }}
+                          >
+                            <span
+                              className="h-2 w-2 rounded-full"
+                              style={{ backgroundColor: 'var(--gsc-emerald)' }}
+                              aria-hidden="true"
+                            />
+                            <span>已验证</span>
+                          </span>
+                        ) : s.keyConfigured ? (
+                          <span
+                            className="inline-flex items-center gap-1.5 font-medium"
+                            style={{ color: 'var(--gsc-amber)' }}
+                          >
+                            <span
+                              className="h-2 w-2 rounded-full"
+                              style={{ backgroundColor: 'var(--gsc-amber)' }}
+                              aria-hidden="true"
+                            />
+                            <span>已配置，未验证</span>
+                          </span>
+                        ) : (
+                          <span
+                            className="inline-flex items-center gap-1.5 font-medium"
+                            style={{ color: 'var(--gsc-crimson)' }}
+                          >
+                            <span
+                              className="h-2 w-2 rounded-full"
+                              style={{ backgroundColor: 'var(--gsc-crimson)' }}
+                              aria-hidden="true"
+                            />
+                            <span>未连接</span>
+                          </span>
+                        )}
+                      </div>
+                      <ActionButton
+                        size="sm"
+                        variant="cf-primary"
+                        disabled={s.probeStatus === 'probing'}
+                        onClick={() => gscActions.probeModelConnection(true)}
+                      >
+                        <RefreshCw
+                          className={`h-3.5 w-3.5 ${s.probeStatus === 'probing' ? 'animate-spin' : ''}`}
+                          strokeWidth={1.5}
+                        />
+                        <span>探测连接</span>
+                      </ActionButton>
+                    </div>
+
+                    <div
+                      className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2.5"
+                      role="radiogroup"
+                      aria-label="第三方模型服务商列表"
+                    >
                   {PROVIDER_CATALOG.map((p) => {
                     const active = savedProviderMeta.id === p.id;
                     return (
@@ -798,6 +947,8 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                     </div>
                   </div>
                 )}
+                  </>
+                )}
               </section>
 
               {/* ③ GSC 任务路由矩阵 */}
@@ -805,7 +956,9 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                 <div className="flex items-baseline justify-between gap-4">
                   <h2 className="text-[16px] font-semibold">任务路由矩阵</h2>
                   <span className="text-[12px] text-[var(--gsc-ink-muted)]">
-                    按工作台任务分工指定模型与严谨度
+                    {canCustomApi
+                      ? '按工作台任务分工指定模型与严谨度'
+                      : '当前绑定 DeepSeek Fast / Heavy / MAX 默认路由'}
                   </span>
                 </div>
 
@@ -854,13 +1007,14 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                                 <ProviderLogo id={findProviderByModel(cfg.model)} size={22} />
                                 <select
                                   aria-label={`${row.label}绑定模型`}
+                                  disabled={!canCustomApi}
                                   value={cfg.model}
                                   onChange={(e) =>
                                     gscActions.updateTaskRoute(row.key, {
                                       model: e.target.value,
                                     })
                                   }
-                                  className="cf-input-well h-8 px-2.5 rounded-[6px] border border-[var(--gsc-border)] bg-[var(--gsc-surface-muted)] text-[12px] font-mono-tabular focus:outline-none focus:border-[var(--cf-orange)]"
+                                  className="cf-input-well h-8 px-2.5 rounded-[6px] border border-[var(--gsc-border)] bg-[var(--gsc-surface-muted)] text-[12px] font-mono-tabular focus:outline-none focus:border-[var(--cf-orange)] disabled:opacity-60 disabled:cursor-not-allowed"
                                 >
                                   {PROVIDER_CATALOG.map((provider) => (
                                     <optgroup key={provider.id} label={provider.label}>
@@ -1235,6 +1389,34 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
           {/* ============================================================== */}
           {activeSection === 'account' && (
             <div className="space-y-6">
+              {/* 当前订阅方案与额度摘要 */}
+              <section className="cf-card p-5 flex flex-wrap items-center justify-between gap-4">
+                <div className="flex items-center gap-3 min-w-0">
+                  <Crown
+                    className={`h-5 w-5 shrink-0 ${
+                      canCustomApi ? 'text-[var(--gsc-emerald)]' : 'text-[var(--cf-orange)]'
+                    }`}
+                  />
+                  <div className="space-y-0.5 min-w-0">
+                    <div className="text-[14.5px] font-bold text-[var(--gsc-ink-primary)]">
+                      当前订阅：{planSpec.name} 套餐
+                    </div>
+                    <div className="text-[12px] font-mono-tabular text-[var(--gsc-ink-muted)]">
+                      DeepSeek Fast {sub.tierUsage.fast.used}/{sub.tierUsage.fast.limit} · Heavy{' '}
+                      {sub.tierUsage.heavy.used}/{sub.tierUsage.heavy.limit} · MAX{' '}
+                      {sub.tierUsage.max.used}/{sub.tierUsage.max.limit}
+                    </div>
+                  </div>
+                </div>
+                <ActionButton
+                  size="sm"
+                  variant={canCustomApi ? 'outline' : 'cf-primary'}
+                  onClick={() => navigate('/billing')}
+                >
+                  <span>{canCustomApi ? '管理订阅与账单' : '升级 Plus 套餐'}</span>
+                </ActionButton>
+              </section>
+
               <section className="cf-card p-6 space-y-6">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="space-y-1">

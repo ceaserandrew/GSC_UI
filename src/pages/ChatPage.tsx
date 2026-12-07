@@ -24,6 +24,7 @@ import {
   ToolTraceBlock,
 } from '../components/chat/ChatArtifactBlocks';
 import { MentionChipBadge, MentionInputBar } from '../components/chat/MentionInputBar';
+import { InlineTierSwitcher } from '../components/model/InlineTierSwitcher';
 import { ActionButton, EmptyState, PendingMarker } from '../components/ui/Primitives';
 import { navigate } from '../router';
 import { gscActions, useGscStore } from '../store/store';
@@ -525,6 +526,19 @@ export const ChatPage: React.FC<ChatPageProps> = ({ chatId }) => {
                           </button>
                         );
                       })}
+                      <div className="mt-1 border-t border-[var(--gsc-border)] pt-1">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setShowSessionSwitcher(false);
+                            navigate('/chat');
+                          }}
+                          className="flex w-full items-center justify-between rounded-[6px] px-2.5 h-8 text-[12px] font-medium text-[var(--cf-orange)] hover:bg-[var(--gsc-surface-muted)] cursor-pointer"
+                        >
+                          <span>全部对话与搜索</span>
+                          <span aria-hidden="true">→</span>
+                        </button>
+                      </div>
                     </div>
                   )}
                 </div>
@@ -1272,6 +1286,7 @@ export const ChatPage: React.FC<ChatPageProps> = ({ chatId }) => {
                   placeholder="发送消息给 Tau，键入 @ 引用 Cluster、材料、对象、提案或 @Gamma…"
                   ariaLabel="对话指令输入框"
                   hintText="Enter 发送 · Shift+Enter 换行"
+                  rightSlot={<InlineTierSwitcher compact />}
                   submitSlot={
                     isGenerating ? (
                       <button

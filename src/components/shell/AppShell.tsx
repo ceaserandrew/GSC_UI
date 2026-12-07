@@ -3,7 +3,6 @@ import {
   ChevronDown,
   ChevronRight,
   Compass,
-  Clock,
   FilePlus2,
   FileText,
   FolderKanban,
@@ -19,6 +18,7 @@ import {
   Sun,
   Trash2,
   UserCircle2,
+  Zap,
 } from 'lucide-react';
 import { GSCLogo } from '../brand/BrandAssets';
 import { GlobalAddMaterialModal } from '../materials/GlobalAddMaterialModal';
@@ -54,11 +54,13 @@ export const AppShell: React.FC<AppShellProps> = ({
   const t = getLocaleStrings(store.settings.language);
   const pendingCount = store.proposals.filter((p) => p.status === 'pending').length;
 
+  const activeAutomationCount = store.automations.filter((a) => a.enabled).length;
+
   const WORKSPACE_ITEMS = useMemo(
     () => [
       { to: '/', base: '/', label: t.nav.start, icon: Compass },
       { to: '/overview', base: '/overview', label: t.nav.overview, icon: Layers },
-      { to: '/recent', base: '/recent', label: t.nav.recent, icon: Clock },
+      { to: '/automations', base: '/automations', label: t.nav.automations, icon: Zap },
     ],
     [t]
   );
@@ -119,9 +121,8 @@ export const AppShell: React.FC<AppShellProps> = ({
   const activeNavKey = useMemo(() => {
     if (KNOWLEDGE_BASES.has(currentBase)) return '/knowledge';
     if (currentBase === '/chat') {
-      const targetId = currentParamId ?? recentChats[0]?.id;
-      if (targetId && recentChats.some((c) => c.id === targetId)) {
-        return `chat:${targetId}`;
+      if (currentParamId && recentChats.some((c) => c.id === currentParamId)) {
+        return `chat:${currentParamId}`;
       }
       return '/chat';
     }
@@ -129,6 +130,7 @@ export const AppShell: React.FC<AppShellProps> = ({
   }, [currentBase, currentParamId, recentChats]);
 
   const measureNavIndicator = useCallback(() => {
+    if (railCollapsed) return;
     const navEl = navRef.current;
     const activeBtn = navBtnRefs.current[activeNavKey];
     if (!navEl || !activeBtn) {
@@ -137,12 +139,16 @@ export const AppShell: React.FC<AppShellProps> = ({
     }
     const navRect = navEl.getBoundingClientRect();
     const btnRect = activeBtn.getBoundingClientRect();
+    if (btnRect.height < 8) {
+      setNavIndicator((prev) => (prev.ready ? { ...prev, ready: false } : prev));
+      return;
+    }
     setNavIndicator({
       top: btnRect.top - navRect.top,
       height: btnRect.height,
       ready: true,
     });
-  }, [activeNavKey]);
+  }, [activeNavKey, railCollapsed]);
 
   useLayoutEffect(() => {
     measureNavIndicator();
@@ -222,16 +228,39 @@ export const AppShell: React.FC<AppShellProps> = ({
               {pendingCount}
             </span>
           )}
+          {item.base === '/automations' && activeAutomationCount > 0 && (
+            <span
+              className="text-[11px] font-medium font-mono-tabular text-[var(--gsc-ink-muted)]"
+              title={`${activeAutomationCount} 个自动化正在运行`}
+            >
+              {activeAutomationCount}
+            </span>
+          )}
         </button>
       </li>
     );
   };
 
+  const currentPlan = store.subscription?.plan ?? 'free';
+  const planDisplayLabel =
+    currentPlan === 'pro' ? 'Pro' : currentPlan === 'plus' ? 'Plus' : 'Free';
+
   return (
     <div className="flex h-screen w-full overflow-hidden bg-[var(--gsc-rail)] text-[var(--gsc-ink-primary)]">
-      {/* 左侧哑光导轨（支持折叠，隐藏溢出滑动条） */}
-      {!railCollapsed && (
-        <aside className="flex w-[224px] shrink-0 flex-col justify-between bg-[var(--gsc-rail)] px-3 py-3.5">
+      {/* 左侧哑光导轨（GPU 丝滑折叠展开，内层定宽防止内容挤压变形） */}
+      <aside
+        aria-hidden={railCollapsed}
+        className={`shrink-0 overflow-hidden bg-[var(--gsc-rail)] transition-[width] duration-[360ms] [transition-timing-function:cubic-bezier(0.16,1,0.3,1)] will-change-[width] ${
+          railCollapsed ? 'w-0 pointer-events-none' : 'w-[224px]'
+        }`}
+      >
+        <div
+          className={`flex h-full w-[224px] flex-col justify-between px-3 py-3.5 transition-[transform,opacity] duration-[300ms] [transition-timing-function:cubic-bezier(0.16,1,0.3,1)] will-change-[transform,opacity] ${
+            railCollapsed
+              ? '-translate-x-4 opacity-0'
+              : 'translate-x-0 opacity-100 delay-[40ms]'
+          }`}
+        >
           <div className="gsc-no-scrollbar space-y-3.5 overflow-y-auto">
             <div className="flex items-center justify-between px-2 pb-0.5">
               <button
@@ -248,6 +277,7 @@ export const AppShell: React.FC<AppShellProps> = ({
                 className="rounded-[6px] p-1 text-[var(--gsc-ink-muted)] hover:bg-[var(--gsc-surface-muted)]/70 hover:text-[var(--gsc-ink-primary)] transition-colors cursor-pointer"
                 title="收起侧栏"
                 aria-label="收起侧栏"
+                tabIndex={railCollapsed ? -1 : 0}
               >
                 <PanelLeftClose className="h-3.5 w-3.5" strokeWidth={2.2} />
               </button>
@@ -257,6 +287,7 @@ export const AppShell: React.FC<AppShellProps> = ({
               <button
                 type="button"
                 onClick={() => gscActions.openAddMaterialModal()}
+                tabIndex={railCollapsed ? -1 : 0}
                 className="cf-keycap flex w-full items-center justify-center gap-2 rounded-[8px] border border-[var(--gsc-border)] bg-[var(--gsc-surface)]/85 px-2.5 h-8 text-[12.5px] font-bold text-[var(--gsc-ink-primary)] hover:border-[var(--gsc-border-strong)] hover:bg-[var(--gsc-surface-muted)] cursor-pointer whitespace-nowrap"
               >
                 <FilePlus2 className="h-3.5 w-3.5 text-[var(--cf-orange)] shrink-0" strokeWidth={2.2} />
@@ -286,247 +317,289 @@ export const AppShell: React.FC<AppShellProps> = ({
                 </>
               )}
 
-            {/* 1. 工作台 */}
-            <div>
-              <button
-                type="button"
-                onClick={() => toggleGroup('workspace')}
-                aria-expanded={!collapsedGroups.workspace}
-                className="flex w-full items-center justify-between px-2 pb-1 text-[11px] font-bold text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)] transition-colors cursor-pointer"
-              >
-                <span>{t.nav.workspace}</span>
-                {collapsedGroups.workspace ? (
-                  <ChevronRight className="h-3 w-3 shrink-0" strokeWidth={2.2} />
-                ) : (
-                  <ChevronDown className="h-3 w-3 shrink-0" strokeWidth={2.2} />
-                )}
-              </button>
-              {!collapsedGroups.workspace && (
-                <ul className="space-y-0.5">
-                  {WORKSPACE_ITEMS.map(renderNavItem)}
-                </ul>
-              )}
-            </div>
-
-            {/* 2. 对话 */}
-            <div className="pt-1 border-t border-[var(--gsc-border-subtle)]">
-              <div className="flex items-center justify-between px-2 pb-1.5 pt-2">
+              {/* 1. 工作台 */}
+              <div>
                 <button
                   type="button"
-                  onClick={() => toggleGroup('chat')}
-                  aria-expanded={!collapsedGroups.chat}
-                  className="inline-flex items-center gap-1 text-[11px] font-bold text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)] transition-colors cursor-pointer"
+                  onClick={() => toggleGroup('workspace')}
+                  aria-expanded={!collapsedGroups.workspace}
+                  className="flex w-full items-center justify-between px-2 pb-1 text-[11px] font-bold text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)] transition-colors cursor-pointer"
                 >
-                  <span>{t.nav.chat}</span>
-                  {collapsedGroups.chat ? (
-                    <ChevronRight className="h-3 w-3 shrink-0" strokeWidth={2.2} />
-                  ) : (
-                    <ChevronDown className="h-3 w-3 shrink-0" strokeWidth={2.2} />
-                  )}
+                  <span>{t.nav.workspace}</span>
+                  <ChevronDown
+                    className={`h-3 w-3 shrink-0 transition-transform duration-200 [transition-timing-function:cubic-bezier(0.16,1,0.3,1)] ${
+                      collapsedGroups.workspace ? '-rotate-90' : 'rotate-0'
+                    }`}
+                    strokeWidth={2.2}
+                  />
                 </button>
-                <button
-                  type="button"
-                  onClick={() => navigate('/chat')}
-                  className="text-[11px] font-semibold text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)] transition-colors duration-100 cursor-pointer"
+                <div
+                  className="gsc-collapse-wrap"
+                  data-collapsed={collapsedGroups.workspace ? 'true' : 'false'}
                 >
-                  {t.nav.allChats}
-                </button>
+                  <div className="gsc-collapse-inner">
+                    <ul className="space-y-0.5">{WORKSPACE_ITEMS.map(renderNavItem)}</ul>
+                  </div>
+                </div>
               </div>
 
-              {!collapsedGroups.chat && (
-                <>
-                  <div className="px-0.5 pb-1.5">
-                    <button
-                      type="button"
-                      onClick={handleNewChat}
-                      className="cf-keycap flex w-full items-center gap-2 rounded-[8px] border border-[var(--gsc-border)] bg-[var(--gsc-surface)]/70 px-2.5 h-8 text-[12.5px] font-bold text-[var(--gsc-ink-primary)] hover:border-[var(--gsc-border-strong)] hover:bg-[var(--gsc-surface-muted)] cursor-pointer whitespace-nowrap"
-                    >
-                      <Plus className="h-3.5 w-3.5 text-[var(--cf-orange)] shrink-0" strokeWidth={2.2} />
-                      <span>{t.nav.newChat}</span>
-                    </button>
-                  </div>
+              {/* 2. 对话 */}
+              <div className="pt-1 border-t border-[var(--gsc-border-subtle)]">
+                <div className="flex items-center justify-between px-2 pb-1.5 pt-2">
+                  <button
+                    type="button"
+                    onClick={() => toggleGroup('chat')}
+                    aria-expanded={!collapsedGroups.chat}
+                    className="inline-flex items-center gap-1 text-[11px] font-bold text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)] transition-colors cursor-pointer"
+                  >
+                    <span>{t.nav.chat}</span>
+                    <ChevronDown
+                      className={`h-3 w-3 shrink-0 transition-transform duration-200 [transition-timing-function:cubic-bezier(0.16,1,0.3,1)] ${
+                        collapsedGroups.chat ? '-rotate-90' : 'rotate-0'
+                      }`}
+                      strokeWidth={2.2}
+                    />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => navigate('/chat')}
+                    className={`text-[11px] font-semibold transition-colors duration-150 cursor-pointer ${
+                      currentBase === '/chat' && !currentParamId
+                        ? 'text-[var(--cf-orange)] font-bold'
+                        : 'text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)]'
+                    }`}
+                  >
+                    {t.nav.allChats}
+                  </button>
+                </div>
 
-                  {recentChats.length === 0 ? (
-                    <div className="px-2.5 py-2 text-[11.5px] text-[var(--gsc-ink-muted)]">
-                      {t.nav.noChats}
+                <div
+                  className="gsc-collapse-wrap"
+                  data-collapsed={collapsedGroups.chat ? 'true' : 'false'}
+                >
+                  <div className="gsc-collapse-inner">
+                    <div className="px-0.5 pb-1.5">
+                      <button
+                        type="button"
+                        onClick={handleNewChat}
+                        className="cf-keycap flex w-full items-center gap-2 rounded-[8px] border border-[var(--gsc-border)] bg-[var(--gsc-surface)]/70 px-2.5 h-8 text-[12.5px] font-bold text-[var(--gsc-ink-primary)] hover:border-[var(--gsc-border-strong)] hover:bg-[var(--gsc-surface-muted)] cursor-pointer whitespace-nowrap"
+                      >
+                        <Plus className="h-3.5 w-3.5 text-[var(--cf-orange)] shrink-0" strokeWidth={2.2} />
+                        <span>{t.nav.newChat}</span>
+                      </button>
                     </div>
-                  ) : (
-                    <ul className="space-y-0.5">
-                      {recentChats.map((chat) => {
-                        const key = `chat:${chat.id}`;
-                        const active = activeNavKey === key;
-                        const hasAttention =
-                          chat.status === 'awaiting_verdict' ||
-                          chat.status === 'streaming' ||
-                          chat.status === 'thinking';
-                        return (
-                          <li key={chat.id} className="group relative">
-                            <button
-                              ref={(node) => {
-                                navBtnRefs.current[key] = node;
-                              }}
-                              type="button"
-                              onClick={() => navigate(`/chat/${chat.id}`)}
-                              title={chat.title}
-                              className={`cf-keycap relative z-10 flex w-full items-center justify-between gap-2 rounded-[8px] pl-2.5 pr-7 h-8 text-[12.5px] cursor-pointer border border-transparent transition-colors duration-200 ${
-                                active
-                                  ? 'font-bold text-[var(--gsc-ink-primary)]'
-                                  : 'font-semibold text-[var(--gsc-ink-secondary)] hover:bg-[var(--gsc-surface-muted)]/60 hover:text-[var(--gsc-ink-primary)]'
-                              }`}
-                            >
-                              <span className="flex items-center gap-2 min-w-0">
-                                <MessageSquare
-                                  className={`h-3.5 w-3.5 shrink-0 transition-colors duration-200 ${
-                                    active ? 'text-[var(--gsc-ink-primary)]' : 'text-[var(--gsc-ink-muted)]'
-                                  }`}
-                                  strokeWidth={2.2}
-                                />
-                                <span className="truncate">{chat.title}</span>
-                              </span>
-                              {hasAttention && (
-                                <span
-                                  className="h-1.5 w-1.5 rounded-full bg-[var(--gsc-tau)] shrink-0 group-hover:opacity-0 transition-opacity"
-                                  title="含待裁决或进行中建议"
-                                  aria-hidden="true"
-                                />
-                              )}
-                            </button>
-                            <button
-                              type="button"
-                              onClick={(e) => handleDeleteSidebarChat(e, chat.id)}
-                              className="absolute right-1.5 top-1.5 z-20 rounded-[4px] p-1 text-[var(--gsc-ink-muted)] opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 hover:bg-[var(--gsc-surface)] hover:text-[var(--gsc-crimson)] transition-opacity cursor-pointer"
-                              aria-label={`删除对话 ${chat.title}`}
-                              title="删除对话"
-                            >
-                              <Trash2 className="h-3 w-3" strokeWidth={2.2} />
-                            </button>
-                          </li>
-                        );
-                      })}
-                    </ul>
-                  )}
-                </>
-              )}
-            </div>
 
-            {/* 3. 信息库 */}
-            <div className="pt-1 border-t border-[var(--gsc-border-subtle)]">
+                    {recentChats.length === 0 ? (
+                      <div className="px-2.5 py-2 text-[11.5px] text-[var(--gsc-ink-muted)]">
+                        {t.nav.noChats}
+                      </div>
+                    ) : (
+                      <ul className="space-y-0.5">
+                        {recentChats.map((chat) => {
+                          const key = `chat:${chat.id}`;
+                          const active = activeNavKey === key;
+                          const hasAttention =
+                            chat.status === 'awaiting_verdict' ||
+                            chat.status === 'streaming' ||
+                            chat.status === 'thinking';
+                          return (
+                            <li key={chat.id} className="group relative">
+                              <button
+                                ref={(node) => {
+                                  navBtnRefs.current[key] = node;
+                                }}
+                                type="button"
+                                onClick={() => navigate(`/chat/${chat.id}`)}
+                                title={chat.title}
+                                className={`cf-keycap relative z-10 flex w-full items-center justify-between gap-2 rounded-[8px] pl-2.5 pr-7 h-8 text-[12.5px] cursor-pointer border border-transparent transition-colors duration-200 ${
+                                  active
+                                    ? 'font-bold text-[var(--gsc-ink-primary)]'
+                                    : 'font-semibold text-[var(--gsc-ink-secondary)] hover:bg-[var(--gsc-surface-muted)]/60 hover:text-[var(--gsc-ink-primary)]'
+                                }`}
+                              >
+                                <span className="flex items-center gap-2 min-w-0">
+                                  <MessageSquare
+                                    className={`h-3.5 w-3.5 shrink-0 transition-colors duration-200 ${
+                                      active ? 'text-[var(--gsc-ink-primary)]' : 'text-[var(--gsc-ink-muted)]'
+                                    }`}
+                                    strokeWidth={2.2}
+                                  />
+                                  <span className="truncate">{chat.title}</span>
+                                </span>
+                                {hasAttention && (
+                                  <span
+                                    className="h-1.5 w-1.5 rounded-full bg-[var(--gsc-tau)] shrink-0 group-hover:opacity-0 transition-opacity"
+                                    title="含待裁决或进行中建议"
+                                    aria-hidden="true"
+                                  />
+                                )}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={(e) => handleDeleteSidebarChat(e, chat.id)}
+                                className="absolute right-1.5 top-1.5 z-20 rounded-[4px] p-1 text-[var(--gsc-ink-muted)] opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 hover:bg-[var(--gsc-surface)] hover:text-[var(--gsc-crimson)] transition-opacity cursor-pointer"
+                                aria-label={`删除对话 ${chat.title}`}
+                                title="删除对话"
+                              >
+                                <Trash2 className="h-3 w-3" strokeWidth={2.2} />
+                              </button>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              {/* 3. 信息库 */}
+              <div className="pt-1 border-t border-[var(--gsc-border-subtle)]">
+                <button
+                  type="button"
+                  onClick={() => toggleGroup('library')}
+                  aria-expanded={!collapsedGroups.library}
+                  className="flex w-full items-center justify-between px-2 pb-1 pt-2 text-[11px] font-bold text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)] transition-colors cursor-pointer"
+                >
+                  <span>{t.nav.library}</span>
+                  <ChevronDown
+                    className={`h-3 w-3 shrink-0 transition-transform duration-200 [transition-timing-function:cubic-bezier(0.16,1,0.3,1)] ${
+                      collapsedGroups.library ? '-rotate-90' : 'rotate-0'
+                    }`}
+                    strokeWidth={2.2}
+                  />
+                </button>
+                <div
+                  className="gsc-collapse-wrap"
+                  data-collapsed={collapsedGroups.library ? 'true' : 'false'}
+                >
+                  <div className="gsc-collapse-inner">
+                    <ul className="space-y-0.5">{LIBRARY_ITEMS.map(renderNavItem)}</ul>
+                  </div>
+                </div>
+              </div>
+
+              {/* 4. 系统 */}
+              <div className="pt-1 border-t border-[var(--gsc-border-subtle)]">
+                <button
+                  type="button"
+                  onClick={() => toggleGroup('system')}
+                  aria-expanded={!collapsedGroups.system}
+                  className="flex w-full items-center justify-between px-2 pb-1 pt-2 text-[11px] font-bold text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)] transition-colors cursor-pointer"
+                >
+                  <span>{t.nav.system}</span>
+                  <ChevronDown
+                    className={`h-3 w-3 shrink-0 transition-transform duration-200 [transition-timing-function:cubic-bezier(0.16,1,0.3,1)] ${
+                      collapsedGroups.system ? '-rotate-90' : 'rotate-0'
+                    }`}
+                    strokeWidth={2.2}
+                  />
+                </button>
+                <div
+                  className="gsc-collapse-wrap"
+                  data-collapsed={collapsedGroups.system ? 'true' : 'false'}
+                >
+                  <div className="gsc-collapse-inner">
+                    <ul className="space-y-0.5">{SYSTEM_ITEMS.map(renderNavItem)}</ul>
+                  </div>
+                </div>
+              </div>
+            </nav>
+          </div>
+
+          {/* 底部账户 + 订阅入口 + 设置齿轮 + 主题切换 */}
+          <div className="pt-3 border-t border-[var(--gsc-border-subtle)] space-y-1.5">
+            <div className="flex items-center justify-between gap-1 px-1.5 py-1 rounded-[8px] hover:bg-[var(--gsc-surface-muted)]/60 transition-colors duration-150">
               <button
                 type="button"
-                onClick={() => toggleGroup('library')}
-                aria-expanded={!collapsedGroups.library}
-                className="flex w-full items-center justify-between px-2 pb-1 pt-2 text-[11px] font-bold text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)] transition-colors cursor-pointer"
-              >
-                <span>{t.nav.library}</span>
-                {collapsedGroups.library ? (
-                  <ChevronRight className="h-3 w-3 shrink-0" strokeWidth={2.2} />
-                ) : (
-                  <ChevronDown className="h-3 w-3 shrink-0" strokeWidth={2.2} />
-                )}
-              </button>
-              {!collapsedGroups.library && (
-                <ul className="space-y-0.5">
-                  {LIBRARY_ITEMS.map(renderNavItem)}
-                </ul>
-              )}
-            </div>
-
-            {/* 4. 系统 */}
-            <div className="pt-1 border-t border-[var(--gsc-border-subtle)]">
-              <button
-                type="button"
-                onClick={() => toggleGroup('system')}
-                aria-expanded={!collapsedGroups.system}
-                className="flex w-full items-center justify-between px-2 pb-1 pt-2 text-[11px] font-bold text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)] transition-colors cursor-pointer"
-              >
-                <span>{t.nav.system}</span>
-                {collapsedGroups.system ? (
-                  <ChevronRight className="h-3 w-3 shrink-0" strokeWidth={2.2} />
-                ) : (
-                  <ChevronDown className="h-3 w-3 shrink-0" strokeWidth={2.2} />
-                )}
-              </button>
-              {!collapsedGroups.system && (
-                <ul className="space-y-0.5">
-                  {SYSTEM_ITEMS.map(renderNavItem)}
-                </ul>
-              )}
-            </div>
-          </nav>
-        </div>
-
-        {/* 底部账户 + 设置齿轮 + 主题切换 */}
-        <div className="pt-3 border-t border-[var(--gsc-border-subtle)] space-y-1.5">
-          <div className="flex items-center justify-between gap-1 px-1.5 py-1 rounded-[8px] hover:bg-[var(--gsc-surface-muted)]/60 transition-colors duration-150">
-            <button
-              type="button"
-              onClick={() => navigate('/settings/account')}
-              title={t.nav.settings}
-              aria-label={t.nav.settings}
-              className="flex items-center gap-2 min-w-0 text-[12px] text-[var(--gsc-ink-secondary)] hover:text-[var(--gsc-ink-primary)] cursor-pointer truncate"
-            >
-              <span
-                className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[10px] font-medium text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.22)]"
-                style={{ backgroundColor: currentUser?.color ?? '#3b82f6' }}
-              >
-                {currentUser?.initial ?? 'C'}
-              </span>
-              <span className="truncate font-medium text-[var(--gsc-ink-primary)]">
-                {currentUser?.name ?? 'Ceaser'}
-              </span>
-            </button>
-            <div className="flex items-center gap-0.5 shrink-0">
-              <button
-                type="button"
-                onClick={() => navigate('/settings')}
-                className={`cf-keycap rounded-[6px] p-1.5 cursor-pointer transition-colors ${
-                  isInSettings
-                    ? 'bg-[var(--gsc-surface-muted)] text-[var(--gsc-ink-primary)]'
-                    : 'text-[var(--gsc-ink-muted)] hover:bg-[var(--gsc-surface-muted)] hover:text-[var(--gsc-ink-primary)]'
-                }`}
+                onClick={() => navigate('/settings/account')}
                 title={t.nav.settings}
                 aria-label={t.nav.settings}
+                className="flex items-center gap-2 min-w-0 text-[12px] text-[var(--gsc-ink-secondary)] hover:text-[var(--gsc-ink-primary)] cursor-pointer truncate"
               >
-                <Settings className="h-3.5 w-3.5" strokeWidth={2.2} />
+                <span
+                  className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[10px] font-medium text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.22)]"
+                  style={{ backgroundColor: currentUser?.color ?? '#3b82f6' }}
+                >
+                  {currentUser?.initial ?? 'C'}
+                </span>
+                <span className="truncate font-medium text-[var(--gsc-ink-primary)]">
+                  {currentUser?.name ?? 'Ceaser'}
+                </span>
               </button>
+              <div className="flex items-center gap-0.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => navigate('/billing')}
+                  className={`rounded-[6px] px-1.5 py-0.5 font-mono-tabular text-[10.5px] font-bold transition-colors cursor-pointer whitespace-nowrap ${
+                    currentBase === '/billing'
+                      ? 'bg-[var(--cf-orange-soft)] text-[var(--cf-orange)]'
+                      : currentPlan === 'free'
+                      ? 'text-[var(--cf-orange)] hover:bg-[var(--cf-orange-soft)]'
+                      : 'text-[var(--gsc-emerald)] hover:bg-[var(--gsc-emerald-soft)]'
+                  }`}
+                  title={
+                    currentPlan === 'free'
+                      ? '升级 Plus 解锁自定义 API 与高额 DeepSeek 挡位'
+                      : `当前方案：${planDisplayLabel} · 查看额度与账单`
+                  }
+                >
+                  {currentPlan === 'free' ? 'Free · 升级' : planDisplayLabel}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => navigate('/settings')}
+                  className={`cf-keycap rounded-[6px] p-1.5 cursor-pointer transition-colors ${
+                    isInSettings
+                      ? 'bg-[var(--gsc-surface-muted)] text-[var(--gsc-ink-primary)]'
+                      : 'text-[var(--gsc-ink-muted)] hover:bg-[var(--gsc-surface-muted)] hover:text-[var(--gsc-ink-primary)]'
+                  }`}
+                  title={t.nav.settings}
+                  aria-label={t.nav.settings}
+                >
+                  <Settings className="h-3.5 w-3.5" strokeWidth={2.2} />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => gscActions.toggleTheme()}
+                  className="cf-keycap rounded-[6px] p-1.5 text-[var(--gsc-ink-muted)] hover:bg-[var(--gsc-surface-muted)] hover:text-[var(--gsc-ink-primary)] cursor-pointer"
+                  title={store.settings.theme === 'light' ? t.nav.darkMode : t.nav.lightMode}
+                  aria-label={t.nav.darkMode}
+                >
+                  {store.settings.theme === 'light' ? (
+                    <Moon className="h-3.5 w-3.5" strokeWidth={2.2} />
+                  ) : (
+                    <Sun className="h-3.5 w-3.5" strokeWidth={2.2} />
+                  )}
+                </button>
+              </div>
+            </div>
+            <div className="flex items-center gap-2.5 px-2 pt-0.5 text-[11px] text-[var(--gsc-ink-muted)]">
               <button
                 type="button"
-                onClick={() => gscActions.toggleTheme()}
-                className="cf-keycap rounded-[6px] p-1.5 text-[var(--gsc-ink-muted)] hover:bg-[var(--gsc-surface-muted)] hover:text-[var(--gsc-ink-primary)] cursor-pointer"
-                title={store.settings.theme === 'light' ? t.nav.darkMode : t.nav.lightMode}
-                aria-label={t.nav.darkMode}
+                onClick={() => navigate('/onboarding')}
+                className="hover:text-[var(--gsc-ink-primary)] transition-colors duration-150 cursor-pointer"
               >
-                {store.settings.theme === 'light' ? (
-                  <Moon className="h-3.5 w-3.5" strokeWidth={2.2} />
-                ) : (
-                  <Sun className="h-3.5 w-3.5" strokeWidth={2.2} />
-                )}
+                {t.nav.replayTour}
+              </button>
+              <span aria-hidden="true">·</span>
+              <button
+                type="button"
+                onClick={() => gscActions.resetDemoData()}
+                className="hover:text-[var(--gsc-ink-primary)] transition-colors duration-150 cursor-pointer"
+              >
+                {t.nav.resetDemo}
               </button>
             </div>
           </div>
-          <div className="flex items-center gap-2.5 px-2 pt-0.5 text-[11px] text-[var(--gsc-ink-muted)]">
-            <button
-              type="button"
-              onClick={() => navigate('/onboarding')}
-              className="hover:text-[var(--gsc-ink-primary)] transition-colors duration-150 cursor-pointer"
-            >
-              {t.nav.replayTour}
-            </button>
-            <span aria-hidden="true">·</span>
-            <button
-              type="button"
-              onClick={() => gscActions.resetDemoData()}
-              className="hover:text-[var(--gsc-ink-primary)] transition-colors duration-150 cursor-pointer"
-            >
-              {t.nav.resetDemo}
-            </button>
-          </div>
         </div>
-        </aside>
-      )}
+      </aside>
 
       {/* 右侧内嵌圆角主舞台 */}
-      <div className={`flex flex-1 min-w-0 py-2 pr-2 ${railCollapsed ? 'pl-2' : 'pl-0'}`}>
+      <div
+        className={`flex flex-1 min-w-0 py-2 pr-2 transition-[padding] duration-[360ms] [transition-timing-function:cubic-bezier(0.16,1,0.3,1)] ${
+          railCollapsed ? 'pl-2' : 'pl-0'
+        }`}
+      >
         <div className="gsc-stage-shell relative flex flex-1 min-w-0 flex-col overflow-hidden">
           {!hideHeader ? (
             <header
@@ -534,18 +607,22 @@ export const AppShell: React.FC<AppShellProps> = ({
                 scrolled ? 'h-11' : 'h-12'
               }`}
             >
-              <div className="flex items-center gap-3 min-w-0">
-                {railCollapsed && (
-                  <button
-                    type="button"
-                    onClick={() => setRailCollapsed(false)}
-                    className="rounded-[6px] p-1.5 text-[var(--gsc-ink-muted)] hover:bg-[var(--gsc-surface-muted)] hover:text-[var(--gsc-ink-primary)] transition-colors cursor-pointer shrink-0"
-                    title="展开侧栏"
-                    aria-label="展开侧栏"
-                  >
-                    <PanelLeftOpen className="h-4 w-4" strokeWidth={2.2} />
-                  </button>
-                )}
+              <div className="flex items-center gap-2 min-w-0">
+                <button
+                  type="button"
+                  onClick={() => setRailCollapsed(false)}
+                  aria-hidden={!railCollapsed}
+                  tabIndex={railCollapsed ? 0 : -1}
+                  className={`rounded-[6px] text-[var(--gsc-ink-muted)] hover:bg-[var(--gsc-surface-muted)] hover:text-[var(--gsc-ink-primary)] transition-[width,opacity,transform,padding] duration-[280ms] [transition-timing-function:cubic-bezier(0.16,1,0.3,1)] overflow-hidden shrink-0 ${
+                    railCollapsed
+                      ? 'w-7 p-1.5 opacity-100 translate-x-0 cursor-pointer'
+                      : 'w-0 p-0 opacity-0 -translate-x-2 pointer-events-none'
+                  }`}
+                  title="展开侧栏"
+                  aria-label="展开侧栏"
+                >
+                  <PanelLeftOpen className="h-4 w-4" strokeWidth={2.2} />
+                </button>
                 <nav aria-label="面包屑" className="flex items-center gap-2 text-[13px] min-w-0">
                   {breadcrumb.map((crumb, idx) => {
                     const isLast = idx === breadcrumb.length - 1;
@@ -576,17 +653,21 @@ export const AppShell: React.FC<AppShellProps> = ({
               </div>
             </header>
           ) : (
-            railCollapsed && (
-              <button
-                type="button"
-                onClick={() => setRailCollapsed(false)}
-                className="absolute left-4 top-4 z-20 rounded-[8px] border border-[var(--gsc-border)] bg-[var(--gsc-surface)]/85 p-1.5 text-[var(--gsc-ink-muted)] hover:bg-[var(--gsc-surface-muted)] hover:text-[var(--gsc-ink-primary)] transition-colors cursor-pointer"
-                title="展开侧栏"
-                aria-label="展开侧栏"
-              >
-                <PanelLeftOpen className="h-4 w-4" strokeWidth={2.2} />
-              </button>
-            )
+            <button
+              type="button"
+              onClick={() => setRailCollapsed(false)}
+              aria-hidden={!railCollapsed}
+              tabIndex={railCollapsed ? 0 : -1}
+              className={`absolute left-4 top-4 z-20 rounded-[8px] border border-[var(--gsc-border)] bg-[var(--gsc-surface)]/85 p-1.5 text-[var(--gsc-ink-muted)] hover:bg-[var(--gsc-surface-muted)] hover:text-[var(--gsc-ink-primary)] transition-[opacity,transform] duration-[280ms] [transition-timing-function:cubic-bezier(0.16,1,0.3,1)] ${
+                railCollapsed
+                  ? 'opacity-100 translate-x-0 scale-100 cursor-pointer'
+                  : 'opacity-0 -translate-x-2 scale-95 pointer-events-none'
+              }`}
+              title="展开侧栏"
+              aria-label="展开侧栏"
+            >
+              <PanelLeftOpen className="h-4 w-4" strokeWidth={2.2} />
+            </button>
           )}
 
           <main

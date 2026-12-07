@@ -448,12 +448,47 @@ export interface ModelSuggestion {
   status: 'pending' | 'accepted' | 'rejected';
 }
 
+export type ModelTierId = 'fast' | 'heavy' | 'max';
+
+export type PlanTierId = 'free' | 'plus' | 'pro';
+
+export type BillingCycle = 'monthly' | 'yearly';
+
+export type PaymentMethodId = 'paypal' | 'wechat' | 'alipay';
+
+export interface TierQuotaUsage {
+  used: number;
+  limit: number;
+}
+
+export interface PaymentRecord {
+  id: string;
+  plan: PlanTierId;
+  cycle: BillingCycle;
+  method: PaymentMethodId;
+  amountCny: number;
+  amountUsd: number;
+  createdAt: string;
+  receiptCode: string;
+  status: 'paid';
+}
+
+export interface SubscriptionState {
+  plan: PlanTierId;
+  billingCycle: BillingCycle;
+  renewalDate: string;
+  tierUsage: Record<ModelTierId, TierQuotaUsage>;
+  paymentHistory: PaymentRecord[];
+}
+
 export type AppLanguage = 'zh-CN' | 'zh-TW' | 'en-US';
 
 export interface AppSettings {
   providerId: ModelProviderId;
   provider: string;
   modelName: string;
+  modelTier?: ModelTierId;
+  modelSourceMode?: 'built_in_tier' | 'custom_api';
   reasoningEffort?: 'xhigh' | 'high' | 'balanced';
   baseUrl: string;
   apiKeyMasked: string;
@@ -642,4 +677,85 @@ export interface IntegrationsGatewayState {
   connectors: ConnectorInterfaceRecord[];
 }
 
+export type AutomationCategory =
+  | 'gsc_pipeline'
+  | 'news'
+  | 'research'
+  | 'productivity';
 
+export type AutomationTriggerType =
+  | 'schedule'
+  | 'on_material'
+  | 'on_conflict'
+  | 'webhook';
+
+export type AutomationIconKey =
+  | 'radar'
+  | 'sparkles'
+  | 'shield'
+  | 'sun'
+  | 'flame'
+  | 'newspaper'
+  | 'calendar'
+  | 'inbox'
+  | 'checklist'
+  | 'book'
+  | 'custom';
+
+export type AutomationAccentColor =
+  | 'orange'
+  | 'blue'
+  | 'tau'
+  | 'emerald'
+  | 'amber'
+  | 'rose';
+
+export interface AutomationCatalogPreset {
+  templateId: string;
+  name: string;
+  description: string;
+  category: AutomationCategory;
+  icon: AutomationIconKey;
+  accentColor: AutomationAccentColor;
+  triggerType: AutomationTriggerType;
+  scheduleLabel: string;
+  promptInstruction: string;
+  defaultClusterId?: string;
+  featured?: boolean;
+  proposalKind: ProposalType;
+}
+
+export interface AutomationRule {
+  id: string;
+  templateId?: string;
+  name: string;
+  description: string;
+  category: AutomationCategory;
+  icon: AutomationIconKey;
+  accentColor: AutomationAccentColor;
+  triggerType: AutomationTriggerType;
+  scheduleLabel: string;
+  promptInstruction: string;
+  targetClusterId?: string;
+  proposalKind?: ProposalType;
+  enabled: boolean;
+  runCount: number;
+  lastRunAt?: string;
+  createdAt: string;
+}
+
+export interface AutomationRunLog {
+  id: string;
+  automationId: string;
+  automationName: string;
+  status: 'running' | 'completed';
+  triggerMode: 'manual' | 'scheduled' | 'event';
+  startedAt: string;
+  completedAt?: string;
+  durationMs?: number;
+  summary: string;
+  generatedProposalId?: string;
+  generatedProposalTitle?: string;
+  targetClusterId?: string;
+  steps: string[];
+}

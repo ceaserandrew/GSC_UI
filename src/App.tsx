@@ -1,7 +1,10 @@
 import React from 'react';
 import { AppShell } from './components/shell/AppShell';
 import { ActionButton } from './components/ui/Primitives';
+import { AutomationsPage } from './pages/AutomationsPage';
+import { BillingPage } from './pages/BillingPage';
 import { ChatPage } from './pages/ChatPage';
+import { ChatsDirectoryPage } from './pages/ChatsDirectoryPage';
 import { ClusterDetailPage } from './pages/ClusterDetailPage';
 import { ClustersPage } from './pages/ClustersPage';
 import { ExtensionPrototypePage } from './pages/ExtensionPrototypePage';
@@ -14,7 +17,6 @@ import { LoginPage } from './pages/LoginPage';
 import { OnboardingPage } from './pages/OnboardingPage';
 import { OverviewPage } from './pages/OverviewPage';
 import { RawPage } from './pages/RawPage';
-import { RecentlyPage } from './pages/RecentlyPage';
 import { SettingsPage, type SettingsSectionId } from './pages/SettingsPage';
 import { StartPage } from './pages/StartPage';
 import { SyncPage, type SyncTabId } from './pages/SyncPage';
@@ -68,15 +70,42 @@ export default function App() {
       content = <OverviewPage />;
       break;
 
+    case '/automations':
+      breadcrumb = [t.crumbs.workspace, t.crumbs.automations];
+      content = (
+        <AutomationsPage initialOpenCreate={route.query.get('new') === '1'} />
+      );
+      break;
+
     case '/recent':
-      breadcrumb = [t.crumbs.workspace, t.crumbs.recent];
-      content = <RecentlyPage />;
+      breadcrumb = ['GSC', t.crumbs.start];
+      hideHeader = true;
+      content = <StartPage initialRecentOpen />;
       break;
 
     case '/chat':
-      breadcrumb = [t.crumbs.workspace, t.crumbs.chat];
-      fullBleed = true;
-      content = <ChatPage chatId={route.paramId} />;
+      if (route.paramId) {
+        breadcrumb = [t.crumbs.workspace, t.crumbs.chat];
+        fullBleed = true;
+        content = <ChatPage chatId={route.paramId} />;
+      } else {
+        breadcrumb = [t.crumbs.workspace, '全部对话'];
+        fullBleed = false;
+        content = <ChatsDirectoryPage />;
+      }
+      break;
+
+    case '/chats':
+      breadcrumb = [t.crumbs.workspace, '全部对话'];
+      fullBleed = false;
+      content = <ChatsDirectoryPage />;
+      break;
+
+    case '/billing':
+    case '/pricing':
+      breadcrumb = [t.crumbs.system, '订阅与支付'];
+      fullBleed = false;
+      content = <BillingPage initialPlan={route.query.get('plan')} />;
       break;
 
     case '/raw':

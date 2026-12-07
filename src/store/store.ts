@@ -9,7 +9,15 @@ import type {
   ApiScope,
   ApiTokenRecord,
   AppSettings,
+  AutomationCategory,
+  AutomationIconKey,
+  AutomationAccentColor,
+  AutomationCatalogPreset,
+  AutomationRule,
+  AutomationRunLog,
+  AutomationTriggerType,
   AxisType,
+  BillingCycle,
   CapabilityQuestion,
   ChatBlock,
   ChatMentionRef,
@@ -28,15 +36,20 @@ import type {
   McpServerConfig,
   McpToolName,
   ModelProviderId,
+  ModelTierId,
+  PaymentMethodId,
+  PaymentRecord,
   PersonalNodeStatus,
   PersonalOrigin,
   PersonalRelationType,
   PersonalTopicCategory,
   PipelinePresetId,
+  PlanTierId,
   PortraitFragmentKind,
   ProjectHomeStyle,
   Proposal,
   RawItemKind,
+  SubscriptionState,
   SyncSource,
   TraceEvent,
   User,
@@ -44,6 +57,15 @@ import type {
   WebhookEndpointRecord,
   WebhookEventType,
 } from '../types/gsc';
+import {
+  getModelTierMeta,
+  getPlanSpec,
+  inferTierFromModelName,
+} from '../data/plans';
+import {
+  DEFAULT_AUTOMATION_RUNS,
+  DEFAULT_AUTOMATIONS,
+} from '../data/automations';
 import { normalizeUrlForDedup } from '../data/extensionPages';
 import {
   formatBytes,
@@ -69,8 +91,11 @@ export interface GscState {
   syncSources: SyncSource[];
   canvasFragments: UserCanvasFragment[];
   settings: AppSettings;
+  subscription: SubscriptionState;
   extensionGateway: ExtensionGatewayState;
   integrationsGateway: IntegrationsGatewayState;
+  automations: AutomationRule[];
+  automationRuns: AutomationRunLog[];
   onboardingCompleted: boolean;
   loggedInUserId: string;
   lastVerdict: LastVerdictSnapshot | null;
@@ -455,27 +480,41 @@ const DEFAULT_CANVAS_FRAGMENTS: UserCanvasFragment[] = [
   },
 ];
 
+const DEFAULT_SUBSCRIPTION: SubscriptionState = {
+  plan: 'free',
+  billingCycle: 'monthly',
+  renewalDate: '2027-01-07T00:00:00.000Z',
+  tierUsage: {
+    fast: { used: 42, limit: 300 },
+    heavy: { used: 14, limit: 60 },
+    max: { used: 3, limit: 12 },
+  },
+  paymentHistory: [],
+};
+
 const DEFAULT_SETTINGS: AppSettings = {
-  providerId: 'gemini',
-  provider: 'Google Gemini',
-  modelName: 'gemini-4-carbon',
-  reasoningEffort: 'xhigh',
-  baseUrl: 'https://generativelanguage.googleapis.com/v1beta',
-  apiKeyMasked: 'AIza••••••••••••••••9K2x',
+  providerId: 'deepseek',
+  provider: 'DeepSeek',
+  modelName: 'deepseek-v4.1-flash',
+  modelTier: 'heavy',
+  modelSourceMode: 'built_in_tier',
+  reasoningEffort: 'high',
+  baseUrl: 'https://api.deepseek.com',
+  apiKeyMasked: '',
   keyConfigured: true,
-  keyVerified: false,
-  probeStatus: 'unverified',
-  probeMessage: '已填入本地密钥，但尚未完成连通性探测。',
+  keyVerified: true,
+  probeStatus: 'verified',
+  probeMessage: 'GSC 默认托管 DeepSeek 挡位通道就绪（Fast / Heavy / MAX）。',
   taskRoutes: {
-    drafting: { model: 'gemini-4-carbon', stance: '保守归纳' },
-    chat: { model: 'gemini-4-hydrogen', stance: '均衡推理' },
-    contrast: { model: 'gemini-4-carbon', stance: '多视角对比' },
+    drafting: { model: 'deepseek-flash', stance: '保守归纳' },
+    chat: { model: 'deepseek-v4.1-flash', stance: '均衡推理' },
+    contrast: { model: 'deepseek-v4-pro', stance: '多视角对比' },
   },
   modelSuggestion: {
     id: 'msug_001',
-    title: '建议将「对话操作流」路由升级为 gemini-4-carbon',
-    reason: '当前「智能床垫」与「Agent 架构研究」均含跨文档冲突，Carbon 旗舰模型对否定结论与复杂边界的召回更稳。',
-    targetModel: 'gemini-4-carbon',
+    title: '建议将复杂冲突对照路由至 DeepSeek MAX 挡位',
+    reason: '当前「智能床垫」与「Agent 架构研究」均含跨文档冲突，MAX 挡位（DeepSeek V4 Pro）对否定结论与复杂边界的召回更稳。',
+    targetModel: 'deepseek-v4-pro',
     status: 'pending',
   },
   companionName: 'Tau',
@@ -756,8 +795,11 @@ function createDefaultState(): GscState {
     syncSources: JSON.parse(JSON.stringify(DEFAULT_SYNC_SOURCES)),
     canvasFragments: JSON.parse(JSON.stringify(DEFAULT_CANVAS_FRAGMENTS)),
     settings: JSON.parse(JSON.stringify(DEFAULT_SETTINGS)),
+    subscription: JSON.parse(JSON.stringify(DEFAULT_SUBSCRIPTION)),
     extensionGateway: JSON.parse(JSON.stringify(DEFAULT_EXTENSION_GATEWAY)),
     integrationsGateway: JSON.parse(JSON.stringify(DEFAULT_INTEGRATIONS_GATEWAY)),
+    automations: JSON.parse(JSON.stringify(DEFAULT_AUTOMATIONS)),
+    automationRuns: JSON.parse(JSON.stringify(DEFAULT_AUTOMATION_RUNS)),
     onboardingCompleted: true,
     loggedInUserId: 'user_ceaser',
     lastVerdict: null,
@@ -944,6 +986,51 @@ function loadState(): GscState {
         // Ignore storage write errors
       }
     }
+    const DEEPSEEK_TIER_MIGRATION_KEY = 'gsc_deepseek_tier_default_v1';
+    const loadedSub: SubscriptionState = {
+      ...fallback.subscription,
+      ...(parsed.subscription ?? {}),
+      tierUsage: {
+        fast: {
+          ...fallback.subscription.tierUsage.fast,
+          ...(parsed.subscription?.tierUsage?.fast ?? {}),
+        },
+        heavy: {
+          ...fallback.subscription.tierUsage.heavy,
+          ...(parsed.subscription?.tierUsage?.heavy ?? {}),
+        },
+        max: {
+          ...fallback.subscription.tierUsage.max,
+          ...(parsed.subscription?.tierUsage?.max ?? {}),
+        },
+      },
+      paymentHistory: parsed.subscription?.paymentHistory ?? [],
+    };
+    if (!window.localStorage.getItem(DEEPSEEK_TIER_MIGRATION_KEY)) {
+      mergedSettings.providerId = 'deepseek';
+      mergedSettings.provider = 'DeepSeek';
+      mergedSettings.modelName = 'deepseek-v4.1-flash';
+      mergedSettings.modelTier = 'heavy';
+      mergedSettings.modelSourceMode = 'built_in_tier';
+      mergedSettings.reasoningEffort = 'high';
+      mergedSettings.baseUrl = 'https://api.deepseek.com';
+      mergedSettings.apiKeyMasked = '';
+      mergedSettings.keyConfigured = true;
+      mergedSettings.keyVerified = true;
+      mergedSettings.probeStatus = 'verified';
+      mergedSettings.probeMessage = fallback.settings.probeMessage;
+      mergedSettings.taskRoutes = fallback.settings.taskRoutes;
+      try {
+        window.localStorage.setItem(DEEPSEEK_TIER_MIGRATION_KEY, '1');
+      } catch {
+        // Ignore storage write errors
+      }
+    } else if (!mergedSettings.modelTier) {
+      mergedSettings.modelTier = inferTierFromModelName(mergedSettings.modelName);
+      mergedSettings.modelSourceMode =
+        mergedSettings.modelSourceMode ??
+        (loadedSub.plan === 'free' ? 'built_in_tier' : 'built_in_tier');
+    }
     return {
       ...fallback,
       ...parsed,
@@ -955,8 +1042,17 @@ function loadState(): GscState {
           ? [...parsedProposals, ...missingPortraitProposals]
           : parsedProposals,
       settings: mergedSettings,
+      subscription: loadedSub,
       extensionGateway: mergedExtension,
       integrationsGateway: mergedIntegrations,
+      automations:
+        parsed.automations && parsed.automations.length > 0
+          ? parsed.automations
+          : fallback.automations,
+      automationRuns:
+        parsed.automationRuns && parsed.automationRuns.length > 0
+          ? parsed.automationRuns
+          : fallback.automationRuns,
       lastVerdict: null,
       addMaterialModalOpen: false,
       addMaterialDefaultClusterId: undefined,
@@ -1449,6 +1545,109 @@ export const gscActions = {
     }, 550);
   },
 
+  selectModelTier(tier: ModelTierId) {
+    const meta = getModelTierMeta(tier);
+    commit({
+      ...state,
+      settings: {
+        ...state.settings,
+        providerId: 'deepseek',
+        provider: 'DeepSeek',
+        modelName: meta.modelName,
+        modelTier: tier,
+        modelSourceMode: 'built_in_tier',
+        reasoningEffort: meta.effort,
+        baseUrl: 'https://api.deepseek.com',
+        keyConfigured: true,
+        keyVerified: true,
+        probeStatus: 'verified',
+        probeMessage: `GSC 默认托管 DeepSeek ${meta.label} 挡位（${meta.engineLabel}）已就绪。`,
+        taskRoutes: {
+          ...state.settings.taskRoutes,
+          chat: {
+            ...state.settings.taskRoutes.chat,
+            model: meta.modelName,
+          },
+        },
+      },
+    });
+  },
+
+  upgradeSubscription(payload: {
+    plan: PlanTierId;
+    cycle: BillingCycle;
+    paymentMethod: PaymentMethodId;
+    amountCny: number;
+    amountUsd: number;
+  }): PaymentRecord {
+    const now = nowIsoString();
+    const spec = getPlanSpec(payload.plan);
+    const renewal = new Date();
+    if (payload.cycle === 'yearly') {
+      renewal.setFullYear(renewal.getFullYear() + 1);
+    } else {
+      renewal.setMonth(renewal.getMonth() + 1);
+    }
+    const receipt: PaymentRecord = {
+      id: makeId('pay'),
+      plan: payload.plan,
+      cycle: payload.cycle,
+      method: payload.paymentMethod,
+      amountCny: payload.amountCny,
+      amountUsd: payload.amountUsd,
+      createdAt: now,
+      receiptCode: `GSC-${Math.random().toString(36).slice(2, 6).toUpperCase()}-${Date.now()
+        .toString(36)
+        .slice(-4)
+        .toUpperCase()}`,
+      status: 'paid',
+    };
+    const actorName = getActiveActorName(state);
+    const methodLabel =
+      payload.paymentMethod === 'paypal'
+        ? 'PayPal'
+        : payload.paymentMethod === 'wechat'
+        ? '微信支付'
+        : '支付宝';
+
+    const evt: TraceEvent = {
+      id: makeId('evt'),
+      actorId: state.loggedInUserId,
+      actorName,
+      narrative: `${actorName} 通过 ${methodLabel} 将订阅升级至 ${spec.name}（${
+        payload.cycle === 'yearly' ? '年付' : '月付'
+      }），已提升 Fast/Heavy/MAX 额度并解锁自定义 API`,
+      sourceIcon: 'decision',
+      createdAt: now,
+    };
+
+    commit({
+      ...state,
+      events: [evt, ...state.events],
+      subscription: {
+        plan: payload.plan,
+        billingCycle: payload.cycle,
+        renewalDate: renewal.toISOString(),
+        tierUsage: {
+          fast: {
+            used: Math.min(state.subscription.tierUsage.fast.used, spec.quotas.fast),
+            limit: spec.quotas.fast,
+          },
+          heavy: {
+            used: Math.min(state.subscription.tierUsage.heavy.used, spec.quotas.heavy),
+            limit: spec.quotas.heavy,
+          },
+          max: {
+            used: Math.min(state.subscription.tierUsage.max.used, spec.quotas.max),
+            limit: spec.quotas.max,
+          },
+        },
+        paymentHistory: [receipt, ...state.subscription.paymentHistory],
+      },
+    });
+    return receipt;
+  },
+
   saveModelConfig(payload: {
     providerId: AppSettings['providerId'];
     provider: string;
@@ -1456,6 +1655,9 @@ export const gscActions = {
     baseUrl: string;
     rawKey?: string;
   }) {
+    if (state.subscription.plan === 'free') {
+      return false;
+    }
     const hasKey =
       payload.providerId === 'local_demo' || payload.providerId === 'ollama'
         ? true
@@ -1480,6 +1682,7 @@ export const gscActions = {
         providerId: payload.providerId,
         provider: payload.provider,
         modelName: payload.modelName,
+        modelSourceMode: 'custom_api',
         baseUrl: payload.baseUrl,
         apiKeyMasked: masked,
         keyConfigured: hasKey,
@@ -1491,6 +1694,7 @@ export const gscActions = {
           : '已清空密钥，当前处于未配置状态。',
       },
     });
+    return true;
   },
 
   selectStartModel(payload: {
@@ -1499,6 +1703,9 @@ export const gscActions = {
     modelName: string;
     baseUrl: string;
   }) {
+    if (state.subscription.plan === 'free') {
+      return false;
+    }
     const isLocal = payload.providerId === 'local_demo' || payload.providerId === 'ollama';
     const switchedProvider = payload.providerId !== state.settings.providerId;
     commit({
@@ -1508,6 +1715,7 @@ export const gscActions = {
         providerId: payload.providerId,
         provider: payload.provider,
         modelName: payload.modelName,
+        modelSourceMode: 'custom_api',
         baseUrl: payload.baseUrl,
         keyConfigured: isLocal ? true : state.settings.keyConfigured,
         keyVerified: isLocal ? true : switchedProvider ? false : state.settings.keyVerified,
@@ -1527,6 +1735,7 @@ export const gscActions = {
         },
       },
     });
+    return true;
   },
 
   removeModelKey() {
@@ -1548,6 +1757,9 @@ export const gscActions = {
     taskKey: keyof AppSettings['taskRoutes'],
     patch: Partial<AppSettings['taskRoutes']['drafting']>
   ) {
+    if (state.subscription.plan === 'free' && patch.model) {
+      return false;
+    }
     commit({
       ...state,
       settings: {
@@ -1561,6 +1773,7 @@ export const gscActions = {
         },
       },
     });
+    return true;
   },
 
   adjudicateModelSuggestion(decision: 'accepted' | 'rejected') {
@@ -3410,8 +3623,27 @@ export const gscActions = {
       blocks: [userBlock],
     };
 
+    const activeTier: ModelTierId = state.settings.modelTier ?? 'heavy';
+    const shouldConsumeTierQuota = state.settings.modelSourceMode !== 'custom_api';
+    const nextTierUsage = shouldConsumeTierQuota
+      ? {
+          ...state.subscription.tierUsage,
+          [activeTier]: {
+            ...state.subscription.tierUsage[activeTier],
+            used: Math.min(
+              state.subscription.tierUsage[activeTier].limit,
+              state.subscription.tierUsage[activeTier].used + 1
+            ),
+          },
+        }
+      : state.subscription.tierUsage;
+
     commit({
       ...state,
+      subscription: {
+        ...state.subscription,
+        tierUsage: nextTierUsage,
+      },
       proposals: [newProp, ...state.proposals],
       chats: [newSession, ...state.chats],
     });
@@ -3562,9 +3794,28 @@ export const gscActions = {
     const currentChat = state.chats.find((c) => c.id === chatId);
     if (!currentChat) return;
 
+    const activeTier: ModelTierId = state.settings.modelTier ?? 'heavy';
+    const shouldConsumeTierQuota = state.settings.modelSourceMode !== 'custom_api';
+    const nextTierUsage = shouldConsumeTierQuota
+      ? {
+          ...state.subscription.tierUsage,
+          [activeTier]: {
+            ...state.subscription.tierUsage[activeTier],
+            used: Math.min(
+              state.subscription.tierUsage[activeTier].limit,
+              state.subscription.tierUsage[activeTier].used + 1
+            ),
+          },
+        }
+      : state.subscription.tierUsage;
+
     clearChatTimer(chatId);
     commit({
       ...state,
+      subscription: {
+        ...state.subscription,
+        tierUsage: nextTierUsage,
+      },
       chats: state.chats.map((c) =>
         c.id === chatId
           ? { ...c, status: 'thinking', updatedAt: now, blocks: [...c.blocks, userBlock] }
@@ -5927,5 +6178,306 @@ export const gscActions = {
         ),
       },
     });
+  },
+
+  addAutomationFromCatalog(preset: AutomationCatalogPreset): AutomationRule {
+    const existing = state.automations.find(
+      (a) => a.templateId && a.templateId === preset.templateId
+    );
+    if (existing) {
+      commit({
+        ...state,
+        automations: state.automations.map((a) =>
+          a.id === existing.id ? { ...a, enabled: true } : a
+        ),
+      });
+      return { ...existing, enabled: true };
+    }
+    const now = nowIsoString();
+    const actorName = getActiveActorName(state);
+    const created: AutomationRule = {
+      id: makeId('auto'),
+      templateId: preset.templateId,
+      name: preset.name,
+      description: preset.description,
+      category: preset.category,
+      icon: preset.icon,
+      accentColor: preset.accentColor,
+      triggerType: preset.triggerType,
+      scheduleLabel: preset.scheduleLabel,
+      promptInstruction: preset.promptInstruction,
+      targetClusterId: preset.defaultClusterId ?? state.clusters[0]?.id,
+      proposalKind: preset.proposalKind,
+      enabled: true,
+      runCount: 0,
+      createdAt: now,
+    };
+    const evt: TraceEvent = {
+      id: makeId('evt'),
+      clusterId: created.targetClusterId,
+      actorId: state.loggedInUserId,
+      actorName,
+      narrative: `${actorName} 启用了自动化任务「${created.name}」（${created.scheduleLabel}）`,
+      sourceIcon: 'decision',
+      createdAt: now,
+    };
+    commit({
+      ...state,
+      automations: [created, ...state.automations],
+      events: [evt, ...state.events],
+    });
+    return created;
+  },
+
+  createCustomAutomation(payload: {
+    name: string;
+    description: string;
+    category: AutomationCategory;
+    icon: AutomationIconKey;
+    accentColor: AutomationAccentColor;
+    triggerType: AutomationTriggerType;
+    scheduleLabel: string;
+    promptInstruction: string;
+    targetClusterId?: string;
+    proposalKind?: Proposal['type'];
+    enabled?: boolean;
+    templateId?: string;
+  }): AutomationRule {
+    const now = nowIsoString();
+    const actorName = getActiveActorName(state);
+    const isEnabled = payload.enabled ?? true;
+    const created: AutomationRule = {
+      id: makeId('auto'),
+      templateId: payload.templateId,
+      name: payload.name.trim() || '未命名自动化任务',
+      description:
+        payload.description.trim() || '自定义触发的 GSC 常驻代理流水线任务。',
+      category: payload.category,
+      icon: payload.icon,
+      accentColor: payload.accentColor,
+      triggerType: payload.triggerType,
+      scheduleLabel: payload.scheduleLabel.trim() || '每天 09:00',
+      promptInstruction: payload.promptInstruction.trim(),
+      targetClusterId: payload.targetClusterId || undefined,
+      proposalKind: payload.proposalKind ?? 'tag',
+      enabled: isEnabled,
+      runCount: 0,
+      createdAt: now,
+    };
+    const evt: TraceEvent = {
+      id: makeId('evt'),
+      clusterId: created.targetClusterId,
+      actorId: state.loggedInUserId,
+      actorName,
+      narrative: `${actorName} 创建${isEnabled ? '并启用' : ''}了自动化「${created.name}」`,
+      sourceIcon: 'decision',
+      createdAt: now,
+    };
+    commit({
+      ...state,
+      automations: [created, ...state.automations],
+      events: [evt, ...state.events],
+    });
+    return created;
+  },
+
+  toggleAutomation(automationId: string) {
+    commit({
+      ...state,
+      automations: state.automations.map((a) =>
+        a.id === automationId ? { ...a, enabled: !a.enabled } : a
+      ),
+    });
+  },
+
+  updateAutomation(
+    automationId: string,
+    patch: Partial<
+      Pick<
+        AutomationRule,
+        | 'name'
+        | 'description'
+        | 'triggerType'
+        | 'scheduleLabel'
+        | 'promptInstruction'
+        | 'targetClusterId'
+        | 'proposalKind'
+        | 'enabled'
+      >
+    >
+  ) {
+    commit({
+      ...state,
+      automations: state.automations.map((a) =>
+        a.id === automationId ? { ...a, ...patch } : a
+      ),
+    });
+  },
+
+  deleteAutomation(automationId: string) {
+    commit({
+      ...state,
+      automations: state.automations.filter((a) => a.id !== automationId),
+      automationRuns: state.automationRuns.filter(
+        (r) => r.automationId !== automationId
+      ),
+    });
+  },
+
+  runAutomationNow(automationId: string): {
+    log: AutomationRunLog;
+    proposal: Proposal;
+  } | null {
+    const rule = state.automations.find((a) => a.id === automationId);
+    if (!rule) return null;
+
+    const now = nowIsoString();
+    const targetCluster =
+      state.clusters.find((c) => c.id === rule.targetClusterId) ??
+      state.clusters[0];
+    const clusterName = targetCluster?.name ?? '全局工作台';
+    const clusterItems = targetCluster
+      ? state.items.filter((i) => i.clusterIds.includes(targetCluster.id))
+      : state.items;
+    const sampleItem = clusterItems[0] ?? state.items[0];
+    const sampleSecondary = clusterItems[1] ?? state.items[1];
+    const ungroupedDraft =
+      state.items.find((i) => i.clusterIds.length === 0) ?? sampleItem;
+
+    const proposalId = makeId('prop');
+    const resolvedKind =
+      rule.proposalKind ??
+      (rule.templateId === 'tpl_portrait_scout' ||
+      rule.name.includes('画像') ||
+      rule.name.includes('Personal Model')
+        ? 'portrait'
+        : 'tag');
+
+    let proposal: Proposal;
+    if (resolvedKind === 'portrait') {
+      proposal = {
+        id: proposalId,
+        type: 'portrait',
+        typeLabel: '画像演化',
+        title: `自动化「${rule.name}」发现新偏好边界`,
+        reason: `基于近期${sampleItem ? `《${sampleItem.title}》等` : ''}多份上下文交叉比对：你在关键架构决策中稳定倾向「先验证反例边界、再沉淀规则」的协作方式。`,
+        impactScope: `Personal Model · 待确认候选理解`,
+        targetClusterId: targetCluster?.id,
+        proposedValue: '重大技术与产品决策前强制保留至少 1 份对立假设对照证据',
+        proposedPortrait: {
+          clusterLabel: clusterName,
+          title: '对立假设前置对照原则',
+          assertion: '重大技术与产品决策前强制保留至少 1 份对立假设对照证据',
+          whyUnderstood: `由自动化任务「${rule.name}」于巡检中从近期对话与证据链提取。`,
+          kind: 'rule',
+          topicCategory: 'preferences',
+          origin: 'inferred',
+          axis: '立场',
+          evidenceItemId: sampleItem?.id,
+        },
+        status: 'pending',
+        createdAt: now,
+      };
+    } else if (resolvedKind === 'definition' && targetCluster) {
+      proposal = {
+        id: proposalId,
+        type: 'definition',
+        typeLabel: '边界校准',
+        title: `「${rule.name}」建议校准「${clusterName}」定义与风险提示`,
+        reason: `自动化已核对「${clusterName}」近 ${clusterItems.length} 份核心材料${sampleItem ? `（含《${sampleItem.title}》` : ''}${sampleSecondary ? `与《${sampleSecondary.title}》` : ''}${sampleItem ? '）' : ''}，依据规则「${rule.promptInstruction.slice(0, 40)}…」提议显式标注适用边界。`,
+        impactScope: `校准「${clusterName}」一句核心定义（支持 10 秒内撤回）`,
+        targetClusterId: targetCluster.id,
+        proposedValue: `${targetCluster.definition.replace(/。$/, '')}（已由「${rule.name}」标注反例与适用边界）。`,
+        status: 'pending',
+        createdAt: now,
+      };
+    } else if (resolvedKind === 'group' && targetCluster && ungroupedDraft) {
+      proposal = {
+        id: proposalId,
+        type: 'group',
+        typeLabel: '自动归类',
+        title: `「${rule.name}」建议将《${ungroupedDraft.title}》归入「${clusterName}」`,
+        reason: `检测到材料语义与「${clusterName}」当前核心问题高度匹配，按防静默写入护栏先提交归类提案供你确认。`,
+        impactScope: `关联材料至「${clusterName}」上下文范围`,
+        targetClusterId: targetCluster.id,
+        targetItemId: ungroupedDraft.id,
+        proposedValue: clusterName,
+        status: 'pending',
+        createdAt: now,
+      };
+    } else {
+      proposal = {
+        id: proposalId,
+        type: 'tag',
+        typeLabel: '自动化简报',
+        title: `「${rule.name}」产出：为「${clusterName}」追加巡检标签与结论`,
+        reason: `自动化已检索「${clusterName}」当前 ${
+          clusterItems.length
+        } 份材料${
+          sampleItem ? `（重点核对《${sampleItem.title}》` : ''
+        }${
+          sampleSecondary ? ` 与《${sampleSecondary.title}》` : ''
+        }${sampleItem ? '）' : ''}，按指令「${rule.promptInstruction.slice(
+          0,
+          42
+        )}…」提炼出待人工裁决更新。`,
+        impactScope: `${clusterName} · ${
+          sampleItem ? `关联材料《${sampleItem.title}》` : '标签与摘要边界'
+        }`,
+        targetClusterId: targetCluster?.id,
+        targetItemId: sampleItem?.id,
+        proposedValue: '自动化已核验',
+        status: 'pending',
+        createdAt: now,
+      };
+    }
+
+    const durationMs = 1180 + Math.floor(Math.random() * 940);
+    const log: AutomationRunLog = {
+      id: makeId('run'),
+      automationId: rule.id,
+      automationName: rule.name,
+      status: 'completed',
+      triggerMode: 'manual',
+      startedAt: now,
+      completedAt: now,
+      durationMs,
+      summary: `扫描「${clusterName}」${clusterItems.length} 份材料完成，生成 1 条待裁决提案并写入总览队列。`,
+      generatedProposalId: proposal.id,
+      generatedProposalTitle: proposal.title,
+      targetClusterId: targetCluster?.id,
+      steps: [
+        `锁定范围：「${clusterName}」（${clusterItems.length} 份已入库材料）`,
+        sampleItem
+          ? `提取高关联证据：《${sampleItem.title}》`
+          : '检索最新工作台上下文切片',
+        `遵循 GSC 防静默篡改原则：构造待裁决提案「${proposal.title}」`,
+      ],
+    };
+
+    const evt: TraceEvent = {
+      id: makeId('evt'),
+      clusterId: targetCluster?.id,
+      itemId: sampleItem?.id,
+      actorId: 'actor_tau',
+      actorName: state.settings.companionName || 'Tau',
+      narrative: `自动化「${rule.name}」执行完毕，向「${clusterName}」提交待裁决提案`,
+      sourceIcon: 'decision',
+      createdAt: now,
+    };
+
+    commit({
+      ...state,
+      automations: state.automations.map((a) =>
+        a.id === rule.id
+          ? { ...a, runCount: a.runCount + 1, lastRunAt: now }
+          : a
+      ),
+      automationRuns: [log, ...state.automationRuns],
+      proposals: [proposal, ...state.proposals],
+      events: [evt, ...state.events],
+    });
+
+    return { log, proposal };
   },
 };

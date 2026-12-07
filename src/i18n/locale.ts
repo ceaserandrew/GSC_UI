@@ -5,6 +5,7 @@ export interface LocaleStrings {
     workspace: string;
     start: string;
     overview: string;
+    automations: string;
     recent: string;
     chat: string;
     allChats: string;
@@ -29,6 +30,7 @@ export interface LocaleStrings {
     workspace: string;
     start: string;
     overview: string;
+    automations: string;
     recent: string;
     chat: string;
     library: string;
@@ -172,6 +174,7 @@ const ZH_CN: LocaleStrings = {
     workspace: '工作台',
     start: '开始',
     overview: '概览',
+    automations: '自动化',
     recent: '最近',
     chat: '对话',
     allChats: '全部 →',
@@ -196,6 +199,7 @@ const ZH_CN: LocaleStrings = {
     workspace: '工作台',
     start: '开始',
     overview: '概览',
+    automations: '自动化',
     recent: '最近',
     chat: '对话',
     library: '信息库',
@@ -341,6 +345,7 @@ const ZH_TW: LocaleStrings = {
     workspace: '工作台',
     start: '開始',
     overview: '概覽',
+    automations: '自動化',
     recent: '最近',
     chat: '對話',
     allChats: '全部 →',
@@ -366,6 +371,7 @@ const ZH_TW: LocaleStrings = {
     workspace: '工作台',
     start: '開始',
     overview: '概覽',
+    automations: '自動化',
     recent: '最近',
     chat: '對話',
     library: '資訊庫',
@@ -439,6 +445,7 @@ const EN_US: LocaleStrings = {
     workspace: 'Workspace',
     start: 'Start',
     overview: 'Overview',
+    automations: 'Automations',
     recent: 'Recent',
     chat: 'Conversations',
     allChats: 'All →',
@@ -463,6 +470,7 @@ const EN_US: LocaleStrings = {
     workspace: 'Workspace',
     start: 'Start',
     overview: 'Overview',
+    automations: 'Automations',
     recent: 'Recent',
     chat: 'Chat',
     library: 'Library',

@@ -3,34 +3,50 @@ import {
   Archive,
   ArrowUp,
   ArrowUpRight,
+  AtSign,
   Check,
-  ChevronDown,
+  Clock,
   Cloud,
+  Crown,
+  FolderPlus,
+  Gauge,
+  Hash,
+  Inbox,
+  LayoutTemplate,
+  ListChecks,
+  PackageCheck,
+  Palette,
+  Plug,
   Plus,
+  ShieldAlert,
   SlidersHorizontal,
+  Sparkles,
   User,
   X,
+  Zap,
 } from 'lucide-react';
-import {
-  PROVIDER_CATALOG,
-  ProviderLogo,
-} from '../components/brand/ProviderLogos';
 import {
   CompassIllustration,
   HandoffTrayIllustration,
   MicroscopeIllustration,
 } from '../components/brand/StartIllustrations';
-import { MentionInputBar } from '../components/chat/MentionInputBar';
+import {
+  type ActiveHashMode,
+  type HashCommandItem,
+  MentionInputBar,
+} from '../components/chat/MentionInputBar';
+import { InlineTierSwitcher } from '../components/model/InlineTierSwitcher';
+import { StartRecentDrawer } from '../components/start/StartRecentDrawer';
+import { ActionButton, emitTactileToast } from '../components/ui/Primitives';
 import { ClusterSymbol } from '../components/ui/TypeIcon';
+import { getModelTierMeta } from '../data/plans';
 import { navigate } from '../router';
 import { gscActions, useGscStore } from '../store/store';
-import type { ChatMentionRef, ModelProviderId } from '../types/gsc';
-
-const EFFORT_LEVELS = [
-  { id: 'xhigh', label: 'xhigh', hint: '深度推演' },
-  { id: 'high', label: 'high', hint: '标准推理' },
-  { id: 'balanced', label: 'balanced', hint: '均衡响应' },
-] as const;
+import type {
+  ChatMentionRef,
+  ClusterTemplateId,
+  ModelTierId,
+} from '../types/gsc';
 
 interface StartCasePreset {
   id: string;
@@ -216,43 +232,13 @@ const HANDOFF_CASE_PRESETS: StartCasePreset[] = [
   },
 ];
 
-const MODEL_DISPLAY_MAP: Record<string, string> = {
-  'gemini-4-carbon': 'Gemini 4 Carbon',
-  'gemini-4-neon': 'Gemini 4 Neon',
-  'gemini-4-hydrogen': 'Gemini 4 Hydrogen',
-  'gemini-3.8-flash': 'Gemini 3.8 Flash',
-  'gpt-6.2-astra': 'GPT-6.2 Astra',
-  'gpt-6.2-sol': 'GPT-6.2 Sol',
-  'gpt-6.1-terra': 'GPT-6.1 Terra',
-  'gpt-6-luna': 'GPT-6 Luna',
-  'claude-opus-5-5': 'Claude Opus 5.5',
-  'claude-sonnet-5-5': 'Claude Sonnet 5.5',
-  'claude-fable-5-2': 'Claude Fable 5.2',
-  'claude-haiku-5-5': 'Claude Haiku 5.5',
-  'deepseek-v4-pro': 'DeepSeek V4 Pro',
-  'deepseek-v4.1-flash': 'DeepSeek V4.1 Flash',
-  'deepseek-flash': 'DeepSeek Flash',
-  'qwen3.8-max': 'Qwen 3.8 Max',
-  'qwen3.7-plus': 'Qwen 3.7 Plus',
-  'qwen3.8-flash': 'Qwen 3.8 Flash',
-  'kimi-k3.1-pro': 'Kimi K3.1 Pro',
-  'kimi-k3.1-pro-highspeed': 'Kimi K3.1 Highspeed',
-  'kimi-k3': 'Kimi K3',
-  'mistral-large-4': 'Mistral Large 4',
-  'mistral-small-4': 'Mistral Small 4',
-  'ministral-3': 'Ministral 3',
-  'grok-4.7': 'Grok 4.7',
-  'grok-4.6': 'Grok 4.6',
-  'grok-4.3': 'Grok 4.3',
-  'gsc-local-rules-v1': 'GSC 本地规则引擎',
-};
-
-function formatModelLabel(modelName: string): string {
-  if (MODEL_DISPLAY_MAP[modelName]) return MODEL_DISPLAY_MAP[modelName];
-  return modelName;
+export interface StartPageProps {
+  initialRecentOpen?: boolean;
 }
 
-export const StartPage: React.FC = () => {
+export const StartPage: React.FC<StartPageProps> = ({
+  initialRecentOpen = false,
+}) => {
   const store = useGscStore();
   const isDark = store.settings.theme === 'dark';
 
@@ -268,28 +254,41 @@ export const StartPage: React.FC = () => {
     undefined
   );
   const [clusterMenuOpen, setClusterMenuOpen] = useState(false);
-  const [modelMenuOpen, setModelMenuOpen] = useState(false);
-  const [browsingProviderId, setBrowsingProviderId] = useState<ModelProviderId>(
-    store.settings.providerId
-  );
+  const [recentOpen, setRecentOpen] = useState(initialRecentOpen);
+
+  useEffect(() => {
+    if (initialRecentOpen) setRecentOpen(true);
+  }, [initialRecentOpen]);
 
   const [input, setInput] = useState('');
   const [mentions, setMentions] = useState<ChatMentionRef[]>([]);
+  const [activeHashMode, setActiveHashMode] = useState<ActiveHashMode | null>(
+    null
+  );
   const [activeCard, setActiveCard] = useState<'execute' | 'explore' | 'handoff' | null>(
     null
   );
+
+  // Quick Create Cluster modal (triggered by #新建Cluster)
+  const [createClusterOpen, setCreateClusterOpen] = useState(false);
+  const [newClusterName, setNewClusterName] = useState('');
+  const [newClusterDef, setNewClusterDef] = useState('');
+  const [newClusterTpl, setNewClusterTpl] =
+    useState<ClusterTemplateId>('research');
+
   const inputRef = useRef<HTMLInputElement>(null);
   const clusterMenuRef = useRef<HTMLDivElement>(null);
-  const modelMenuRef = useRef<HTMLDivElement>(null);
 
-  const currentEffort = store.settings.reasoningEffort ?? 'xhigh';
+  const currentEffort = store.settings.reasoningEffort ?? 'high';
+  const activeTier: ModelTierId = store.settings.modelTier ?? 'heavy';
+  const activeTierMeta = getModelTierMeta(activeTier);
+  const pendingProposalCount = useMemo(
+    () => store.proposals.filter((p) => p.status === 'pending').length,
+    [store.proposals]
+  );
 
   useEffect(() => {
-    setBrowsingProviderId(store.settings.providerId);
-  }, [store.settings.providerId]);
-
-  useEffect(() => {
-    if (!clusterMenuOpen && !modelMenuOpen && !activeCard) return;
+    if (!clusterMenuOpen && !activeCard && !createClusterOpen) return;
     const onDocClick = (e: MouseEvent) => {
       const target = e.target as Node;
       if (
@@ -299,19 +298,12 @@ export const StartPage: React.FC = () => {
       ) {
         setClusterMenuOpen(false);
       }
-      if (
-        modelMenuOpen &&
-        modelMenuRef.current &&
-        !modelMenuRef.current.contains(target)
-      ) {
-        setModelMenuOpen(false);
-      }
     };
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         setClusterMenuOpen(false);
-        setModelMenuOpen(false);
         setActiveCard(null);
+        setCreateClusterOpen(false);
       }
     };
     document.addEventListener('mousedown', onDocClick);
@@ -320,32 +312,370 @@ export const StartPage: React.FC = () => {
       document.removeEventListener('mousedown', onDocClick);
       document.removeEventListener('keydown', onKeyDown);
     };
-  }, [clusterMenuOpen, modelMenuOpen, activeCard]);
+  }, [clusterMenuOpen, activeCard, createClusterOpen]);
 
   const selectedCluster = selectedClusterId
     ? store.clusters.find((c) => c.id === selectedClusterId)
     : undefined;
 
-  const browsingProvider = useMemo(
-    () =>
-      PROVIDER_CATALOG.find((p) => p.id === browsingProviderId) ??
-      PROVIDER_CATALOG[0],
-    [browsingProviderId]
+  const startHashCommands = useMemo<HashCommandItem[]>(
+    () => [
+      {
+        id: 'cmd_conflict',
+        command: 'conflict',
+        label: '对比冲突',
+        description: '唤起 @Gamma 对照检索材料间的互斥论据与过早收敛风险',
+        category: 'workflow',
+        icon: <ShieldAlert className="h-3.5 w-3.5" strokeWidth={2} />,
+        kindLabel: '对话模式',
+        keywords: 'gamma 冲突 矛盾 对照 质询',
+      },
+      {
+        id: 'cmd_portrait',
+        command: 'portrait',
+        label: '个人画像',
+        description: '梳理当前上下文的 Personal Model 演化并提交候选节点提案',
+        category: 'workflow',
+        icon: <Sparkles className="h-3.5 w-3.5" strokeWidth={2} />,
+        kindLabel: '对话模式',
+        keywords: 'personal model 画像 偏好 认知',
+      },
+      {
+        id: 'cmd_handoff',
+        command: 'handoff',
+        label: '生成交接',
+        description: '打包项目取舍、指标边界与阻塞项为 Context Passport 交接包',
+        category: 'workflow',
+        icon: <PackageCheck className="h-3.5 w-3.5" strokeWidth={2} />,
+        kindLabel: '对话模式',
+        keywords: 'handoff passport 交接 简报 打包',
+      },
+      {
+        id: 'cmd_rules',
+        command: 'rules',
+        label: '防幻觉红线',
+        description: '制定未裁决提案隔离与强制引用出处规则，生成协作红线提案',
+        category: 'workflow',
+        icon: <ListChecks className="h-3.5 w-3.5" strokeWidth={2} />,
+        kindLabel: '对话模式',
+        keywords: '规则 红线 协议 约束',
+      },
+      {
+        id: 'cmd_style',
+        command: 'style',
+        label: '主页编排',
+        description: '用自然语言将目标 Cluster 主页编排为高管简报、蓝图或研报风格',
+        category: 'workflow',
+        icon: <Palette className="h-3.5 w-3.5" strokeWidth={2} />,
+        kindLabel: '对话模式',
+        keywords: '风格 排版 视觉 换肤',
+      },
+      {
+        id: 'cmd_import',
+        command: 'import',
+        label: '导入资料',
+        description: '立即打开双轨材料分流弹窗（支持文档、截图与文本粘贴）',
+        category: 'workspace',
+        icon: <Inbox className="h-3.5 w-3.5" strokeWidth={2} />,
+        kindLabel: '立即打开',
+        keywords: '添加 上传 资料 导入',
+      },
+      {
+        id: 'cmd_automation',
+        command: 'automation',
+        label: '新建自动化',
+        description: '前往自动化页面并直接打开 3 步常驻代理创建向导',
+        category: 'workspace',
+        icon: <Zap className="h-3.5 w-3.5" strokeWidth={2} />,
+        kindLabel: '前往创建',
+        keywords: '定时 巡检 自动化 workflow',
+      },
+      {
+        id: 'cmd_new_cluster',
+        command: 'new-cluster',
+        label: '新建 Cluster',
+        description: '在当前页快速新建协作 Cluster 并带入能力问题骨架',
+        category: 'workspace',
+        icon: <FolderPlus className="h-3.5 w-3.5" strokeWidth={2} />,
+        kindLabel: '立即打开',
+        keywords: 'cluster 项目 创建 工作区',
+      },
+      {
+        id: 'cmd_recent',
+        command: 'recent',
+        label: '最近记录',
+        description: '从右侧滑出最近触碰的 Cluster、材料与结构化对象抽屉',
+        category: 'workspace',
+        icon: <Clock className="h-3.5 w-3.5" strokeWidth={2} />,
+        kindLabel: '侧滑面板',
+        keywords: 'recent 最近 历史',
+      },
+      {
+        id: 'cmd_proposals',
+        command: 'proposals',
+        label: '待裁决提案',
+        description: `查看总览队列（当前共有 ${pendingProposalCount} 条待人工裁决提案）`,
+        category: 'workspace',
+        icon: <LayoutTemplate className="h-3.5 w-3.5" strokeWidth={2} />,
+        kindLabel: `${pendingProposalCount} 待裁决`,
+        keywords: 'proposal 提案 审批 总览',
+      },
+      {
+        id: 'cmd_sync',
+        command: 'sync',
+        label: '扩展与接口',
+        description: '前往 Sync 管理浏览器扩展、MCP 服务、CLI 与 REST API',
+        category: 'workspace',
+        icon: <Plug className="h-3.5 w-3.5" strokeWidth={2} />,
+        kindLabel: '前往页面',
+        keywords: 'sync mcp cli 扩展 接口',
+      },
+      {
+        id: 'cmd_effort',
+        command: 'effort',
+        label: '切换推理深度',
+        description: `当前为 ${currentEffort}，点击在 xhigh / high / balanced 间切换`,
+        category: 'mode',
+        icon: <Gauge className="h-3.5 w-3.5" strokeWidth={2} />,
+        kindLabel: currentEffort,
+        keywords: 'reasoning effort 深度 xhigh balanced',
+      },
+      {
+        id: 'cmd_scope',
+        command: 'scope',
+        label: '切换团队 / 个人视野',
+        description: `当前为「${scopeMode === 'team' ? '团队' : '个人'}」，点击快速切换上下文范围`,
+        category: 'mode',
+        icon: <Cloud className="h-3.5 w-3.5" strokeWidth={2} />,
+        kindLabel: scopeMode === 'team' ? '团队' : '个人',
+        keywords: 'scope 团队 个人 视野',
+      },
+      {
+        id: 'cmd_model',
+        command: 'tier',
+        label: '切换 DeepSeek 挡位',
+        description: `当前为 ${activeTierMeta.label}（${activeTierMeta.engineLabel}），点击在 Fast / Heavy / MAX 间切换`,
+        category: 'mode',
+        icon: <SlidersHorizontal className="h-3.5 w-3.5" strokeWidth={2} />,
+        kindLabel: activeTierMeta.label,
+        keywords: 'model 模型 fast heavy max deepseek 挡位',
+      },
+      {
+        id: 'cmd_billing',
+        command: 'upgrade',
+        label: '套餐额度与订阅升级',
+        description: '查看 Fast / Heavy / MAX 配额并通过 PayPal / 微信 / 支付宝升级 Plus',
+        category: 'workspace',
+        icon: <Crown className="h-3.5 w-3.5" strokeWidth={2} />,
+        kindLabel: store.subscription.plan.toUpperCase(),
+        keywords: 'plus pro billing 支付 订阅 套餐 额度',
+      },
+    ],
+    [pendingProposalCount, currentEffort, scopeMode, activeTierMeta, store.subscription.plan]
   );
 
-  const canSubmit = Boolean(input.trim() || mentions.length > 0);
+  const handleSelectHashCommand = (cmd: HashCommandItem) => {
+    switch (cmd.id) {
+      case 'cmd_import':
+        gscActions.openAddMaterialModal(selectedClusterId);
+        return;
+      case 'cmd_automation':
+        navigate('/automations?new=1');
+        return;
+      case 'cmd_new_cluster':
+        setCreateClusterOpen(true);
+        return;
+      case 'cmd_recent':
+        setRecentOpen(true);
+        return;
+      case 'cmd_proposals':
+        navigate('/overview');
+        return;
+      case 'cmd_sync':
+        navigate('/sync');
+        return;
+      case 'cmd_billing':
+        navigate('/billing');
+        return;
+      case 'cmd_effort': {
+        const order: Array<'xhigh' | 'high' | 'balanced'> = [
+          'xhigh',
+          'high',
+          'balanced',
+        ];
+        const next = order[(order.indexOf(currentEffort) + 1) % order.length];
+        gscActions.updateSettings({ reasoningEffort: next });
+        emitTactileToast(`推理深度已切换为 ${next}`, 'info');
+        requestAnimationFrame(() => inputRef.current?.focus());
+        return;
+      }
+      case 'cmd_scope': {
+        const next = scopeMode === 'team' ? 'personal' : 'team';
+        setScopeMode(next);
+        emitTactileToast(
+          `上下文视野已切至「${next === 'team' ? '团队' : '个人'}」`,
+          'info'
+        );
+        requestAnimationFrame(() => inputRef.current?.focus());
+        return;
+      }
+      case 'cmd_model': {
+        const order: ModelTierId[] = ['fast', 'heavy', 'max'];
+        const next = order[(order.indexOf(activeTier) + 1) % order.length];
+        gscActions.selectModelTier(next);
+        const meta = getModelTierMeta(next);
+        emitTactileToast(`已切至 DeepSeek ${meta.label}（${meta.engineLabel}）`, 'info');
+        requestAnimationFrame(() => inputRef.current?.focus());
+        return;
+      }
+      case 'cmd_conflict': {
+        setActiveHashMode({
+          id: cmd.id,
+          command: cmd.command,
+          label: cmd.label,
+        });
+        if (!mentions.some((m) => m.id === 'comp_gamma')) {
+          setMentions((prev) => [
+            ...prev,
+            {
+              id: 'comp_gamma',
+              label: 'Gamma（跨视角对照质询）',
+              kind: 'companion',
+            },
+          ]);
+        }
+        if (!input.trim()) {
+          setInput(
+            `使用 @Gamma 对照检查${
+              selectedCluster ? `「${selectedCluster.name}」` : '当前上下文'
+            }中是否存在互斥论据或过早收敛风险`
+          );
+        }
+        requestAnimationFrame(() => inputRef.current?.focus());
+        return;
+      }
+      case 'cmd_portrait': {
+        setScopeMode('personal');
+        setActiveHashMode({
+          id: cmd.id,
+          command: cmd.command,
+          label: cmd.label,
+        });
+        if (!input.trim()) {
+          setInput(
+            `梳理我在${
+              selectedCluster ? `「${selectedCluster.name}」` : '近期项目'
+            }上的 Personal Model 演化并生成画像提案`
+          );
+        }
+        requestAnimationFrame(() => inputRef.current?.focus());
+        return;
+      }
+      case 'cmd_handoff': {
+        setActiveHashMode({
+          id: cmd.id,
+          command: cmd.command,
+          label: cmd.label,
+        });
+        if (!input.trim()) {
+          setInput(
+            `打包${
+              selectedCluster ? `「${selectedCluster.name}」` : '当前项目'
+            }核心取舍、BOM 边界与待补齐阻塞，生成外部 Agent 交接简报`
+          );
+        }
+        requestAnimationFrame(() => inputRef.current?.focus());
+        return;
+      }
+      case 'cmd_rules': {
+        setActiveHashMode({
+          id: cmd.id,
+          command: cmd.command,
+          label: cmd.label,
+        });
+        if (!input.trim()) {
+          setInput(
+            `为${
+              selectedCluster ? `「${selectedCluster.name}」` : '工作区'
+            }制定两条防幻觉写回红线，约束未裁决提案不可被下游读取`
+          );
+        }
+        requestAnimationFrame(() => inputRef.current?.focus());
+        return;
+      }
+      case 'cmd_style': {
+        const targetCl = selectedCluster ?? store.clusters[0];
+        if (targetCl && !selectedClusterId) {
+          setSelectedClusterId(targetCl.id);
+        }
+        setActiveHashMode({
+          id: cmd.id,
+          command: cmd.command,
+          label: cmd.label,
+        });
+        if (!input.trim()) {
+          setInput(
+            `将「${
+              targetCl?.name ?? '当前 Cluster'
+            }」主页信息编排设为高管简报视觉风格`
+          );
+        }
+        requestAnimationFrame(() => inputRef.current?.focus());
+        return;
+      }
+      default:
+        return;
+    }
+  };
+
+  const canSubmit = Boolean(
+    input.trim() || mentions.length > 0 || activeHashMode
+  );
 
   const handleSubmit = () => {
-    const q = input.trim();
-    if (!q && mentions.length === 0) return;
+    const rawText = input.trim();
+    const modePromptPrefix = activeHashMode
+      ? activeHashMode.id === 'cmd_conflict'
+        ? '【对比冲突】'
+        : activeHashMode.id === 'cmd_portrait'
+        ? '【Personal Model 画像演化】'
+        : activeHashMode.id === 'cmd_handoff'
+        ? '【生成交接 Context Passport】'
+        : activeHashMode.id === 'cmd_rules'
+        ? '【制定防幻觉写回红线规则】'
+        : activeHashMode.id === 'cmd_style'
+        ? '【主页视觉排版】'
+        : ''
+      : '';
+    const finalPrompt =
+      rawText || modePromptPrefix
+        ? `${modePromptPrefix && !rawText.includes(modePromptPrefix.slice(1, 3)) ? `${modePromptPrefix} ` : ''}${rawText}`.trim()
+        : '';
+
+    if (!finalPrompt && mentions.length === 0) return;
     const chatId = gscActions.startChatFromPrompt(
-      q,
+      finalPrompt,
       selectedClusterId,
       mentions
     );
     setInput('');
     setMentions([]);
+    setActiveHashMode(null);
     navigate(`/chat/${chatId}`);
+  };
+
+  const handleQuickCreateCluster = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newClusterName.trim()) return;
+    const created = gscActions.createCluster(newClusterName, newClusterDef, {
+      withTemplateQuestions: newClusterTpl !== 'blank',
+      templateId: newClusterTpl,
+    });
+    setCreateClusterOpen(false);
+    setNewClusterName('');
+    setNewClusterDef('');
+    emitTactileToast(`已创建 Cluster「${created.name}」`, 'success');
+    navigate(`/clusters/${created.id}`);
   };
 
   const launchCaseDemo = (preset: StartCasePreset) => {
@@ -385,6 +715,7 @@ export const StartPage: React.FC = () => {
   const fillPresetToComposer = (preset: StartCasePreset) => {
     setInput(preset.prompt);
     setMentions(preset.mentions);
+    setActiveHashMode(null);
     if (preset.clusterId) {
       setSelectedClusterId(preset.clusterId);
     }
@@ -394,6 +725,20 @@ export const StartPage: React.FC = () => {
 
   return (
     <div className="gsc-page-enter relative flex min-h-full w-full flex-col items-center justify-center px-5 sm:px-8 py-8 lg:py-10">
+      {/* Top-Right Monochrome Gray SVG Trigger for Demoted Recent Side Panel */}
+      <div className="absolute right-5 top-4 sm:right-7 sm:top-5 z-20 flex items-center">
+        <button
+          type="button"
+          onClick={() => setRecentOpen(true)}
+          aria-expanded={recentOpen}
+          aria-label="最近记录"
+          title="查看最近触碰的材料与 Cluster"
+          className="inline-flex h-8 w-8 items-center justify-center rounded-[8px] text-[var(--gsc-ink-muted)] hover:bg-[var(--gsc-surface-muted)] hover:text-[var(--gsc-ink-secondary)] transition-colors cursor-pointer"
+        >
+          <Clock className="h-[18px] w-[18px]" strokeWidth={2} />
+        </button>
+      </div>
+
       <div className="w-full max-w-[820px] flex flex-col gap-6">
         {/* 1. Greeting Header */}
         <header className="space-y-1.5 px-0.5">
@@ -699,9 +1044,18 @@ export const StartPage: React.FC = () => {
             formClassName="rounded-[15px] border border-[var(--gsc-border)] bg-[var(--gsc-canvas)]/75 px-4 pt-3.5 pb-2.5 space-y-3 focus-within:border-[var(--gsc-border-strong)] transition-colors"
             inputClassName="h-9 text-[13.5px]"
             ariaLabel="GSC 上下文指令输入框"
-            placeholder="按@调出子菜单，可调用GSC里的任何素材"
-            dockFooterLeftSlot={
-              <div className="flex items-center gap-2">
+            placeholder="按 @ 调用任何素材与伴灵，按 # 或点击下方 # 触发各种功能"
+            hashCommands={startHashCommands}
+            onSelectHashCommand={handleSelectHashCommand}
+            activeHashMode={activeHashMode}
+            onClearHashMode={() => setActiveHashMode(null)}
+            renderDockFooterLeft={({
+              toggleAt,
+              toggleHash,
+              isAtOpen,
+              isHashOpen,
+            }) => (
+              <div className="flex items-center gap-1.5">
                 <button
                   type="button"
                   onClick={() => gscActions.openAddMaterialModal(selectedClusterId)}
@@ -712,190 +1066,42 @@ export const StartPage: React.FC = () => {
                   <Plus className="h-4 w-4" strokeWidth={2.2} />
                 </button>
 
-                {/* Model & Reasoning Effort Selector */}
-                <div className="relative" ref={modelMenuRef}>
-                  <button
-                    type="button"
-                    onClick={() => setModelMenuOpen((v) => !v)}
-                    aria-expanded={modelMenuOpen}
-                    aria-haspopup="dialog"
-                    className={`inline-flex items-center gap-1.5 rounded-[8px] px-2 py-1 text-[12px] font-semibold cursor-pointer transition-colors ${
-                      modelMenuOpen
-                        ? 'bg-[var(--gsc-surface-muted)] text-[var(--gsc-ink-primary)]'
-                        : 'text-[var(--gsc-ink-secondary)] hover:bg-[var(--gsc-surface-muted)] hover:text-[var(--gsc-ink-primary)]'
-                    }`}
-                    title="切换推理模型与思考深度"
-                  >
-                    <ProviderLogo
-                      id={store.settings.providerId}
-                      size={15}
-                      className="rounded-[4px]"
-                    />
-                    <span className="truncate max-w-[160px] text-[var(--gsc-ink-primary)]/90">
-                      {formatModelLabel(store.settings.modelName)}
-                    </span>
-                    <span className="font-mono-tabular text-[11px] text-[var(--gsc-ink-muted)]">
-                      {currentEffort}
-                    </span>
-                    <ChevronDown
-                      className={`h-3 w-3 text-[var(--gsc-ink-muted)] transition-transform duration-150 ${
-                        modelMenuOpen ? 'rotate-180' : ''
-                      }`}
-                      strokeWidth={2}
-                    />
-                  </button>
+                <button
+                  type="button"
+                  onClick={toggleAt}
+                  aria-expanded={isAtOpen}
+                  className={`inline-flex h-7 items-center gap-1 rounded-[8px] px-2 text-[12px] font-semibold cursor-pointer transition-colors whitespace-nowrap ${
+                    isAtOpen
+                      ? 'bg-[var(--gsc-surface-muted)] text-[var(--gsc-tau)]'
+                      : 'text-[var(--gsc-ink-secondary)] hover:bg-[var(--gsc-surface-muted)] hover:text-[var(--gsc-ink-primary)]'
+                  }`}
+                  title="引用 Cluster、材料、对象、提案或伴灵（@）"
+                  aria-label="插入 @ 引用"
+                >
+                  <AtSign className="h-3.5 w-3.5" strokeWidth={2} />
+                  <span className="hidden sm:inline">引用</span>
+                </button>
 
-                  {modelMenuOpen && (
-                    <div
-                      role="dialog"
-                      aria-label="选择推理模型与思考深度"
-                      className="cf-card absolute left-0 bottom-full mb-2.5 z-50 w-[min(440px,calc(100vw-48px))] overflow-hidden"
-                      style={{ boxShadow: 'var(--shadow-overlay)' }}
-                    >
-                      {/* Reasoning Effort Row */}
-                      <div className="flex items-center justify-between gap-2 border-b border-[var(--gsc-border)] px-3 py-2.5 bg-[var(--gsc-surface-muted)]/40">
-                        <span className="text-[11.5px] font-semibold text-[var(--gsc-ink-secondary)] whitespace-nowrap">
-                          推理深度
-                        </span>
-                        <div className="flex items-center gap-1 rounded-[8px] bg-[var(--gsc-canvas)]/80 p-0.5 border border-[var(--gsc-border)]">
-                          {EFFORT_LEVELS.map((lv) => {
-                            const active = currentEffort === lv.id;
-                            return (
-                              <button
-                                key={lv.id}
-                                type="button"
-                                onClick={() =>
-                                  gscActions.updateSettings({
-                                    reasoningEffort: lv.id,
-                                  })
-                                }
-                                className={`inline-flex items-center gap-1 rounded-[6px] px-2 py-1 text-[11px] cursor-pointer transition-colors whitespace-nowrap ${
-                                  active
-                                    ? 'bg-[var(--gsc-surface)] font-semibold text-[var(--gsc-ink-primary)] shadow-[var(--shadow-card)]'
-                                    : 'text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)]'
-                                }`}
-                                title={lv.hint}
-                              >
-                                <span className="font-mono-tabular">{lv.label}</span>
-                                <span className="hidden sm:inline text-[10.5px] opacity-80">
-                                  · {lv.hint}
-                                </span>
-                              </button>
-                            );
-                          })}
-                        </div>
-                      </div>
+                <button
+                  type="button"
+                  onClick={toggleHash}
+                  aria-expanded={isHashOpen}
+                  className={`inline-flex h-7 items-center gap-1 rounded-[8px] px-2 text-[12px] font-semibold cursor-pointer transition-colors whitespace-nowrap border ${
+                    isHashOpen
+                      ? 'border-[var(--cf-orange)]/45 bg-[var(--cf-orange-soft)] text-[var(--cf-orange)]'
+                      : 'border-transparent text-[var(--gsc-ink-secondary)] hover:bg-[var(--gsc-surface-muted)] hover:text-[var(--gsc-ink-primary)]'
+                  }`}
+                  title="点击或键入 # 触发各种 GSC 快捷功能与工作流"
+                  aria-label="点击 # 触发功能菜单"
+                >
+                  <Hash className="h-3.5 w-3.5 text-[var(--cf-orange)]" strokeWidth={2.2} />
+                  <span>功能</span>
+                </button>
 
-                      {/* Two-Column Provider + Model Picker */}
-                      <div className="grid grid-cols-12 h-[252px]">
-                        {/* Left: Providers */}
-                        <div className="col-span-5 border-r border-[var(--gsc-border)] overflow-y-auto p-1.5 space-y-0.5">
-                          {PROVIDER_CATALOG.map((p) => {
-                            const isBrowsing = p.id === browsingProvider.id;
-                            const isActiveProvider =
-                              p.id === store.settings.providerId;
-                            return (
-                              <button
-                                key={p.id}
-                                type="button"
-                                onClick={() => setBrowsingProviderId(p.id)}
-                                className={`flex w-full items-center justify-between gap-1.5 rounded-[8px] px-2 py-1.5 text-left text-[12px] cursor-pointer transition-colors ${
-                                  isBrowsing
-                                    ? 'bg-[var(--gsc-surface-muted)] font-semibold text-[var(--gsc-ink-primary)]'
-                                    : 'text-[var(--gsc-ink-secondary)] hover:bg-[var(--gsc-surface-muted)]/60 hover:text-[var(--gsc-ink-primary)]'
-                                }`}
-                              >
-                                <span className="flex items-center gap-2 min-w-0">
-                                  <ProviderLogo id={p.id} size={15} />
-                                  <span className="truncate">{p.label}</span>
-                                </span>
-                                {isActiveProvider && (
-                                  <span className="text-[10px] font-medium text-[var(--cf-orange)] shrink-0">
-                                    当前
-                                  </span>
-                                )}
-                              </button>
-                            );
-                          })}
-                        </div>
-
-                        {/* Right: Models for Browsed Provider */}
-                        <div className="col-span-7 flex flex-col justify-between overflow-y-auto p-2">
-                          <div className="space-y-1">
-                            <div className="px-2 py-1 text-[11px] font-medium text-[var(--gsc-ink-muted)] truncate">
-                              {browsingProvider.tag}
-                            </div>
-                            {browsingProvider.models.map((m) => {
-                              const selected =
-                                store.settings.providerId === browsingProvider.id &&
-                                store.settings.modelName === m;
-                              return (
-                                <button
-                                  key={m}
-                                  type="button"
-                                  onClick={() => {
-                                    gscActions.selectStartModel({
-                                      providerId: browsingProvider.id,
-                                      provider: browsingProvider.label,
-                                      modelName: m,
-                                      baseUrl: browsingProvider.defaultUrl,
-                                    });
-                                    setModelMenuOpen(false);
-                                  }}
-                                  className={`flex w-full items-center justify-between gap-2 rounded-[8px] px-2.5 py-2 text-left text-[12px] cursor-pointer transition-colors ${
-                                    selected
-                                      ? 'bg-[var(--gsc-surface-muted)] font-semibold text-[var(--gsc-ink-primary)]'
-                                      : 'text-[var(--gsc-ink-secondary)] hover:bg-[var(--gsc-surface-muted)]/60 hover:text-[var(--gsc-ink-primary)]'
-                                  }`}
-                                >
-                                  <div className="min-w-0">
-                                    <div className="truncate">
-                                      {formatModelLabel(m)}
-                                    </div>
-                                    <div className="truncate font-mono-tabular text-[10.5px] text-[var(--gsc-ink-muted)]">
-                                      {m}
-                                    </div>
-                                  </div>
-                                  {selected && (
-                                    <Check
-                                      className="h-3.5 w-3.5 text-[var(--cf-orange)] shrink-0"
-                                      strokeWidth={2.2}
-                                    />
-                                  )}
-                                </button>
-                              );
-                            })}
-                          </div>
-                        </div>
-                      </div>
-
-                      {/* Popover Footer */}
-                      <div className="flex items-center justify-between gap-2 border-t border-[var(--gsc-border)] px-3 py-2 text-[11px] text-[var(--gsc-ink-muted)] bg-[var(--gsc-surface-muted)]/30">
-                        <span className="truncate">
-                          {store.settings.providerId === 'local_demo' ||
-                          store.settings.providerId === 'ollama'
-                            ? '本地直连引擎'
-                            : store.settings.keyConfigured
-                            ? `已配置 ${store.settings.provider} 密钥`
-                            : '需配置 API 密钥'}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setModelMenuOpen(false);
-                            navigate('/settings/model');
-                          }}
-                          className="inline-flex items-center gap-1 font-semibold text-[var(--gsc-ink-primary)] hover:text-[var(--cf-orange)] cursor-pointer transition-colors whitespace-nowrap shrink-0"
-                        >
-                          <SlidersHorizontal className="h-3 w-3" strokeWidth={2} />
-                          <span>更多模型与密钥设置</span>
-                        </button>
-                      </div>
-                    </div>
-                  )}
-                </div>
+                {/* Direct 1-click Inline DeepSeek Model Tier Switcher (Fast / Heavy / MAX) */}
+                <InlineTierSwitcher />
               </div>
-            }
+            )}
             submitSlot={
               <button
                 type="submit"
@@ -913,6 +1119,122 @@ export const StartPage: React.FC = () => {
           />
         </section>
       </div>
+
+      <StartRecentDrawer
+        open={recentOpen}
+        onClose={() => setRecentOpen(false)}
+      />
+
+      {/* Quick Create Cluster Modal (triggered by #新建Cluster) */}
+      {createClusterOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4"
+          onClick={() => setCreateClusterOpen(false)}
+          role="dialog"
+          aria-modal="true"
+          aria-label="新建 Cluster"
+        >
+          <form
+            onClick={(e) => e.stopPropagation()}
+            onSubmit={handleQuickCreateCluster}
+            className="w-full max-w-[460px] rounded-[18px] border border-[var(--gsc-border-strong)] bg-[var(--gsc-surface)] dark:bg-[var(--gsc-canvas)] p-6 space-y-4 shadow-[var(--shadow-overlay)]"
+          >
+            <div className="flex items-center justify-between border-b border-[var(--gsc-border-subtle)] pb-3">
+              <div>
+                <h2 className="text-[16px] font-bold text-[var(--gsc-ink-primary)]">
+                  新建协作 Cluster
+                </h2>
+                <p className="text-[12px] text-[var(--gsc-ink-muted)] mt-0.5">
+                  创建后自动建立问题骨架并进入独立上下文边界。
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setCreateClusterOpen(false)}
+                className="rounded-[8px] p-1.5 text-[var(--gsc-ink-muted)] hover:bg-[var(--gsc-surface-muted)] cursor-pointer"
+                aria-label="关闭新建 Cluster 弹窗"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="space-y-3 text-[12.5px]">
+              <label className="block space-y-1">
+                <span className="font-semibold text-[var(--gsc-ink-secondary)]">
+                  Cluster 名称 *
+                </span>
+                <input
+                  type="text"
+                  required
+                  autoFocus
+                  value={newClusterName}
+                  onChange={(e) => setNewClusterName(e.target.value)}
+                  placeholder="例如：Q1 线下体验店选址研究"
+                  className="h-9 w-full rounded-[9px] border border-[var(--gsc-border)] bg-[var(--gsc-canvas)] px-3 text-[13px] text-[var(--gsc-ink-primary)] focus:outline-none focus:border-[var(--cf-orange)]"
+                />
+              </label>
+
+              <label className="block space-y-1">
+                <span className="font-semibold text-[var(--gsc-ink-secondary)]">
+                  一句核心定位
+                </span>
+                <input
+                  type="text"
+                  value={newClusterDef}
+                  onChange={(e) => setNewClusterDef(e.target.value)}
+                  placeholder="说明这个项目要回答什么问题或产出的决策…"
+                  className="h-9 w-full rounded-[9px] border border-[var(--gsc-border)] bg-[var(--gsc-canvas)] px-3 text-[13px] text-[var(--gsc-ink-primary)] focus:outline-none focus:border-[var(--cf-orange)]"
+                />
+              </label>
+
+              <div className="space-y-1.5">
+                <span className="block font-semibold text-[var(--gsc-ink-secondary)]">
+                  骨架模板
+                </span>
+                <div className="flex flex-wrap gap-1.5">
+                  {[
+                    { id: 'research' as ClusterTemplateId, label: '产品调研' },
+                    { id: 'takeover' as ClusterTemplateId, label: '接手既有工作' },
+                    { id: 'handoff' as ClusterTemplateId, label: 'Agent 交接包' },
+                    { id: 'contrast' as ClusterTemplateId, label: '分歧对照' },
+                    { id: 'blank' as ClusterTemplateId, label: '空白' },
+                  ].map((tpl) => {
+                    const active = newClusterTpl === tpl.id;
+                    return (
+                      <button
+                        key={tpl.id}
+                        type="button"
+                        onClick={() => setNewClusterTpl(tpl.id)}
+                        className={`h-7 rounded-[7px] border px-2.5 text-[12px] font-medium transition-colors cursor-pointer ${
+                          active
+                            ? 'border-[var(--cf-orange)] bg-[var(--cf-orange-soft)] text-[var(--gsc-ink-primary)]'
+                            : 'border-[var(--gsc-border)] bg-[var(--gsc-canvas)] text-[var(--gsc-ink-secondary)]'
+                        }`}
+                      >
+                        {tpl.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+
+            <div className="flex items-center justify-end gap-2 border-t border-[var(--gsc-border-subtle)] pt-3">
+              <ActionButton
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => setCreateClusterOpen(false)}
+              >
+                取消
+              </ActionButton>
+              <ActionButton type="submit" size="sm" variant="cf-primary">
+                创建并进入
+              </ActionButton>
+            </div>
+          </form>
+        </div>
+      )}
     </div>
   );
 };

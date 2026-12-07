@@ -1,11 +1,30 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { AtSign, X } from 'lucide-react';
+import { AtSign, Hash, X } from 'lucide-react';
 import { GammaSpirit, TauSpirit } from '../brand/BrandAssets';
 import { useGscStore } from '../../store/store';
 import type { ChatMentionRef, Cluster, MentionKind } from '../../types/gsc';
 import { ClusterSymbol, TypeIcon, getKindLabel } from '../ui/TypeIcon';
 
 type FilterTab = 'all' | 'cluster' | 'raw' | 'object' | 'proposal' | 'companion';
+export type HashCommandCategory = 'workflow' | 'workspace' | 'mode';
+type HashFilterTab = 'all' | HashCommandCategory;
+
+export interface HashCommandItem {
+  id: string;
+  command: string;
+  label: string;
+  description: string;
+  category: HashCommandCategory;
+  icon: React.ReactNode;
+  kindLabel: string;
+  keywords?: string;
+}
+
+export interface ActiveHashMode {
+  id: string;
+  command: string;
+  label: string;
+}
 
 const FILTER_TABS: Array<{ id: FilterTab; label: string }> = [
   { id: 'all', label: '全部' },
@@ -14,6 +33,13 @@ const FILTER_TABS: Array<{ id: FilterTab; label: string }> = [
   { id: 'object', label: '对象' },
   { id: 'proposal', label: '提案' },
   { id: 'companion', label: '伴灵' },
+];
+
+const HASH_TABS: Array<{ id: HashFilterTab; label: string }> = [
+  { id: 'all', label: '全部' },
+  { id: 'workflow', label: '对话编排' },
+  { id: 'workspace', label: '工作台动作' },
+  { id: 'mode', label: '推理与视野' },
 ];
 
 interface TriggerMatch {
@@ -35,9 +61,34 @@ function detectActiveAtTrigger(text: string, cursorPos: number): TriggerMatch | 
 
   const query = before.slice(atIndex + 1);
   // 若查询片段中已键入空格或换行，视作结束行内过滤
-  if (/[\s@]/.test(query)) return null;
+  if (/[\s@#]/.test(query)) return null;
 
   return { atIndex, cursorPos: safePos, query };
+}
+
+interface HashTriggerMatch {
+  hashIndex: number;
+  cursorPos: number;
+  query: string;
+}
+
+function detectActiveHashTrigger(
+  text: string,
+  cursorPos: number
+): HashTriggerMatch | null {
+  const safePos = Math.max(0, Math.min(cursorPos, text.length));
+  const before = text.slice(0, safePos);
+  const hashIndex = before.lastIndexOf('#');
+  if (hashIndex === -1) return null;
+
+  if (hashIndex > 0 && /[A-Za-z0-9]/.test(before[hashIndex - 1])) {
+    return null;
+  }
+
+  const query = before.slice(hashIndex + 1);
+  if (/[\s@#]/.test(query)) return null;
+
+  return { hashIndex, cursorPos: safePos, query };
 }
 
 function renderHighlightedText(text: string, query: string): React.ReactNode {
@@ -160,6 +211,16 @@ interface MentionInputBarProps {
   isGenerating?: boolean;
   hintText?: string;
   dockFooterLeftSlot?: React.ReactNode;
+  renderDockFooterLeft?: (helpers: {
+    toggleAt: () => void;
+    toggleHash: () => void;
+    isAtOpen: boolean;
+    isHashOpen: boolean;
+  }) => React.ReactNode;
+  hashCommands?: HashCommandItem[];
+  onSelectHashCommand?: (cmd: HashCommandItem) => void;
+  activeHashMode?: ActiveHashMode | null;
+  onClearHashMode?: () => void;
 }
 
 export const MentionInputBar: React.FC<MentionInputBarProps> = ({
@@ -183,6 +244,11 @@ export const MentionInputBar: React.FC<MentionInputBarProps> = ({
   isGenerating = false,
   hintText,
   dockFooterLeftSlot,
+  renderDockFooterLeft,
+  hashCommands = [],
+  onSelectHashCommand,
+  activeHashMode = null,
+  onClearHashMode,
 }) => {
   const store = useGscStore();
   const internalInputRef = useRef<HTMLInputElement>(null);
@@ -197,8 +263,11 @@ export const MentionInputBar: React.FC<MentionInputBarProps> = ({
 
   const [cursorPos, setCursorPos] = useState(value.length);
   const [activeTab, setActiveTab] = useState<FilterTab>('all');
+  const [hashTab, setHashTab] = useState<HashFilterTab>('all');
   const [highlightIndex, setHighlightIndex] = useState(0);
+  const [hashHighlightIndex, setHashHighlightIndex] = useState(0);
   const [dismissedAtIndex, setDismissedAtIndex] = useState<number | null>(null);
+  const [dismissedHashIndex, setDismissedHashIndex] = useState<number | null>(null);
   const [duplicateNotice, setDuplicateNotice] = useState<string | null>(null);
 
   // Auto-resize multiline textarea smoothly up to 168px (~7 lines)
@@ -212,15 +281,43 @@ export const MentionInputBar: React.FC<MentionInputBarProps> = ({
     el.style.overflowY = el.scrollHeight > 168 ? 'auto' : 'hidden';
   }, [value, multiline, textareaRef]);
 
-  const activeTrigger = useMemo(
+  const rawAtTrigger = useMemo(
     () => detectActiveAtTrigger(value, cursorPos),
     [value, cursorPos]
   );
 
+  const rawHashTrigger = useMemo(
+    () =>
+      hashCommands.length > 0
+        ? detectActiveHashTrigger(value, cursorPos)
+        : null,
+    [value, cursorPos, hashCommands.length]
+  );
+
+  // If both @ and # appear before cursor, whichever is closer to cursor wins
+  const activeTrigger = useMemo(() => {
+    if (!rawAtTrigger) return null;
+    if (rawHashTrigger && rawHashTrigger.hashIndex > rawAtTrigger.atIndex) {
+      return null;
+    }
+    return rawAtTrigger;
+  }, [rawAtTrigger, rawHashTrigger]);
+
+  const activeHashTrigger = useMemo(() => {
+    if (!rawHashTrigger) return null;
+    if (rawAtTrigger && rawAtTrigger.atIndex > rawHashTrigger.hashIndex) {
+      return null;
+    }
+    return rawHashTrigger;
+  }, [rawAtTrigger, rawHashTrigger]);
+
   const isOpen =
     activeTrigger !== null && dismissedAtIndex !== activeTrigger.atIndex;
+  const isHashOpen =
+    activeHashTrigger !== null &&
+    dismissedHashIndex !== activeHashTrigger.hashIndex;
 
-  // 当出现新的 @ 位置时清除旧的关闭记录
+  // 当出现新的 @ 或 # 位置时清除旧的关闭记录
   useEffect(() => {
     if (!activeTrigger) {
       setDismissedAtIndex(null);
@@ -229,17 +326,29 @@ export const MentionInputBar: React.FC<MentionInputBarProps> = ({
     }
   }, [activeTrigger, dismissedAtIndex]);
 
+  useEffect(() => {
+    if (!activeHashTrigger) {
+      setDismissedHashIndex(null);
+    } else if (
+      dismissedHashIndex !== null &&
+      activeHashTrigger.hashIndex !== dismissedHashIndex
+    ) {
+      setDismissedHashIndex(null);
+    }
+  }, [activeHashTrigger, dismissedHashIndex]);
+
   // 点击外部收起浮层
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen && !isHashOpen) return;
     const handlePointerDown = (e: MouseEvent) => {
       if (!containerRef.current?.contains(e.target as Node)) {
         if (activeTrigger) setDismissedAtIndex(activeTrigger.atIndex);
+        if (activeHashTrigger) setDismissedHashIndex(activeHashTrigger.hashIndex);
       }
     };
     document.addEventListener('mousedown', handlePointerDown);
     return () => document.removeEventListener('mousedown', handlePointerDown);
-  }, [isOpen, activeTrigger]);
+  }, [isOpen, isHashOpen, activeTrigger, activeHashTrigger]);
 
   // 聚合 5 类候选实体：项目、原始材料、结构化对象、待裁决提案、伴灵视角
   const allCandidates = useMemo<ChatMentionRef[]>(() => {
@@ -357,9 +466,28 @@ export const MentionInputBar: React.FC<MentionInputBarProps> = ({
       .slice(0, 14);
   }, [allCandidates, activeTab, activeTrigger?.query]);
 
+  const filteredHashCommands = useMemo(() => {
+    const q = (activeHashTrigger?.query ?? '').trim().toLowerCase();
+    return hashCommands
+      .filter((cmd) => (hashTab === 'all' ? true : cmd.category === hashTab))
+      .filter((cmd) => {
+        if (!q) return true;
+        return (
+          cmd.label.toLowerCase().includes(q) ||
+          cmd.command.toLowerCase().includes(q) ||
+          cmd.description.toLowerCase().includes(q) ||
+          (cmd.keywords?.toLowerCase().includes(q) ?? false)
+        );
+      });
+  }, [hashCommands, hashTab, activeHashTrigger?.query]);
+
   useEffect(() => {
     setHighlightIndex(0);
   }, [activeTab, activeTrigger?.query, isOpen]);
+
+  useEffect(() => {
+    setHashHighlightIndex(0);
+  }, [hashTab, activeHashTrigger?.query, isHashOpen]);
 
   const selectCandidate = (candidate: ChatMentionRef) => {
     if (!activeTrigger) return;
@@ -392,6 +520,29 @@ export const MentionInputBar: React.FC<MentionInputBarProps> = ({
     });
   };
 
+  const selectHashCommand = (cmd: HashCommandItem) => {
+    if (activeHashTrigger) {
+      const before = value.slice(0, activeHashTrigger.hashIndex);
+      const after = value.slice(activeHashTrigger.cursorPos);
+      const nextValue =
+        before.endsWith(' ') && after.startsWith(' ')
+          ? `${before}${after.slice(1)}`
+          : `${before}${after}`;
+      onChange(nextValue);
+      const nextCursor = activeHashTrigger.hashIndex;
+      setCursorPos(nextCursor);
+      requestAnimationFrame(() => {
+        const el = getField();
+        if (el) {
+          el.setSelectionRange(nextCursor, nextCursor);
+        }
+      });
+    }
+    setHashTab('all');
+    setDismissedHashIndex(null);
+    onSelectHashCommand?.(cmd);
+  };
+
   const handleToggleAtButton = () => {
     const el = getField();
     if (isOpen && activeTrigger) {
@@ -420,6 +571,35 @@ export const MentionInputBar: React.FC<MentionInputBarProps> = ({
     });
   };
 
+  const handleToggleHashButton = () => {
+    if (hashCommands.length === 0) return;
+    const el = getField();
+    if (isHashOpen && activeHashTrigger) {
+      setDismissedHashIndex(activeHashTrigger.hashIndex);
+      el?.focus();
+      return;
+    }
+
+    const pos = el?.selectionStart ?? value.length;
+    const before = value.slice(0, pos);
+    const after = value.slice(pos);
+    const needsSpace = before.length > 0 && !/\s$/.test(before);
+    const insertText = needsSpace ? ' #' : '#';
+    const nextValue = `${before}${insertText}${after}`;
+    const nextPos = pos + insertText.length;
+
+    setDismissedHashIndex(null);
+    onChange(nextValue);
+    setCursorPos(nextPos);
+    requestAnimationFrame(() => {
+      const target = getField();
+      if (target) {
+        target.focus();
+        target.setSelectionRange(nextPos, nextPos);
+      }
+    });
+  };
+
   const syncCursor = (el: HTMLInputElement | HTMLTextAreaElement) => {
     setCursorPos(el.selectionStart ?? el.value.length);
   };
@@ -428,6 +608,36 @@ export const MentionInputBar: React.FC<MentionInputBarProps> = ({
     e: React.KeyboardEvent<HTMLInputElement | HTMLTextAreaElement>
   ) => {
     if (isComposingRef.current) return;
+
+    if (isHashOpen && filteredHashCommands.length > 0) {
+      if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        setHashHighlightIndex((i) => (i + 1) % filteredHashCommands.length);
+        return;
+      }
+      if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        setHashHighlightIndex(
+          (i) =>
+            (i - 1 + filteredHashCommands.length) %
+            filteredHashCommands.length
+        );
+        return;
+      }
+      if (e.key === 'Enter' || e.key === 'Tab') {
+        e.preventDefault();
+        const picked =
+          filteredHashCommands[hashHighlightIndex] ?? filteredHashCommands[0];
+        if (picked) selectHashCommand(picked);
+        return;
+      }
+    }
+
+    if (isHashOpen && e.key === 'Escape' && activeHashTrigger) {
+      e.preventDefault();
+      setDismissedHashIndex(activeHashTrigger.hashIndex);
+      return;
+    }
 
     if (isOpen && filteredCandidates.length > 0) {
       if (e.key === 'ArrowDown') {
@@ -459,23 +669,31 @@ export const MentionInputBar: React.FC<MentionInputBarProps> = ({
     // 多行模式下：Enter 发送，Shift+Enter 换行
     if (multiline && e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
-      if (!isGenerating && (value.trim().length > 0 || mentions.length > 0)) {
+      if (
+        !isGenerating &&
+        (value.trim().length > 0 || mentions.length > 0 || activeHashMode)
+      ) {
         onSubmit();
       }
       return;
     }
 
-    // 输入框光标在最左侧且没有激活浮层时，按 Backspace 移除最后一个已选引用标签
+    // 输入框光标在最左侧且没有激活浮层时，按 Backspace 移除最后一个已选引用标签或激活的功能标签
     const el = getField();
     if (
       !isOpen &&
+      !isHashOpen &&
       e.key === 'Backspace' &&
-      mentions.length > 0 &&
       (el?.selectionStart ?? 0) === 0 &&
       (el?.selectionEnd ?? 0) === 0
     ) {
-      e.preventDefault();
-      onMentionsChange(mentions.slice(0, -1));
+      if (mentions.length > 0) {
+        e.preventDefault();
+        onMentionsChange(mentions.slice(0, -1));
+      } else if (activeHashMode && onClearHashMode) {
+        e.preventDefault();
+        onClearHashMode();
+      }
     }
   };
 
@@ -496,10 +714,13 @@ export const MentionInputBar: React.FC<MentionInputBarProps> = ({
     }
   };
 
-  const activeOptionId =
-    isOpen && filteredCandidates[highlightIndex]
-      ? `mention-opt-${filteredCandidates[highlightIndex].id}`
-      : undefined;
+  const activeOptionId = isHashOpen
+    ? filteredHashCommands[hashHighlightIndex]
+      ? `hash-opt-${filteredHashCommands[hashHighlightIndex].id}`
+      : undefined
+    : isOpen && filteredCandidates[highlightIndex]
+    ? `mention-opt-${filteredCandidates[highlightIndex].id}`
+    : undefined;
 
   const isDock = variant === 'dock';
   const resolvedFormClass =
@@ -510,6 +731,107 @@ export const MentionInputBar: React.FC<MentionInputBarProps> = ({
 
   return (
     <div ref={containerRef} className="relative w-full">
+      {/* 行内 # 功能命令浮层：贴合在输入框上方 */}
+      {isHashOpen && (
+        <div
+          className="cf-card absolute bottom-full left-0 mb-2 w-full max-w-[560px] p-2 z-40 transition-opacity duration-150"
+          style={{ boxShadow: 'var(--shadow-overlay)' }}
+          role="dialog"
+          aria-label="快捷功能与工作流菜单"
+        >
+          <div className="flex items-center justify-between gap-2 pb-2 mb-1.5 border-b border-[var(--gsc-border)]">
+            <div
+              className="flex flex-wrap items-center gap-1"
+              role="tablist"
+              aria-label="功能分类筛选"
+            >
+              {HASH_TABS.map((tab) => {
+                const active = hashTab === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => setHashTab(tab.id)}
+                    className={`px-2.5 h-6 rounded-[6px] text-[11px] whitespace-nowrap transition-all duration-75 cursor-pointer border ${
+                      active
+                        ? 'bg-[var(--gsc-surface-muted)] border-[var(--gsc-border)] shadow-[var(--gsc-rim-top)] font-medium text-[var(--gsc-ink-primary)]'
+                        : 'border-transparent text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)]'
+                    }`}
+                  >
+                    {tab.label}
+                  </button>
+                );
+              })}
+            </div>
+            <span className="text-[11px] font-mono-tabular text-[var(--gsc-ink-muted)] whitespace-nowrap hidden sm:inline">
+              ↑↓ 选择 · Enter 触发
+            </span>
+          </div>
+
+          {filteredHashCommands.length === 0 ? (
+            <div className="px-3 py-5 text-center text-[12px] text-[var(--gsc-ink-muted)]">
+              未找到匹配「#{activeHashTrigger?.query}」的功能命令。
+            </div>
+          ) : (
+            <ul
+              role="listbox"
+              aria-label="可触发功能列表"
+              className="max-h-[264px] overflow-y-auto space-y-0.5"
+            >
+              {filteredHashCommands.map((cmd, idx) => {
+                const isActive = idx === hashHighlightIndex;
+                return (
+                  <li key={cmd.id} role="presentation">
+                    <button
+                      id={`hash-opt-${cmd.id}`}
+                      type="button"
+                      role="option"
+                      aria-selected={isActive}
+                      onMouseDown={(e) => {
+                        e.preventDefault();
+                        selectHashCommand(cmd);
+                      }}
+                      onMouseEnter={() => setHashHighlightIndex(idx)}
+                      className={`flex min-h-[44px] w-full items-center justify-between gap-3 rounded-[6px] px-2.5 py-2 text-left transition-colors duration-75 cursor-pointer ${
+                        isActive
+                          ? 'bg-[var(--gsc-surface-muted)] text-[var(--gsc-ink-primary)]'
+                          : 'text-[var(--gsc-ink-secondary)] hover:bg-[var(--gsc-surface-muted)]/60'
+                      }`}
+                    >
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-[6px] border border-[var(--gsc-border)] bg-[var(--gsc-surface)] shadow-[var(--gsc-rim-top)] text-[var(--cf-orange)]">
+                          {cmd.icon}
+                        </span>
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-2 text-[13px] text-[var(--gsc-ink-primary)] truncate">
+                            <span className="font-semibold">
+                              #{renderHighlightedText(cmd.label, activeHashTrigger?.query ?? '')}
+                            </span>
+                            <span className="font-mono-tabular text-[11px] text-[var(--gsc-ink-muted)]">
+                              /{cmd.command}
+                            </span>
+                          </div>
+                          <div className="text-[11px] text-[var(--gsc-ink-muted)] truncate">
+                            {cmd.description}
+                          </div>
+                        </div>
+                      </div>
+
+                      <span className="text-[11px] text-[var(--gsc-ink-muted)] shrink-0 whitespace-nowrap">
+                        {cmd.kindLabel}
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </div>
+      )}
+
       {/* 行内 @ 浮层：贴合在输入框上方，不抢输入框焦点 */}
       {isOpen && (
         <div
@@ -622,6 +944,7 @@ export const MentionInputBar: React.FC<MentionInputBarProps> = ({
       <form
         onSubmit={(e) => {
           e.preventDefault();
+          if (isHashOpen && filteredHashCommands.length > 0) return;
           if (isOpen && filteredCandidates.length > 0) return;
           if (!isGenerating) onSubmit();
         }}
@@ -629,9 +952,25 @@ export const MentionInputBar: React.FC<MentionInputBarProps> = ({
       >
         {headerSlot}
 
-        {/* 已收拢的引用标签栏 */}
-        {(mentions.length > 0 || duplicateNotice) && (
+        {/* 已收拢的 # 功能模式标签与 @ 引用标签栏 */}
+        {(activeHashMode || mentions.length > 0 || duplicateNotice) && (
           <div className="flex flex-wrap items-center gap-1.5 px-0.5">
+            {activeHashMode && (
+              <span className="inline-flex h-7 items-center gap-1.5 rounded-[6px] border border-[var(--cf-orange)]/45 bg-[var(--cf-orange-soft)] px-2 text-[12px] font-semibold text-[var(--gsc-ink-primary)] shadow-[var(--gsc-rim-top)]">
+                <Hash className="h-3 w-3 text-[var(--cf-orange)] shrink-0" strokeWidth={2.2} />
+                <span>{activeHashMode.label}</span>
+                {onClearHashMode && (
+                  <button
+                    type="button"
+                    onClick={onClearHashMode}
+                    className="ml-0.5 text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)] cursor-pointer"
+                    aria-label={`移除功能模式 ${activeHashMode.label}`}
+                  >
+                    <X className="h-3 w-3" strokeWidth={1.7} />
+                  </button>
+                )}
+              </span>
+            )}
             {mentions.map((m) => (
               <MentionChipBadge
                 key={m.id}
@@ -659,7 +998,7 @@ export const MentionInputBar: React.FC<MentionInputBarProps> = ({
                 rows={1}
                 value={value}
                 role="combobox"
-                aria-expanded={isOpen}
+                aria-expanded={isOpen || isHashOpen}
                 aria-autocomplete="list"
                 aria-activedescendant={activeOptionId}
                 aria-label={ariaLabel}
@@ -688,7 +1027,7 @@ export const MentionInputBar: React.FC<MentionInputBarProps> = ({
                 type="text"
                 value={value}
                 role="combobox"
-                aria-expanded={isOpen}
+                aria-expanded={isOpen || isHashOpen}
                 aria-autocomplete="list"
                 aria-activedescendant={activeOptionId}
                 aria-label={ariaLabel}
@@ -714,7 +1053,16 @@ export const MentionInputBar: React.FC<MentionInputBarProps> = ({
             )}
 
             <div className="flex items-center justify-between gap-2 pt-0.5">
-              {dockFooterLeftSlot ? (
+              {renderDockFooterLeft ? (
+                <div className="flex items-center gap-1.5 min-w-0">
+                  {renderDockFooterLeft({
+                    toggleAt: handleToggleAtButton,
+                    toggleHash: handleToggleHashButton,
+                    isAtOpen: isOpen,
+                    isHashOpen,
+                  })}
+                </div>
+              ) : dockFooterLeftSlot ? (
                 <div className="flex items-center gap-2 min-w-0">
                   {dockFooterLeftSlot}
                 </div>
@@ -734,6 +1082,22 @@ export const MentionInputBar: React.FC<MentionInputBarProps> = ({
                     <AtSign className="h-3.5 w-3.5" strokeWidth={1.6} />
                     <span>引用</span>
                   </button>
+                  {hashCommands.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={handleToggleHashButton}
+                      className={`inline-flex items-center gap-1 rounded-[8px] px-2 h-7 text-[12px] whitespace-nowrap shrink-0 transition-colors cursor-pointer border ${
+                        isHashOpen
+                          ? 'bg-[var(--cf-orange-soft)] border-[var(--cf-orange)]/45 text-[var(--cf-orange)]'
+                          : 'border-transparent text-[var(--gsc-ink-muted)] hover:bg-[var(--gsc-surface-muted)] hover:text-[var(--gsc-ink-primary)]'
+                      }`}
+                      title="点击或键入 # 触发快捷功能与工作流"
+                      aria-label="触发 # 功能"
+                    >
+                      <Hash className="h-3.5 w-3.5" strokeWidth={1.8} />
+                      <span>功能</span>
+                    </button>
+                  )}
                   {hintText && (
                     <span className="hidden sm:inline text-[11px] text-[var(--gsc-ink-muted)] truncate">
                       {hintText}
