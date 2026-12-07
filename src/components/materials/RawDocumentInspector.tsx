@@ -344,9 +344,9 @@ export const RawDocumentInspector: React.FC<RawDocumentInspectorProps> = ({
         </div>
       </header>
 
-      {/* 可独立滚动的精致阅读画布 */}
-      <div className="flex-1 overflow-y-auto px-5 py-6 sm:px-8 sm:py-8">
-        <article className="gsc-doc-sheet mx-auto max-w-[740px] p-6 sm:p-9 space-y-6">
+      {/* 可独立滚动的 Obsidian 无边框阅读画布 */}
+      <div className="flex-1 overflow-y-auto px-6 py-7 sm:px-12 sm:py-10">
+        <article className="gsc-doc-sheet mx-auto max-w-[740px] space-y-6">
           {/* 1. Editorial Masthead */}
           <header className="space-y-4 border-b border-[var(--gsc-border-subtle)] pb-6">
             <div className="flex flex-wrap items-center justify-between gap-2 text-[12px] text-[var(--gsc-ink-muted)]">
@@ -438,9 +438,9 @@ export const RawDocumentInspector: React.FC<RawDocumentInspectorProps> = ({
               </div>
             )}
 
-            {/* 网页来源地址条（消除原文里生硬的“来源地址：https://...”纯文本行） */}
+            {/* 网页来源地址条 */}
             {(parsed.extractedSourceUrl || parsed.extractedCaptureMode) && (
-              <div className="gsc-inner-well rounded-[10px] px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2.5 border-y border-[var(--gsc-border-subtle)] py-2 text-[12px]">
                 <div className="flex items-center gap-2 min-w-0 flex-1">
                   <Globe className="h-3.5 w-3.5 shrink-0 text-[var(--cf-blue)]" strokeWidth={1.7} />
                   {parsed.extractedSourceUrl ? (
@@ -462,7 +462,7 @@ export const RawDocumentInspector: React.FC<RawDocumentInspectorProps> = ({
 
                 <div className="flex items-center gap-2.5 shrink-0">
                   {parsed.extractedCaptureMode && (
-                    <span className="text-[11.5px] font-medium text-[var(--gsc-ink-secondary)]">
+                    <span className="text-[11.5px] font-medium text-[var(--gsc-ink-muted)]">
                       {parsed.extractedCaptureMode}
                     </span>
                   )}
@@ -476,22 +476,22 @@ export const RawDocumentInspector: React.FC<RawDocumentInspectorProps> = ({
                           '已复制来源网址'
                         )
                       }
-                      className="rounded-[5px] border border-[var(--gsc-border)] bg-[var(--gsc-surface)]/80 px-2 py-0.5 text-[11px] font-medium text-[var(--gsc-ink-secondary)] hover:text-[var(--gsc-ink-primary)] cursor-pointer"
+                      className="text-[11.5px] font-medium text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)] cursor-pointer"
                     >
-                      {copiedKey === 'url' ? '已复制' : '复制链接'}
+                      {copiedKey === 'url' ? '已复制链接' : '复制链接'}
                     </button>
                   )}
                 </div>
               </div>
             )}
 
-            {/* 核心摘要导语卡 */}
+            {/* 核心摘要导语（Obsidian 无边框柔底引述） */}
             {showSummaryCallout && (
-              <div className="rounded-[12px] border border-[var(--gsc-border-subtle)] bg-[var(--gsc-surface-muted)]/65 px-4 py-3.5 space-y-1.5">
-                <div className="text-[11px] font-semibold tracking-wider text-[var(--gsc-ink-muted)]">
+              <div className="rounded-[8px] bg-[var(--gsc-surface-muted)]/45 px-4 py-3.5 space-y-1">
+                <div className="text-[11px] font-semibold tracking-wider text-[var(--gsc-ink-muted)] uppercase">
                   核心摘要
                 </div>
-                <p className="text-[14px] leading-[1.7] text-[var(--gsc-ink-secondary)]">
+                <p className="text-[14px] leading-[1.72] text-[var(--gsc-ink-secondary)]">
                   {item.summary}
                 </p>
               </div>
@@ -576,7 +576,7 @@ export const RawDocumentInspector: React.FC<RawDocumentInspectorProps> = ({
                 return (
                   <blockquote
                     key={bIdx}
-                    className="rounded-[12px] border border-[rgba(0,81,195,0.16)] bg-[var(--cf-blue-soft)]/55 px-4 py-3.5 space-y-1.5"
+                    className="rounded-[8px] bg-[var(--cf-blue-soft)]/45 px-4 py-3.5 space-y-1.5"
                   >
                     <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[var(--cf-blue)]">
                       <Quote className="h-3.5 w-3.5" />
@@ -593,7 +593,7 @@ export const RawDocumentInspector: React.FC<RawDocumentInspectorProps> = ({
                 return (
                   <div
                     key={bIdx}
-                    className="rounded-[12px] border border-[rgba(243,128,32,0.22)] bg-[var(--cf-orange-soft)]/60 px-4 py-3 space-y-1"
+                    className="rounded-[8px] bg-[var(--cf-orange-soft)]/45 px-4 py-3 space-y-1"
                   >
                     <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[var(--cf-orange)]">
                       <StickyNote className="h-3.5 w-3.5" />
@@ -610,7 +610,7 @@ export const RawDocumentInspector: React.FC<RawDocumentInspectorProps> = ({
                 return (
                   <div
                     key={bIdx}
-                    className="rounded-[12px] border border-[rgba(5,150,105,0.2)] bg-[var(--gsc-emerald-soft)]/55 px-4 py-3.5 space-y-1"
+                    className="rounded-[8px] bg-[var(--gsc-emerald-soft)]/45 px-4 py-3.5 space-y-1"
                   >
                     <div className="text-[11px] font-semibold text-[var(--gsc-emerald)]">
                       {block.label}
@@ -629,7 +629,7 @@ export const RawDocumentInspector: React.FC<RawDocumentInspectorProps> = ({
                 return (
                   <div
                     key={bIdx}
-                    className="gsc-inner-well rounded-[10px] px-4 py-3 flex items-start gap-3"
+                    className="rounded-[8px] bg-[var(--gsc-surface-muted)]/35 px-4 py-3 flex items-start gap-3"
                   >
                     <span
                       className="mt-0.5 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold text-white"
@@ -699,31 +699,34 @@ export const RawDocumentInspector: React.FC<RawDocumentInspectorProps> = ({
             })}
           </section>
 
-          {/* 4. 归属元数据账本 & 标签 */}
+          {/* 4. Obsidian Properties 属性区块 & 标签 */}
           <section
             aria-label="来源属性"
             className="border-t border-[var(--gsc-border-subtle)] pt-5 space-y-4"
           >
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-              <div className="rounded-[9px] bg-[var(--gsc-surface-muted)]/60 px-3 py-2 space-y-0.5">
-                <div className="text-[11px] text-[var(--gsc-ink-muted)]">来源渠道</div>
-                <div className="text-[12.5px] font-medium text-[var(--gsc-ink-primary)] truncate">
+            <div className="text-[11.5px] font-semibold tracking-wider text-[var(--gsc-ink-muted)] uppercase">
+              Properties · 文档属性
+            </div>
+            <div className="divide-y divide-[var(--gsc-border-subtle)] border-y border-[var(--gsc-border-subtle)]">
+              <div className="grid grid-cols-[120px_1fr] gap-4 py-2 text-[12.5px]">
+                <div className="text-[var(--gsc-ink-muted)]">来源渠道</div>
+                <div className="font-medium text-[var(--gsc-ink-primary)] truncate">
                   {item.sourceName}
                 </div>
               </div>
 
-              <div className="rounded-[9px] bg-[var(--gsc-surface-muted)]/60 px-3 py-2 space-y-0.5">
-                <div className="text-[11px] text-[var(--gsc-ink-muted)]">所属领域</div>
-                <div className="text-[12.5px] font-medium text-[var(--gsc-ink-primary)] truncate">
+              <div className="grid grid-cols-[120px_1fr] gap-4 py-2 text-[12.5px]">
+                <div className="text-[var(--gsc-ink-muted)]">所属领域</div>
+                <div className="font-medium text-[var(--gsc-ink-primary)] truncate">
                   {item.domain}
                 </div>
               </div>
 
-              <div className="rounded-[9px] bg-[var(--gsc-surface-muted)]/60 px-3 py-2 space-y-0.5">
-                <div className="text-[11px] text-[var(--gsc-ink-muted)]">
+              <div className="grid grid-cols-[120px_1fr] gap-4 py-2 text-[12.5px]">
+                <div className="text-[var(--gsc-ink-muted)]">
                   {item.cloudAsset ? '规格与体积' : '信息轴'}
                 </div>
-                <div className="text-[12.5px] font-medium text-[var(--gsc-ink-primary)] truncate font-mono-tabular">
+                <div className="font-medium text-[var(--gsc-ink-primary)] truncate font-mono-tabular">
                   {item.cloudAsset
                     ? `${
                         item.cloudAsset.width && item.cloudAsset.height
@@ -736,23 +739,23 @@ export const RawDocumentInspector: React.FC<RawDocumentInspectorProps> = ({
                 </div>
               </div>
 
-              <div className="rounded-[9px] bg-[var(--gsc-surface-muted)]/60 px-3 py-2 space-y-0.5">
-                <div className="text-[11px] text-[var(--gsc-ink-muted)]">最后更新</div>
-                <div className="text-[12.5px] font-medium text-[var(--gsc-ink-primary)] font-mono-tabular">
+              <div className="grid grid-cols-[120px_1fr] gap-4 py-2 text-[12.5px]">
+                <div className="text-[var(--gsc-ink-muted)]">最后更新</div>
+                <div className="font-medium text-[var(--gsc-ink-primary)] font-mono-tabular">
                   {formatRelativeTime(item.lastTouchedAt)}
                 </div>
               </div>
             </div>
 
             {item.tags.length > 0 && (
-              <div className="flex flex-wrap items-center gap-1.5">
-                <span className="text-[11.5px] text-[var(--gsc-ink-muted)] mr-1">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                <span className="text-[11.5px] text-[var(--gsc-ink-muted)]">
                   标签
                 </span>
                 {item.tags.map((tag) => (
                   <span
                     key={tag}
-                    className="rounded-[6px] border border-[var(--gsc-border)] bg-[var(--gsc-surface)]/80 px-2 py-0.5 text-[11.5px] font-medium text-[var(--gsc-ink-secondary)]"
+                    className="text-[12px] font-medium text-[var(--cf-blue)]/85"
                   >
                     #{tag}
                   </span>
@@ -781,7 +784,7 @@ export const RawDocumentInspector: React.FC<RawDocumentInspectorProps> = ({
               </div>
 
               {linkedClusters.length === 0 ? (
-                <div className="gsc-inner-well rounded-[10px] px-3.5 py-2.5 flex items-center justify-between gap-3">
+                <div className="rounded-[8px] bg-[var(--gsc-surface-muted)]/40 px-3.5 py-2.5 flex items-center justify-between gap-3">
                   <span className="text-[12.5px] text-[var(--gsc-ink-secondary)]">
                     尚未归入任何项目上下文 Cluster
                   </span>
@@ -800,7 +803,7 @@ export const RawDocumentInspector: React.FC<RawDocumentInspectorProps> = ({
                       key={c.id}
                       type="button"
                       onClick={() => navigate(`/clusters/${c.id}`)}
-                      className="cf-keycap gsc-inner-well inline-flex items-center gap-1.5 rounded-[8px] px-3 py-1.5 text-[12.5px] font-medium text-[var(--gsc-ink-primary)] hover:border-[var(--cf-blue)]/45 hover:text-[var(--cf-blue)] cursor-pointer"
+                      className="inline-flex items-center gap-1.5 rounded-[6px] bg-[var(--gsc-surface-muted)]/55 px-2.5 py-1 text-[12.5px] font-medium text-[var(--gsc-ink-primary)] hover:bg-[var(--cf-blue-soft)]/60 hover:text-[var(--cf-blue)] transition-colors cursor-pointer"
                     >
                       <span>{c.name}</span>
                       <ArrowUpRight className="h-3.5 w-3.5 opacity-70" />

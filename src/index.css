@@ -851,41 +851,27 @@
   border-color: rgba(16, 185, 129, 0.4);
 }
 
-/* Editorial Document Stage & Elevated Reader Sheet for RawPage */
+/* Obsidian-Style Borderless Reading Canvas */
 .gsc-doc-stage {
-  background-color: var(--gsc-canvas);
-  background-image:
-    radial-gradient(62% 45% at 50% 0%, rgba(243, 128, 32, 0.032) 0%, transparent 72%),
-    radial-gradient(48% 38% at 92% 18%, rgba(0, 81, 195, 0.028) 0%, transparent 72%);
-  background-repeat: no-repeat;
+  background-color: var(--gsc-surface);
 }
 
 .dark .gsc-doc-stage {
   background-color: var(--gsc-canvas);
-  background-image:
-    radial-gradient(62% 45% at 50% 0%, rgba(255, 255, 255, 0.028) 0%, transparent 72%),
-    radial-gradient(48% 38% at 92% 18%, rgba(255, 255, 255, 0.018) 0%, transparent 72%);
-  background-repeat: no-repeat;
 }
 
 .gsc-doc-sheet {
   position: relative;
-  background-color: var(--gsc-surface);
-  border: 1px solid var(--gsc-border);
-  border-radius: 16px;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.85),
-    0 2px 8px -2px rgba(15, 23, 42, 0.05),
-    0 16px 36px -16px rgba(15, 23, 42, 0.08);
+  background-color: transparent;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
 }
 
 .dark .gsc-doc-sheet {
-  background-color: var(--gsc-surface);
-  border: 1px solid var(--gsc-border);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.05),
-    0 2px 8px rgba(0, 0, 0, 0.32),
-    0 20px 44px -16px rgba(0, 0, 0, 0.56);
+  background-color: transparent;
+  border: none;
+  box-shadow: none;
 }
 
 /* Cluster Page: Brief Capsule & Machined Overview Slider */

@@ -254,15 +254,12 @@ export const FilePreviewModal: React.FC<FilePreviewModalProps> = ({
           </div>
         </header>
 
-        {/* Scrollable Preview Body */}
-        <div className="flex-1 overflow-y-auto px-4 py-5 sm:px-8 sm:py-7">
-          <div className="mx-auto max-w-[780px] space-y-5">
+        {/* Scrollable Preview Body (Obsidian Borderless) */}
+        <div className="gsc-doc-stage flex-1 overflow-y-auto px-6 py-7 sm:px-12 sm:py-10">
+          <div className="mx-auto max-w-[740px] space-y-6">
             {/* High-Resolution Cloud Visual Asset Canvas */}
             {item.cloudAsset && (
-              <section
-                aria-label="视觉预览"
-                className="rounded-[16px] border border-[var(--gsc-border)] bg-[var(--gsc-surface)] p-4 space-y-3 shadow-[var(--shadow-card)]"
-              >
+              <section aria-label="视觉预览" className="space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2 text-[11.5px] text-[var(--gsc-ink-muted)]">
                   <span className="font-bold text-[var(--gsc-ink-primary)]">
                     视觉原件预览
@@ -321,7 +318,7 @@ export const FilePreviewModal: React.FC<FilePreviewModalProps> = ({
                   </div>
                 )}
 
-                <div className="gsc-inner-well rounded-[10px] px-3 py-2 flex items-center justify-between gap-2">
+                <div className="flex items-center justify-between gap-2 border-b border-[var(--gsc-border-subtle)] pb-2">
                   <span className="font-mono-tabular text-[11.5px] text-[var(--gsc-ink-secondary)] truncate">
                     {item.cloudAsset.uri}
                   </span>
@@ -334,7 +331,7 @@ export const FilePreviewModal: React.FC<FilePreviewModalProps> = ({
                         '已复制云端资产 URI'
                       )
                     }
-                    className="inline-flex items-center gap-1 rounded-[6px] border border-[var(--gsc-border)] bg-[var(--gsc-surface)] px-2.5 h-6 text-[11px] font-bold text-[var(--gsc-ink-primary)] hover:border-[var(--gsc-border-strong)] shrink-0 cursor-pointer"
+                    className="inline-flex items-center gap-1 rounded-[6px] px-2 py-0.5 text-[11px] font-semibold text-[var(--gsc-ink-secondary)] hover:bg-[var(--gsc-surface-muted)] hover:text-[var(--gsc-ink-primary)] shrink-0 cursor-pointer"
                   >
                     {copiedKey === 'uri' ? (
                       <Check className="h-3 w-3 text-[var(--gsc-emerald)]" />
@@ -349,7 +346,7 @@ export const FilePreviewModal: React.FC<FilePreviewModalProps> = ({
 
             {/* Source URL Strip */}
             {(parsed.extractedSourceUrl || parsed.extractedCaptureMode) && (
-              <div className="gsc-inner-well rounded-[12px] px-4 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
+              <div className="border-y border-[var(--gsc-border-subtle)] py-2 flex flex-wrap items-center justify-between gap-2.5 text-[12px]">
                 <div className="flex items-center gap-2 min-w-0 flex-1">
                   <Globe className="h-3.5 w-3.5 shrink-0 text-[var(--cf-blue)]" strokeWidth={2.2} />
                   {parsed.extractedSourceUrl ? (
@@ -378,28 +375,28 @@ export const FilePreviewModal: React.FC<FilePreviewModalProps> = ({
                         '已复制来源链接'
                       )
                     }
-                    className="rounded-[6px] border border-[var(--gsc-border)] bg-[var(--gsc-surface)] px-2.5 py-1 text-[11px] font-bold text-[var(--gsc-ink-secondary)] hover:text-[var(--gsc-ink-primary)] cursor-pointer"
+                    className="text-[11.5px] font-semibold text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)] cursor-pointer"
                   >
-                    {copiedKey === 'url' ? '已复制' : '复制链接'}
+                    {copiedKey === 'url' ? '已复制链接' : '复制链接'}
                   </button>
                 )}
               </div>
             )}
 
-            {/* Structured Summary Callout */}
+            {/* Structured Summary Callout (Obsidian Borderless) */}
             {item.summary && (
-              <div className="rounded-[14px] border border-[var(--gsc-border)] border-l-2 border-l-[var(--cf-blue)] bg-[var(--gsc-surface)] px-5 py-4 space-y-1.5 shadow-[var(--shadow-card)]">
-                <div className="text-[11px] font-bold text-[var(--cf-blue)]">
+              <div className="rounded-[8px] bg-[var(--gsc-surface-muted)]/45 px-4 py-3.5 space-y-1">
+                <div className="text-[11px] font-semibold tracking-wider text-[var(--cf-blue)] uppercase">
                   结构化摘要
                 </div>
-                <p className="text-[14px] font-semibold text-[var(--gsc-ink-primary)] leading-relaxed">
+                <p className="text-[14.5px] font-medium text-[var(--gsc-ink-primary)] leading-[1.72]">
                   {item.summary}
                 </p>
               </div>
             )}
 
             {/* Rich Parsed Content Sheet */}
-            <article className="gsc-doc-sheet p-5 sm:p-7 space-y-4">
+            <article className="gsc-doc-sheet space-y-4">
               {parsed.blocks.length === 0 ? (
                 <p className="text-[14px] text-[var(--gsc-ink-muted)]">
                   当前文件暂无可展示文本正文。
@@ -420,13 +417,13 @@ export const FilePreviewModal: React.FC<FilePreviewModalProps> = ({
                     return (
                       <blockquote
                         key={bIdx}
-                        className="rounded-[12px] border border-[rgba(0,81,195,0.16)] bg-[var(--cf-blue-soft)]/50 px-4 py-3 space-y-1"
+                        className="rounded-[8px] bg-[var(--cf-blue-soft)]/45 px-4 py-3.5 space-y-1"
                       >
                         <div className="flex items-center gap-1.5 text-[11px] font-bold text-[var(--cf-blue)]">
                           <Quote className="h-3.5 w-3.5" strokeWidth={2.2} />
                           <span>划选核心摘录</span>
                         </div>
-                        <p className="text-[14px] leading-[1.75] text-[var(--gsc-ink-primary)]">
+                        <p className="text-[14.5px] leading-[1.75] text-[var(--gsc-ink-primary)]">
                           “{block.text}”
                         </p>
                       </blockquote>
@@ -436,13 +433,13 @@ export const FilePreviewModal: React.FC<FilePreviewModalProps> = ({
                     return (
                       <div
                         key={bIdx}
-                        className="rounded-[12px] border border-[rgba(243,128,32,0.22)] bg-[var(--cf-orange-soft)]/50 px-4 py-3 space-y-1"
+                        className="rounded-[8px] bg-[var(--cf-orange-soft)]/45 px-4 py-3 space-y-1"
                       >
                         <div className="flex items-center gap-1.5 text-[11px] font-bold text-[var(--cf-orange)]">
                           <StickyNote className="h-3.5 w-3.5" strokeWidth={2.2} />
                           <span>采集附言备忘</span>
                         </div>
-                        <p className="text-[13.5px] leading-[1.7] text-[var(--gsc-ink-primary)]">
+                        <p className="text-[14px] leading-[1.7] text-[var(--gsc-ink-primary)]">
                           {block.text}
                         </p>
                       </div>
@@ -452,12 +449,12 @@ export const FilePreviewModal: React.FC<FilePreviewModalProps> = ({
                     return (
                       <div
                         key={bIdx}
-                        className="rounded-[12px] border border-[rgba(5,150,105,0.2)] bg-[var(--gsc-emerald-soft)]/50 px-4 py-3 space-y-1"
+                        className="rounded-[8px] bg-[var(--gsc-emerald-soft)]/45 px-4 py-3.5 space-y-1"
                       >
                         <div className="text-[11px] font-bold text-[var(--gsc-emerald)]">
                           {block.label}
                         </div>
-                        <p className="text-[14px] font-semibold leading-[1.7] text-[var(--gsc-ink-primary)]">
+                        <p className="text-[14.5px] font-medium leading-[1.75] text-[var(--gsc-ink-primary)]">
                           {block.text}
                         </p>
                       </div>
@@ -470,7 +467,7 @@ export const FilePreviewModal: React.FC<FilePreviewModalProps> = ({
                     return (
                       <div
                         key={bIdx}
-                        className="gsc-inner-well rounded-[10px] px-4 py-3 flex items-start gap-3"
+                        className="rounded-[8px] bg-[var(--gsc-surface-muted)]/35 px-4 py-3 flex items-start gap-3"
                       >
                         <span
                           className="mt-0.5 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[11px] font-bold text-white"
@@ -539,7 +536,7 @@ export const FilePreviewModal: React.FC<FilePreviewModalProps> = ({
             </article>
 
             {/* Author & Tags Metadata Strip */}
-            <div className="flex flex-wrap items-center justify-between gap-3 px-1 text-[12px] text-[var(--gsc-ink-muted)]">
+            <div className="border-t border-[var(--gsc-border-subtle)] pt-4 flex flex-wrap items-center justify-between gap-3 text-[12px] text-[var(--gsc-ink-muted)]">
               <div className="flex flex-wrap items-center gap-2">
                 {author && (
                   <span className="inline-flex items-center gap-1.5 font-semibold text-[var(--gsc-ink-secondary)]">
@@ -561,11 +558,11 @@ export const FilePreviewModal: React.FC<FilePreviewModalProps> = ({
               </div>
 
               {item.tags.length > 0 && (
-                <div className="flex flex-wrap items-center gap-1.5">
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                   {item.tags.map((tag) => (
                     <span
                       key={tag}
-                      className="rounded-[6px] border border-[var(--gsc-border)] bg-[var(--gsc-surface)] px-2 py-0.5 text-[11px] font-semibold text-[var(--gsc-ink-secondary)]"
+                      className="text-[11.5px] font-semibold text-[var(--cf-blue)]/85"
                     >
                       #{tag}
                     </span>

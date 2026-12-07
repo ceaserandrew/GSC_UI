@@ -200,6 +200,7 @@ export interface ProposedCanonicalDocPayload {
   ephemeralRawItemId: string;
   originalFileName: string;
   originalSizeBytes: number;
+  sourceUrl?: string;
 }
 
 export interface Proposal {

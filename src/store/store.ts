@@ -27,6 +27,7 @@ import type {
   LastVerdictSnapshot,
   McpServerConfig,
   McpToolName,
+  ModelProviderId,
   PersonalNodeStatus,
   PersonalOrigin,
   PersonalRelationType,
@@ -1688,9 +1689,13 @@ export const gscActions = {
 
   completeOnboardingWithProfile(payload: {
     companionName: string;
-    connectedPlatforms: string[];
+    connectedPlatforms: Array<string | { id: string; label: string; handle: string }>;
     coordinatesInput?: string;
     acceptedInferences: Array<{ id: string; text: string; source: string }>;
+    selectedMetaTags?: string[];
+    providerId?: ModelProviderId;
+    modelName?: string;
+    bindExtension?: boolean;
   }) {
     const now = nowIsoString();
     const cleanCompanion = payload.companionName.trim() || 'Tau';
@@ -1701,14 +1706,54 @@ export const gscActions = {
       (inf, idx) => ({
         id: makeId('frag'),
         clusterLabel: '初始画像校准',
+        title: inf.text.slice(0, 20),
         assertion: inf.text,
+        whyUnderstood: `来自入驻引导阶段通过「${inf.source}」的首次授权绑定与用户手动确认。`,
+        topicCategory: idx === 1 ? 'preferences' : idx === 2 ? 'goals' : 'patterns',
+        origin: 'explicit',
+        status: 'confirmed',
+        firstObservedAt: now,
+        kind: idx === 1 ? 'rule' : 'trait',
+        axis: idx === 0 ? '信息' : idx === 1 ? '立场' : '方向',
+        agentAccess: ['Tau 伴灵', 'Gamma 对照引擎'],
+        relations: [],
+        historyLog: [
+          {
+            id: makeId('hist'),
+            timestamp: now,
+            event: `入驻快速绑定期间由用户确认写入初始模型`,
+            status: 'confirmed',
+          },
+        ],
         x: 160 + (idx % 2) * 290,
         y: 130 + Math.floor(idx / 2) * 165,
       })
     );
 
+    const normalizedBindings = payload.connectedPlatforms.map((entry) =>
+      typeof entry === 'string'
+        ? { id: entry, label: entry, handle: entry }
+        : entry
+    );
+
+    const boundSources: SyncSource[] = normalizedBindings.map((b) => ({
+      id: makeId('src'),
+      name: `${b.label} · ${b.handle}`.slice(0, 42),
+      type:
+        b.id === 'obsidian' || b.id === 'notion'
+          ? '双链笔记 / 知识库'
+          : b.id === 'mcp' || b.id === 'github'
+          ? '开发与 Agent 协议'
+          : b.id === 'extension'
+          ? '浏览器采集网关'
+          : '外部思考来源',
+      lastSyncedAt: now,
+      status: 'connected',
+      itemCount: 12,
+    }));
+
     const coordText = payload.coordinatesInput?.trim();
-    const newSources: SyncSource[] = coordText
+    const coordSources: SyncSource[] = coordText
       ? [
           {
             id: makeId('src'),
@@ -1718,15 +1763,34 @@ export const gscActions = {
             status: 'connected',
             itemCount: 3,
           },
-          ...state.syncSources,
         ]
-      : state.syncSources;
+      : [];
+
+    const existingNames = new Set(state.syncSources.map((s) => s.name));
+    const mergedSources = [
+      ...coordSources,
+      ...boundSources.filter((s) => !existingNames.has(s.name)),
+      ...state.syncSources,
+    ];
+
+    const nextExtensionGateway = payload.bindExtension
+      ? {
+          ...state.extensionGateway,
+          connectionStatus: 'connected' as const,
+          boundAccount: {
+            ...state.extensionGateway.boundAccount,
+            isBound: true,
+            accountName: activeUser?.name || state.extensionGateway.boundAccount.accountName,
+            boundAt: now,
+          },
+        }
+      : state.extensionGateway;
 
     const evt: TraceEvent = {
       id: makeId('evt'),
       actorId: state.loggedInUserId,
       actorName: activeUser?.name ?? 'Ceaser',
-      narrative: `${activeUser?.name ?? 'Ceaser'} 完成了初始画像校准并激活伴灵「${cleanCompanion}」（连接 ${payload.connectedPlatforms.length} 个来源，采纳 ${payload.acceptedInferences.length} 条画像断言）`,
+      narrative: `${activeUser?.name ?? 'Ceaser'} 快速绑定了 ${normalizedBindings.length} 个思考通道并激活伴灵「${cleanCompanion}」（采纳 ${payload.acceptedInferences.length} 条初始画像）`,
       sourceIcon: 'concept',
       createdAt: now,
     };
@@ -1734,7 +1798,8 @@ export const gscActions = {
     commit({
       ...state,
       onboardingCompleted: true,
-      syncSources: newSources,
+      syncSources: mergedSources,
+      extensionGateway: nextExtensionGateway,
       canvasFragments:
         extraFragments.length > 0
           ? [...extraFragments, ...state.canvasFragments]
@@ -1743,6 +1808,14 @@ export const gscActions = {
       settings: {
         ...state.settings,
         companionName: cleanCompanion,
+        ...(payload.providerId
+          ? {
+              providerId: payload.providerId,
+              provider: payload.providerId,
+              modelName: payload.modelName || state.settings.modelName,
+              keyConfigured: true,
+            }
+          : {}),
       },
     });
   },
@@ -2865,6 +2938,7 @@ export const gscActions = {
           createdAt: now,
           lastTouchedAt: now,
           authorId: state.loggedInUserId,
+          sourceUrl: doc.sourceUrl,
           storageMode: 'canonical_doc',
           pipelineMeta: {
             pipelineId: doc.pipelineId,
@@ -4843,6 +4917,7 @@ export const gscActions = {
 
   ingestCloudVisualAsset(payload: {
     fileName: string;
+    customTitle?: string;
     mimeType: string;
     fileSizeBytes: number;
     previewDataUrl?: string;
@@ -4851,11 +4926,15 @@ export const gscActions = {
     isSvg?: boolean;
     clusterId?: string;
     note?: string;
+    sourceUrl?: string;
   }): Item {
     const now = nowIsoString();
     const actorName = getActiveActorName(state);
     const id = makeId('item');
-    const cleanTitle = payload.fileName.replace(/\.[^/.]+$/, '').trim() || payload.fileName;
+    const cleanTitle =
+      payload.customTitle?.trim() ||
+      payload.fileName.replace(/\.[^/.]+$/, '').trim() ||
+      payload.fileName;
     const ext = payload.fileName.includes('.')
       ? payload.fileName.split('.').pop()?.toLowerCase() ?? 'bin'
       : 'bin';
@@ -4884,6 +4963,7 @@ export const gscActions = {
         `云端持久化地址：${cloudUri}`,
         `原始文件名：${payload.fileName}`,
         `规格：${payload.mimeType} · ${dimText} · ${formatBytes(payload.fileSizeBytes)}`,
+        payload.sourceUrl ? `来源地址：${payload.sourceUrl}` : '',
         payload.note?.trim() ? `补充说明：${payload.note.trim()}` : '',
       ]
         .filter(Boolean)
@@ -4893,6 +4973,7 @@ export const gscActions = {
       createdAt: now,
       lastTouchedAt: now,
       authorId: state.loggedInUserId,
+      sourceUrl: payload.sourceUrl,
       storageMode: 'cloud_visual',
       cloudAsset: {
         uri: cloudUri,
@@ -4925,7 +5006,7 @@ export const gscActions = {
       clusterId: payload.clusterId,
       actorId: state.loggedInUserId,
       actorName,
-      narrative: `${actorName} 上传视觉资产「${payload.fileName}」至云端并生成永久引用`,
+      narrative: `${actorName} 上传视觉资产「${cleanTitle}」至云端并生成永久引用`,
       sourceIcon: 'file',
       createdAt: now,
     };
@@ -4942,10 +5023,12 @@ export const gscActions = {
 
   submitFileToCanonicalPipeline(payload: {
     fileName: string;
+    customTitle?: string;
     fileSizeBytes: number;
     rawText: string;
     pipelineId: PipelinePresetId;
     clusterId?: string;
+    sourceUrl?: string;
   }): { proposal: Proposal; ephemeralItem: Item } {
     const now = nowIsoString();
     const actorName = getActiveActorName(state);
@@ -4960,6 +5043,9 @@ export const gscActions = {
       pipelineId: payload.pipelineId,
       clusterName: cluster?.name,
     });
+    const finalCanonicalTitle = payload.customTitle?.trim()
+      ? `${payload.customTitle.trim()}（标准口径）`
+      : canonical.title;
 
     const ephemeralId = makeId('eph');
     const ephemeralItem: Item = {
@@ -4968,7 +5054,7 @@ export const gscActions = {
       category: 'raw',
       kind: 'document',
       domain: canonical.domain,
-      sourceName: '流水线隔离暂存区',
+      sourceName: payload.sourceUrl ? '网页摘录暂存区' : '流水线隔离暂存区',
       sourceType: `原始文档（待 ${preset.name} 裁决）`,
       summary: `已通过「${preset.name}」生成结构化提案，待采纳后永久销毁此原始文档。`,
       content: payload.rawText.slice(0, 6000),
@@ -4977,6 +5063,7 @@ export const gscActions = {
       createdAt: now,
       lastTouchedAt: now,
       authorId: state.loggedInUserId,
+      sourceUrl: payload.sourceUrl,
       storageMode: 'ephemeral_pending_purge',
     };
 
@@ -4985,19 +5072,21 @@ export const gscActions = {
       id: proposalId,
       type: 'pipeline_doc',
       typeLabel: '口径化文档',
-      title: `采纳「${canonical.title}」并丢弃原文档`,
+      title: `采纳「${finalCanonicalTitle}」并丢弃原文档`,
       reason: `原始文档「${payload.fileName}」已通过「${preset.name}」流水线完成降噪与术语对齐，转化为口径统一的结构化文档（${preset.templateLabel}）。`,
-      impactScope: `写入结构化文档「${canonical.title}」${
+      impactScope: `写入结构化文档「${finalCanonicalTitle}」${
         cluster ? `至「${cluster.name}」` : ''
       }，同时永久销毁原始文档「${payload.fileName}」（${formatBytes(payload.fileSizeBytes)}）。`,
       targetClusterId: payload.clusterId,
       targetItemId: ephemeralId,
-      proposedValue: canonical.title,
+      proposedValue: finalCanonicalTitle,
       proposedCanonicalDoc: {
         ...canonical,
+        title: finalCanonicalTitle,
         ephemeralRawItemId: ephemeralId,
         originalFileName: payload.fileName,
         originalSizeBytes: payload.fileSizeBytes,
+        sourceUrl: payload.sourceUrl,
       },
       status: 'pending',
       createdAt: now,

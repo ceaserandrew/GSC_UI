@@ -471,8 +471,8 @@ export const ContextsPage: React.FC<ContextsPageProps> = ({
                   </div>
                 </header>
 
-                <div className="flex-1 overflow-y-auto px-5 py-6 sm:px-8 sm:py-8">
-                  <article className="gsc-doc-sheet mx-auto max-w-[740px] p-6 sm:p-9 space-y-6">
+                <div className="flex-1 overflow-y-auto px-6 py-7 sm:px-12 sm:py-10">
+                  <article className="gsc-doc-sheet mx-auto max-w-[740px] space-y-6">
                     <header className="space-y-3.5 border-b border-[var(--gsc-border-subtle)] pb-5">
                       <div className="flex flex-wrap items-center gap-2 text-[12px] text-[var(--gsc-ink-muted)]">
                         {activeAuthor && (
@@ -494,12 +494,12 @@ export const ContextsPage: React.FC<ContextsPageProps> = ({
                         </span>
                       </div>
 
-                      <h2 className="text-[22px] sm:text-[25px] font-semibold leading-[1.3] tracking-[-0.015em] text-[var(--gsc-ink-primary)]">
+                      <h2 className="text-[24px] sm:text-[27px] font-semibold leading-[1.28] tracking-[-0.018em] text-[var(--gsc-ink-primary)]">
                         {renderHighlighted(activeItem.title, queryText)}
                       </h2>
 
                       {activeItem.summary && (
-                        <div className="rounded-r-[10px] border-l-[3px] border-[var(--cf-blue)] bg-[var(--gsc-surface-muted)]/55 px-4 py-3 text-[14px] leading-[1.7] text-[var(--gsc-ink-secondary)]">
+                        <div className="rounded-[8px] bg-[var(--gsc-surface-muted)]/45 px-4 py-3 text-[14px] leading-[1.72] text-[var(--gsc-ink-secondary)]">
                           {renderHighlighted(activeItem.summary, queryText)}
                         </div>
                       )}

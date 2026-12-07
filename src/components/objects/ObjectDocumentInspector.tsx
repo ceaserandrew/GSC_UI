@@ -363,9 +363,9 @@ export const ObjectDocumentInspector: React.FC<ObjectDocumentInspectorProps> = (
         </div>
       </header>
 
-      {/* 可独立滚动的 10x 编辑级文档画布 */}
-      <div className="flex-1 overflow-y-auto px-5 py-6 sm:px-8 sm:py-8">
-        <article className="gsc-doc-sheet mx-auto max-w-[780px] p-6 sm:p-10 space-y-7">
+      {/* 可独立滚动的 Obsidian 无边框文档阅读画布 */}
+      <div className="flex-1 overflow-y-auto px-6 py-7 sm:px-12 sm:py-10">
+        <article className="gsc-doc-sheet mx-auto max-w-[740px] space-y-7">
           {viewMode === 'markdown' ? (
             <div className="space-y-4">
               <div className="flex items-center justify-between border-b border-[var(--gsc-border-subtle)] pb-3">
@@ -377,7 +377,7 @@ export const ObjectDocumentInspector: React.FC<ObjectDocumentInspectorProps> = (
                   <span>{copiedKey === 'spec' ? '已复制' : '复制 Markdown'}</span>
                 </ActionButton>
               </div>
-              <pre className="gsc-inner-well rounded-[12px] p-5 overflow-x-auto text-[13px] leading-[1.75] font-mono-tabular text-[var(--gsc-ink-primary)] whitespace-pre-wrap">
+              <pre className="rounded-[8px] bg-[var(--gsc-surface-muted)]/45 p-5 overflow-x-auto text-[13px] leading-[1.75] font-mono-tabular text-[var(--gsc-ink-primary)] whitespace-pre-wrap">
                 {markdownSource}
               </pre>
             </div>
@@ -474,14 +474,14 @@ export const ObjectDocumentInspector: React.FC<ObjectDocumentInspectorProps> = (
 
                 {/* 口径化流水线原件已销毁提醒 */}
                 {item.storageMode === 'canonical_doc' && item.pipelineMeta && (
-                  <div className="rounded-[10px] border border-[rgba(243,128,32,0.22)] bg-[var(--cf-orange-soft)]/55 px-3.5 py-2.5 text-[12px] text-[var(--gsc-ink-primary)]">
+                  <div className="rounded-[8px] bg-[var(--cf-orange-soft)]/45 px-3.5 py-2 text-[12px] text-[var(--gsc-ink-primary)]">
                     已由「<span className="font-semibold">{item.pipelineMeta.pipelineName}</span>」统一口径 · 原件「{item.pipelineMeta.originalFileName}」已安全清理
                   </div>
                 )}
 
-                {/* 核心摘要导语引文块 */}
-                <div className="rounded-r-[12px] border-l-[3px] border-[var(--cf-orange)] bg-[var(--gsc-surface-muted)]/55 px-4 py-3.5 space-y-1">
-                  <div className="text-[11px] font-semibold tracking-wider text-[var(--gsc-ink-muted)] uppercase">
+                {/* 核心摘要导语（Obsidian 无边框柔底引述） */}
+                <div className="rounded-[8px] bg-[var(--gsc-surface-muted)]/45 px-4 py-3.5 space-y-1">
+                  <div className="text-[11px] font-semibold tracking-wider text-[var(--cf-orange)] uppercase">
                     核心判断与定位摘要
                   </div>
                   <p className="text-[14.5px] leading-[1.75] text-[var(--gsc-ink-primary)]">
@@ -612,7 +612,7 @@ export const ObjectDocumentInspector: React.FC<ObjectDocumentInspectorProps> = (
                         return (
                           <blockquote
                             key={bIdx}
-                            className="rounded-[12px] border border-[rgba(0,81,195,0.16)] bg-[var(--cf-blue-soft)]/55 px-4 py-3.5 space-y-1.5"
+                            className="rounded-[8px] bg-[var(--cf-blue-soft)]/45 px-4 py-3.5 space-y-1.5"
                           >
                             <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[var(--cf-blue)]">
                               <Quote className="h-3.5 w-3.5" />
@@ -628,7 +628,7 @@ export const ObjectDocumentInspector: React.FC<ObjectDocumentInspectorProps> = (
                         return (
                           <div
                             key={bIdx}
-                            className="rounded-[12px] border border-[rgba(243,128,32,0.22)] bg-[var(--cf-orange-soft)]/55 px-4 py-3 space-y-1"
+                            className="rounded-[8px] bg-[var(--cf-orange-soft)]/45 px-4 py-3 space-y-1"
                           >
                             <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[var(--cf-orange)]">
                               <StickyNote className="h-3.5 w-3.5" />
@@ -644,7 +644,7 @@ export const ObjectDocumentInspector: React.FC<ObjectDocumentInspectorProps> = (
                         return (
                           <div
                             key={bIdx}
-                            className="rounded-[12px] border border-[rgba(5,150,105,0.2)] bg-[var(--gsc-emerald-soft)]/55 px-4 py-3.5 space-y-1"
+                            className="rounded-[8px] bg-[var(--gsc-emerald-soft)]/45 px-4 py-3.5 space-y-1"
                           >
                             <div className="text-[11px] font-semibold text-[var(--gsc-emerald)]">
                               {block.label}
@@ -810,11 +810,11 @@ export const ObjectDocumentInspector: React.FC<ObjectDocumentInspectorProps> = (
                     </div>
                   </div>
                 ) : fieldEntries.length > 0 ? (
-                  <div className="rounded-[12px] border border-[var(--gsc-border)] divide-y divide-[var(--gsc-border-subtle)] overflow-hidden bg-[var(--gsc-surface-muted)]/35">
+                  <div className="divide-y divide-[var(--gsc-border-subtle)] border-y border-[var(--gsc-border-subtle)]">
                     {fieldEntries.map(([k, v]) => (
                       <div
                         key={k}
-                        className="grid grid-cols-1 sm:grid-cols-[160px_1fr] gap-1 sm:gap-4 px-4 py-2.5 text-[13px]"
+                        className="grid grid-cols-1 sm:grid-cols-[160px_1fr] gap-1 sm:gap-4 py-2.5 text-[13px]"
                       >
                         <div className="font-medium text-[var(--gsc-ink-muted)]">{k}</div>
                         <div className="font-medium text-[var(--gsc-ink-primary)]">{v}</div>
@@ -828,7 +828,7 @@ export const ObjectDocumentInspector: React.FC<ObjectDocumentInspectorProps> = (
                 )}
               </section>
 
-              {/* 5. 证据链与双向关联卡片 */}
+              {/* 5. 证据链与双向关联（Obsidian 反向链接列表） */}
               <section
                 aria-label="证据脉络与关系"
                 className="border-t border-[var(--gsc-border-subtle)] pt-6 space-y-3"
@@ -839,7 +839,7 @@ export const ObjectDocumentInspector: React.FC<ObjectDocumentInspectorProps> = (
                 </div>
 
                 {item.relations && item.relations.length > 0 ? (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <div className="divide-y divide-[var(--gsc-border-subtle)]">
                     {item.relations.map((rel, idx) => {
                       const target = store.items.find((i) => i.id === rel.targetId);
                       return (
@@ -847,31 +847,34 @@ export const ObjectDocumentInspector: React.FC<ObjectDocumentInspectorProps> = (
                           key={idx}
                           type="button"
                           onClick={() => jumpToItem(rel.targetId)}
-                          className="cf-card-interactive gsc-inner-well rounded-[10px] p-3.5 text-left space-y-1.5 cursor-pointer"
+                          className="group w-full flex items-start justify-between gap-3 py-2.5 px-2 -mx-2 rounded-[6px] text-left hover:bg-[var(--gsc-surface-muted)]/45 transition-colors cursor-pointer"
                         >
-                          <div className="flex items-center justify-between gap-2 text-[11.5px]">
-                            <span className="font-semibold text-[var(--cf-orange)]">
-                              {rel.label}
-                            </span>
-                            <ArrowUpRight className="h-3.5 w-3.5 text-[var(--gsc-ink-muted)] shrink-0" />
-                          </div>
-                          <div className="flex items-center gap-2 min-w-0">
-                            {target && (
-                              <TypeIcon
-                                kind={target.kind}
-                                size={13}
-                                className="shrink-0 text-[var(--gsc-ink-muted)]"
-                              />
+                          <div className="min-w-0 space-y-0.5">
+                            <div className="flex items-center gap-2 min-w-0">
+                              <span className="text-[11.5px] font-semibold text-[var(--cf-orange)] shrink-0">
+                                {rel.label}
+                              </span>
+                              <span aria-hidden="true" className="text-[var(--gsc-border-strong)]">
+                                ·
+                              </span>
+                              {target && (
+                                <TypeIcon
+                                  kind={target.kind}
+                                  size={13}
+                                  className="shrink-0 text-[var(--gsc-ink-muted)]"
+                                />
+                              )}
+                              <span className="text-[13px] font-semibold text-[var(--gsc-ink-primary)] group-hover:text-[var(--cf-blue)] truncate transition-colors">
+                                {target?.title ?? rel.targetId}
+                              </span>
+                            </div>
+                            {target?.summary && (
+                              <p className="text-[12px] text-[var(--gsc-ink-muted)] line-clamp-1 leading-relaxed">
+                                {target.summary}
+                              </p>
                             )}
-                            <span className="text-[13px] font-semibold text-[var(--gsc-ink-primary)] truncate">
-                              {target?.title ?? rel.targetId}
-                            </span>
                           </div>
-                          {target?.summary && (
-                            <p className="text-[11.5px] text-[var(--gsc-ink-muted)] line-clamp-2 leading-relaxed">
-                              {target.summary}
-                            </p>
-                          )}
+                          <ArrowUpRight className="mt-0.5 h-3.5 w-3.5 text-[var(--gsc-ink-muted)] group-hover:text-[var(--cf-blue)] shrink-0" />
                         </button>
                       );
                     })}
@@ -896,7 +899,7 @@ export const ObjectDocumentInspector: React.FC<ObjectDocumentInspectorProps> = (
                           key={c.id}
                           type="button"
                           onClick={() => navigate(`/clusters/${c.id}`)}
-                          className="cf-keycap gsc-inner-well inline-flex items-center gap-1.5 rounded-[8px] px-3 py-1.5 text-[12.5px] font-medium text-[var(--gsc-ink-primary)] hover:border-[var(--cf-blue)]/45 hover:text-[var(--cf-blue)] cursor-pointer"
+                          className="inline-flex items-center gap-1.5 rounded-[6px] bg-[var(--gsc-surface-muted)]/55 px-2.5 py-1 text-[12.5px] font-medium text-[var(--gsc-ink-primary)] hover:bg-[var(--cf-blue-soft)]/60 hover:text-[var(--cf-blue)] transition-colors cursor-pointer"
                         >
                           <ClusterSymbol symbol={c.symbol} size={13} />
                           <span>{c.name}</span>
@@ -911,11 +914,11 @@ export const ObjectDocumentInspector: React.FC<ObjectDocumentInspectorProps> = (
                   )}
 
                   {item.tags.length > 0 && (
-                    <div className="flex flex-wrap items-center gap-1.5 pt-2">
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pt-1.5">
                       {item.tags.map((tag) => (
                         <span
                           key={tag}
-                          className="rounded-[6px] border border-[var(--gsc-border)] bg-[var(--gsc-surface-muted)]/70 px-2 py-0.5 text-[11px] font-medium text-[var(--gsc-ink-secondary)]"
+                          className="text-[12px] font-medium text-[var(--cf-blue)]/85"
                         >
                           #{tag}
                         </span>

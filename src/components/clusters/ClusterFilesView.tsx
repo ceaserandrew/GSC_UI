@@ -335,14 +335,14 @@ export const ClusterFilesView: React.FC<ClusterFilesViewProps> = ({
         </div>
       </div>
 
-      {/* Right Inline File Preview & Boundary Inspector */}
-      <div className="flex-1 min-w-0 overflow-y-auto p-5 lg:p-6 bg-[var(--gsc-surface)]/30">
+      {/* Right Inline File Preview & Boundary Inspector (Obsidian Borderless) */}
+      <div className="gsc-doc-stage flex-1 min-w-0 overflow-y-auto px-6 py-6 lg:px-10 lg:py-8">
         {activeFile && (
-          <div className="space-y-4">
-            <div className="flex flex-wrap items-start justify-between gap-3 pb-3.5 border-b border-[var(--gsc-border-subtle)]">
+          <div className="mx-auto max-w-[700px] space-y-6">
+            <div className="flex flex-wrap items-start justify-between gap-3 pb-4 border-b border-[var(--gsc-border-subtle)]">
               <div className="flex items-start gap-3.5 min-w-0">
-                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[11px] border border-[var(--gsc-border)] bg-[var(--gsc-surface)] shadow-[var(--shadow-btn-secondary)]">
-                  <MaterialFormatLogo item={activeFile.item} size={28} />
+                <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-[8px] bg-[var(--gsc-surface-muted)]/60">
+                  <MaterialFormatLogo item={activeFile.item} size={24} />
                 </div>
                 <div className="min-w-0 space-y-1">
                   <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-mono-tabular text-[var(--gsc-ink-muted)]">
@@ -356,7 +356,7 @@ export const ClusterFilesView: React.FC<ClusterFilesViewProps> = ({
                     <span aria-hidden="true">·</span>
                     <span>{activeFile.sizeLabel}</span>
                   </div>
-                  <h3 className="text-[16px] font-bold text-[var(--gsc-ink-primary)] leading-snug">
+                  <h3 className="text-[20px] font-bold text-[var(--gsc-ink-primary)] leading-snug tracking-tight">
                     {activeFile.item.title}
                   </h3>
                   <div className="flex flex-wrap items-center gap-2 text-[11.5px] text-[var(--gsc-ink-muted)] tabular-nums">
@@ -405,7 +405,7 @@ export const ClusterFilesView: React.FC<ClusterFilesViewProps> = ({
               <div
                 onClick={() => onOpenPreviewer(activeFile.item.id)}
                 title="点击在文件预览器中查看大图"
-                className="rounded-[12px] border border-[var(--gsc-border)] p-4 flex items-center justify-center max-h-[220px] overflow-hidden cursor-pointer hover:border-[var(--gsc-border-strong)] transition-colors"
+                className="rounded-[8px] p-4 flex items-center justify-center max-h-[240px] overflow-hidden cursor-pointer transition-opacity hover:opacity-90"
                 style={{
                   backgroundImage:
                     'repeating-conic-gradient(var(--gsc-surface-muted) 0% 25%, transparent 0% 50%)',
@@ -415,21 +415,21 @@ export const ClusterFilesView: React.FC<ClusterFilesViewProps> = ({
                 <img
                   src={activeFile.item.cloudAsset.previewDataUrl}
                   alt={activeFile.item.title}
-                  className="max-h-[190px] object-contain"
+                  className="max-h-[200px] object-contain"
                 />
               </div>
             )}
 
-            <div className="rounded-[12px] border border-[var(--gsc-border)] border-l-2 border-l-[var(--cf-blue)] bg-[var(--gsc-surface)]/80 p-4 space-y-1.5 shadow-[var(--shadow-card)]">
-              <div className="text-[11px] font-bold text-[var(--cf-blue)]">
+            <div className="rounded-[8px] bg-[var(--gsc-surface-muted)]/45 px-4 py-3 space-y-1">
+              <div className="text-[11px] font-semibold tracking-wider text-[var(--cf-blue)] uppercase">
                 结构化摘要
               </div>
-              <p className="text-[13.5px] font-semibold text-[var(--gsc-ink-primary)] leading-relaxed">
+              <p className="text-[14px] font-medium text-[var(--gsc-ink-primary)] leading-[1.72]">
                 {activeFile.item.summary}
               </p>
             </div>
 
-            <div className="rounded-[12px] border border-[var(--gsc-border)] bg-[var(--gsc-rail)]/55 p-4 text-[13px] text-[var(--gsc-ink-secondary)] leading-relaxed whitespace-pre-wrap">
+            <div className="text-[14.5px] text-[var(--gsc-ink-primary)] leading-[1.82] whitespace-pre-wrap">
               {activeFile.item.content}
             </div>
           </div>
