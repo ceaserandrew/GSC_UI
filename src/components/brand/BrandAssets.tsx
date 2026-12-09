@@ -1,6 +1,7 @@
 import React from 'react';
 import tauSpiritImg from '../../assets/brand/tau-spirit.png';
 import gammaSpiritImg from '../../assets/brand/gamma-spirit.png';
+import { pickLang, useI18n } from '../../i18n/locale';
 
 interface LogoProps {
   height?: number;
@@ -40,10 +41,15 @@ interface SpiritProps {
  * 伴灵 Tau（主）：直接引用规格 PDF 内嵌高分辨率透明 PNG 资产。用于引导、空态、思考态。
  */
 export const TauSpirit: React.FC<SpiritProps> = ({ size = 56, className = '' }) => {
+  const { language } = useI18n();
   return (
     <img
       src={tauSpiritImg}
-      alt="伴灵 Tau"
+      alt={pickLang(language, {
+        'zh-CN': '伴灵 Tau',
+        'zh-TW': '伴靈 Tau',
+        'en-US': 'Companion Tau',
+      })}
       width={size}
       height={size}
       style={{ width: size, height: size }}
@@ -57,10 +63,15 @@ export const TauSpirit: React.FC<SpiritProps> = ({ size = 56, className = '' }) 
  * 伴灵 Gamma（备）：直接引用规格 PDF 内嵌高分辨率透明 PNG 资产，用于“另一个视角”场景。
  */
 export const GammaSpirit: React.FC<SpiritProps> = ({ size = 52, className = '' }) => {
+  const { language } = useI18n();
   return (
     <img
       src={gammaSpiritImg}
-      alt="伴灵 Gamma"
+      alt={pickLang(language, {
+        'zh-CN': '伴灵 Gamma',
+        'zh-TW': '伴靈 Gamma',
+        'en-US': 'Companion Gamma',
+      })}
       width={size}
       height={size}
       style={{ width: size, height: size }}
@@ -73,7 +84,15 @@ export const GammaSpirit: React.FC<SpiritProps> = ({ size = 52, className = '' }
 /**
  * 三枚渐变光球（Chat 思考态，替代转圈骨架）
  */
-export const ThinkingOrbs: React.FC<{ label?: string }> = ({ label = 'Tau 正在整理提案…' }) => {
+export const ThinkingOrbs: React.FC<{ label?: string }> = ({ label }) => {
+  const { language } = useI18n();
+  const effectiveLabel =
+    label ??
+    pickLang(language, {
+      'zh-CN': 'Tau 正在整理提案…',
+      'zh-TW': 'Tau 正在整理提案…',
+      'en-US': 'Tau is preparing a proposal…',
+    });
   return (
     <div className="inline-flex items-center gap-3 py-1" role="status" aria-live="polite">
       <div className="flex items-center gap-1.5">
@@ -96,7 +115,7 @@ export const ThinkingOrbs: React.FC<{ label?: string }> = ({ label = 'Tau 正在
           }}
         />
       </div>
-      <span className="text-[12px] text-[var(--gsc-ink-muted)]">{label}</span>
+      <span className="text-[12px] text-[var(--gsc-ink-muted)]">{effectiveLabel}</span>
     </div>
   );
 };

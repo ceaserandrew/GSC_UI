@@ -71,22 +71,38 @@ export const TypeIcon: React.FC<TypeIconProps> = ({ kind, size = 16, className =
   }
 };
 
-export function getKindLabel(kind: ItemKind): string {
+export function getKindLabel(kind: ItemKind, language: 'zh-CN' | 'zh-TW' | 'en-US' = 'zh-CN'): string {
   switch (kind) {
     case 'document':
-      return '文档';
+      return language === 'en-US' ? 'Document' : language === 'zh-TW' ? '文件' : '文档';
     case 'conversation':
-      return '对话';
+      return language === 'en-US' ? 'Chat' : language === 'zh-TW' ? '對話' : '对话';
     case 'file':
-      return '文件';
+      return language === 'en-US' ? 'File' : language === 'zh-TW' ? '檔案' : '文件';
     case 'concept':
-      return '概念';
+      return language === 'en-US' ? 'Concept' : '概念';
     case 'decision':
-      return '决策';
+      return language === 'en-US' ? 'Decision' : language === 'zh-TW' ? '決策' : '决策';
     case 'hypothesis':
-      return '假设';
+      return language === 'en-US' ? 'Hypothesis' : language === 'zh-TW' ? '假設' : '假设';
     case 'cq':
-      return '能力问题';
+      return language === 'en-US' ? 'Key Question' : language === 'zh-TW' ? '能力問題' : '能力问题';
+  }
+}
+
+export function getAxisLabel(
+  axis: '信息' | '轨迹' | '方向' | '立场',
+  language: 'zh-CN' | 'zh-TW' | 'en-US' = 'zh-CN'
+): string {
+  switch (axis) {
+    case '信息':
+      return language === 'en-US' ? 'Info' : language === 'zh-TW' ? '資訊' : '信息';
+    case '轨迹':
+      return language === 'en-US' ? 'Trajectory' : language === 'zh-TW' ? '軌跡' : '轨迹';
+    case '方向':
+      return language === 'en-US' ? 'Direction' : '方向';
+    case '立场':
+      return language === 'en-US' ? 'Stance' : language === 'zh-TW' ? '立場' : '立场';
   }
 }
 

@@ -15,6 +15,7 @@ import { PersonalCanvasStage } from '../components/user/PersonalCanvasStage';
 import { PersonalInspectorPanel } from '../components/user/PersonalInspectorPanel';
 import { UserCreateAssertionModal } from '../components/user/UserCreateAssertionModal';
 import { resolveFragmentStatus } from '../components/user/personalModelHelpers';
+import { pickLang, useI18n } from '../i18n/locale';
 import { gscActions, useGscStore } from '../store/store';
 import type {
   PersonalTopicCategory,
@@ -27,6 +28,9 @@ type ProfileViewMode = 'archive' | 'canvas';
 
 export const UserCanvasPage: React.FC = () => {
   const store = useGscStore();
+  const { language } = useI18n();
+  const L = (m: { 'zh-CN': string; 'zh-TW': string; 'en-US': string }) =>
+    pickLang(language, m);
 
   const [viewMode, setViewMode] = useState<ProfileViewMode>('archive');
   const [activeSection, setActiveSection] = useState<ArchiveSectionId>('overview');
@@ -77,9 +81,23 @@ export const UserCanvasPage: React.FC = () => {
     const { content } = buildContextPassport(store, { format: 'prompt' });
     try {
       await navigator.clipboard.writeText(content);
-      emitTactileToast('已复制 Personal Model Context Passport，可粘贴给任意 Agent', 'success');
+      emitTactileToast(
+        L({
+          'zh-CN': '已复制 Personal Model Context Passport，可粘贴给任意 Agent',
+          'zh-TW': '已複製 Personal Model Context Passport，可貼給任意 Agent',
+          'en-US': 'Copied Personal Model Context Passport for any Agent',
+        }),
+        'success'
+      );
     } catch {
-      emitTactileToast('Context Passport 已就绪', 'info');
+      emitTactileToast(
+        L({
+          'zh-CN': 'Context Passport 已就绪',
+          'zh-TW': 'Context Passport 已就緒',
+          'en-US': 'Context Passport is ready',
+        }),
+        'info'
+      );
     }
   };
 
@@ -98,17 +116,37 @@ export const UserCanvasPage: React.FC = () => {
       <header className="cf-glass-bar shrink-0 flex flex-wrap items-center justify-between gap-3 border-b border-[var(--gsc-border)] px-6 py-3">
         <div className="flex flex-wrap items-baseline gap-3 min-w-0">
           <h1 className="text-[16px] font-bold tracking-tight text-[var(--gsc-ink-primary)] whitespace-nowrap">
-            Your Personal Model
+            {L({
+              'zh-CN': 'Your Personal Model',
+              'zh-TW': 'Your Personal Model',
+              'en-US': 'Your Personal Model',
+            })}
           </h1>
           <span className="text-[12px] text-[var(--gsc-ink-muted)] tabular-nums hidden sm:inline">
-            <span className="font-semibold text-[var(--gsc-emerald)]">Evolving</span>
+            <span className="font-semibold text-[var(--gsc-emerald)]">
+              {L({
+                'zh-CN': 'Evolving',
+                'zh-TW': 'Evolving',
+                'en-US': 'Evolving',
+              })}
+            </span>
             {' · '}
-            <AnimatedNumber value={confirmedCount} /> 条已确认理解
+            <AnimatedNumber value={confirmedCount} />{' '}
+            {L({
+              'zh-CN': '条已确认理解',
+              'zh-TW': '條已確認理解',
+              'en-US': 'confirmed insights',
+            })}
             {proposedCount > 0 && (
               <>
                 {' · '}
                 <span className="text-[var(--gsc-tau)] font-medium">
-                  <AnimatedNumber value={proposedCount} /> 条待确认
+                  <AnimatedNumber value={proposedCount} />{' '}
+                  {L({
+                    'zh-CN': '条待确认',
+                    'zh-TW': '條待確認',
+                    'en-US': 'pending',
+                  })}
                 </span>
               </>
             )}
@@ -117,18 +155,30 @@ export const UserCanvasPage: React.FC = () => {
 
         <div className="flex flex-wrap items-center gap-2">
           <SegmentedControl<ProfileViewMode>
-            ariaLabel="切换 Archive 与 Canvas 视图"
+            ariaLabel={L({
+              'zh-CN': '切换 Archive 与 Canvas 视图',
+              'zh-TW': '切換 Archive 與 Canvas 檢視',
+              'en-US': 'Switch between Archive and Canvas views',
+            })}
             value={viewMode}
             onChange={setViewMode}
             options={[
               {
                 id: 'archive',
-                label: 'Archive 档案',
+                label: L({
+                  'zh-CN': 'Archive 档案',
+                  'zh-TW': 'Archive 檔案',
+                  'en-US': 'Archive',
+                }),
                 icon: <BookOpen className="h-3.5 w-3.5" />,
               },
               {
                 id: 'canvas',
-                label: 'Canvas 画布',
+                label: L({
+                  'zh-CN': 'Canvas 画布',
+                  'zh-TW': 'Canvas 畫布',
+                  'en-US': 'Canvas',
+                }),
                 icon: <Network className="h-3.5 w-3.5" />,
               },
             ]}
@@ -140,8 +190,20 @@ export const UserCanvasPage: React.FC = () => {
             onClick={handleCopyPersonalCard}
           >
             <Copy className="h-3.5 w-3.5" />
-            <span className="hidden md:inline">导出 Context Passport</span>
-            <span className="md:hidden">导出</span>
+            <span className="hidden md:inline whitespace-nowrap">
+              {L({
+                'zh-CN': '导出 Context Passport',
+                'zh-TW': '匯出 Context Passport',
+                'en-US': 'Export Context Passport',
+              })}
+            </span>
+            <span className="md:hidden">
+              {L({
+                'zh-CN': '导出',
+                'zh-TW': '匯出',
+                'en-US': 'Export',
+              })}
+            </span>
           </ActionButton>
 
           <ActionButton
@@ -150,7 +212,13 @@ export const UserCanvasPage: React.FC = () => {
             onClick={() => handleOpenCreate('trait', 'interests')}
           >
             <Plus className="h-3.5 w-3.5" />
-            <span>新增理解</span>
+            <span className="whitespace-nowrap">
+              {L({
+                'zh-CN': '新增理解',
+                'zh-TW': '新增理解',
+                'en-US': 'Add insight',
+              })}
+            </span>
           </ActionButton>
         </div>
       </header>

@@ -6,10 +6,11 @@ import {
   Search,
   X,
 } from 'lucide-react';
+import { pickLang, useI18n } from '../../i18n/locale';
 import { navigate } from '../../router';
 import { gscActions, useGscStore } from '../../store/store';
 import type { ChatMentionRef } from '../../types/gsc';
-import { formatRelativeTime } from '../../utils/time';
+import { formatLocalizedNumber, formatRelativeTime } from '../../utils/time';
 import { ClusterSymbol, TypeIcon, getKindLabel } from '../ui/TypeIcon';
 
 type RecentDrawerScope = 'all' | 'raw' | 'object' | 'cluster';
@@ -24,6 +25,7 @@ export const StartRecentDrawer: React.FC<StartRecentDrawerProps> = ({
   onClose,
 }) => {
   const store = useGscStore();
+  const { language, t } = useI18n();
   const [scope, setScope] = useState<RecentDrawerScope>('all');
   const [searchText, setSearchText] = useState('');
 
@@ -80,7 +82,11 @@ export const StartRecentDrawer: React.FC<StartRecentDrawerProps> = ({
   const startMentionChat = (mention: ChatMentionRef, clusterId?: string) => {
     onClose();
     const chatId = gscActions.startChatFromPrompt(
-      `围绕「${mention.label}」继续梳理`,
+      pickLang(language, {
+        'zh-CN': `围绕「${mention.label}」继续梳理`,
+        'zh-TW': `圍繞「${mention.label}」繼續梳理`,
+        'en-US': `Continue synthesizing around "${mention.label}"`,
+      }),
       clusterId,
       [mention]
     );
@@ -95,7 +101,7 @@ export const StartRecentDrawer: React.FC<StartRecentDrawerProps> = ({
       onClick={onClose}
       role="dialog"
       aria-modal="true"
-      aria-label="最近触碰记录"
+      aria-label={t.start.recentDrawerTitle}
     >
       <aside
         onClick={(e) => e.stopPropagation()}
@@ -107,10 +113,10 @@ export const StartRecentDrawer: React.FC<StartRecentDrawerProps> = ({
             <Clock className="h-4 w-4 text-[var(--cf-orange)]" strokeWidth={2.2} />
             <div>
               <h2 className="text-[15.5px] font-bold text-[var(--gsc-ink-primary)]">
-                最近
+                {t.nav.recent}
               </h2>
               <p className="text-[11.5px] text-[var(--gsc-ink-muted)]">
-                近期触碰的材料、结构化对象与活跃 Cluster
+                {t.start.recentDrawerTitle}
               </p>
             </div>
           </div>
@@ -118,7 +124,7 @@ export const StartRecentDrawer: React.FC<StartRecentDrawerProps> = ({
             type="button"
             onClick={onClose}
             className="rounded-[8px] p-1.5 text-[var(--gsc-ink-muted)] hover:bg-[var(--gsc-surface-muted)] hover:text-[var(--gsc-ink-primary)] cursor-pointer"
-            aria-label="关闭最近侧栏"
+            aria-label={t.common.close}
           >
             <X className="h-4 w-4" strokeWidth={2.2} />
           </button>
@@ -135,7 +141,7 @@ export const StartRecentDrawer: React.FC<StartRecentDrawerProps> = ({
               type="text"
               value={searchText}
               onChange={(e) => setSearchText(e.target.value)}
-              placeholder="筛选最近材料、对象或 Cluster…"
+              placeholder={t.common.searchPlaceholder}
               className="cf-input-well h-8.5 w-full rounded-[8px] border border-[var(--gsc-border)] bg-[var(--gsc-canvas)] dark:bg-[var(--gsc-surface)] pl-8 pr-8 text-[12.5px] text-[var(--gsc-ink-primary)] focus:outline-none focus:border-[var(--cf-orange)]"
             />
             {searchText && (
@@ -143,7 +149,7 @@ export const StartRecentDrawer: React.FC<StartRecentDrawerProps> = ({
                 type="button"
                 onClick={() => setSearchText('')}
                 className="absolute right-2 top-2 rounded p-0.5 text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)] cursor-pointer"
-                aria-label="清除搜索"
+                aria-label={t.common.reset}
               >
                 <X className="h-3.5 w-3.5" />
               </button>
@@ -153,9 +159,9 @@ export const StartRecentDrawer: React.FC<StartRecentDrawerProps> = ({
           <div className="flex items-center gap-1 rounded-[8px] border border-[var(--gsc-border)] bg-[var(--gsc-surface-muted)] p-0.5">
             {(
               [
-                { id: 'all', label: '全部' },
-                { id: 'raw', label: '原始材料' },
-                { id: 'object', label: '结构化对象' },
+                { id: 'all', label: t.common.all },
+                { id: 'raw', label: t.nav.raw },
+                { id: 'object', label: t.library.tabObjects },
                 { id: 'cluster', label: 'Cluster' },
               ] as const
             ).map((tab) => (
@@ -163,7 +169,7 @@ export const StartRecentDrawer: React.FC<StartRecentDrawerProps> = ({
                 key={tab.id}
                 type="button"
                 onClick={() => setScope(tab.id)}
-                className={`flex-1 rounded-[6px] h-7 text-[11.5px] font-semibold transition-colors cursor-pointer ${
+                className={`flex-1 rounded-[6px] h-7 text-[11.5px] font-semibold transition-colors cursor-pointer whitespace-nowrap px-1.5 ${
                   scope === tab.id
                     ? 'bg-[var(--gsc-surface)] text-[var(--gsc-ink-primary)] shadow-[var(--shadow-btn-secondary)]'
                     : 'text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)]'
@@ -180,7 +186,11 @@ export const StartRecentDrawer: React.FC<StartRecentDrawerProps> = ({
           {recentItems.length === 0 && recentClusters.length === 0 ? (
             <div className="py-12 text-center space-y-2">
               <p className="text-[13px] text-[var(--gsc-ink-muted)]">
-                没有匹配「{searchText || scope}」的最近记录。
+                {pickLang(language, {
+                  'zh-CN': `没有匹配「${searchText || scope}」的最近记录。`,
+                  'zh-TW': `沒有匹配「${searchText || scope}」的最近記錄。`,
+                  'en-US': `No recent records match "${searchText || scope}".`,
+                })}
               </p>
               <button
                 type="button"
@@ -190,7 +200,7 @@ export const StartRecentDrawer: React.FC<StartRecentDrawerProps> = ({
                 }}
                 className="text-[12px] font-semibold text-[var(--cf-orange)] hover:underline cursor-pointer"
               >
-                重置筛选
+                {t.common.reset}
               </button>
             </div>
           ) : (
@@ -199,9 +209,9 @@ export const StartRecentDrawer: React.FC<StartRecentDrawerProps> = ({
                 recentClusters.length > 0 && (
                   <section className="space-y-1.5">
                     <div className="flex items-center justify-between px-2 text-[11.5px] font-semibold text-[var(--gsc-ink-muted)]">
-                      <span>活跃 Cluster</span>
+                      <span>{t.overview.kpiClusters}</span>
                       <span className="font-mono-tabular">
-                        {recentClusters.length}
+                        {formatLocalizedNumber(recentClusters.length, language)}
                       </span>
                     </div>
                     <ul className="divide-y divide-[var(--gsc-border-subtle)]">
@@ -230,7 +240,11 @@ export const StartRecentDrawer: React.FC<StartRecentDrawerProps> = ({
                                   {c.name}
                                 </div>
                                 <div className="text-[11px] text-[var(--gsc-ink-muted)] tabular-nums truncate">
-                                  {c.itemIds.length} 份材料 · {c.questions.length} 条能力问题
+                                  {pickLang(language, {
+                                    'zh-CN': `${c.itemIds.length} 份材料 · ${c.questions.length} 条能力问题`,
+                                    'zh-TW': `${c.itemIds.length} 份材料 · ${c.questions.length} 條能力問題`,
+                                    'en-US': `${c.itemIds.length} materials · ${c.questions.length} questions`,
+                                  })}
                                 </div>
                               </div>
                             </div>
@@ -251,13 +265,17 @@ export const StartRecentDrawer: React.FC<StartRecentDrawerProps> = ({
                                   );
                                 }}
                                 className="opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 rounded-[6px] border border-[var(--gsc-border)] bg-[var(--gsc-surface)] p-1.5 text-[var(--gsc-ink-secondary)] hover:text-[var(--cf-orange)] cursor-pointer transition-opacity"
-                                title="引用起对话"
-                                aria-label={`引用 ${c.name} 发起对话`}
+                                title={pickLang(language, {
+                                  'zh-CN': '引用起对话',
+                                  'zh-TW': '引用起對話',
+                                  'en-US': 'Mention in new chat',
+                                })}
+                                aria-label={`@${c.name}`}
                               >
                                 <MessageSquarePlus className="h-3.5 w-3.5" />
                               </button>
                               <span className="text-[11px] font-mono-tabular text-[var(--gsc-ink-muted)]">
-                                {formatRelativeTime(c.lastTouchedAt)}
+                                {formatRelativeTime(c.lastTouchedAt, language)}
                               </span>
                             </div>
                           </div>
@@ -270,9 +288,15 @@ export const StartRecentDrawer: React.FC<StartRecentDrawerProps> = ({
               {scope !== 'cluster' && recentItems.length > 0 && (
                 <section className="space-y-1.5">
                   <div className="flex items-center justify-between px-2 text-[11.5px] font-semibold text-[var(--gsc-ink-muted)]">
-                    <span>最近条目</span>
+                    <span>
+                      {pickLang(language, {
+                        'zh-CN': '最近条目',
+                        'zh-TW': '最近條目',
+                        'en-US': 'Recent Items',
+                      })}
+                    </span>
                     <span className="font-mono-tabular">
-                      {recentItems.length}
+                      {formatLocalizedNumber(recentItems.length, language)}
                     </span>
                   </div>
                   <ul className="divide-y divide-[var(--gsc-border-subtle)]">
@@ -313,7 +337,7 @@ export const StartRecentDrawer: React.FC<StartRecentDrawerProps> = ({
                                 {item.title}
                               </div>
                               <div className="text-[11px] text-[var(--gsc-ink-muted)] truncate">
-                                {getKindLabel(item.kind)} · {item.sourceName}
+                                {getKindLabel(item.kind, language)} · {item.sourceName}
                               </div>
                             </div>
                           </div>
@@ -338,13 +362,17 @@ export const StartRecentDrawer: React.FC<StartRecentDrawerProps> = ({
                                 );
                               }}
                               className="opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 rounded-[6px] border border-[var(--gsc-border)] bg-[var(--gsc-surface)] p-1.5 text-[var(--gsc-ink-secondary)] hover:text-[var(--cf-orange)] cursor-pointer transition-opacity"
-                              title="引用起对话"
-                              aria-label={`引用 ${item.title} 发起对话`}
+                              title={pickLang(language, {
+                                'zh-CN': '引用起对话',
+                                'zh-TW': '引用起對話',
+                                'en-US': 'Mention in new chat',
+                              })}
+                              aria-label={`@${item.title}`}
                             >
                               <MessageSquarePlus className="h-3.5 w-3.5" />
                             </button>
                             <span className="text-[11px] font-mono-tabular text-[var(--gsc-ink-muted)]">
-                              {formatRelativeTime(item.lastTouchedAt)}
+                              {formatRelativeTime(item.lastTouchedAt, language)}
                             </span>
                           </div>
                         </div>
@@ -359,7 +387,13 @@ export const StartRecentDrawer: React.FC<StartRecentDrawerProps> = ({
 
         {/* Footer */}
         <footer className="border-t border-[var(--gsc-border-subtle)] px-5 py-3 flex items-center justify-between text-[11.5px] text-[var(--gsc-ink-muted)]">
-          <span>按 Esc 收起最近面板</span>
+          <span>
+            {pickLang(language, {
+              'zh-CN': '按 Esc 收起最近面板',
+              'zh-TW': '按 Esc 收起最近面板',
+              'en-US': 'Press Esc to close',
+            })}
+          </span>
           <button
             type="button"
             onClick={() => {
@@ -368,7 +402,13 @@ export const StartRecentDrawer: React.FC<StartRecentDrawerProps> = ({
             }}
             className="inline-flex items-center gap-1 font-semibold text-[var(--gsc-ink-primary)] hover:text-[var(--cf-orange)] cursor-pointer"
           >
-            <span>进入完整资料库</span>
+            <span>
+              {pickLang(language, {
+                'zh-CN': '进入完整资料库',
+                'zh-TW': '進入完整資料庫',
+                'en-US': 'Open Full Library',
+              })}
+            </span>
             <ArrowUpRight className="h-3.5 w-3.5" />
           </button>
         </footer>

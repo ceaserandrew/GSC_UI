@@ -8,6 +8,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
+import { pickLang, useI18n } from '../../i18n/locale';
 import { navigate } from '../../router';
 import { gscActions, useGscStore } from '../../store/store';
 import type { AxisType, PortraitFragmentKind, UserCanvasFragment } from '../../types/gsc';
@@ -20,6 +21,7 @@ import {
   useInertialScroll,
   useOverlayLifecycle,
 } from '../ui/Primitives';
+import { getAxisLabel } from '../ui/TypeIcon';
 
 interface UserEvidenceDrawerProps {
   fragment: UserCanvasFragment | null;
@@ -33,6 +35,9 @@ export const UserEvidenceDrawer: React.FC<UserEvidenceDrawerProps> = ({
   onClose,
 }) => {
   const store = useGscStore();
+  const { language } = useI18n();
+  const L = (m: { 'zh-CN': string; 'zh-TW': string; 'en-US': string }) =>
+    pickLang(language, m);
   const bodyRef = useRef<HTMLDivElement>(null);
   useInertialScroll(bodyRef, { axis: 'y', damping: 5.0 });
 
@@ -99,13 +104,29 @@ export const UserEvidenceDrawer: React.FC<UserEvidenceDrawerProps> = ({
     gscActions.updateCanvasFragment(cachedFragment.id, {
       kind: kindDraft,
       axis: axisDraft,
-      clusterLabel: clusterDraft.trim() || '自定义画像断言',
+      clusterLabel:
+        clusterDraft.trim() ||
+        L({
+          'zh-CN': '自定义画像断言',
+          'zh-TW': '自訂畫像斷言',
+          'en-US': 'Custom model assertion',
+        }),
       assertion: cleanAssertion,
       evidenceItemId: evidenceDraft || undefined,
       isPlaceholder: false,
     });
     emitTactileToast(
-      cachedFragment.isPlaceholder ? '已补全并写入画像断言' : '已保存画像修改',
+      cachedFragment.isPlaceholder
+        ? L({
+            'zh-CN': '已补全并写入画像断言',
+            'zh-TW': '已補全並寫入畫像斷言',
+            'en-US': 'Completed and saved model assertion',
+          })
+        : L({
+            'zh-CN': '已保存画像修改',
+            'zh-TW': '已儲存畫像修改',
+            'en-US': 'Saved model changes',
+          }),
       'success'
     );
     onClose();
@@ -131,8 +152,16 @@ export const UserEvidenceDrawer: React.FC<UserEvidenceDrawerProps> = ({
       : [];
     const prompt =
       kindDraft === 'rule'
-        ? `严格遵守这条 AI 协作边界：「${clean}」，帮我继续推演当前相关任务。`
-        : `基于我的画像断言「${clean}」（所属：${clusterDraft}），梳理下一步重点判断与待核验线索。`;
+        ? L({
+            'zh-CN': `严格遵守这条 AI 协作边界：「${clean}」，帮我继续推演当前相关任务。`,
+            'zh-TW': `嚴格遵守這條 AI 協作邊界：「${clean}」，幫我繼續推演當前相關任務。`,
+            'en-US': `Strictly follow this AI collaboration rule: "${clean}", and help me continue reasoning through the current tasks.`,
+          })
+        : L({
+            'zh-CN': `基于我的画像断言「${clean}」（所属：${clusterDraft}），梳理下一步重点判断与待核验线索。`,
+            'zh-TW': `基於我的畫像斷言「${clean}」（所屬：${clusterDraft}），梳理下一步重點判斷與待核驗線索。`,
+            'en-US': `Based on my profile assertion "${clean}" (${clusterDraft}), outline the next key judgments and leads to verify.`,
+          });
     const newId = gscActions.startChatFromPrompt(prompt, matchedCluster?.id, mentions);
     onClose();
     navigate(`/chat/${newId}`);
@@ -140,7 +169,14 @@ export const UserEvidenceDrawer: React.FC<UserEvidenceDrawerProps> = ({
 
   const handleDelete = () => {
     gscActions.deleteCanvasFragment(cachedFragment.id);
-    emitTactileToast('已从用户画像移除该条记录', 'info');
+    emitTactileToast(
+      L({
+        'zh-CN': '已从用户画像移除该条记录',
+        'zh-TW': '已從使用者畫像移除該條記錄',
+        'en-US': 'Removed insight from Personal Model',
+      }),
+      'info'
+    );
     onClose();
   };
 
@@ -152,7 +188,11 @@ export const UserEvidenceDrawer: React.FC<UserEvidenceDrawerProps> = ({
       onClick={onClose}
       role="dialog"
       aria-modal="true"
-      aria-label="用户画像证据检验抽屉"
+      aria-label={L({
+        'zh-CN': '用户画像证据检验抽屉',
+        'zh-TW': '使用者畫像證據檢驗抽屜',
+        'en-US': 'Personal Model evidence drawer',
+      })}
     >
       <aside
         onClick={(e) => e.stopPropagation()}
@@ -176,17 +216,33 @@ export const UserEvidenceDrawer: React.FC<UserEvidenceDrawerProps> = ({
             )}
             <h2 className="text-[14px] font-semibold text-[var(--gsc-ink-primary)] truncate">
               {cachedFragment.isPlaceholder
-                ? '补全认知缺口'
+                ? L({
+                    'zh-CN': '补全认知缺口',
+                    'zh-TW': '補全認知缺口',
+                    'en-US': 'Complete cognitive gap',
+                  })
                 : kindDraft === 'rule'
-                ? 'AI 协作边界检验'
-                : '画像断言与依据检验'}
+                ? L({
+                    'zh-CN': 'AI 协作边界检验',
+                    'zh-TW': 'AI 協作邊界檢驗',
+                    'en-US': 'Inspect AI collaboration rule',
+                  })
+                : L({
+                    'zh-CN': '画像断言与依据检验',
+                    'zh-TW': '畫像斷言與依據檢驗',
+                    'en-US': 'Inspect assertion & evidence',
+                  })}
             </h2>
           </div>
 
           <button
             type="button"
             onClick={onClose}
-            aria-label="关闭抽屉"
+            aria-label={L({
+              'zh-CN': '关闭抽屉',
+              'zh-TW': '關閉抽屜',
+              'en-US': 'Close drawer',
+            })}
             className="rounded-[6px] p-1.5 text-[var(--gsc-ink-muted)] hover:bg-[var(--gsc-surface-muted)] hover:text-[var(--gsc-ink-primary)] cursor-pointer"
           >
             <X className="h-4 w-4" strokeWidth={1.6} />
@@ -197,15 +253,37 @@ export const UserEvidenceDrawer: React.FC<UserEvidenceDrawerProps> = ({
           <div ref={bodyRef} className="flex-1 overflow-y-auto px-5 py-4 space-y-5">
             <div className="space-y-2">
               <div className="text-[12px] font-medium text-[var(--gsc-ink-secondary)]">
-                条目定位
+                {L({
+                  'zh-CN': '条目定位',
+                  'zh-TW': '條目定位',
+                  'en-US': 'Entry kind',
+                })}
               </div>
               <SegmentedControl<PortraitFragmentKind>
-                ariaLabel="画像条目定位"
+                ariaLabel={L({
+                  'zh-CN': '画像条目定位',
+                  'zh-TW': '畫像條目定位',
+                  'en-US': 'Fragment kind',
+                })}
                 value={kindDraft}
                 onChange={setKindDraft}
                 options={[
-                  { id: 'rule', label: 'AI 协作红线' },
-                  { id: 'trait', label: '已验证画像断言' },
+                  {
+                    id: 'rule',
+                    label: L({
+                      'zh-CN': 'AI 协作红线',
+                      'zh-TW': 'AI 協作紅線',
+                      'en-US': 'AI rule',
+                    }),
+                  },
+                  {
+                    id: 'trait',
+                    label: L({
+                      'zh-CN': '已验证画像断言',
+                      'zh-TW': '已驗證畫像斷言',
+                      'en-US': 'Verified insight',
+                    }),
+                  },
                 ]}
               />
             </div>
@@ -213,7 +291,11 @@ export const UserEvidenceDrawer: React.FC<UserEvidenceDrawerProps> = ({
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="space-y-1.5">
                 <label className="block text-[12px] font-medium text-[var(--gsc-ink-secondary)]">
-                  所属 Cluster / 领域
+                  {L({
+                    'zh-CN': '所属 Cluster / 领域',
+                    'zh-TW': '所屬 Cluster / 領域',
+                    'en-US': 'Cluster / Domain',
+                  })}
                 </label>
                 <input
                   type="text"
@@ -231,7 +313,11 @@ export const UserEvidenceDrawer: React.FC<UserEvidenceDrawerProps> = ({
 
               <div className="space-y-1.5">
                 <label className="block text-[12px] font-medium text-[var(--gsc-ink-secondary)]">
-                  四轴认知维度
+                  {L({
+                    'zh-CN': '四轴认知维度',
+                    'zh-TW': '四軸認知維度',
+                    'en-US': 'Cognitive axis',
+                  })}
                 </label>
                 <select
                   value={axisDraft}
@@ -240,7 +326,7 @@ export const UserEvidenceDrawer: React.FC<UserEvidenceDrawerProps> = ({
                 >
                   {AXES.map((ax) => (
                     <option key={ax} value={ax}>
-                      {ax}轴
+                      {getAxisLabel(ax, language)}
                     </option>
                   ))}
                 </select>
@@ -249,18 +335,37 @@ export const UserEvidenceDrawer: React.FC<UserEvidenceDrawerProps> = ({
 
             <div className="space-y-1.5">
               <label className="block text-[12px] font-medium text-[var(--gsc-ink-secondary)]">
-                {kindDraft === 'rule' ? '红线准则内容' : '断言正文'}
+                {kindDraft === 'rule'
+                  ? L({
+                      'zh-CN': '红线准则内容',
+                      'zh-TW': '紅線準則內容',
+                      'en-US': 'Rule content',
+                    })
+                  : L({
+                      'zh-CN': '断言正文',
+                      'zh-TW': '斷言正文',
+                      'en-US': 'Assertion text',
+                    })}
               </label>
               <textarea
                 rows={3}
                 value={assertionDraft}
                 onChange={(e) => setAssertionDraft(e.target.value)}
-                placeholder="输入具体、可校验的协作规则或认知偏好…"
+                placeholder={L({
+                  'zh-CN': '输入具体、可校验的协作规则或认知偏好…',
+                  'zh-TW': '輸入具體、可校驗的協作規則或認知偏好…',
+                  'en-US': 'Enter a specific, verifiable collaboration rule or preference…',
+                })}
                 className="cf-input-well w-full px-3 py-2.5 rounded-[6px] border border-[var(--gsc-border)] bg-[var(--gsc-surface-muted)] text-[13px] leading-relaxed text-[var(--gsc-ink-primary)] resize-none focus:outline-none focus:border-[var(--cf-orange)]"
               />
               {cachedFragment.updatedAt && (
                 <div className="text-[11px] text-[var(--gsc-ink-muted)]">
-                  最近修订：{formatRelativeTime(cachedFragment.updatedAt)}
+                  {L({
+                    'zh-CN': '最近修订：',
+                    'zh-TW': '最近修訂：',
+                    'en-US': 'Last updated: ',
+                  })}
+                  {formatRelativeTime(cachedFragment.updatedAt, language)}
                 </div>
               )}
             </div>
@@ -268,7 +373,11 @@ export const UserEvidenceDrawer: React.FC<UserEvidenceDrawerProps> = ({
             <div className="space-y-2.5 pt-2 border-t border-[var(--gsc-border)]">
               <div className="flex items-center justify-between">
                 <label className="text-[12px] font-medium text-[var(--gsc-ink-secondary)]">
-                  绑定底层实证材料
+                  {L({
+                    'zh-CN': '绑定底层实证材料',
+                    'zh-TW': '綁定底層實證材料',
+                    'en-US': 'Linked underlying evidence',
+                  })}
                 </label>
                 {selectedEvidence && (
                   <button
@@ -283,7 +392,13 @@ export const UserEvidenceDrawer: React.FC<UserEvidenceDrawerProps> = ({
                     }}
                     className="inline-flex items-center gap-1 text-[12px] font-medium text-[var(--cf-blue)] hover:underline cursor-pointer"
                   >
-                    <span>查看原文</span>
+                    <span>
+                      {L({
+                        'zh-CN': '查看原文',
+                        'zh-TW': '查看原文',
+                        'en-US': 'Open source',
+                      })}
+                    </span>
                     <ExternalLink className="h-3 w-3" strokeWidth={1.6} />
                   </button>
                 )}
@@ -294,10 +409,16 @@ export const UserEvidenceDrawer: React.FC<UserEvidenceDrawerProps> = ({
                 onChange={(e) => setEvidenceDraft(e.target.value)}
                 className="cf-input-well w-full h-9 px-3 rounded-[6px] border border-[var(--gsc-border)] bg-[var(--gsc-surface-muted)] text-[12.5px] text-[var(--gsc-ink-primary)] focus:outline-none focus:border-[var(--cf-orange)]"
               >
-                <option value="">暂不绑定底层材料</option>
+                <option value="">
+                  {L({
+                    'zh-CN': '暂不绑定底层材料',
+                    'zh-TW': '暫不綁定底層材料',
+                    'en-US': 'No evidence linked',
+                  })}
+                </option>
                 {activeItems.map((it) => (
                   <option key={it.id} value={it.id}>
-                    {it.title}（{it.sourceName}）
+                    {it.title} ({it.sourceName})
                   </option>
                 ))}
               </select>
@@ -312,7 +433,9 @@ export const UserEvidenceDrawer: React.FC<UserEvidenceDrawerProps> = ({
                       </div>
                       <div className="mt-0.5 text-[11.5px] text-[var(--gsc-ink-muted)]">
                         {selectedEvidence.sourceName} · {selectedEvidence.domain}
-                        {selectedEvidence.axis ? ` · ${selectedEvidence.axis}轴` : ''}
+                        {selectedEvidence.axis
+                          ? ` · ${getAxisLabel(selectedEvidence.axis, language)}`
+                          : ''}
                       </div>
                     </div>
                   </div>
@@ -322,7 +445,11 @@ export const UserEvidenceDrawer: React.FC<UserEvidenceDrawerProps> = ({
                 </div>
               ) : (
                 <div className="rounded-[8px] border border-dashed border-[var(--gsc-border-strong)] px-3.5 py-3 text-[12px] text-[var(--gsc-ink-muted)]">
-                  尚未关联原始材料；可从上方下拉列表挑选对应文档或对话记录作为依据。
+                  {L({
+                    'zh-CN': '尚未关联原始材料；可从上方下拉列表挑选对应文档或对话记录作为依据。',
+                    'zh-TW': '尚未關聯原始材料；可從上方下拉列表挑選對應文件或對話記錄作為依據。',
+                    'en-US': 'No source linked yet; choose a document or conversation from the dropdown above.',
+                  })}
                 </div>
               )}
             </div>
@@ -335,7 +462,13 @@ export const UserEvidenceDrawer: React.FC<UserEvidenceDrawerProps> = ({
                 onClick={handleStartChatWithRule}
               >
                 <MessageSquarePlus className="h-3.5 w-3.5" strokeWidth={1.6} />
-                <span>带着此原则起对话</span>
+                <span>
+                  {L({
+                    'zh-CN': '带着此原则起对话',
+                    'zh-TW': '帶著此原則起對話',
+                    'en-US': 'Start chat with this',
+                  })}
+                </span>
               </ActionButton>
 
               <ActionButton
@@ -346,18 +479,38 @@ export const UserEvidenceDrawer: React.FC<UserEvidenceDrawerProps> = ({
                 className="text-[var(--gsc-crimson)] hover:text-[var(--gsc-crimson)]"
               >
                 <Trash2 className="h-3.5 w-3.5" strokeWidth={1.6} />
-                <span>删除条目</span>
+                <span>
+                  {L({
+                    'zh-CN': '删除条目',
+                    'zh-TW': '刪除條目',
+                    'en-US': 'Delete',
+                  })}
+                </span>
               </ActionButton>
             </div>
           </div>
 
           <div className="flex items-center justify-between gap-2 border-t border-[var(--gsc-border)] bg-[var(--gsc-surface-muted)]/50 px-5 py-3 shrink-0">
             <span className="text-[12px] text-[var(--gsc-ink-muted)]">
-              {isDirty ? '有未保存修改' : '已与个人名片导出同步'}
+              {isDirty
+                ? L({
+                    'zh-CN': '有未保存修改',
+                    'zh-TW': '有未儲存修改',
+                    'en-US': 'Unsaved changes',
+                  })
+                : L({
+                    'zh-CN': '已与个人名片导出同步',
+                    'zh-TW': '已與個人名片匯出同步',
+                    'en-US': 'Synced with Context Passport',
+                  })}
             </span>
             <div className="flex items-center gap-2">
               <ActionButton type="button" variant="ghost" size="sm" onClick={onClose}>
-                取消
+                {L({
+                  'zh-CN': '取消',
+                  'zh-TW': '取消',
+                  'en-US': 'Cancel',
+                })}
               </ActionButton>
               <ActionButton
                 type="submit"
@@ -366,7 +519,19 @@ export const UserEvidenceDrawer: React.FC<UserEvidenceDrawerProps> = ({
                 disabled={!assertionDraft.trim()}
               >
                 <Check className="h-3.5 w-3.5" strokeWidth={1.8} />
-                <span>{cachedFragment.isPlaceholder ? '补全写入' : '保存修改'}</span>
+                <span>
+                  {cachedFragment.isPlaceholder
+                    ? L({
+                        'zh-CN': '补全写入',
+                        'zh-TW': '補全寫入',
+                        'en-US': 'Complete & save',
+                      })
+                    : L({
+                        'zh-CN': '保存修改',
+                        'zh-TW': '儲存修改',
+                        'en-US': 'Save changes',
+                      })}
+                </span>
               </ActionButton>
             </div>
           </div>

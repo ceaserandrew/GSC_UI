@@ -94,7 +94,12 @@ import {
   validateAndNormalizeUiFlowSpec,
 } from '../utils/uiflow';
 import { setTactileToastEnabled } from '../components/ui/Primitives';
-import { nowIsoString, setTimeDisplayConfig } from '../utils/time';
+import {
+  detectBrowserLanguage,
+  nowIsoString,
+  resolveEffectiveLanguage,
+  setTimeDisplayConfig,
+} from '../utils/time';
 
 const STORAGE_KEY = 'gsc_workspace_demo_v1';
 
@@ -536,7 +541,11 @@ const DEFAULT_SETTINGS: AppSettings = {
   },
   companionName: 'Tau',
   localAccountName: 'Ceaser（本机工作台）',
-  language: 'zh-CN',
+  language: detectBrowserLanguage(),
+  languageMode: 'auto',
+  timezone: 'auto',
+  hourCycle: '24h',
+  currencyPreference: 'auto',
   theme: 'dark',
   themeMode: 'dark',
   dateFormat: 'relative',
@@ -1054,6 +1063,17 @@ function loadState(): GscState {
         mergedSettings.modelSourceMode ??
         (loadedSub.plan === 'free' ? 'built_in_tier' : 'built_in_tier');
     }
+    const hydratedLangMode =
+      parsed.settings?.languageMode ??
+      (parsed.settings?.language ? parsed.settings.language : 'auto');
+    mergedSettings.languageMode = hydratedLangMode;
+    mergedSettings.language = resolveEffectiveLanguage(
+      hydratedLangMode,
+      parsed.settings?.language ?? fallback.settings.language
+    );
+    mergedSettings.timezone = parsed.settings?.timezone ?? 'auto';
+    mergedSettings.hourCycle = parsed.settings?.hourCycle ?? '24h';
+    mergedSettings.currencyPreference = parsed.settings?.currencyPreference ?? 'auto';
     return {
       ...fallback,
       ...parsed,
@@ -1097,7 +1117,17 @@ function resolveEffectiveTheme(settings: AppSettings): 'light' | 'dark' {
 }
 
 function applyRootClasses(settings: AppSettings) {
-  setTimeDisplayConfig(settings.language ?? 'zh-CN', settings.dateFormat ?? 'relative');
+  const effectiveLang = resolveEffectiveLanguage(
+    settings.languageMode,
+    settings.language
+  );
+  setTimeDisplayConfig(
+    effectiveLang,
+    settings.dateFormat ?? 'relative',
+    settings.timezone ?? 'auto',
+    settings.hourCycle ?? '24h',
+    settings.currencyPreference ?? 'auto'
+  );
   setTactileToastEnabled(settings.toastNotifications !== false);
   if (typeof document !== 'undefined') {
     const effectiveTheme = resolveEffectiveTheme(settings);
@@ -1109,9 +1139,9 @@ function applyRootClasses(settings: AppSettings) {
     document.documentElement.classList.toggle('gsc-font-system', fontStyle === 'system');
     document.documentElement.classList.toggle('gsc-font-serif', fontStyle === 'serif');
     document.documentElement.lang =
-      settings.language === 'en-US'
+      effectiveLang === 'en-US'
         ? 'en'
-        : settings.language === 'zh-TW'
+        : effectiveLang === 'zh-TW'
         ? 'zh-Hant'
         : 'zh-CN';
     const fontSize =
@@ -1126,10 +1156,23 @@ function applyRootClasses(settings: AppSettings) {
 
 applyRootClasses(state.settings);
 
-if (typeof window !== 'undefined' && window.matchMedia) {
-  const mql = window.matchMedia('(prefers-color-scheme: dark)');
-  mql.addEventListener?.('change', () => {
-    if (state.settings.themeMode === 'system') {
+if (typeof window !== 'undefined') {
+  if (window.matchMedia) {
+    const mql = window.matchMedia('(prefers-color-scheme: dark)');
+    mql.addEventListener?.('change', () => {
+      if (state.settings.themeMode === 'system') {
+        applyRootClasses(state.settings);
+        listeners.forEach((fn) => fn());
+      }
+    });
+  }
+  window.addEventListener('languagechange', () => {
+    if (state.settings.languageMode === 'auto') {
+      const nextResolved = detectBrowserLanguage();
+      state = {
+        ...state,
+        settings: { ...state.settings, language: nextResolved },
+      };
       applyRootClasses(state.settings);
       listeners.forEach((fn) => fn());
     }
@@ -1736,6 +1779,16 @@ export const gscActions = {
 
   updateSettings(patch: Partial<AppSettings>) {
     const nextSettings: AppSettings = { ...state.settings, ...patch };
+    if (patch.languageMode !== undefined) {
+      nextSettings.languageMode = patch.languageMode;
+      nextSettings.language = resolveEffectiveLanguage(
+        patch.languageMode,
+        nextSettings.language
+      );
+    } else if (patch.language !== undefined) {
+      nextSettings.language = patch.language;
+      nextSettings.languageMode = patch.language;
+    }
     if (patch.theme && !patch.themeMode) {
       nextSettings.themeMode = patch.theme;
     } else if (patch.themeMode) {

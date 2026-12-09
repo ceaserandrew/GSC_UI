@@ -1,19 +1,34 @@
 import React, { useMemo, useState } from 'react';
 import { Check, Copy, Play, Terminal } from 'lucide-react';
 import { ActionButton, emitTactileToast, SegmentedControl } from '../ui/Primitives';
+import { pickLang, useI18n, type AppLanguage } from '../../i18n/locale';
 import { gscActions, useGscStore } from '../../store/store';
 import type { CliGatewayConfig } from '../../types/gsc';
 import { formatRelativeTime } from '../../utils/time';
 
-const INSTALL_SNIPPETS = [
-  { id: 'npm', label: 'npm / npx', cmd: 'npm install -g @gsc/cli' },
-  { id: 'brew', label: 'Homebrew', cmd: 'brew install ceaserzhao/tap/gsc' },
-  { id: 'curl', label: 'Shell 脚本', cmd: 'curl -fsSL https://get.gsc.local/install.sh | sh' },
-] as const;
+function getInstallSnippets(language: AppLanguage) {
+  return [
+    { id: 'npm', label: 'npm / npx', cmd: 'npm install -g @gsc/cli' },
+    { id: 'brew', label: 'Homebrew', cmd: 'brew install ceaserzhao/tap/gsc' },
+    {
+      id: 'curl',
+      label: pickLang(language, {
+        'zh-CN': 'Shell 脚本',
+        'zh-TW': 'Shell 腳本',
+        'en-US': 'Shell Script',
+      }),
+      cmd: 'curl -fsSL https://get.gsc.local/install.sh | sh',
+    },
+  ] as const;
+}
 
 export const CliGatewayPanel: React.FC = () => {
   const store = useGscStore();
+  const { language, t } = useI18n();
+  const L = (m: { 'zh-CN': string; 'zh-TW': string; 'en-US': string }) =>
+    pickLang(language, m);
   const cli = store.integrationsGateway.cli;
+  const installSnippets = useMemo(() => getInstallSnippets(language), [language]);
 
   const [installMethod, setInstallMethod] = useState<'npm' | 'brew' | 'curl'>('npm');
   const [copiedInstall, setCopiedInstall] = useState(false);
@@ -30,34 +45,54 @@ export const CliGatewayPanel: React.FC = () => {
   );
 
   const installCmd = useMemo(
-    () => INSTALL_SNIPPETS.find((s) => s.id === installMethod)?.cmd ?? INSTALL_SNIPPETS[0].cmd,
-    [installMethod]
+    () => installSnippets.find((s) => s.id === installMethod)?.cmd ?? installSnippets[0].cmd,
+    [installMethod, installSnippets]
   );
 
   const presetCommands = useMemo(
     () => [
       {
-        label: '查看工作台状态',
+        label: pickLang(language, {
+          'zh-CN': '查看工作台状态',
+          'zh-TW': '查看工作台狀態',
+          'en-US': 'Check workspace status',
+        }),
         cmd: `gsc status --cluster ${cli.defaultClusterId}`,
       },
       {
-        label: '拉取已勾选材料索引',
+        label: pickLang(language, {
+          'zh-CN': '拉取已勾选材料索引',
+          'zh-TW': '拉取已勾選材料索引',
+          'en-US': 'Pull checked materials',
+        }),
         cmd: `gsc pull --cluster ${cli.defaultClusterId} --format ${cli.outputFormat}`,
       },
       {
-        label: '提交待裁决提案',
-        cmd: `gsc propose --cluster ${cli.defaultClusterId} --title "补充工程验证依据"`,
+        label: pickLang(language, {
+          'zh-CN': '提交待裁决提案',
+          'zh-TW': '提交待裁決提案',
+          'en-US': 'Submit pending proposal',
+        }),
+        cmd: `gsc propose --cluster ${cli.defaultClusterId} --title "Supplement engineering evidence"`,
       },
       {
-        label: '导出 Context Passport',
+        label: pickLang(language, {
+          'zh-CN': '导出 Context Passport',
+          'zh-TW': '匯出 Context Passport',
+          'en-US': 'Export Context Passport',
+        }),
         cmd: `gsc export --passport --cluster ${cli.defaultClusterId}`,
       },
       {
-        label: '检查 MCP 与本地端口',
+        label: pickLang(language, {
+          'zh-CN': '检查 MCP 与本地端口',
+          'zh-TW': '檢查 MCP 與本地埠',
+          'en-US': 'Check MCP & local ports',
+        }),
         cmd: 'gsc doctor --check-mcp',
       },
     ],
-    [cli.defaultClusterId, cli.outputFormat]
+    [cli.defaultClusterId, cli.outputFormat, language]
   );
 
   const executeDryRun = (rawCmd: string) => {
@@ -79,7 +114,7 @@ export const CliGatewayPanel: React.FC = () => {
         `[ok] ${cli.version} found at ${cli.binaryPath}`,
         `[ok] Extension Gateway: ${store.extensionGateway.connectionStatus}`,
         `[ok] Active MCP Endpoints: ${enabledMcp} / ${store.integrationsGateway.mcpServers.length}`,
-        `[ok] Proposal State Lock: ${cli.requireConfirmOnWrite ? 'ENABLED (human verdict required)' : 'RELAXED'}`,
+        `[ok] Proposal State Lock: ${cli.requireConfirmOnWrite ? 'ENABLED (confirmation required)' : 'RELAXED'}`,
       ];
     } else if (cmd.includes('export')) {
       lines = [
@@ -115,7 +150,14 @@ export const CliGatewayPanel: React.FC = () => {
     }
 
     setTerminalOutput(lines.join('\n'));
-    emitTactileToast('已执行 CLI 命令演示', 'success');
+    emitTactileToast(
+      L({
+        'zh-CN': '已执行 CLI 命令演示',
+        'zh-TW': '已執行 CLI 命令演示',
+        'en-US': 'Executed CLI dry-run',
+      }),
+      'success'
+    );
   };
 
   const handleCopyInstall = async () => {
@@ -123,9 +165,23 @@ export const CliGatewayPanel: React.FC = () => {
       await navigator.clipboard.writeText(installCmd);
       setCopiedInstall(true);
       window.setTimeout(() => setCopiedInstall(false), 1600);
-      emitTactileToast('已复制 CLI 安装命令', 'success');
+      emitTactileToast(
+        L({
+          'zh-CN': '已复制 CLI 安装命令',
+          'zh-TW': '已複製 CLI 安裝命令',
+          'en-US': 'Copied CLI install command',
+        }),
+        'success'
+      );
     } catch {
-      emitTactileToast('复制失败，请手动复制', 'info');
+      emitTactileToast(
+        L({
+          'zh-CN': '复制失败，请手动复制',
+          'zh-TW': '複製失敗，請手動複製',
+          'en-US': 'Copy failed; please copy manually',
+        }),
+        'info'
+      );
     }
   };
 
@@ -138,19 +194,37 @@ export const CliGatewayPanel: React.FC = () => {
             <div className="flex items-center gap-2">
               <Terminal className="h-4 w-4 text-[var(--cf-orange)] shrink-0" strokeWidth={1.8} />
               <h2 className="text-[16px] font-semibold text-[var(--gsc-ink-primary)]">
-                GSC CLI 命令行工具管理
+                {L({
+                  'zh-CN': 'GSC CLI 命令行工具管理',
+                  'zh-TW': 'GSC CLI 命令列工具管理',
+                  'en-US': 'GSC CLI Tooling',
+                })}
               </h2>
             </div>
             <p className="text-[12.5px] text-[var(--gsc-ink-secondary)] tabular-nums">
-              版本 {cli.version} · 二进制路径 {cli.binaryPath}
-              {cli.lastRunAt ? ` · 最近执行 ${formatRelativeTime(cli.lastRunAt)}` : ''}
+              {L({
+                'zh-CN': `版本 ${cli.version} · 二进制路径 ${cli.binaryPath}`,
+                'zh-TW': `版本 ${cli.version} · 二進位路徑 ${cli.binaryPath}`,
+                'en-US': `Version ${cli.version} · Binary ${cli.binaryPath}`,
+              })}
+              {cli.lastRunAt
+                ? ` · ${L({
+                    'zh-CN': '最近执行 ',
+                    'zh-TW': '最近執行 ',
+                    'en-US': 'Last run ',
+                  })}${formatRelativeTime(cli.lastRunAt, language)}`
+                : ''}
             </p>
           </div>
 
           <SegmentedControl<'npm' | 'brew' | 'curl'>
             size="xs"
             tone="orange"
-            ariaLabel="CLI 安装方式"
+            ariaLabel={L({
+              'zh-CN': 'CLI 安装方式',
+              'zh-TW': 'CLI 安裝方式',
+              'en-US': 'CLI install method',
+            })}
             value={installMethod}
             onChange={setInstallMethod}
             options={[
@@ -171,7 +245,7 @@ export const CliGatewayPanel: React.FC = () => {
             ) : (
               <Copy className="h-3.5 w-3.5" />
             )}
-            <span>{copiedInstall ? '已复制' : '复制'}</span>
+            <span>{copiedInstall ? t.common.copied : t.common.copy}</span>
           </ActionButton>
         </div>
       </section>
@@ -179,12 +253,20 @@ export const CliGatewayPanel: React.FC = () => {
       {/* Default CLI Preferences */}
       <section className="cf-card p-5 space-y-4">
         <h3 className="text-[15px] font-semibold text-[var(--gsc-ink-primary)]">
-          默认执行环境与写入护栏
+          {L({
+            'zh-CN': '默认执行环境与写入护栏',
+            'zh-TW': '預設執行環境與寫入護欄',
+            'en-US': 'Default Environment & Write Guardrails',
+          })}
         </h3>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <div className="space-y-1.5">
             <label className="text-[12px] text-[var(--gsc-ink-muted)]">
-              默认目标 Cluster
+              {L({
+                'zh-CN': '默认目标 Cluster',
+                'zh-TW': '預設目標 Cluster',
+                'en-US': 'Default Target Cluster',
+              })}
             </label>
             <select
               value={cli.defaultClusterId}
@@ -203,12 +285,20 @@ export const CliGatewayPanel: React.FC = () => {
 
           <div className="space-y-1.5">
             <label className="text-[12px] text-[var(--gsc-ink-muted)]">
-              默认输出格式
+              {L({
+                'zh-CN': '默认输出格式',
+                'zh-TW': '預設輸出格式',
+                'en-US': 'Default Output Format',
+              })}
             </label>
             <SegmentedControl<CliGatewayConfig['outputFormat']>
               size="sm"
               tone="orange"
-              ariaLabel="CLI 输出格式"
+              ariaLabel={L({
+                'zh-CN': 'CLI 输出格式',
+                'zh-TW': 'CLI 輸出格式',
+                'en-US': 'CLI output format',
+              })}
               value={cli.outputFormat}
               onChange={(fmt) => gscActions.updateCliConfig({ outputFormat: fmt })}
               options={[
@@ -221,7 +311,11 @@ export const CliGatewayPanel: React.FC = () => {
 
           <label className="flex items-center justify-between gap-3 rounded-[8px] border border-[var(--gsc-border)] bg-[var(--gsc-surface-muted)]/45 px-3 py-2 cursor-pointer self-end h-9">
             <span className="text-[12px] font-medium text-[var(--gsc-ink-primary)] truncate">
-              写入操作强制生成待裁决提案
+              {L({
+                'zh-CN': '写入操作强制生成待裁决提案',
+                'zh-TW': '寫入操作強制生成待裁決提案',
+                'en-US': 'Force writes into pending proposals',
+              })}
             </span>
             <input
               type="checkbox"
@@ -241,10 +335,18 @@ export const CliGatewayPanel: React.FC = () => {
       <section className="cf-card p-5 space-y-4">
         <div className="space-y-1">
           <h3 className="text-[15px] font-semibold text-[var(--gsc-ink-primary)]">
-            命令构建与在线试跑
+            {L({
+              'zh-CN': '命令构建与在线试跑',
+              'zh-TW': '命令建構與線上試跑',
+              'en-US': 'Command Builder & Dry-Run Simulator',
+            })}
           </h3>
           <p className="text-[12px] text-[var(--gsc-ink-muted)]">
-            选择常用子命令或自定义参数，即时核对当前工作区输出结构。
+            {L({
+              'zh-CN': '选择常用子命令或自定义参数，即时核对当前工作区输出结构。',
+              'zh-TW': '選擇常用子命令或自訂參數，即時核對當前工作區輸出結構。',
+              'en-US': 'Pick common subcommands or customize arguments to preview workspace output.',
+            })}
           </p>
         </div>
 
@@ -254,7 +356,7 @@ export const CliGatewayPanel: React.FC = () => {
               key={preset.label}
               type="button"
               onClick={() => executeDryRun(preset.cmd)}
-              className="rounded-[7px] border border-[var(--gsc-border)] bg-[var(--gsc-surface-muted)]/55 px-2.5 py-1.5 text-[12px] font-medium text-[var(--gsc-ink-secondary)] hover:border-[var(--gsc-border-strong)] hover:text-[var(--gsc-ink-primary)] cursor-pointer transition-colors"
+              className="rounded-[7px] border border-[var(--gsc-border)] bg-[var(--gsc-surface-muted)]/55 px-2.5 py-1.5 text-[12px] font-medium text-[var(--gsc-ink-secondary)] hover:border-[var(--gsc-border-strong)] hover:text-[var(--gsc-ink-primary)] cursor-pointer transition-colors whitespace-nowrap"
             >
               {preset.label}
             </button>
@@ -276,7 +378,13 @@ export const CliGatewayPanel: React.FC = () => {
           />
           <ActionButton type="submit" size="sm" variant="cf-primary">
             <Play className="h-3.5 w-3.5" strokeWidth={1.8} />
-            <span>模拟执行</span>
+            <span>
+              {L({
+                'zh-CN': '模拟执行',
+                'zh-TW': '模擬執行',
+                'en-US': 'Simulate Run',
+              })}
+            </span>
           </ActionButton>
         </form>
 

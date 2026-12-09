@@ -12,7 +12,8 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { ClusterSymbol } from '../ui/TypeIcon';
-import type { Cluster, Item, Proposal, User } from '../../types/gsc';
+import { pickLang, useI18n } from '../../i18n/locale';
+import type { AppLanguage, Cluster, Item, Proposal, User } from '../../types/gsc';
 import { formatRelativeTime } from '../../utils/time';
 
 interface ClusterBentoWallProps {
@@ -83,17 +84,20 @@ const BENTO_THEMES = [
   },
 ] as const;
 
-const COLLAGE_SOURCE_TILES = [
-  { label: 'Notion', bg: '#1D4ED8', fg: '#FFFFFF', sub: '文档库' },
-  { label: '飞书纪要', bg: '#0284C7', fg: '#FFFFFF', sub: '会议流' },
-  { label: 'Markdown', bg: '#10B981', fg: '#FFFFFF', sub: '研究笔记' },
-  { label: 'PDF 报告', bg: '#F4F4F5', fg: '#18181B', sub: '实证文件' },
-  { label: 'GitHub', bg: '#18181B', fg: '#FFFFFF', sub: 'RFC' },
-  { label: 'CSV 测算', bg: '#FB7185', fg: '#FFFFFF', sub: 'BOM' },
-  { label: 'MCP 接入', bg: '#4F46E5', fg: '#FFFFFF', sub: 'Agent' },
-  { label: '网页剪藏', bg: '#FFFFFF', fg: '#18181B', sub: 'Clipper' },
-  { label: '能力问题', bg: '#DC2626', fg: '#FFFFFF', sub: 'CQ' },
-];
+function getCollageSourceTiles(language: AppLanguage) {
+  const L = (m: { 'zh-CN': string; 'zh-TW': string; 'en-US': string }) => pickLang(language, m);
+  return [
+    { label: 'Notion', bg: '#1D4ED8', fg: '#FFFFFF', sub: L({ 'zh-CN': '文档库', 'zh-TW': '文件庫', 'en-US': 'Docs' }) },
+    { label: L({ 'zh-CN': '飞书纪要', 'zh-TW': '飛書紀要', 'en-US': 'Feishu Notes' }), bg: '#0284C7', fg: '#FFFFFF', sub: L({ 'zh-CN': '会议流', 'zh-TW': '會議流', 'en-US': 'Meetings' }) },
+    { label: 'Markdown', bg: '#10B981', fg: '#FFFFFF', sub: L({ 'zh-CN': '研究笔记', 'zh-TW': '研究筆記', 'en-US': 'Notes' }) },
+    { label: L({ 'zh-CN': 'PDF 报告', 'zh-TW': 'PDF 報告', 'en-US': 'PDF Report' }), bg: '#F4F4F5', fg: '#18181B', sub: L({ 'zh-CN': '实证文件', 'zh-TW': '實證文件', 'en-US': 'Evidence' }) },
+    { label: 'GitHub', bg: '#18181B', fg: '#FFFFFF', sub: 'RFC' },
+    { label: L({ 'zh-CN': 'CSV 测算', 'zh-TW': 'CSV 測算', 'en-US': 'CSV Model' }), bg: '#FB7185', fg: '#FFFFFF', sub: 'BOM' },
+    { label: L({ 'zh-CN': 'MCP 接入', 'zh-TW': 'MCP 接入', 'en-US': 'MCP Bridge' }), bg: '#4F46E5', fg: '#FFFFFF', sub: 'Agent' },
+    { label: L({ 'zh-CN': '网页剪藏', 'zh-TW': '網頁剪藏', 'en-US': 'Web Clip' }), bg: '#FFFFFF', fg: '#18181B', sub: 'Clipper' },
+    { label: L({ 'zh-CN': '能力问题', 'zh-TW': '能力問題', 'en-US': 'CQ Matrix' }), bg: '#DC2626', fg: '#FFFFFF', sub: 'CQ' },
+  ];
+}
 
 export const ClusterBentoWall: React.FC<ClusterBentoWallProps> = ({
   clusters,
@@ -105,6 +109,9 @@ export const ClusterBentoWall: React.FC<ClusterBentoWallProps> = ({
   onSelectCluster,
   onCreateCluster,
 }) => {
+  const { language } = useI18n();
+  const L = (m: { 'zh-CN': string; 'zh-TW': string; 'en-US': string }) => pickLang(language, m);
+  const collageSourceTiles = getCollageSourceTiles(language);
   const getClusterItems = (cluster: Cluster) => {
     const idSet = new Set(cluster.itemIds);
     return items.filter((it) => idSet.has(it.id) || it.clusterIds.includes(cluster.id));
@@ -146,7 +153,7 @@ export const ClusterBentoWall: React.FC<ClusterBentoWallProps> = ({
                     <ClusterSymbol symbol={cluster.symbol} size={13} />
                   </span>
                   <span className="font-mono-tabular text-[10px] opacity-55">
-                    {clusterItems.length} 份
+                    {L({ 'zh-CN': `${clusterItems.length} 份`, 'zh-TW': `${clusterItems.length} 份`, 'en-US': `${clusterItems.length}` })}
                   </span>
                 </div>
                 <div className="space-y-1.5 my-auto pt-1">
@@ -155,7 +162,7 @@ export const ClusterBentoWall: React.FC<ClusterBentoWallProps> = ({
                   </div>
                   <div className="h-[2px] w-8 rounded-full bg-[#8B5CF6]/45" />
                   <div className="text-[9.5px] opacity-65 line-clamp-2 leading-tight">
-                    {primaryItem?.domain ?? '核心证据'}
+                    {primaryItem?.domain ?? L({ 'zh-CN': '核心证据', 'zh-TW': '核心證據', 'en-US': 'Core Evidence' })}
                   </div>
                 </div>
                 <div className="flex items-center justify-between text-[9px] opacity-50 pt-1 border-t border-current/10">
@@ -168,7 +175,7 @@ export const ClusterBentoWall: React.FC<ClusterBentoWallProps> = ({
               <div className="absolute right-3 top-5 w-[130px] h-[160px] rounded-[12px] bg-[#2563EB] text-white p-3 flex flex-col justify-between shadow-[0_14px_28px_-10px_rgba(30,58,138,0.42)] rotate-[7deg] transition-transform duration-300 group-hover:rotate-[9deg] group-hover:-translate-y-1">
                 <div className="flex items-center justify-between">
                   <span className="text-[10px] font-semibold text-white/80">
-                    结构视角
+                    {L({ 'zh-CN': '结构视角', 'zh-TW': '結構視角', 'en-US': 'Structure View' })}
                   </span>
                   <Sparkles className="h-3.5 w-3.5 text-[#FDE047]" />
                 </div>
@@ -177,12 +184,12 @@ export const ClusterBentoWall: React.FC<ClusterBentoWallProps> = ({
                     <Layers className="h-5 w-5" strokeWidth={2.2} />
                   </div>
                   <div className="text-[10px] font-bold text-center leading-tight line-clamp-2">
-                    {secondaryItem?.domain ?? '能力问答'}
+                    {secondaryItem?.domain ?? L({ 'zh-CN': '能力问答', 'zh-TW': '能力問答', 'en-US': 'Capability Q&A' })}
                   </div>
                 </div>
                 <div className="flex items-center justify-between text-[9.5px] font-mono-tabular text-white/85">
-                  <span>{cluster.questions.length} 问题</span>
-                  <span>{pendingList.length} 待裁决</span>
+                  <span>{L({ 'zh-CN': `${cluster.questions.length} 问题`, 'zh-TW': `${cluster.questions.length} 問題`, 'en-US': `${cluster.questions.length} CQs` })}</span>
+                  <span>{L({ 'zh-CN': `${pendingList.length} 待裁决`, 'zh-TW': `${pendingList.length} 待裁決`, 'en-US': `${pendingList.length} pending` })}</span>
                 </div>
               </div>
             </div>
@@ -192,11 +199,11 @@ export const ClusterBentoWall: React.FC<ClusterBentoWallProps> = ({
               className={`relative z-20 -mt-5 flex items-center justify-between gap-2.5 rounded-[14px] px-3.5 py-2 shadow-[0_14px_30px_-8px_rgba(15,23,42,0.24)] transition-transform duration-300 group-hover:-translate-y-0.5 ${cardSurface}`}
             >
               {[
-                { icon: FileText, label: '资料', color: '#64748B' },
-                { icon: BookOpen, label: '概念', color: '#E11D48' },
-                { icon: Sparkles, label: '提案', color: '#4F46E5' },
-                { icon: GitBranch, label: '架构', color: '#2563EB' },
-                { icon: Compass, label: '简报', color: '#059669' },
+                { icon: FileText, label: L({ 'zh-CN': '资料', 'zh-TW': '資料', 'en-US': 'Files' }), color: '#64748B' },
+                { icon: BookOpen, label: L({ 'zh-CN': '概念', 'zh-TW': '概念', 'en-US': 'Concepts' }), color: '#E11D48' },
+                { icon: Sparkles, label: L({ 'zh-CN': '提案', 'zh-TW': '提案', 'en-US': 'Proposals' }), color: '#4F46E5' },
+                { icon: GitBranch, label: L({ 'zh-CN': '架构', 'zh-TW': '架構', 'en-US': 'Arch' }), color: '#2563EB' },
+                { icon: Compass, label: L({ 'zh-CN': '简报', 'zh-TW': '簡報', 'en-US': 'Brief' }), color: '#059669' },
               ].map((tool) => {
                 const Icon = tool.icon;
                 return (
@@ -228,14 +235,14 @@ export const ClusterBentoWall: React.FC<ClusterBentoWallProps> = ({
             : [
                 {
                   id: 'fallback_1',
-                  axis: '信息',
-                  prompt: '导入首批材料以生成能力问题',
+                  axis: L({ 'zh-CN': '信息', 'zh-TW': '資訊', 'en-US': 'Info' }),
+                  prompt: L({ 'zh-CN': '导入首批材料以生成能力问题', 'zh-TW': '匯入首批材料以生成能力問題', 'en-US': 'Import initial materials to generate CQs' }),
                   supportingItemIds: [],
                 },
                 {
                   id: 'fallback_2',
-                  axis: '方向',
-                  prompt: '界定当前阶段核心取舍目标',
+                  axis: L({ 'zh-CN': '方向', 'zh-TW': '方向', 'en-US': 'Direction' }),
+                  prompt: L({ 'zh-CN': '界定当前阶段核心取舍目标', 'zh-TW': '界定當前階段核心取捨目標', 'en-US': 'Define core stage trade-off goals' }),
                   supportingItemIds: [],
                 },
               ];
@@ -247,9 +254,9 @@ export const ClusterBentoWall: React.FC<ClusterBentoWallProps> = ({
                 GSC Deck
               </div>
               <div className="text-[12px] font-serif font-bold leading-tight">
-                {cluster.itemIds.length} 份
+                {L({ 'zh-CN': `${cluster.itemIds.length} 份`, 'zh-TW': `${cluster.itemIds.length} 份`, 'en-US': `${cluster.itemIds.length} items` })}
                 <br />
-                核心上下文
+                {L({ 'zh-CN': '核心上下文', 'zh-TW': '核心上下文', 'en-US': 'Core context' })}
               </div>
               <div className="h-1.5 w-full rounded-full bg-white/30 overflow-hidden">
                 <div
@@ -264,7 +271,7 @@ export const ClusterBentoWall: React.FC<ClusterBentoWallProps> = ({
               className={`relative z-10 w-[210px] sm:w-[228px] rounded-[16px] p-3.5 shadow-[0_18px_36px_-12px_rgba(15,23,42,0.28)] rotate-[4deg] transition-transform duration-300 group-hover:rotate-[2deg] group-hover:-translate-y-0.5 ${cardSurface}`}
             >
               <div className="text-[9.5px] font-semibold text-center opacity-55 mb-2">
-                工作台议程 · 能力问题
+                {L({ 'zh-CN': '工作台议程 · 能力问题', 'zh-TW': '工作台議程 · 能力問題', 'en-US': 'Agenda · Capability Qs' })}
               </div>
               <div className="space-y-1.5 text-[10.5px]">
                 {qList.map((q, qIdx) => {
@@ -296,8 +303,16 @@ export const ClusterBentoWall: React.FC<ClusterBentoWallProps> = ({
                 }`}
               >
                 {pendingList.length > 0
-                  ? `查看 ${pendingList.length} 条待裁决`
-                  : '打开项目工作台'}
+                  ? L({
+                      'zh-CN': `查看 ${pendingList.length} 条待裁决`,
+                      'zh-TW': `查看 ${pendingList.length} 條待裁決`,
+                      'en-US': `Review ${pendingList.length} pending`,
+                    })
+                  : L({
+                      'zh-CN': '打开项目工作台',
+                      'zh-TW': '打開專案工作台',
+                      'en-US': 'Open Workspace',
+                    })}
               </div>
             </div>
           </div>
@@ -324,11 +339,13 @@ export const ClusterBentoWall: React.FC<ClusterBentoWallProps> = ({
                   <div className="font-mono-tabular text-[22px] font-bold leading-none tracking-tight">
                     {clusterItems.length}
                     <span className="ml-1 text-[11px] font-medium text-white/70">
-                      份材料
+                      {L({ 'zh-CN': '份材料', 'zh-TW': '份材料', 'en-US': 'materials' })}
                     </span>
                   </div>
                   <span className="rounded-full bg-white/12 px-2.5 py-0.5 text-[9.5px] font-semibold tracking-wide text-white/90">
-                    {cluster.questions.length > 0 ? `${covPct}% 覆盖` : '待充实'}
+                    {cluster.questions.length > 0
+                      ? L({ 'zh-CN': `${covPct}% 覆盖`, 'zh-TW': `${covPct}% 覆蓋`, 'en-US': `${covPct}% cov` })
+                      : L({ 'zh-CN': '待充实', 'zh-TW': '待充實', 'en-US': 'Empty' })}
                   </span>
                 </div>
               </div>
@@ -372,7 +389,7 @@ export const ClusterBentoWall: React.FC<ClusterBentoWallProps> = ({
                           {it.title}
                         </div>
                         <div className="text-[9px] opacity-55 truncate">
-                          {it.sourceName} · {formatRelativeTime(it.lastTouchedAt)}
+                          {it.sourceName} · {formatRelativeTime(it.lastTouchedAt, language)}
                         </div>
                       </div>
                     </div>
@@ -388,7 +405,11 @@ export const ClusterBentoWall: React.FC<ClusterBentoWallProps> = ({
               })
             ) : (
               <div className="py-3 text-center text-[11px] opacity-60">
-                暂无材料 · 点击进入导入首批上下文
+                {L({
+                  'zh-CN': '暂无材料 · 点击进入导入首批上下文',
+                  'zh-TW': '暫無材料 · 點擊進入匯入首批上下文',
+                  'en-US': 'No materials yet · Click to import initial context',
+                })}
               </div>
             )}
           </div>
@@ -400,11 +421,11 @@ export const ClusterBentoWall: React.FC<ClusterBentoWallProps> = ({
         const dynamicTiles = [
           ...clusterItems.slice(0, 4).map((it, i) => ({
             label: it.domain || it.sourceName,
-            bg: COLLAGE_SOURCE_TILES[i % COLLAGE_SOURCE_TILES.length].bg,
-            fg: COLLAGE_SOURCE_TILES[i % COLLAGE_SOURCE_TILES.length].fg,
+            bg: collageSourceTiles[i % collageSourceTiles.length].bg,
+            fg: collageSourceTiles[i % collageSourceTiles.length].fg,
             sub: it.sourceType,
           })),
-          ...COLLAGE_SOURCE_TILES,
+          ...collageSourceTiles,
         ].slice(0, 9);
 
         return (
@@ -447,12 +468,18 @@ export const ClusterBentoWall: React.FC<ClusterBentoWallProps> = ({
                 </span>
                 <div className="min-w-0">
                   <div className="text-[10px] font-bold leading-tight truncate">
-                    {latestProposal ? '待裁决更新提示' : '上下文已同步'}
+                    {latestProposal
+                      ? L({ 'zh-CN': '待裁决更新提示', 'zh-TW': '待裁決更新提示', 'en-US': 'Pending verdict alert' })
+                      : L({ 'zh-CN': '上下文已同步', 'zh-TW': '上下文已同步', 'en-US': 'Context synced' })}
                   </div>
                   <div className="text-[9.5px] text-[#52525B] line-clamp-2 mt-0.5 leading-snug">
                     {latestProposal?.title ??
                       latestItem?.title ??
-                      `${cluster.name} 已就绪，点击进入协作`}
+                      L({
+                        'zh-CN': `${cluster.name} 已就绪，点击进入协作`,
+                        'zh-TW': `${cluster.name} 已就緒，點擊進入協作`,
+                        'en-US': `${cluster.name} is ready — click to collaborate`,
+                      })}
                   </div>
                 </div>
               </div>
@@ -501,7 +528,7 @@ export const ClusterBentoWall: React.FC<ClusterBentoWallProps> = ({
               className="font-serif text-[22px] font-bold tracking-tight leading-tight"
               style={{ color: isDark ? '#F4F4F5' : theme.titleLight }}
             >
-              新建 Cluster
+              {L({ 'zh-CN': '新建 Cluster', 'zh-TW': '新建 Cluster', 'en-US': 'New Cluster' })}
             </h2>
             <span
               className="inline-flex h-7 w-7 items-center justify-center rounded-full transition-transform duration-200 group-hover:scale-110"
@@ -517,7 +544,11 @@ export const ClusterBentoWall: React.FC<ClusterBentoWallProps> = ({
             className="text-[12.5px] font-medium leading-relaxed max-w-[230px]"
             style={{ color: isDark ? '#D4D4D8' : theme.descLight }}
           >
-            按场景模板 10 秒创建共享上下文空间，沉淀证据与决策边界
+            {L({
+              'zh-CN': '按场景模板 10 秒创建共享上下文空间，沉淀证据与决策边界',
+              'zh-TW': '按場景範本 10 秒建立共享上下文空間，沉澱證據與決策邊界',
+              'en-US': 'Create a shared context space in 10 seconds with scene templates, evidence & boundaries',
+            })}
           </p>
         </div>
 
@@ -535,10 +566,10 @@ export const ClusterBentoWall: React.FC<ClusterBentoWallProps> = ({
               </span>
               <div className="min-w-0">
                 <div className="text-[10px] font-bold leading-tight">
-                  启动新 Cluster 工作台
+                  {L({ 'zh-CN': '启动新 Cluster 工作台', 'zh-TW': '啟動新 Cluster 工作台', 'en-US': 'Launch new Cluster workspace' })}
                 </div>
                 <div className="text-[9.5px] text-[#52525B] line-clamp-1 mt-0.5">
-                  产品调研 · 交接包 · 分歧对照
+                  {L({ 'zh-CN': '产品调研 · 交接包 · 分歧对照', 'zh-TW': '產品調研 · 交接包 · 分歧對照', 'en-US': 'Research · Handoff · Divergence' })}
                 </div>
               </div>
             </div>
@@ -590,7 +621,7 @@ export const ClusterBentoWall: React.FC<ClusterBentoWallProps> = ({
                     className="text-[11.5px] font-medium tabular-nums shrink-0 pt-1 opacity-75"
                     style={{ color: descColor }}
                   >
-                    {cluster.itemIds.length} 份
+                    {L({ 'zh-CN': `${cluster.itemIds.length} 份`, 'zh-TW': `${cluster.itemIds.length} 份`, 'en-US': `${cluster.itemIds.length}` })}
                   </span>
                 </div>
 
@@ -609,12 +640,12 @@ export const ClusterBentoWall: React.FC<ClusterBentoWallProps> = ({
                     className="flex items-center gap-2 text-[11.5px] font-medium tabular-nums opacity-80"
                     style={{ color: descColor }}
                   >
-                    <span>{cluster.members.length} 位成员</span>
+                    <span>{L({ 'zh-CN': `${cluster.members.length} 位成员`, 'zh-TW': `${cluster.members.length} 位成員`, 'en-US': `${cluster.members.length} members` })}</span>
                     <span aria-hidden="true">·</span>
                     <span>
                       {pendingCount > 0
-                        ? `${pendingCount} 待裁决`
-                        : formatRelativeTime(cluster.lastTouchedAt)}
+                        ? L({ 'zh-CN': `${pendingCount} 待裁决`, 'zh-TW': `${pendingCount} 待裁決`, 'en-US': `${pendingCount} pending` })
+                        : formatRelativeTime(cluster.lastTouchedAt, language)}
                     </span>
                   </div>
                 </div>
@@ -641,12 +672,12 @@ export const ClusterBentoWall: React.FC<ClusterBentoWallProps> = ({
                     className="flex items-center gap-2 text-[11.5px] font-medium tabular-nums opacity-80 pt-0.5"
                     style={{ color: descColor }}
                   >
-                    <span>{cluster.itemIds.length} 份材料</span>
+                    <span>{L({ 'zh-CN': `${cluster.itemIds.length} 份材料`, 'zh-TW': `${cluster.itemIds.length} 份材料`, 'en-US': `${cluster.itemIds.length} items` })}</span>
                     <span aria-hidden="true">·</span>
                     <span>
                       {pendingCount > 0
-                        ? `${pendingCount} 待裁决`
-                        : `${cluster.members.length} 成员`}
+                        ? L({ 'zh-CN': `${pendingCount} 待裁决`, 'zh-TW': `${pendingCount} 待裁決`, 'en-US': `${pendingCount} pending` })
+                        : L({ 'zh-CN': `${cluster.members.length} 成员`, 'zh-TW': `${cluster.members.length} 成員`, 'en-US': `${cluster.members.length} members` })}
                     </span>
                   </div>
                 </div>
@@ -696,7 +727,7 @@ export const ClusterBentoWall: React.FC<ClusterBentoWallProps> = ({
                         className="text-[11px] font-semibold tabular-nums shrink-0 opacity-85"
                         style={{ color: descColor }}
                       >
-                        {pendingCount} 待确认
+                        {L({ 'zh-CN': `${pendingCount} 待确认`, 'zh-TW': `${pendingCount} 待確認`, 'en-US': `${pendingCount} pending` })}
                       </span>
                     )}
                   </div>

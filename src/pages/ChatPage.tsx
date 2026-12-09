@@ -27,6 +27,7 @@ import { MentionChipBadge, MentionInputBar } from '../components/chat/MentionInp
 import { PlanGraphCard } from '../components/chat/PlanGraphCard';
 import { InlineTierSwitcher } from '../components/model/InlineTierSwitcher';
 import { ActionButton, EmptyState, PendingMarker } from '../components/ui/Primitives';
+import { pickLang, useI18n } from '../i18n/locale';
 import { navigate } from '../router';
 import { gscActions, useGscStore } from '../store/store';
 import type { ChatBlock, ChatMentionRef, ChatSourceRef } from '../types/gsc';
@@ -174,23 +175,61 @@ function groupBlocksIntoTurns(blocks: ChatBlock[]): RenderTurn[] {
   return turns;
 }
 
-const STARTER_PROMPTS = [
-  {
-    title: '对照近期访谈提取共识与分歧',
-    prompt: '基于当前 Cluster 的原始访谈，梳理可采信的事实共识并标记需要复核的冲突点',
-  },
-  {
-    title: '请 @Gamma 做一次反方边界检查',
-    prompt: '请帮我从反方视角检查当前假设，找出最容易被忽略的反证材料',
-  },
-  {
-    title: '提炼结构化对象并起草提案',
-    prompt: '把当前 Cluster 的零散笔记提炼为可复用的结构化对象建议，先由我裁决',
-  },
-];
-
 export const ChatPage: React.FC<ChatPageProps> = ({ chatId }) => {
   const store = useGscStore();
+  const { language, t, fmt } = useI18n();
+  const starterPrompts = useMemo(
+    () =>
+      pickLang(language, {
+        'zh-CN': [
+          {
+            title: '对照近期访谈提取共识与分歧',
+            prompt: '基于当前 Cluster 的原始访谈，梳理可采信的事实共识并标记需要复核的冲突点',
+          },
+          {
+            title: '请 @Gamma 做一次反方边界检查',
+            prompt: '请帮我从反方视角检查当前假设，找出最容易被忽略的反证材料',
+          },
+          {
+            title: '提炼结构化对象并起草提案',
+            prompt: '把当前 Cluster 的零散笔记提炼为可复用的结构化对象建议，先由我裁决',
+          },
+        ],
+        'zh-TW': [
+          {
+            title: '對照近期訪談提取共識與分歧',
+            prompt: '基於當前 Cluster 的原始訪談，梳理可採信的事實共識並標記需要複核的衝突點',
+          },
+          {
+            title: '請 @Gamma 做一次反方邊界檢查',
+            prompt: '請幫我從反方視角檢查當前假設，找出最容易被忽略的反證材料',
+          },
+          {
+            title: '提煉結構化對象並起草提案',
+            prompt: '把當前 Cluster 的零散筆記提煉為可複用的結構化對象建議，先由我裁決',
+          },
+        ],
+        'en-US': [
+          {
+            title: 'Extract consensus & conflicts from recent interviews',
+            prompt:
+              'Based on raw interviews in this Cluster, summarize credible consensus facts and flag conflicts that need review.',
+          },
+          {
+            title: 'Ask @Gamma for a counter-perspective check',
+            prompt:
+              'Review our current assumptions from a counter-perspective and surface the easiest-to-miss contradicting evidence.',
+          },
+          {
+            title: 'Distill structured objects & draft a proposal',
+            prompt:
+              'Distill scattered notes in this Cluster into reusable structured object proposals for my adjudication first.',
+          },
+        ],
+      }),
+    [language]
+  );
+
   const activeChat =
     store.chats.find((c) => c.id === chatId) ??
     store.chats.find((c) => c.id === 'chat_002') ??
@@ -422,13 +461,27 @@ export const ChatPage: React.FC<ChatPageProps> = ({ chatId }) => {
       }
       if (blk.type === 'proposal' && blk.proposalId) {
         const prop = store.proposals.find((p) => p.id === blk.proposalId);
-        if (prop) parts.push(`提案：${prop.title}\n理由：${prop.reason}`);
+        if (prop) {
+          parts.push(
+            pickLang(language, {
+              'zh-CN': `提案：${prop.title}\n理由：${prop.reason}`,
+              'zh-TW': `提案：${prop.title}\n理由：${prop.reason}`,
+              'en-US': `Proposal: ${prop.title}\nReason: ${prop.reason}`,
+            })
+          );
+        }
       }
       if (blk.type === 'result' && blk.resultTitle) {
         parts.push(`${blk.resultTitle}\n${blk.resultDetail ?? ''}`);
       }
       if (blk.type === 'error' && blk.errorReason) {
-        parts.push(`中断原因：${blk.errorReason}`);
+        parts.push(
+          pickLang(language, {
+            'zh-CN': `中断原因：${blk.errorReason}`,
+            'zh-TW': `中斷原因：${blk.errorReason}`,
+            'en-US': `Interrupted reason: ${blk.errorReason}`,
+          })
+        );
       }
     });
     const textToCopy = parts.join('\n\n').trim();
@@ -446,7 +499,13 @@ export const ChatPage: React.FC<ChatPageProps> = ({ chatId }) => {
     }
     return (
       <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
-        <span className="text-[var(--gsc-ink-muted)]">依据</span>
+        <span className="text-[var(--gsc-ink-muted)]">
+          {pickLang(language, {
+            'zh-CN': '依据',
+            'zh-TW': '依據',
+            'en-US': 'Sources',
+          })}
+        </span>
         {sources.map((src) => {
           const isSelected = activeSourcePreview?.itemId === src.itemId;
           return (
@@ -496,10 +555,14 @@ export const ChatPage: React.FC<ChatPageProps> = ({ chatId }) => {
         {!activeChat ? (
           <div className="p-8">
             <EmptyState
-              description="当前没有进行中的对话。"
-              actionLabel="新建对话"
+              description={t.chat.noConversations}
+              actionLabel={t.chat.newConversation}
               onAction={handleCreateBlankChat}
-              secondaryLabel="前往开始页"
+              secondaryLabel={pickLang(language, {
+                'zh-CN': '前往开始页',
+                'zh-TW': '前往開始頁',
+                'en-US': 'Go to Start',
+              })}
               onSecondaryAction={() => navigate('/')}
             />
           </div>
@@ -513,7 +576,11 @@ export const ChatPage: React.FC<ChatPageProps> = ({ chatId }) => {
                     type="button"
                     onClick={() => setShowSessionSwitcher((v) => !v)}
                     className="inline-flex items-center gap-1.5 rounded-[6px] px-2 py-1 -ml-2 text-[14px] font-semibold tracking-tight text-[var(--gsc-ink-primary)] hover:bg-[var(--gsc-surface-muted)] transition-colors cursor-pointer max-w-full"
-                    title="切换对话"
+                    title={pickLang(language, {
+                      'zh-CN': '切换对话',
+                      'zh-TW': '切換對話',
+                      'en-US': 'Switch conversation',
+                    })}
                   >
                     <span className="truncate">{activeChat.title}</span>
                     <ChevronDown
@@ -558,7 +625,13 @@ export const ChatPage: React.FC<ChatPageProps> = ({ chatId }) => {
                           }}
                           className="flex w-full items-center justify-between rounded-[6px] px-2.5 h-8 text-[12px] font-medium text-[var(--cf-orange)] hover:bg-[var(--gsc-surface-muted)] cursor-pointer"
                         >
-                          <span>全部对话与搜索</span>
+                          <span>
+                            {pickLang(language, {
+                              'zh-CN': '全部对话与搜索',
+                              'zh-TW': '全部對話與搜尋',
+                              'en-US': 'All conversations & search',
+                            })}
+                          </span>
                           <span aria-hidden="true">→</span>
                         </button>
                       </div>
@@ -583,10 +656,10 @@ export const ChatPage: React.FC<ChatPageProps> = ({ chatId }) => {
                   size="sm"
                   variant="outline"
                   onClick={handleCreateBlankChat}
-                  title="新建对话"
+                  title={t.chat.newConversation}
                 >
                   <Plus className="h-3.5 w-3.5 text-[var(--cf-orange)]" strokeWidth={1.7} />
-                  <span>新对话</span>
+                  <span>{t.nav.newChat}</span>
                 </ActionButton>
 
                 <div ref={headerMenuRef} className="relative shrink-0">
@@ -594,13 +667,17 @@ export const ChatPage: React.FC<ChatPageProps> = ({ chatId }) => {
                     type="button"
                     onClick={() => setShowHeaderMenu((v) => !v)}
                     className="rounded-[8px] p-1.5 text-[var(--gsc-ink-muted)] hover:bg-[var(--gsc-surface-muted)] hover:text-[var(--gsc-ink-primary)] transition-colors duration-75 cursor-pointer"
-                    aria-label="更多会话操作"
+                    aria-label={pickLang(language, {
+                      'zh-CN': '更多会话操作',
+                      'zh-TW': '更多對話操作',
+                      'en-US': 'More conversation actions',
+                    })}
                   >
                     <MoreHorizontal className="h-4 w-4" strokeWidth={1.6} />
                   </button>
                   {showHeaderMenu && (
                     <div
-                      className="cf-card absolute right-0 top-9 z-30 w-44 p-1 space-y-0.5"
+                      className="cf-card absolute right-0 top-9 z-30 w-48 p-1 space-y-0.5"
                       style={{ boxShadow: 'var(--shadow-overlay)' }}
                     >
                       {activeChat.clusterId && (
@@ -610,9 +687,13 @@ export const ChatPage: React.FC<ChatPageProps> = ({ chatId }) => {
                             setShowHeaderMenu(false);
                             navigate(`/clusters/${activeChat.clusterId}`);
                           }}
-                          className="flex w-full items-center rounded-[6px] px-2.5 h-8 text-[12px] text-[var(--gsc-ink-secondary)] hover:bg-[var(--gsc-surface-muted)] hover:text-[var(--gsc-ink-primary)] transition-colors duration-75 cursor-pointer"
+                          className="flex w-full items-center rounded-[6px] px-2.5 h-8 text-[12px] text-[var(--gsc-ink-secondary)] hover:bg-[var(--gsc-surface-muted)] hover:text-[var(--gsc-ink-primary)] transition-colors duration-75 cursor-pointer text-left"
                         >
-                          打开所属 Cluster
+                          {pickLang(language, {
+                            'zh-CN': '打开所属 Cluster',
+                            'zh-TW': '打開所屬 Cluster',
+                            'en-US': 'Open linked Cluster',
+                          })}
                         </button>
                       )}
                       <button
@@ -621,9 +702,13 @@ export const ChatPage: React.FC<ChatPageProps> = ({ chatId }) => {
                           setShowHeaderMenu(false);
                           gscActions.triggerFailureDemo(activeChat.id);
                         }}
-                        className="flex w-full items-center rounded-[6px] px-2.5 h-8 text-[12px] text-[var(--gsc-ink-secondary)] hover:bg-[var(--gsc-surface-muted)] hover:text-[var(--gsc-ink-primary)] transition-colors duration-75 cursor-pointer"
+                        className="flex w-full items-center rounded-[6px] px-2.5 h-8 text-[12px] text-[var(--gsc-ink-secondary)] hover:bg-[var(--gsc-surface-muted)] hover:text-[var(--gsc-ink-primary)] transition-colors duration-75 cursor-pointer text-left"
                       >
-                        演示失败中断态
+                        {pickLang(language, {
+                          'zh-CN': '演示失败中断态',
+                          'zh-TW': '演示失敗中斷態',
+                          'en-US': 'Simulate failure state',
+                        })}
                       </button>
                       <button
                         type="button"
@@ -632,9 +717,13 @@ export const ChatPage: React.FC<ChatPageProps> = ({ chatId }) => {
                           gscActions.triggerCheckInBlock(activeChat.id);
                           requestAnimationFrame(() => scrollToBottom('smooth'));
                         }}
-                        className="flex w-full items-center rounded-[6px] px-2.5 h-8 text-[12px] text-[var(--gsc-ink-secondary)] hover:bg-[var(--gsc-surface-muted)] hover:text-[var(--gsc-ink-primary)] transition-colors duration-75 cursor-pointer"
+                        className="flex w-full items-center rounded-[6px] px-2.5 h-8 text-[12px] text-[var(--gsc-ink-secondary)] hover:bg-[var(--gsc-surface-muted)] hover:text-[var(--gsc-ink-primary)] transition-colors duration-75 cursor-pointer text-left"
                       >
-                        模拟定时 Check-in 提醒
+                        {pickLang(language, {
+                          'zh-CN': '模拟定时 Check-in 提醒',
+                          'zh-TW': '模擬定時 Check-in 提醒',
+                          'en-US': 'Simulate scheduled Check-in',
+                        })}
                       </button>
                       <button
                         type="button"
@@ -642,9 +731,13 @@ export const ChatPage: React.FC<ChatPageProps> = ({ chatId }) => {
                           setShowHeaderMenu(false);
                           handleDeleteChat(activeChat.id);
                         }}
-                        className="flex w-full items-center rounded-[6px] px-2.5 h-8 text-[12px] text-[var(--gsc-crimson)] hover:bg-[var(--gsc-crimson-soft)] transition-colors duration-75 cursor-pointer"
+                        className="flex w-full items-center rounded-[6px] px-2.5 h-8 text-[12px] text-[var(--gsc-crimson)] hover:bg-[var(--gsc-crimson-soft)] transition-colors duration-75 cursor-pointer text-left"
                       >
-                        删除当前会话
+                        {pickLang(language, {
+                          'zh-CN': '删除当前会话',
+                          'zh-TW': '刪除當前對話',
+                          'en-US': 'Delete conversation',
+                        })}
                       </button>
                     </div>
                   )}
@@ -657,8 +750,17 @@ export const ChatPage: React.FC<ChatPageProps> = ({ chatId }) => {
               <div className="shrink-0 border-b border-[var(--gsc-border)] bg-[var(--gsc-surface)]/85 px-4 sm:px-6 py-2">
                 <div className="mx-auto flex max-w-[760px] items-center justify-between gap-3 text-[12px]">
                   <span className="text-[var(--gsc-ink-secondary)] truncate">
-                    刚刚已{store.lastVerdict.decision === 'accepted' ? '采纳' : '跳过'}「
-                    {store.lastVerdict.proposalTitle}」
+                    {store.lastVerdict.decision === 'accepted'
+                      ? pickLang(language, {
+                          'zh-CN': `刚刚已采纳「${store.lastVerdict.proposalTitle}」`,
+                          'zh-TW': `剛剛已採納「${store.lastVerdict.proposalTitle}」`,
+                          'en-US': `Accepted "${store.lastVerdict.proposalTitle}"`,
+                        })
+                      : pickLang(language, {
+                          'zh-CN': `刚刚已跳过「${store.lastVerdict.proposalTitle}」`,
+                          'zh-TW': `剛剛已跳過「${store.lastVerdict.proposalTitle}」`,
+                          'en-US': `Rejected "${store.lastVerdict.proposalTitle}"`,
+                        })}
                   </span>
                   <div className="flex items-center gap-2 shrink-0">
                     <ActionButton
@@ -667,13 +769,23 @@ export const ChatPage: React.FC<ChatPageProps> = ({ chatId }) => {
                       onClick={() => gscActions.undoLastVerdict()}
                     >
                       <RotateCcw className="h-3 w-3" strokeWidth={1.5} />
-                      <span>撤回裁决</span>
+                      <span>
+                        {pickLang(language, {
+                          'zh-CN': '撤回裁决',
+                          'zh-TW': '撤回裁決',
+                          'en-US': 'Undo verdict',
+                        })}
+                      </span>
                     </ActionButton>
                     <button
                       type="button"
                       onClick={() => gscActions.dismissLastVerdict()}
                       className="p-1 text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)] cursor-pointer"
-                      aria-label="关闭撤回提示"
+                      aria-label={pickLang(language, {
+                        'zh-CN': '关闭撤回提示',
+                        'zh-TW': '關閉撤回提示',
+                        'en-US': 'Dismiss undo banner',
+                      })}
                     >
                       <X className="h-3.5 w-3.5" strokeWidth={1.5} />
                     </button>
@@ -688,7 +800,11 @@ export const ChatPage: React.FC<ChatPageProps> = ({ chatId }) => {
                 <div className="mx-auto flex max-w-[760px] items-start justify-between gap-4">
                   <div className="space-y-1 min-w-0">
                     <div className="text-[12px] font-medium text-[var(--gsc-ink-primary)]">
-                      原文摘录 · {activeSourcePreview.title}
+                      {pickLang(language, {
+                        'zh-CN': `原文摘录 · ${activeSourcePreview.title}`,
+                        'zh-TW': `原文摘錄 · ${activeSourcePreview.title}`,
+                        'en-US': `Source excerpt · ${activeSourcePreview.title}`,
+                      })}
                     </div>
                     <p className="text-[12px] text-[var(--gsc-ink-secondary)] leading-relaxed">
                       {activeSourcePreview.excerpt}
@@ -700,13 +816,21 @@ export const ChatPage: React.FC<ChatPageProps> = ({ chatId }) => {
                       variant="secondary"
                       onClick={() => navigate(`/raw/${activeSourcePreview.itemId}`)}
                     >
-                      看全文
+                      {pickLang(language, {
+                        'zh-CN': '看全文',
+                        'zh-TW': '看全文',
+                        'en-US': 'Open source',
+                      })}
                     </ActionButton>
                     <button
                       type="button"
                       onClick={() => setActiveSourcePreview(null)}
                       className="p-1 text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)] cursor-pointer"
-                      aria-label="关闭来源预览"
+                      aria-label={pickLang(language, {
+                        'zh-CN': '关闭来源预览',
+                        'zh-TW': '關閉來源預覽',
+                        'en-US': 'Close source preview',
+                      })}
                     >
                       <X className="h-4 w-4" strokeWidth={1.5} />
                     </button>
@@ -729,14 +853,22 @@ export const ChatPage: React.FC<ChatPageProps> = ({ chatId }) => {
                     </div>
                     <div className="space-y-1.5 max-w-[460px]">
                       <h2 className="text-[18px] font-semibold tracking-tight text-[var(--gsc-ink-primary)]">
-                        从一条指令开始
+                        {pickLang(language, {
+                          'zh-CN': '从一条指令开始',
+                          'zh-TW': '從一條指令開始',
+                          'en-US': 'Start with an instruction',
+                        })}
                       </h2>
                       <p className="text-[13px] text-[var(--gsc-ink-secondary)]">
-                        输入问题或 <code className="font-mono-tabular px-1 rounded bg-[var(--gsc-surface-muted)] border border-[var(--gsc-border)]">@</code> 引用材料、对象与伴灵。
+                        {pickLang(language, {
+                          'zh-CN': '输入问题或键入 @ 引用材料、对象与伴灵。',
+                          'zh-TW': '輸入問題或鍵入 @ 引用材料、對象與伴靈。',
+                          'en-US': 'Ask a question or type @ to cite materials, objects, and companions.',
+                        })}
                       </p>
                     </div>
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 w-full pt-2 text-left">
-                      {STARTER_PROMPTS.map((item) => (
+                      {starterPrompts.map((item) => (
                         <button
                           key={item.title}
                           type="button"
@@ -802,7 +934,11 @@ export const ChatPage: React.FC<ChatPageProps> = ({ chatId }) => {
                     <div key={turn.key} className="group flex items-start gap-3.5">
                       <div
                         className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-[var(--gsc-border)] bg-[var(--gsc-surface)] shadow-[var(--shadow-card)]"
-                        title={`${companionDisplayName} · 仅提案，不越权`}
+                        title={pickLang(language, {
+                          'zh-CN': `${companionDisplayName} · 仅提案，不越权`,
+                          'zh-TW': `${companionDisplayName} · 僅提案，不越權`,
+                          'en-US': `${companionDisplayName} · Proposes only, never writes without approval`,
+                        })}
                       >
                         {isGamma ? (
                           <GammaSpirit size={19} />
@@ -817,7 +953,17 @@ export const ChatPage: React.FC<ChatPageProps> = ({ chatId }) => {
                             {companionDisplayName}
                           </span>
                           <span className="text-[var(--gsc-ink-muted)]">
-                            {isGamma ? '跨视角对照' : '共享上下文伴灵'}
+                            {isGamma
+                              ? pickLang(language, {
+                                  'zh-CN': '跨视角对照',
+                                  'zh-TW': '跨視角對照',
+                                  'en-US': 'Cross-perspective contrast',
+                                })
+                              : pickLang(language, {
+                                  'zh-CN': '共享上下文伴灵',
+                                  'zh-TW': '共享上下文伴靈',
+                                  'en-US': 'Shared-context companion',
+                                })}
                           </span>
                         </div>
 
@@ -887,7 +1033,8 @@ export const ChatPage: React.FC<ChatPageProps> = ({ chatId }) => {
                           if (blk.type === 'plan') {
                             const planNodes = upgradeLegacyStepsToPlanNodes(
                               blk.steps ?? [],
-                              blk.planNodes
+                              blk.planNodes,
+                              language
                             );
                             const fullText = blk.assistantText ?? '';
                             const revealedCount = blk.isStreaming
@@ -925,7 +1072,11 @@ export const ChatPage: React.FC<ChatPageProps> = ({ chatId }) => {
                                     {renderProseBlocks(visibleProse, Boolean(blk.isStreaming))}
                                     {blk.stopped && (
                                       <p className="mt-1.5 text-[11.5px] text-[var(--gsc-ink-muted)]">
-                                        已手动停止生成 · 仅保留已输出片段
+                                        {pickLang(language, {
+                                          'zh-CN': '已手动停止生成 · 仅保留已输出片段',
+                                          'zh-TW': '已手動停止生成 · 僅保留已輸出片段',
+                                          'en-US': 'Stopped manually · Keeping generated output so far',
+                                        })}
                                       </p>
                                     )}
                                   </div>
@@ -951,11 +1102,21 @@ export const ChatPage: React.FC<ChatPageProps> = ({ chatId }) => {
                               >
                                 <div className="flex items-center justify-between gap-2">
                                   <div className="flex items-center gap-2 text-[12px] text-[var(--gsc-ink-muted)]">
-                                    <span>提案卡 · {prop.typeLabel}</span>
+                                    <span>
+                                      {pickLang(language, {
+                                        'zh-CN': `提案卡 · ${prop.typeLabel}`,
+                                        'zh-TW': `提案卡 · ${prop.typeLabel}`,
+                                        'en-US': `Proposal · ${prop.typeLabel}`,
+                                      })}
+                                    </span>
                                     {prop.qualityNote === 'low_confidence' &&
                                       store.settings.lowConfidenceGuard && (
                                         <span className="text-[var(--gsc-amber)]">
-                                          · 低置信度建议
+                                          {pickLang(language, {
+                                            'zh-CN': '· 低置信度建议',
+                                            'zh-TW': '· 低置信度建議',
+                                            'en-US': '· Low-confidence suggestion',
+                                          })}
                                         </span>
                                       )}
                                   </div>
@@ -969,13 +1130,21 @@ export const ChatPage: React.FC<ChatPageProps> = ({ chatId }) => {
                                 <div className="cf-panel p-3 space-y-1 text-[12px]">
                                   <div className="text-[var(--gsc-ink-secondary)]">
                                     <span className="text-[var(--gsc-ink-muted)] mr-1.5">
-                                      理由：
+                                      {pickLang(language, {
+                                        'zh-CN': '理由：',
+                                        'zh-TW': '理由：',
+                                        'en-US': 'Reason: ',
+                                      })}
                                     </span>
                                     {prop.reason}
                                   </div>
                                   <div className="text-[var(--gsc-ink-secondary)]">
                                     <span className="text-[var(--gsc-ink-muted)] mr-1.5">
-                                      影响范围：
+                                      {pickLang(language, {
+                                        'zh-CN': '影响范围：',
+                                        'zh-TW': '影響範圍：',
+                                        'en-US': 'Impact scope: ',
+                                      })}
                                     </span>
                                     {prop.impactScope}
                                   </div>
@@ -995,7 +1164,7 @@ export const ChatPage: React.FC<ChatPageProps> = ({ chatId }) => {
                                     }
                                   >
                                     <Check className="h-3.5 w-3.5" strokeWidth={1.5} />
-                                    <span>采用</span>
+                                    <span>{t.chat.adoptBtn}</span>
                                   </ActionButton>
                                   <ActionButton
                                     size="sm"
@@ -1008,7 +1177,7 @@ export const ChatPage: React.FC<ChatPageProps> = ({ chatId }) => {
                                     }
                                   >
                                     <X className="h-3.5 w-3.5" strokeWidth={1.5} />
-                                    <span>不用</span>
+                                    <span>{t.chat.rejectBtn}</span>
                                   </ActionButton>
                                 </div>
                               </div>
@@ -1028,8 +1197,16 @@ export const ChatPage: React.FC<ChatPageProps> = ({ chatId }) => {
                                   <div className="space-y-1">
                                     <div className="text-[12px] font-medium text-[var(--gsc-ink-muted)]">
                                       {isSkipped
-                                        ? '结果卡 · 已跳过'
-                                        : '结果卡 · 已写入事实库'}
+                                        ? pickLang(language, {
+                                            'zh-CN': '结果卡 · 已跳过',
+                                            'zh-TW': '結果卡 · 已跳過',
+                                            'en-US': 'Result · Skipped',
+                                          })
+                                        : pickLang(language, {
+                                            'zh-CN': '结果卡 · 已写入事实库',
+                                            'zh-TW': '結果卡 · 已寫入事實庫',
+                                            'en-US': 'Result · Written to fact base',
+                                          })}
                                     </div>
                                     <div className="text-[14px] font-semibold text-[var(--gsc-ink-primary)]">
                                       {blk.resultTitle}
@@ -1044,7 +1221,13 @@ export const ChatPage: React.FC<ChatPageProps> = ({ chatId }) => {
                                       variant="outline"
                                       onClick={() => navigate(blk.targetRoute!)}
                                     >
-                                      <span>打开对象</span>
+                                      <span>
+                                        {pickLang(language, {
+                                          'zh-CN': '打开对象',
+                                          'zh-TW': '打開對象',
+                                          'en-US': 'Open object',
+                                        })}
+                                      </span>
                                       <ExternalLink
                                         className="h-3 w-3"
                                         strokeWidth={1.5}
@@ -1083,13 +1266,27 @@ export const ChatPage: React.FC<ChatPageProps> = ({ chatId }) => {
                                     className="h-4 w-4 shrink-0"
                                     strokeWidth={1.5}
                                   />
-                                  <span>执行中断（未写入任何变更）</span>
+                                  <span>
+                                    {pickLang(language, {
+                                      'zh-CN': '执行中断（未写入任何变更）',
+                                      'zh-TW': '執行中斷（未寫入任何變更）',
+                                      'en-US': 'Execution interrupted (no changes written)',
+                                    })}
+                                  </span>
                                 </div>
                                 <p className="text-[13px] text-[var(--gsc-ink-primary)]">
-                                  原因：{blk.errorReason}
+                                  {pickLang(language, {
+                                    'zh-CN': `原因：${blk.errorReason}`,
+                                    'zh-TW': `原因：${blk.errorReason}`,
+                                    'en-US': `Reason: ${blk.errorReason}`,
+                                  })}
                                 </p>
                                 <p className="text-[12px] text-[var(--gsc-ink-secondary)]">
-                                  建议下一步：{blk.errorSuggestion}
+                                  {pickLang(language, {
+                                    'zh-CN': `建议下一步：${blk.errorSuggestion}`,
+                                    'zh-TW': `建議下一步：${blk.errorSuggestion}`,
+                                    'en-US': `Suggested next step: ${blk.errorSuggestion}`,
+                                  })}
                                 </p>
                                 <div className="pt-1 flex flex-wrap gap-2">
                                   {latestPlanBlockInfo.latestCheckpoint && (
@@ -1105,8 +1302,11 @@ export const ChatPage: React.FC<ChatPageProps> = ({ chatId }) => {
                                     >
                                       <RotateCcw className="h-3 w-3" strokeWidth={1.5} />
                                       <span>
-                                        回滚到上一检查点 (#
-                                        {latestPlanBlockInfo.latestCheckpoint.stateHash})
+                                        {pickLang(language, {
+                                          'zh-CN': `回滚到上一检查点 (#${latestPlanBlockInfo.latestCheckpoint.stateHash})`,
+                                          'zh-TW': `回滾到上一檢查點 (#${latestPlanBlockInfo.latestCheckpoint.stateHash})`,
+                                          'en-US': `Rollback to last checkpoint (#${latestPlanBlockInfo.latestCheckpoint.stateHash})`,
+                                        })}
                                       </span>
                                     </ActionButton>
                                   )}
@@ -1115,14 +1315,22 @@ export const ChatPage: React.FC<ChatPageProps> = ({ chatId }) => {
                                     variant="outline"
                                     onClick={() => navigate('/settings')}
                                   >
-                                    检查模型设置
+                                    {pickLang(language, {
+                                      'zh-CN': '检查模型设置',
+                                      'zh-TW': '檢查模型設定',
+                                      'en-US': 'Check model settings',
+                                    })}
                                   </ActionButton>
                                   <ActionButton
                                     size="sm"
                                     variant="ghost"
                                     onClick={() => navigate('/sync')}
                                   >
-                                    前往同步来源
+                                    {pickLang(language, {
+                                      'zh-CN': '前往同步来源',
+                                      'zh-TW': '前往同步來源',
+                                      'en-US': 'Go to sync sources',
+                                    })}
                                   </ActionButton>
                                 </div>
                               </div>
@@ -1142,7 +1350,11 @@ export const ChatPage: React.FC<ChatPageProps> = ({ chatId }) => {
                             return (
                               <div className="flex flex-wrap items-center gap-2 pt-1">
                                 <span className="text-[11px] text-[var(--gsc-ink-muted)]">
-                                  继续推进
+                                  {pickLang(language, {
+                                    'zh-CN': '继续推进',
+                                    'zh-TW': '繼續推進',
+                                    'en-US': 'Follow-ups',
+                                  })}
                                 </span>
                                 {followUpList.slice(0, 3).map((q) => (
                                   <button
@@ -1174,7 +1386,11 @@ export const ChatPage: React.FC<ChatPageProps> = ({ chatId }) => {
                               type="button"
                               onClick={() => handleCopyTurn(turn)}
                               className="inline-flex items-center gap-1 rounded-[6px] px-2 h-7 text-[11.5px] text-[var(--gsc-ink-muted)] hover:bg-[var(--gsc-surface-muted)] hover:text-[var(--gsc-ink-primary)] transition-colors cursor-pointer"
-                              aria-label="复制本轮回复"
+                              aria-label={pickLang(language, {
+                                'zh-CN': '复制本轮回复',
+                                'zh-TW': '複製本輪回覆',
+                                'en-US': 'Copy this reply',
+                              })}
                             >
                               {copiedTurnKey === turn.key ? (
                                 <>
@@ -1182,12 +1398,12 @@ export const ChatPage: React.FC<ChatPageProps> = ({ chatId }) => {
                                     className="h-3.5 w-3.5 text-[var(--cf-orange)]"
                                     strokeWidth={1.7}
                                   />
-                                  <span className="text-[var(--cf-orange)]">已复制</span>
+                                  <span className="text-[var(--cf-orange)]">{t.common.copied}</span>
                                 </>
                               ) : (
                                 <>
                                   <Copy className="h-3.5 w-3.5" strokeWidth={1.5} />
-                                  <span>复制</span>
+                                  <span>{t.common.copy}</span>
                                 </>
                               )}
                             </button>
@@ -1202,10 +1418,20 @@ export const ChatPage: React.FC<ChatPageProps> = ({ chatId }) => {
                                   )
                                 }
                                 className="inline-flex items-center gap-1 rounded-[6px] px-2 h-7 text-[11.5px] text-[var(--gsc-ink-muted)] hover:bg-[var(--gsc-surface-muted)] hover:text-[var(--gsc-ink-primary)] transition-colors cursor-pointer"
-                                aria-label="重新生成"
+                                aria-label={pickLang(language, {
+                                  'zh-CN': '重新生成',
+                                  'zh-TW': '重新生成',
+                                  'en-US': 'Regenerate',
+                                })}
                               >
                                 <RefreshCw className="h-3.5 w-3.5" strokeWidth={1.5} />
-                                <span>重新生成</span>
+                                <span>
+                                  {pickLang(language, {
+                                    'zh-CN': '重新生成',
+                                    'zh-TW': '重新生成',
+                                    'en-US': 'Regenerate',
+                                  })}
+                                </span>
                               </button>
                             )}
                           </div>
@@ -1222,7 +1448,11 @@ export const ChatPage: React.FC<ChatPageProps> = ({ chatId }) => {
                     </div>
                     <div className="min-w-0 flex-1 pt-0.5">
                       <ThinkingOrbs
-                        label={`${store.settings.companionName || 'Tau'} 正在检索边界并组织思路…`}
+                        label={pickLang(language, {
+                          'zh-CN': `${store.settings.companionName || 'Tau'} 正在检索边界并组织思路…`,
+                          'zh-TW': `${store.settings.companionName || 'Tau'} 正在檢索邊界並組織思路…`,
+                          'en-US': `${store.settings.companionName || 'Tau'} is checking boundaries and organizing thoughts…`,
+                        })}
                       />
                     </div>
                   </div>
@@ -1242,8 +1472,16 @@ export const ChatPage: React.FC<ChatPageProps> = ({ chatId }) => {
                       : 'opacity-0 translate-y-2 scale-90 pointer-events-none'
                   }`}
                   style={{ boxShadow: 'var(--shadow-overlay)' }}
-                  aria-label="回到底部"
-                  title="回到底部"
+                  aria-label={pickLang(language, {
+                    'zh-CN': '回到底部',
+                    'zh-TW': '回到底部',
+                    'en-US': 'Scroll to bottom',
+                  })}
+                  title={pickLang(language, {
+                    'zh-CN': '回到底部',
+                    'zh-TW': '回到底部',
+                    'en-US': 'Scroll to bottom',
+                  })}
                   tabIndex={!isNearBottom && activeChat.blocks.length > 0 ? 0 : -1}
                 >
                   <ArrowDown className="h-4 w-4" strokeWidth={1.75} />
@@ -1260,9 +1498,15 @@ export const ChatPage: React.FC<ChatPageProps> = ({ chatId }) => {
                   onSubmit={handleSend}
                   isGenerating={isGenerating}
                   preferredClusterId={activeChat.clusterId}
-                  placeholder="发送消息给 Tau，键入 @ 引用 Cluster、材料、对象、提案或 @Gamma…"
-                  ariaLabel="对话指令输入框"
-                  hintText="Enter 发送 · Shift+Enter 换行"
+                  placeholder={fmt(t.chat.sendPlaceholder, {
+                    companion: store.settings.companionName || 'Tau',
+                  })}
+                  ariaLabel={pickLang(language, {
+                    'zh-CN': '对话指令输入框',
+                    'zh-TW': '對話指令輸入框',
+                    'en-US': 'Chat command input',
+                  })}
+                  hintText={t.chat.sendHint}
                   rightSlot={<InlineTierSwitcher compact />}
                   submitSlot={
                     isGenerating ? (
@@ -1270,8 +1514,16 @@ export const ChatPage: React.FC<ChatPageProps> = ({ chatId }) => {
                         type="button"
                         onClick={handleStop}
                         className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--gsc-ink-primary)] text-[var(--gsc-surface)] hover:opacity-85 transition-opacity cursor-pointer"
-                        aria-label="停止生成"
-                        title="停止生成"
+                        aria-label={pickLang(language, {
+                          'zh-CN': '停止生成',
+                          'zh-TW': '停止生成',
+                          'en-US': 'Stop generating',
+                        })}
+                        title={pickLang(language, {
+                          'zh-CN': '停止生成',
+                          'zh-TW': '停止生成',
+                          'en-US': 'Stop generating',
+                        })}
                       >
                         <Square className="h-3.5 w-3.5 fill-current" strokeWidth={1.5} />
                       </button>
@@ -1280,8 +1532,16 @@ export const ChatPage: React.FC<ChatPageProps> = ({ chatId }) => {
                         type="submit"
                         disabled={!input.trim() && mentions.length === 0}
                         className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--cf-orange)] text-white hover:bg-[var(--cf-orange-hover)] disabled:opacity-35 disabled:cursor-not-allowed transition-all cursor-pointer"
-                        aria-label="发送指令"
-                        title="发送指令"
+                        aria-label={pickLang(language, {
+                          'zh-CN': '发送指令',
+                          'zh-TW': '發送指令',
+                          'en-US': 'Send message',
+                        })}
+                        title={pickLang(language, {
+                          'zh-CN': '发送指令',
+                          'zh-TW': '發送指令',
+                          'en-US': 'Send message',
+                        })}
                       >
                         <ArrowUp className="h-4 w-4" strokeWidth={2} />
                       </button>

@@ -18,7 +18,8 @@ import {
 } from 'lucide-react';
 import { ActionButton, emitTactileToast } from '../ui/Primitives';
 import { MaterialFormatLogo } from '../ui/MaterialFormatLogo';
-import { getKindLabel } from '../ui/TypeIcon';
+import { getAxisLabel, getKindLabel } from '../ui/TypeIcon';
+import { pickLang, useI18n } from '../../i18n/locale';
 import { navigate } from '../../router';
 import { gscActions, useGscStore } from '../../store/store';
 import type { Item } from '../../types/gsc';
@@ -195,6 +196,8 @@ export const RawDocumentInspector: React.FC<RawDocumentInspectorProps> = ({
   onCollapseRight,
 }) => {
   const store = useGscStore();
+  const { language } = useI18n();
+  const L = (m: { 'zh-CN': string; 'zh-TW': string; 'en-US': string }) => pickLang(language, m);
   const [previewSurfaceDark, setPreviewSurfaceDark] = useState(false);
   const [copiedKey, setCopiedKey] = useState<'uri' | 'url' | 'body' | null>(null);
   const [clusterPickerOpen, setClusterPickerOpen] = useState(false);
@@ -225,21 +228,25 @@ export const RawDocumentInspector: React.FC<RawDocumentInspectorProps> = ({
       <div className="gsc-doc-stage flex h-full flex-col">
         <div className="cf-glass-bar flex h-12 shrink-0 items-center justify-between border-b border-[var(--gsc-border)] px-5">
           <span className="text-[12.5px] font-medium text-[var(--gsc-ink-muted)]">
-            文档阅读器
+            {L({ 'zh-CN': '文档阅读器', 'zh-TW': '文件閱讀器', 'en-US': 'Document reader' })}
           </span>
           <button
             type="button"
             onClick={onCollapseRight}
             className="cf-keycap rounded-[6px] p-1.5 text-[var(--gsc-ink-muted)] hover:bg-[var(--gsc-surface-muted)] hover:text-[var(--gsc-ink-primary)] transition-colors cursor-pointer"
-            title="收起文档面板"
-            aria-label="收起文档面板"
+            title={L({ 'zh-CN': '收起文档面板', 'zh-TW': '收起文件面板', 'en-US': 'Collapse document panel' })}
+            aria-label={L({ 'zh-CN': '收起文档面板', 'zh-TW': '收起文件面板', 'en-US': 'Collapse document panel' })}
           >
             <PanelRightClose className="h-4 w-4" strokeWidth={1.7} />
           </button>
         </div>
         <div className="flex flex-1 items-center justify-center p-8 text-center">
           <p className="text-[13.5px] text-[var(--gsc-ink-muted)]">
-            从左侧材料列表中选择任意条目，即可在此阅读完整结构化正文与来源脉络。
+            {L({
+              'zh-CN': '从左侧材料列表中选择任意条目，即可在此阅读完整结构化正文与来源脉络。',
+              'zh-TW': '從左側材料列表中選擇任意條目，即可在此閱讀完整結構化正文與來源脈絡。',
+              'en-US': 'Select any material from the list on the left to read its structured body and provenance.',
+            })}
           </p>
         </div>
       </div>
@@ -270,8 +277,8 @@ export const RawDocumentInspector: React.FC<RawDocumentInspectorProps> = ({
           )}
           <span className="font-medium text-[var(--gsc-ink-primary)] shrink-0">
             {item.storageMode === 'cloud_visual'
-              ? '云端视觉资产'
-              : getKindLabel(item.kind)}
+              ? L({ 'zh-CN': '云端视觉资产', 'zh-TW': '雲端視覺資產', 'en-US': 'Cloud visual asset' })
+              : getKindLabel(item.kind, language)}
           </span>
           <span aria-hidden="true" className="text-[var(--gsc-border-strong)]">
             ·
@@ -283,7 +290,8 @@ export const RawDocumentInspector: React.FC<RawDocumentInspectorProps> = ({
                 ·
               </span>
               <span className="shrink-0 text-[var(--gsc-ink-muted)]">
-                {item.axis}轴
+                {getAxisLabel(item.axis, language)}
+                {L({ 'zh-CN': '轴', 'zh-TW': '軸', 'en-US': ' axis' })}
               </span>
             </>
           )}
@@ -296,11 +304,11 @@ export const RawDocumentInspector: React.FC<RawDocumentInspectorProps> = ({
               copyWithFeedback(
                 `${item.title}\n\n${item.content}`,
                 'body',
-                '已复制完整材料文本'
+                L({ 'zh-CN': '已复制完整材料文本', 'zh-TW': '已複製完整材料文本', 'en-US': 'Copied full material text' })
               )
             }
             className="cf-keycap inline-flex h-7 items-center gap-1.5 rounded-[6px] border border-transparent px-2 text-[11.5px] font-medium text-[var(--gsc-ink-secondary)] hover:border-[var(--gsc-border)] hover:bg-[var(--gsc-surface)] hover:text-[var(--gsc-ink-primary)] cursor-pointer"
-            title="复制正文"
+            title={L({ 'zh-CN': '复制正文', 'zh-TW': '複製正文', 'en-US': 'Copy body' })}
           >
             {copiedKey === 'body' ? (
               <Check className="h-3.5 w-3.5 text-[var(--gsc-emerald)]" />
@@ -308,7 +316,9 @@ export const RawDocumentInspector: React.FC<RawDocumentInspectorProps> = ({
               <Copy className="h-3.5 w-3.5" strokeWidth={1.6} />
             )}
             <span className="hidden sm:inline">
-              {copiedKey === 'body' ? '已复制' : '复制全文'}
+              {copiedKey === 'body'
+                ? L({ 'zh-CN': '已复制', 'zh-TW': '已複製', 'en-US': 'Copied' })
+                : L({ 'zh-CN': '复制全文', 'zh-TW': '複製全文', 'en-US': 'Copy text' })}
             </span>
           </button>
 
@@ -320,7 +330,11 @@ export const RawDocumentInspector: React.FC<RawDocumentInspectorProps> = ({
                 ? 'border-[var(--cf-orange)]/45 bg-[var(--cf-orange-soft)] text-[var(--gsc-ink-primary)]'
                 : 'border-transparent text-[var(--gsc-ink-secondary)] hover:border-[var(--gsc-border)] hover:bg-[var(--gsc-surface)] hover:text-[var(--gsc-ink-primary)]'
             }`}
-            title={isFocusMode ? '还原三栏工作台' : '专注阅读（收起左侧筛选与列表）'}
+            title={
+              isFocusMode
+                ? L({ 'zh-CN': '还原三栏工作台', 'zh-TW': '還原三欄工作台', 'en-US': 'Restore 3-pane workbench' })
+                : L({ 'zh-CN': '专注阅读（收起左侧筛选与列表）', 'zh-TW': '專注閱讀（收起左側篩選與列表）', 'en-US': 'Focus mode (collapse filters & list)' })
+            }
           >
             {isFocusMode ? (
               <Minimize2 className="h-3.5 w-3.5 text-[var(--cf-orange)]" strokeWidth={1.7} />
@@ -328,7 +342,9 @@ export const RawDocumentInspector: React.FC<RawDocumentInspectorProps> = ({
               <Maximize2 className="h-3.5 w-3.5" strokeWidth={1.6} />
             )}
             <span className="hidden xl:inline">
-              {isFocusMode ? '退出专注' : '专注阅读'}
+              {isFocusMode
+                ? L({ 'zh-CN': '退出专注', 'zh-TW': '退出專注', 'en-US': 'Exit focus' })
+                : L({ 'zh-CN': '专注阅读', 'zh-TW': '專注閱讀', 'en-US': 'Focus mode' })}
             </span>
           </button>
 
@@ -336,8 +352,8 @@ export const RawDocumentInspector: React.FC<RawDocumentInspectorProps> = ({
             type="button"
             onClick={onCollapseRight}
             className="cf-keycap inline-flex h-7 w-7 items-center justify-center rounded-[6px] text-[var(--gsc-ink-muted)] hover:bg-[var(--gsc-surface)] hover:text-[var(--gsc-ink-primary)] cursor-pointer"
-            title="收起文档子页"
-            aria-label="收起文档子页"
+            title={L({ 'zh-CN': '收起文档子页', 'zh-TW': '收起文件子頁', 'en-US': 'Collapse document pane' })}
+            aria-label={L({ 'zh-CN': '收起文档子页', 'zh-TW': '收起文件子頁', 'en-US': 'Collapse document pane' })}
           >
             <PanelRightClose className="h-4 w-4" strokeWidth={1.7} />
           </button>
@@ -366,7 +382,7 @@ export const RawDocumentInspector: React.FC<RawDocumentInspectorProps> = ({
                 <span className="truncate">{item.sourceName}</span>
                 <span aria-hidden="true">·</span>
                 <span className="font-mono-tabular">
-                  {formatRelativeTime(item.lastTouchedAt)}
+                  {formatRelativeTime(item.lastTouchedAt, language)}
                 </span>
               </div>
 
@@ -374,7 +390,7 @@ export const RawDocumentInspector: React.FC<RawDocumentInspectorProps> = ({
                 {item.isDraft && (
                   <span className="inline-flex items-center gap-1.5 text-[11.5px] font-medium text-[var(--gsc-tau)]">
                     <span className="h-1.5 w-1.5 rounded-full bg-[var(--gsc-tau)]" />
-                    <span>草稿上下文</span>
+                    <span>{L({ 'zh-CN': '草稿上下文', 'zh-TW': '草稿上下文', 'en-US': 'Draft context' })}</span>
                   </span>
                 )}
                 {item.pipelineMeta && (
@@ -396,7 +412,10 @@ export const RawDocumentInspector: React.FC<RawDocumentInspectorProps> = ({
                     if (e.key === 'Enter' && titleDraft.trim()) {
                       gscActions.renameItem(item.id, titleDraft.trim());
                       setEditingTitle(false);
-                      emitTactileToast('已更新材料标题', 'success');
+                      emitTactileToast(
+                        L({ 'zh-CN': '已更新材料标题', 'zh-TW': '已更新材料標題', 'en-US': 'Material title updated' }),
+                        'success'
+                      );
                     } else if (e.key === 'Escape') {
                       setEditingTitle(false);
                     }
@@ -410,12 +429,15 @@ export const RawDocumentInspector: React.FC<RawDocumentInspectorProps> = ({
                   onClick={() => {
                     if (titleDraft.trim()) {
                       gscActions.renameItem(item.id, titleDraft.trim());
-                      emitTactileToast('已更新材料标题', 'success');
+                      emitTactileToast(
+                        L({ 'zh-CN': '已更新材料标题', 'zh-TW': '已更新材料標題', 'en-US': 'Material title updated' }),
+                        'success'
+                      );
                     }
                     setEditingTitle(false);
                   }}
                 >
-                  保存
+                  {L({ 'zh-CN': '保存', 'zh-TW': '儲存', 'en-US': 'Save' })}
                 </ActionButton>
               </div>
             ) : (
@@ -430,8 +452,8 @@ export const RawDocumentInspector: React.FC<RawDocumentInspectorProps> = ({
                     setEditingTitle(true);
                   }}
                   className="mt-1 shrink-0 rounded-[6px] p-1.5 text-[var(--gsc-ink-muted)] opacity-0 group-hover/title:opacity-100 focus-visible:opacity-100 hover:bg-[var(--gsc-surface-muted)] hover:text-[var(--gsc-ink-primary)] transition-opacity cursor-pointer"
-                  title="重命名标题"
-                  aria-label="重命名标题"
+                  title={L({ 'zh-CN': '重命名标题', 'zh-TW': '重新命名標題', 'en-US': 'Rename title' })}
+                  aria-label={L({ 'zh-CN': '重命名标题', 'zh-TW': '重新命名標題', 'en-US': 'Rename title' })}
                 >
                   <Pencil className="h-3.5 w-3.5" />
                 </button>
@@ -473,12 +495,14 @@ export const RawDocumentInspector: React.FC<RawDocumentInspectorProps> = ({
                         copyWithFeedback(
                           parsed.extractedSourceUrl!,
                           'url',
-                          '已复制来源网址'
+                          L({ 'zh-CN': '已复制来源网址', 'zh-TW': '已複製來源網址', 'en-US': 'Copied source URL' })
                         )
                       }
                       className="text-[11.5px] font-medium text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)] cursor-pointer"
                     >
-                      {copiedKey === 'url' ? '已复制链接' : '复制链接'}
+                      {copiedKey === 'url'
+                        ? L({ 'zh-CN': '已复制链接', 'zh-TW': '已複製連結', 'en-US': 'URL copied' })
+                        : L({ 'zh-CN': '复制链接', 'zh-TW': '複製連結', 'en-US': 'Copy URL' })}
                     </button>
                   )}
                 </div>
@@ -489,7 +513,7 @@ export const RawDocumentInspector: React.FC<RawDocumentInspectorProps> = ({
             {showSummaryCallout && (
               <div className="rounded-[8px] bg-[var(--gsc-surface-muted)]/45 px-4 py-3.5 space-y-1">
                 <div className="text-[11px] font-semibold tracking-wider text-[var(--gsc-ink-muted)] uppercase">
-                  核心摘要
+                  {L({ 'zh-CN': '核心摘要', 'zh-TW': '核心摘要', 'en-US': 'Core summary' })}
                 </div>
                 <p className="text-[14px] leading-[1.72] text-[var(--gsc-ink-secondary)]">
                   {item.summary}
@@ -500,15 +524,19 @@ export const RawDocumentInspector: React.FC<RawDocumentInspectorProps> = ({
 
           {/* 2. 云端视觉资产高保真预览舞台 */}
           {item.cloudAsset && (
-            <section aria-label="视觉预览" className="space-y-2.5">
+            <section aria-label={L({ 'zh-CN': '视觉预览', 'zh-TW': '視覺預覽', 'en-US': 'Visual preview' })} className="space-y-2.5">
               <div className="flex items-center justify-between text-[12px] text-[var(--gsc-ink-muted)]">
-                <span className="font-medium">视觉高保真预览</span>
+                <span className="font-medium">
+                  {L({ 'zh-CN': '视觉高保真预览', 'zh-TW': '視覺高保真預覽', 'en-US': 'Hi-res visual preview' })}
+                </span>
                 <button
                   type="button"
                   onClick={() => setPreviewSurfaceDark((v) => !v)}
                   className="rounded-[6px] border border-[var(--gsc-border)] bg-[var(--gsc-surface-muted)] px-2.5 py-1 text-[11.5px] font-medium text-[var(--gsc-ink-secondary)] hover:text-[var(--gsc-ink-primary)] cursor-pointer"
                 >
-                  {previewSurfaceDark ? '切换浅色底板' : '切换深色底板'}
+                  {previewSurfaceDark
+                    ? L({ 'zh-CN': '切换浅色底板', 'zh-TW': '切換淺色底板', 'en-US': 'Light canvas' })
+                    : L({ 'zh-CN': '切换深色底板', 'zh-TW': '切換深色底板', 'en-US': 'Dark canvas' })}
                 </button>
               </div>
 
@@ -542,7 +570,7 @@ export const RawDocumentInspector: React.FC<RawDocumentInspectorProps> = ({
                     copyWithFeedback(
                       item.cloudAsset!.uri,
                       'uri',
-                      '已复制云端资产 URI'
+                      L({ 'zh-CN': '已复制云端资产 URI', 'zh-TW': '已複製雲端資產 URI', 'en-US': 'Copied cloud asset URI' })
                     )
                   }
                   className="inline-flex items-center gap-1 rounded-[6px] border border-[var(--gsc-border)] bg-[var(--gsc-surface)] px-2.5 h-6 text-[11px] font-medium text-[var(--gsc-ink-primary)] hover:border-[var(--gsc-border-strong)] shrink-0 cursor-pointer"
@@ -552,14 +580,18 @@ export const RawDocumentInspector: React.FC<RawDocumentInspectorProps> = ({
                   ) : (
                     <Copy className="h-3 w-3" />
                   )}
-                  <span>{copiedKey === 'uri' ? '已复制' : '复制 URI'}</span>
+                  <span>
+                    {copiedKey === 'uri'
+                      ? L({ 'zh-CN': '已复制', 'zh-TW': '已複製', 'en-US': 'Copied' })
+                      : L({ 'zh-CN': '复制 URI', 'zh-TW': '複製 URI', 'en-US': 'Copy URI' })}
+                  </span>
                 </button>
               </div>
             </section>
           )}
 
           {/* 3. 结构化排版正文阅读区 */}
-          <section aria-label="文档正文" className="space-y-4">
+          <section aria-label={L({ 'zh-CN': '文档正文', 'zh-TW': '文件正文', 'en-US': 'Document body' })} className="space-y-4">
             {parsed.blocks.map((block, bIdx) => {
               if (block.type === 'section') {
                 return (
@@ -580,7 +612,7 @@ export const RawDocumentInspector: React.FC<RawDocumentInspectorProps> = ({
                   >
                     <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[var(--cf-blue)]">
                       <Quote className="h-3.5 w-3.5" />
-                      <span>划选核心摘录</span>
+                      <span>{L({ 'zh-CN': '划选核心摘录', 'zh-TW': '劃選核心摘錄', 'en-US': 'Selected excerpt' })}</span>
                     </div>
                     <p className="text-[14.5px] leading-[1.78] text-[var(--gsc-ink-primary)]">
                       “{block.text}”
@@ -597,7 +629,7 @@ export const RawDocumentInspector: React.FC<RawDocumentInspectorProps> = ({
                   >
                     <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[var(--cf-orange)]">
                       <StickyNote className="h-3.5 w-3.5" />
-                      <span>采集附言备忘</span>
+                      <span>{L({ 'zh-CN': '采集附言备忘', 'zh-TW': '擷取附言備忘', 'en-US': 'Capture note' })}</span>
                     </div>
                     <p className="text-[14px] leading-[1.7] text-[var(--gsc-ink-primary)]">
                       {block.text}
@@ -701,22 +733,26 @@ export const RawDocumentInspector: React.FC<RawDocumentInspectorProps> = ({
 
           {/* 4. Obsidian Properties 属性区块 & 标签 */}
           <section
-            aria-label="来源属性"
+            aria-label={L({ 'zh-CN': '来源属性', 'zh-TW': '來源屬性', 'en-US': 'Source properties' })}
             className="border-t border-[var(--gsc-border-subtle)] pt-5 space-y-4"
           >
             <div className="text-[11.5px] font-semibold tracking-wider text-[var(--gsc-ink-muted)] uppercase">
-              Properties · 文档属性
+              {L({ 'zh-CN': 'Properties · 文档属性', 'zh-TW': 'Properties · 文件屬性', 'en-US': 'Properties' })}
             </div>
             <div className="divide-y divide-[var(--gsc-border-subtle)] border-y border-[var(--gsc-border-subtle)]">
               <div className="grid grid-cols-[120px_1fr] gap-4 py-2 text-[12.5px]">
-                <div className="text-[var(--gsc-ink-muted)]">来源渠道</div>
+                <div className="text-[var(--gsc-ink-muted)]">
+                  {L({ 'zh-CN': '来源渠道', 'zh-TW': '來源通路', 'en-US': 'Source' })}
+                </div>
                 <div className="font-medium text-[var(--gsc-ink-primary)] truncate">
                   {item.sourceName}
                 </div>
               </div>
 
               <div className="grid grid-cols-[120px_1fr] gap-4 py-2 text-[12.5px]">
-                <div className="text-[var(--gsc-ink-muted)]">所属领域</div>
+                <div className="text-[var(--gsc-ink-muted)]">
+                  {L({ 'zh-CN': '所属领域', 'zh-TW': '所屬領域', 'en-US': 'Domain' })}
+                </div>
                 <div className="font-medium text-[var(--gsc-ink-primary)] truncate">
                   {item.domain}
                 </div>
@@ -724,7 +760,9 @@ export const RawDocumentInspector: React.FC<RawDocumentInspectorProps> = ({
 
               <div className="grid grid-cols-[120px_1fr] gap-4 py-2 text-[12.5px]">
                 <div className="text-[var(--gsc-ink-muted)]">
-                  {item.cloudAsset ? '规格与体积' : '信息轴'}
+                  {item.cloudAsset
+                    ? L({ 'zh-CN': '规格与体积', 'zh-TW': '規格與體積', 'en-US': 'Dimensions & size' })
+                    : L({ 'zh-CN': '信息轴', 'zh-TW': '資訊軸', 'en-US': 'Axis' })}
                 </div>
                 <div className="font-medium text-[var(--gsc-ink-primary)] truncate font-mono-tabular">
                   {item.cloudAsset
@@ -734,15 +772,17 @@ export const RawDocumentInspector: React.FC<RawDocumentInspectorProps> = ({
                           : ''
                       }${formatBytes(item.cloudAsset.fileSizeBytes)}`
                     : item.axis
-                    ? `${item.axis}轴`
-                    : '未指定'}
+                    ? `${getAxisLabel(item.axis, language)}${L({ 'zh-CN': '轴', 'zh-TW': '軸', 'en-US': ' axis' })}`
+                    : L({ 'zh-CN': '未指定', 'zh-TW': '未指定', 'en-US': 'Unassigned' })}
                 </div>
               </div>
 
               <div className="grid grid-cols-[120px_1fr] gap-4 py-2 text-[12.5px]">
-                <div className="text-[var(--gsc-ink-muted)]">最后更新</div>
+                <div className="text-[var(--gsc-ink-muted)]">
+                  {L({ 'zh-CN': '最后更新', 'zh-TW': '最後更新', 'en-US': 'Last updated' })}
+                </div>
                 <div className="font-medium text-[var(--gsc-ink-primary)] font-mono-tabular">
-                  {formatRelativeTime(item.lastTouchedAt)}
+                  {formatRelativeTime(item.lastTouchedAt, language)}
                 </div>
               </div>
             </div>
@@ -750,7 +790,7 @@ export const RawDocumentInspector: React.FC<RawDocumentInspectorProps> = ({
             {item.tags.length > 0 && (
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                 <span className="text-[11.5px] text-[var(--gsc-ink-muted)]">
-                  标签
+                  {L({ 'zh-CN': '标签', 'zh-TW': '標籤', 'en-US': 'Tags' })}
                 </span>
                 {item.tags.map((tag) => (
                   <span
@@ -769,7 +809,7 @@ export const RawDocumentInspector: React.FC<RawDocumentInspectorProps> = ({
             <div className="space-y-2.5">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-[12px] font-semibold text-[var(--gsc-ink-secondary)]">
-                  所属 Context Cluster
+                  {L({ 'zh-CN': '所属 Context Cluster', 'zh-TW': '所屬 Context Cluster', 'en-US': 'Linked Context Clusters' })}
                 </span>
                 {unlinkedClusters.length > 0 && (
                   <button
@@ -778,7 +818,11 @@ export const RawDocumentInspector: React.FC<RawDocumentInspectorProps> = ({
                     className="inline-flex items-center gap-1 text-[12px] font-medium text-[var(--cf-blue)] hover:underline cursor-pointer"
                   >
                     <FolderPlus className="h-3.5 w-3.5" />
-                    <span>{clusterPickerOpen ? '收起选择' : '归入 Cluster'}</span>
+                    <span>
+                      {clusterPickerOpen
+                        ? L({ 'zh-CN': '收起选择', 'zh-TW': '收起選擇', 'en-US': 'Collapse' })
+                        : L({ 'zh-CN': '归入 Cluster', 'zh-TW': '歸入 Cluster', 'en-US': 'Add to Cluster' })}
+                    </span>
                   </button>
                 )}
               </div>
@@ -786,14 +830,14 @@ export const RawDocumentInspector: React.FC<RawDocumentInspectorProps> = ({
               {linkedClusters.length === 0 ? (
                 <div className="rounded-[8px] bg-[var(--gsc-surface-muted)]/40 px-3.5 py-2.5 flex items-center justify-between gap-3">
                   <span className="text-[12.5px] text-[var(--gsc-ink-secondary)]">
-                    尚未归入任何项目上下文 Cluster
+                    {L({ 'zh-CN': '尚未归入任何项目上下文 Cluster', 'zh-TW': '尚未歸入任何專案上下文 Cluster', 'en-US': 'Not assigned to any Context Cluster yet' })}
                   </span>
                   <ActionButton
                     size="sm"
                     variant="secondary"
                     onClick={() => navigate('/knowledge/lightup')}
                   >
-                    去知识台点亮
+                    {L({ 'zh-CN': '去知识台点亮', 'zh-TW': '去知識台點亮', 'en-US': 'Assign in Lightup' })}
                   </ActionButton>
                 </div>
               ) : (
@@ -824,7 +868,14 @@ export const RawDocumentInspector: React.FC<RawDocumentInspectorProps> = ({
                           existingItemId: item.id,
                         });
                         setClusterPickerOpen(false);
-                        emitTactileToast(`已将材料收入「${c.name}」`, 'success');
+                        emitTactileToast(
+                          L({
+                            'zh-CN': `已将材料收入「${c.name}」`,
+                            'zh-TW': `已將材料收入「${c.name}」`,
+                            'en-US': `Added to "${c.name}"`,
+                          }),
+                          'success'
+                        );
                       }}
                     >
                       + {c.name}
@@ -840,7 +891,11 @@ export const RawDocumentInspector: React.FC<RawDocumentInspectorProps> = ({
                 variant="cf-primary"
                 onClick={() => {
                   const chatId = gscActions.startChatFromPrompt(
-                    `围绕「${item.title}」梳理关键依据`,
+                    L({
+                      'zh-CN': `围绕「${item.title}」梳理关键依据`,
+                      'zh-TW': `圍繞「${item.title}」梳理關鍵依據`,
+                      'en-US': `Synthesize key evidence around "${item.title}"`,
+                    }),
                     item.clusterIds[0],
                     [
                       {
@@ -856,7 +911,7 @@ export const RawDocumentInspector: React.FC<RawDocumentInspectorProps> = ({
                 }}
               >
                 <MessageSquarePlus className="h-4 w-4" strokeWidth={1.6} />
-                <span>带着此材料起对话</span>
+                <span>{L({ 'zh-CN': '带着此材料起对话', 'zh-TW': '帶著此材料起對話', 'en-US': 'Start chat with this material' })}</span>
               </ActionButton>
 
               {item.isDraft && (
@@ -866,7 +921,7 @@ export const RawDocumentInspector: React.FC<RawDocumentInspectorProps> = ({
                   onClick={() => navigate('/knowledge/lightup')}
                 >
                   <Sparkles className="h-3.5 w-3.5 text-[var(--gsc-tau)]" />
-                  <span>前往手动点亮</span>
+                  <span>{L({ 'zh-CN': '前往手动点亮', 'zh-TW': '前往手動點亮', 'en-US': 'Open Lightup' })}</span>
                 </ActionButton>
               )}
             </div>

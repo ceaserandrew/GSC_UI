@@ -11,11 +11,12 @@ import {
   Users,
   Wand2,
 } from 'lucide-react';
+import { pickLang, useI18n } from '../../i18n/locale';
 import { navigate } from '../../router';
 import { gscActions } from '../../store/store';
 import type { Cluster, Item, ProjectHomeStyle, User } from '../../types/gsc';
 import { generateClusterIntroVariant } from '../../utils/clusterWorkspaceProjection';
-import { ACCENT_META } from '../../utils/projectHomeStyle';
+import { getAccentMeta } from '../../utils/projectHomeStyle';
 import { formatRelativeTime } from '../../utils/time';
 import { ActionButton, MemberDots } from '../ui/Primitives';
 import { ClusterSymbol } from '../ui/TypeIcon';
@@ -54,6 +55,9 @@ export const ClusterBriefHeader: React.FC<ClusterBriefHeaderProps> = ({
   onOpenPassport,
   onRecompute,
 }) => {
+  const { language } = useI18n();
+  const L = (m: { 'zh-CN': string; 'zh-TW': string; 'en-US': string }) => pickLang(language, m);
+
   const [switcherOpen, setSwitcherOpen] = useState(false);
   const [editingDef, setEditingDef] = useState(false);
   const [defDraft, setDefDraft] = useState(cluster.definition);
@@ -88,7 +92,7 @@ export const ClusterBriefHeader: React.FC<ClusterBriefHeaderProps> = ({
     cluster.members.find((m) => m.role === 'owner') ?? cluster.members[0];
   const ownerName =
     users.find((u) => u.id === ownerMember?.userId)?.name ?? 'Ceaser';
-  const accentMeta = ACCENT_META[activeHomeStyle.accent];
+  const accentMeta = getAccentMeta(language)[activeHomeStyle.accent];
   const accentColor = isDark ? accentMeta.darkColor : accentMeta.lightColor;
   const accentSoft = isDark ? accentMeta.darkSoft : accentMeta.lightSoft;
 
@@ -103,7 +107,8 @@ export const ClusterBriefHeader: React.FC<ClusterBriefHeaderProps> = ({
       clusterObjects,
       ownerName,
       cluster.definition,
-      introVariantIdx
+      introVariantIdx,
+      language
     );
     setIntroVariantIdx(generated.nextIndex);
     setActiveAngleLabel(generated.angleLabel);
@@ -142,7 +147,7 @@ export const ClusterBriefHeader: React.FC<ClusterBriefHeaderProps> = ({
                 onClick={() => setSwitcherOpen((v) => !v)}
                 className="inline-flex items-center gap-2 text-left group cursor-pointer max-w-full"
                 aria-expanded={switcherOpen}
-                title="切换其他 Cluster"
+                title={L({ 'zh-CN': '切换其他 Cluster', 'zh-TW': '切換其他 Cluster', 'en-US': 'Switch Cluster' })}
               >
                 <h1 className="text-[20px] sm:text-[22px] font-bold tracking-tight text-[var(--gsc-ink-primary)] truncate">
                   {cluster.name}
@@ -159,7 +164,7 @@ export const ClusterBriefHeader: React.FC<ClusterBriefHeaderProps> = ({
                   style={{ boxShadow: 'var(--shadow-overlay)' }}
                 >
                   <div className="px-3 py-1 text-[11px] font-bold text-[var(--gsc-ink-muted)]">
-                    切换 Cluster 工作台
+                    {L({ 'zh-CN': '切换 Cluster 工作台', 'zh-TW': '切換 Cluster 工作台', 'en-US': 'Switch Cluster Workspace' })}
                   </div>
                   <div className="max-h-60 overflow-y-auto">
                     {allClusters.map((c) => {
@@ -204,7 +209,9 @@ export const ClusterBriefHeader: React.FC<ClusterBriefHeaderProps> = ({
                 ·
               </span>
               <span>
-                {cluster.sharedPublic ? '团队共享空间' : '个人专属工作区'}
+                {cluster.sharedPublic
+                  ? L({ 'zh-CN': '团队共享空间', 'zh-TW': '團隊共享空間', 'en-US': 'Team shared space' })
+                  : L({ 'zh-CN': '个人专属工作区', 'zh-TW': '個人專屬工作區', 'en-US': 'Personal workspace' })}
               </span>
               <span className="text-[var(--gsc-ink-muted)]" aria-hidden="true">
                 ·
@@ -213,18 +220,26 @@ export const ClusterBriefHeader: React.FC<ClusterBriefHeaderProps> = ({
                 type="button"
                 onClick={() => onOpenGovernanceDrawer('members')}
                 className="inline-flex items-center gap-1.5 hover:text-[var(--gsc-ink-primary)] cursor-pointer"
-                title="查看成员与权限"
+                title={L({ 'zh-CN': '查看成员与权限', 'zh-TW': '查看成員與權限', 'en-US': 'View members & permissions' })}
               >
                 <MemberDots members={cluster.members} users={users} maxVisible={4} />
                 <span className="text-[var(--gsc-ink-muted)]">
-                  {cluster.members.length} 位成员
+                  {L({
+                    'zh-CN': `${cluster.members.length} 位成员`,
+                    'zh-TW': `${cluster.members.length} 位成員`,
+                    'en-US': `${cluster.members.length} members`,
+                  })}
                 </span>
               </button>
               <span className="hidden md:inline text-[var(--gsc-ink-muted)]" aria-hidden="true">
                 ·
               </span>
               <span className="hidden md:inline text-[var(--gsc-ink-muted)]">
-                {clusterItems.length} 份材料 / {clusterObjects.length} 项对象
+                {L({
+                  'zh-CN': `${clusterItems.length} 份材料 / ${clusterObjects.length} 项对象`,
+                  'zh-TW': `${clusterItems.length} 份材料 / ${clusterObjects.length} 項對象`,
+                  'en-US': `${clusterItems.length} materials / ${clusterObjects.length} objects`,
+                })}
               </span>
             </div>
           </div>
@@ -239,7 +254,13 @@ export const ClusterBriefHeader: React.FC<ClusterBriefHeaderProps> = ({
           >
             <ShieldCheck className="h-3.5 w-3.5" strokeWidth={2.2} />
             <span>
-              {pendingCount > 0 ? `待裁决提案 (${pendingCount})` : '治理与产出'}
+              {pendingCount > 0
+                ? L({
+                    'zh-CN': `待裁决提案 (${pendingCount})`,
+                    'zh-TW': `待裁決提案 (${pendingCount})`,
+                    'en-US': `Pending (${pendingCount})`,
+                  })
+                : L({ 'zh-CN': '治理与产出', 'zh-TW': '治理與產出', 'en-US': 'Governance' })}
             </span>
           </ActionButton>
           <ActionButton
@@ -248,11 +269,11 @@ export const ClusterBriefHeader: React.FC<ClusterBriefHeaderProps> = ({
             onClick={() => onOpenGovernanceDrawer('members')}
           >
             <Users className="h-3.5 w-3.5" strokeWidth={2.2} />
-            <span>成员</span>
+            <span>{L({ 'zh-CN': '成员', 'zh-TW': '成員', 'en-US': 'Members' })}</span>
           </ActionButton>
           <ActionButton size="sm" variant="outline" onClick={onOpenPassport}>
             <IdCard className="h-3.5 w-3.5 text-[var(--cf-orange)]" strokeWidth={2.2} />
-            <span>携带卡</span>
+            <span>{L({ 'zh-CN': '携带卡', 'zh-TW': '攜帶卡', 'en-US': 'Passport' })}</span>
           </ActionButton>
           <ActionButton
             size="sm"
@@ -264,7 +285,13 @@ export const ClusterBriefHeader: React.FC<ClusterBriefHeaderProps> = ({
               className={`h-3.5 w-3.5 ${recomputing ? 'animate-spin' : ''}`}
               strokeWidth={2.2}
             />
-            <span>{recomputing ? '重算中…' : cluster.needsRecompute ? '需重算' : '重算'}</span>
+            <span>
+              {recomputing
+                ? L({ 'zh-CN': '重算中…', 'zh-TW': '重算中…', 'en-US': 'Recomputing…' })
+                : cluster.needsRecompute
+                ? L({ 'zh-CN': '需重算', 'zh-TW': '需重算', 'en-US': 'Needs recompute' })
+                : L({ 'zh-CN': '重算', 'zh-TW': '重算', 'en-US': 'Recompute' })}
+            </span>
           </ActionButton>
         </div>
       </div>
@@ -277,13 +304,17 @@ export const ClusterBriefHeader: React.FC<ClusterBriefHeaderProps> = ({
           <div className="min-w-0 flex-1 space-y-2">
             <div className="flex flex-wrap items-center gap-2 text-[11.5px] text-[var(--gsc-ink-muted)]">
               <span className="font-bold text-[var(--cf-blue)]">
-                项目简介
+                {L({ 'zh-CN': '项目简介', 'zh-TW': '專案簡介', 'en-US': 'Project Brief' })}
               </span>
               <button
                 type="button"
                 onClick={handleGenerateNextIntro}
                 className="cf-keycap inline-flex items-center gap-1.5 rounded-[7px] border border-[var(--gsc-border-strong)] bg-[var(--gsc-surface)] px-2.5 h-6 text-[11px] font-bold text-[var(--gsc-ink-primary)] hover:border-[var(--cf-blue)] hover:text-[var(--cf-blue)] shadow-[var(--shadow-btn-secondary)] cursor-pointer whitespace-nowrap transition-colors"
-                title="点击基于当前材料与问题不断生成新角度的项目简介"
+                title={L({
+                  'zh-CN': '点击基于当前材料与问题不断生成新角度的项目简介',
+                  'zh-TW': '點擊基於當前材料與問題不斷生成新角度的專案簡介',
+                  'en-US': 'Click to generate a new project brief angle based on current materials and CQs',
+                })}
               >
                 <Wand2
                   className={`h-3 w-3 text-[var(--cf-orange)] transition-transform duration-200 ${
@@ -291,7 +322,7 @@ export const ClusterBriefHeader: React.FC<ClusterBriefHeaderProps> = ({
                   }`}
                   strokeWidth={2.2}
                 />
-                <span>生成新简介</span>
+                <span>{L({ 'zh-CN': '生成新简介', 'zh-TW': '生成新簡介', 'en-US': 'Regenerate Brief' })}</span>
                 {activeAngleLabel && (
                   <span className="font-mono-tabular text-[10px] text-[var(--gsc-ink-muted)]">
                     · {activeAngleLabel}
@@ -301,11 +332,21 @@ export const ClusterBriefHeader: React.FC<ClusterBriefHeaderProps> = ({
               <span aria-hidden="true">·</span>
               <span className="inline-flex items-center gap-1 tabular-nums">
                 <Clock className="h-3 w-3" strokeWidth={2.2} />
-                <span>定时同步更新 · {formatRelativeTime(cluster.lastTouchedAt)}</span>
+                <span>
+                  {L({
+                    'zh-CN': `定时同步更新 · ${formatRelativeTime(cluster.lastTouchedAt, language)}`,
+                    'zh-TW': `定時同步更新 · ${formatRelativeTime(cluster.lastTouchedAt, language)}`,
+                    'en-US': `Scheduled sync · ${formatRelativeTime(cluster.lastTouchedAt, language)}`,
+                  })}
+                </span>
               </span>
               <span aria-hidden="true">·</span>
               <span className="tabular-nums">
-                已实证 {answeredCount}/{cluster.questions.length} 项能力问题
+                {L({
+                  'zh-CN': `已实证 ${answeredCount}/${cluster.questions.length} 项能力问题`,
+                  'zh-TW': `已實證 ${answeredCount}/${cluster.questions.length} 項能力問題`,
+                  'en-US': `${answeredCount}/${cluster.questions.length} CQs evidenced`,
+                })}
               </span>
             </div>
 
@@ -327,14 +368,14 @@ export const ClusterBriefHeader: React.FC<ClusterBriefHeaderProps> = ({
                       setEditingDef(false);
                     }}
                   >
-                    保存简介
+                    {L({ 'zh-CN': '保存简介', 'zh-TW': '儲存簡介', 'en-US': 'Save Brief' })}
                   </ActionButton>
                   <ActionButton
                     size="sm"
                     variant="ghost"
                     onClick={() => setEditingDef(false)}
                   >
-                    取消
+                    {L({ 'zh-CN': '取消', 'zh-TW': '取消', 'en-US': 'Cancel' })}
                   </ActionButton>
                 </div>
               </div>
@@ -345,7 +386,7 @@ export const ClusterBriefHeader: React.FC<ClusterBriefHeaderProps> = ({
                     setDefDraft(cluster.definition);
                     setEditingDef(true);
                   }}
-                  title="点击可编辑项目简介"
+                  title={L({ 'zh-CN': '点击可编辑项目简介', 'zh-TW': '點擊可編輯專案簡介', 'en-US': 'Click to edit project brief' })}
                   className="text-[14px] font-semibold text-[var(--gsc-ink-primary)] leading-relaxed cursor-text"
                 >
                   {cluster.definition}
@@ -357,7 +398,7 @@ export const ClusterBriefHeader: React.FC<ClusterBriefHeaderProps> = ({
                     setEditingDef(true);
                   }}
                   className="mt-0.5 rounded-[6px] p-1 text-[var(--gsc-ink-muted)] opacity-0 group-hover:opacity-100 focus:opacity-100 hover:bg-[var(--gsc-surface-muted)] hover:text-[var(--gsc-ink-primary)] cursor-pointer shrink-0 transition-opacity"
-                  aria-label="编辑项目简介"
+                  aria-label={L({ 'zh-CN': '编辑项目简介', 'zh-TW': '編輯專案簡介', 'en-US': 'Edit project brief' })}
                 >
                   <Pencil className="h-3.5 w-3.5" strokeWidth={2.2} />
                 </button>
@@ -376,7 +417,11 @@ export const ClusterBriefHeader: React.FC<ClusterBriefHeaderProps> = ({
             <SlideToOverviewTrack
               isOpen={overviewOpen}
               onUnlock={onOpenOverview}
-              label="右滑打开详细 Overview 文档"
+              label={L({
+                'zh-CN': '右滑打开详细 Overview 文档',
+                'zh-TW': '右滑打開詳細 Overview 文件',
+                'en-US': 'Slide right for Overview doc',
+              })}
             />
           </div>
         </div>

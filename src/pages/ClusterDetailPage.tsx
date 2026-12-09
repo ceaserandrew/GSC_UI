@@ -39,6 +39,7 @@ import type {
   Proposal,
 } from '../types/gsc';
 import { resolveHomeStyle } from '../utils/projectHomeStyle';
+import { pickLang, useI18n } from '../i18n/locale';
 
 interface ClusterDetailPageProps {
   clusterId?: string;
@@ -48,6 +49,9 @@ type WorkbenchView = 'files' | 'architecture' | 'sources';
 
 export const ClusterDetailPage: React.FC<ClusterDetailPageProps> = ({ clusterId }) => {
   const store = useGscStore();
+  const { language } = useI18n();
+  const L = (map: { 'zh-CN': string; 'zh-TW': string; 'en-US': string }) =>
+    pickLang(language, map);
   const cluster =
     store.clusters.find((c) => c.id === clusterId) ?? store.clusters[0];
 
@@ -133,8 +137,16 @@ export const ClusterDetailPage: React.FC<ClusterDetailPageProps> = ({ clusterId 
     return (
       <div className="p-6">
         <EmptyState
-          description="找不到该 Cluster，或列表已被清空。"
-          actionLabel="返回 Cluster 列表"
+          description={L({
+            'zh-CN': '找不到该 Cluster，或列表已被清空。',
+            'zh-TW': '找不到該 Cluster，或列表已被清空。',
+            'en-US': 'Cluster not found, or the list is empty.',
+          })}
+          actionLabel={L({
+            'zh-CN': '返回 Cluster 列表',
+            'zh-TW': '返回 Cluster 列表',
+            'en-US': 'Back to Clusters',
+          })}
           onAction={() => navigate('/clusters')}
         />
       </div>
@@ -277,7 +289,11 @@ export const ClusterDetailPage: React.FC<ClusterDetailPageProps> = ({ clusterId 
         subLabel: it.sourceType,
       }));
     const chatId = gscActions.startChatFromPrompt(
-      `围绕能力问题「${promptText}」，基于当前已勾选来源起草可验证结论与标签建议。`,
+      L({
+        'zh-CN': `围绕能力问题「${promptText}」，基于当前已勾选来源起草可验证结论与标签建议。`,
+        'zh-TW': `圍繞能力問題「${promptText}」，基於目前己勾選來源起草可驗證結論與標籤建議。`,
+        'en-US': `Draft verifiable conclusions and tag suggestions for capability question "${promptText}" based on the selected sources.`,
+      }),
       cluster.id,
       mentions
     );
@@ -290,15 +306,31 @@ export const ClusterDetailPage: React.FC<ClusterDetailPageProps> = ({ clusterId 
       `# ${cluster.name}`,
       `> ${cluster.definition}`,
       '',
-      `## 能力问题（已答 ${answeredCount} / ${cluster.questions.length}）`,
+      L({
+        'zh-CN': `## 能力问题（已答 ${answeredCount} / ${cluster.questions.length}）`,
+        'zh-TW': `## 能力問題（已答 ${answeredCount} / ${cluster.questions.length}）`,
+        'en-US': `## Capability Questions (${answeredCount} / ${cluster.questions.length} answered)`,
+      }),
       ...cluster.questions.map(
         (q) =>
-          `- [${q.axis}] ${q.prompt}\n  - 摘要：${q.answerSummary || '待补充'}\n  - 支撑材料：${q.supportingItemIds.length} 份`
+          `- [${q.axis}] ${q.prompt}\n  - ${L({
+            'zh-CN': '摘要：',
+            'zh-TW': '摘要：',
+            'en-US': 'Summary: ',
+          })}${q.answerSummary || L({ 'zh-CN': '待补充', 'zh-TW': '待補充', 'en-US': 'Pending' })}\n  - ${L({
+            'zh-CN': `支撑材料：${q.supportingItemIds.length} 份`,
+            'zh-TW': `支撐材料：${q.supportingItemIds.length} 份`,
+            'en-US': `Supporting materials: ${q.supportingItemIds.length}`,
+          })}`
       ),
       '',
-      `## 已沉淀结构化对象（${clusterObjects.length}）`,
+      L({
+        'zh-CN': `## 已沉淀结构化对象（${clusterObjects.length}）`,
+        'zh-TW': `## 已沉澱結構化對象（${clusterObjects.length}）`,
+        'en-US': `## Structured Objects (${clusterObjects.length})`,
+      }),
       ...clusterObjects.map(
-        (obj) => `- [${obj.sourceType}] ${obj.title}：${obj.summary}`
+        (obj) => `- [${obj.sourceType}] ${obj.title}: ${obj.summary}`
       ),
     ].join('\n');
     try {
@@ -365,13 +397,21 @@ export const ClusterDetailPage: React.FC<ClusterDetailPageProps> = ({ clusterId 
           <div className="shrink-0 flex items-center justify-between rounded-[12px] border border-[var(--gsc-tau)]/35 bg-[var(--gsc-tau-soft)] px-4 py-2 text-[12px]">
             <span className="font-semibold text-[var(--gsc-ink-primary)]">
               {recomputing
-                ? '正在依据已勾选的来源重算能力问题与上下文…'
-                : '来源边界已变更，点击右侧重算以刷新依据'}
+                ? L({
+                    'zh-CN': '正在依据已勾选的来源重算能力问题与上下文…',
+                    'zh-TW': '正在依據已勾選的來源重算能力問題與上下文…',
+                    'en-US': 'Recomputing capability questions and context from selected sources…',
+                  })
+                : L({
+                    'zh-CN': '来源边界已变更，点击右侧重算以刷新依据',
+                    'zh-TW': '來源邊界已變更，點擊右側重算以重新整理依據',
+                    'en-US': 'Source boundary changed. Recompute to refresh evidence.',
+                  })}
             </span>
             {!recomputing && (
               <ActionButton size="sm" variant="tau" onClick={handleRecompute}>
                 <RefreshCw className="h-3 w-3" strokeWidth={2.2} />
-                <span>立即重算</span>
+                <span>{L({ 'zh-CN': '立即重算', 'zh-TW': '立即重算', 'en-US': 'Recompute' })}</span>
               </ActionButton>
             )}
           </div>
@@ -413,10 +453,13 @@ export const ClusterDetailPage: React.FC<ClusterDetailPageProps> = ({ clusterId 
           {/* Right Workbench Shell */}
           {!isLibraryExpanded && (
             <section
-              aria-label="Cluster 工作台"
+              aria-label={L({
+                'zh-CN': 'Cluster 工作台',
+                'zh-TW': 'Cluster 工作台',
+                'en-US': 'Cluster Workbench',
+              })}
               className="gsc-workbench-shell flex flex-1 min-w-0 h-full flex-col overflow-hidden"
             >
-            {/* Top Header of Workbench: 「工作台」 + 右上三视图切换器 + 全页展开按钮 */}
             <div className="shrink-0 flex flex-wrap items-center justify-between gap-3 border-b border-[var(--gsc-border-subtle)] px-5 py-3">
               <div className="flex items-center gap-3 min-w-0">
                 <h2
@@ -424,7 +467,7 @@ export const ClusterDetailPage: React.FC<ClusterDetailPageProps> = ({ clusterId 
                     isWorkbenchExpanded ? 'text-[18px]' : 'text-[16px]'
                   }`}
                 >
-                  工作台
+                  {L({ 'zh-CN': '工作台', 'zh-TW': '工作台', 'en-US': 'Workbench' })}
                 </h2>
                 {isWorkbenchExpanded && (
                   <span className="hidden sm:inline text-[12px] text-[var(--gsc-ink-muted)] truncate">
@@ -446,13 +489,29 @@ export const ClusterDetailPage: React.FC<ClusterDetailPageProps> = ({ clusterId 
                   className="inline-flex items-center gap-1 rounded-[10px] bg-[var(--gsc-surface-muted)] border border-[var(--gsc-border)] p-1"
                   style={{ boxShadow: 'var(--gsc-well-inset)' }}
                   role="tablist"
-                  aria-label="工作台视图切换"
+                  aria-label={L({
+                    'zh-CN': '工作台视图切换',
+                    'zh-TW': '工作台視圖切換',
+                    'en-US': 'Switch workbench view',
+                  })}
                 >
                   {(
                     [
-                      { id: 'files', label: '文件', icon: FolderTree },
-                      { id: 'architecture', label: '架构图', icon: Network },
-                      { id: 'sources', label: '来源', icon: FileCode2 },
+                      {
+                        id: 'files',
+                        label: L({ 'zh-CN': '文件', 'zh-TW': '檔案', 'en-US': 'Files' }),
+                        icon: FolderTree,
+                      },
+                      {
+                        id: 'architecture',
+                        label: L({ 'zh-CN': '架构图', 'zh-TW': '架構圖', 'en-US': 'Architecture' }),
+                        icon: Network,
+                      },
+                      {
+                        id: 'sources',
+                        label: L({ 'zh-CN': '来源', 'zh-TW': '來源', 'en-US': 'Sources' }),
+                        icon: FileCode2,
+                      },
                     ] as const
                   ).map((view) => {
                     const Icon = view.icon;
@@ -490,13 +549,37 @@ export const ClusterDetailPage: React.FC<ClusterDetailPageProps> = ({ clusterId 
                       ? 'border border-[var(--gsc-border-strong)] bg-[var(--gsc-surface-muted)] text-[var(--gsc-ink-primary)] hover:border-[var(--cf-orange)] shadow-[var(--shadow-btn-secondary)]'
                       : 'border border-[var(--gsc-border)] bg-[var(--gsc-surface)] text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)] hover:border-[var(--gsc-border-strong)]'
                   }`}
-                  title={isWorkbenchExpanded ? '收起全页，恢复 Cluster 视图' : '全页展开工作区'}
-                  aria-label={isWorkbenchExpanded ? '收起全页，恢复 Cluster 视图' : '全页展开工作区'}
+                  title={
+                    isWorkbenchExpanded
+                      ? L({
+                          'zh-CN': '收起全页，恢复 Cluster 视图',
+                          'zh-TW': '收起全頁，恢復 Cluster 視圖',
+                          'en-US': 'Exit full-page workbench',
+                        })
+                      : L({
+                          'zh-CN': '全页展开工作区',
+                          'zh-TW': '全頁展開工作區',
+                          'en-US': 'Expand workbench',
+                        })
+                  }
+                  aria-label={
+                    isWorkbenchExpanded
+                      ? L({
+                          'zh-CN': '收起全页，恢复 Cluster 视图',
+                          'zh-TW': '收起全頁，恢復 Cluster 視圖',
+                          'en-US': 'Exit full-page workbench',
+                        })
+                      : L({
+                          'zh-CN': '全页展开工作区',
+                          'zh-TW': '全頁展開工作區',
+                          'en-US': 'Expand workbench',
+                        })
+                  }
                 >
                   {isWorkbenchExpanded ? (
                     <>
                       <Minimize2 className="h-3.5 w-3.5" strokeWidth={2.2} />
-                      <span>收起</span>
+                      <span>{L({ 'zh-CN': '收起', 'zh-TW': '收起', 'en-US': 'Collapse' })}</span>
                     </>
                   ) : (
                     <Maximize2 className="h-3.5 w-3.5" strokeWidth={2.2} />
@@ -604,11 +687,23 @@ export const ClusterDetailPage: React.FC<ClusterDetailPageProps> = ({ clusterId 
             onMentionsChange={setBottomMentions}
             onSubmit={handleBottomSubmit}
             preferredClusterId={cluster.id}
-            placeholder={`基于这 ${cluster.selectedSourceIds.length} 份材料向 ${companionName} 提问或起草提案，键入 @ 引用…`}
-            ariaLabel="Cluster 上下文指令输入框"
+            placeholder={L({
+              'zh-CN': `基于这 ${cluster.selectedSourceIds.length} 份材料向 ${companionName} 提问或起草提案，键入 @ 引用…`,
+              'zh-TW': `基於這 ${cluster.selectedSourceIds.length} 份材料向 ${companionName} 提問或起草提案，鍵入 @ 引用…`,
+              'en-US': `Ask ${companionName} or draft a proposal from these ${cluster.selectedSourceIds.length} materials, type @ to cite…`,
+            })}
+            ariaLabel={L({
+              'zh-CN': 'Cluster 上下文指令输入框',
+              'zh-TW': 'Cluster 上下文指令輸入框',
+              'en-US': 'Cluster context prompt input',
+            })}
             rightSlot={
               <span className="text-[11.5px] font-mono-tabular text-[var(--gsc-ink-muted)] whitespace-nowrap hidden sm:inline">
-                {cluster.selectedSourceIds.length} 份边界
+                {L({
+                  'zh-CN': `${cluster.selectedSourceIds.length} 份边界`,
+                  'zh-TW': `${cluster.selectedSourceIds.length} 份邊界`,
+                  'en-US': `${cluster.selectedSourceIds.length} in scope`,
+                })}
               </span>
             }
             submitSlot={
@@ -617,7 +712,11 @@ export const ClusterDetailPage: React.FC<ClusterDetailPageProps> = ({ clusterId 
                 size="sm"
                 variant="cf-primary"
                 disabled={!bottomPrompt.trim() && bottomMentions.length === 0}
-                aria-label="发送 Cluster 指令"
+                aria-label={L({
+                  'zh-CN': '发送 Cluster 指令',
+                  'zh-TW': '發送 Cluster 指令',
+                  'en-US': 'Send Cluster prompt',
+                })}
               >
                 <ArrowUp className="h-3.5 w-3.5" strokeWidth={2.2} />
               </ActionButton>

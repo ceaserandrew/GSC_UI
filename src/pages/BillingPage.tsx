@@ -23,11 +23,12 @@ import {
   Zap,
 } from 'lucide-react';
 import {
-  MODEL_TIERS,
-  SUBSCRIPTION_PLANS,
+  getLocalizedModelTiers,
+  getLocalizedSubscriptionPlans,
   getPlanCharge,
   getPlanSpec,
 } from '../data/plans';
+import { pickLang, useI18n } from '../i18n/locale';
 import { navigate } from '../router';
 import { gscActions, useGscStore } from '../store/store';
 import type {
@@ -35,6 +36,12 @@ import type {
   PaymentMethodId,
   PaymentRecord,
 } from '../types/gsc';
+import {
+  formatLocalizedCurrency,
+  formatLocalizedNumber,
+  formatShortDate,
+  resolveEffectiveCurrency,
+} from '../utils/time';
 import { emitTactileToast } from '../components/ui/Primitives';
 
 interface BillingPageProps {
@@ -122,7 +129,8 @@ const DeterministicQrMatrix: React.FC<{
   seed: string;
   accentColor: string;
   centerBadge: React.ReactNode;
-}> = ({ seed, accentColor, centerBadge }) => {
+  ariaLabel?: string;
+}> = ({ seed, accentColor, centerBadge, ariaLabel = 'QR Code' }) => {
   const cells = useMemo(() => {
     const size = 21;
     let hash = 2166136261;
@@ -172,7 +180,7 @@ const DeterministicQrMatrix: React.FC<{
         viewBox={`0 0 ${cells.size} ${cells.size}`}
         className="block"
         role="img"
-        aria-label="付款二维码"
+        aria-label={ariaLabel}
       >
         {cells.grid.map((filled, idx) => {
           if (!filled) return null;
@@ -203,8 +211,24 @@ const DeterministicQrMatrix: React.FC<{
 
 export const BillingPage: React.FC<BillingPageProps> = ({ initialPlan }) => {
   const store = useGscStore();
+  const { language } = useI18n();
+  const L = (map: { 'zh-CN': string; 'zh-TW': string; 'en-US': string }) =>
+    pickLang(language, map);
+
   const sub = store.subscription;
   const activeTier = store.settings.modelTier ?? 'heavy';
+  const effectiveCurrency = resolveEffectiveCurrency(
+    store.settings.currencyPreference,
+    language
+  );
+  const localizedPlans = useMemo(
+    () => getLocalizedSubscriptionPlans(language),
+    [language]
+  );
+  const localizedTiers = useMemo(
+    () => getLocalizedModelTiers(language),
+    [language]
+  );
 
   const resolvedSegment: 'personal' | 'pro' =
     initialPlan === 'pro' ? 'pro' : 'personal';
@@ -218,7 +242,9 @@ export const BillingPage: React.FC<BillingPageProps> = ({ initialPlan }) => {
   const [selectedPlan, setSelectedPlan] = useState<'plus' | 'pro'>(
     initialPlan === 'pro' ? 'pro' : 'plus'
   );
-  const [paymentMethod, setPaymentMethod] = useState<PaymentMethodId>('wechat');
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethodId>(
+    effectiveCurrency === 'USD' ? 'paypal' : 'wechat'
+  );
   const [alipayMode, setAlipayMode] = useState<'qr' | 'express'>('qr');
   const [paypalFunding, setPaypalFunding] = useState<'balance' | 'card'>('card');
   const [paypalEmail, setPaypalEmail] = useState('zhaoceaser@gmail.com');
@@ -247,10 +273,10 @@ export const BillingPage: React.FC<BillingPageProps> = ({ initialPlan }) => {
   }, [checkoutOpen]);
 
   const featuredPlanId: 'plus' | 'pro' = segment === 'pro' ? 'pro' : 'plus';
-  const featuredSpec = getPlanSpec(featuredPlanId);
+  const featuredSpec = getPlanSpec(featuredPlanId, language);
   const featuredCharge = getPlanCharge(featuredSpec, cycle);
 
-  const checkoutPlanSpec = getPlanSpec(selectedPlan);
+  const checkoutPlanSpec = getPlanSpec(selectedPlan, language);
   const charge = getPlanCharge(checkoutPlanSpec, cycle);
 
   const orderId = useMemo(
@@ -288,83 +314,247 @@ export const BillingPage: React.FC<BillingPageProps> = ({ initialPlan }) => {
       setLatestReceipt(receipt);
       setCheckoutStep('paid');
       emitTactileToast(
-        `支付成功！${checkoutPlanSpec.name} 套餐与自定义 API 权限已生效`,
+        L({
+          'zh-CN': `支付成功！${checkoutPlanSpec.name} 套餐与自定义 API 权限已生效`,
+          'zh-TW': `支付成功！${checkoutPlanSpec.name} 方案與自訂 API 權限已生效`,
+          'en-US': `Payment complete! ${checkoutPlanSpec.name} plan and Custom API access are now active.`,
+        }),
         'success'
       );
     }, 780);
   };
 
   const starterFeatures = [
-    { icon: MessageCircle, label: 'Fast 极速挡位每月 300 次调用' },
-    { icon: Gauge, label: 'Heavy 深度挡位每月 60 次调用' },
-    { icon: Sparkles, label: 'MAX 旗舰思考每月 12 次额度' },
-    { icon: FolderKanban, label: '内置 3 个协作 Cluster 与提案状态锁' },
-    { icon: ShieldCheck, label: '支持桌面端、浏览器插件与基础同步' },
+    {
+      icon: MessageCircle,
+      label: L({
+        'zh-CN': 'Fast 极速挡位每月 300 次调用',
+        'zh-TW': 'Fast 極速檔位每月 300 次呼叫',
+        'en-US': '300 Fast tier calls per month',
+      }),
+    },
+    {
+      icon: Gauge,
+      label: L({
+        'zh-CN': 'Heavy 深度挡位每月 60 次调用',
+        'zh-TW': 'Heavy 深度檔位每月 60 次呼叫',
+        'en-US': '60 Heavy tier calls per month',
+      }),
+    },
+    {
+      icon: Sparkles,
+      label: L({
+        'zh-CN': 'MAX 旗舰思考每月 12 次额度',
+        'zh-TW': 'MAX 旗艦思考每月 12 次額度',
+        'en-US': '12 MAX flagship reasoning calls per month',
+      }),
+    },
+    {
+      icon: FolderKanban,
+      label: L({
+        'zh-CN': '内置 3 个协作 Cluster 与提案状态锁',
+        'zh-TW': '內建 3 個協作 Cluster 與提案狀態鎖',
+        'en-US': 'Up to 3 collaborative Clusters with proposal locks',
+      }),
+    },
+    {
+      icon: ShieldCheck,
+      label: L({
+        'zh-CN': '支持桌面端、浏览器插件与基础同步',
+        'zh-TW': '支援桌面端、瀏覽器外掛與基礎同步',
+        'en-US': 'Desktop app, browser extension & basic sync',
+      }),
+    },
   ];
 
   const featuredFeatures =
     featuredPlanId === 'plus'
       ? [
-          { icon: Sparkles, label: 'Fast 3,000 / Heavy 800 / MAX 180 次月度额度' },
-          { icon: KeyRound, label: '解锁自定义第三方 API 密钥（OpenAI / Claude / Gemini）' },
-          { icon: SlidersHorizontal, label: '任务路由矩阵：起草、对话、对照独立指定模型' },
-          { icon: Zap, label: '常驻自动化队列扩容至 20 条，支持手动试跑看日志' },
-          { icon: FolderKanban, label: '无限量协作 Cluster 与多维检索材料空间' },
-          { icon: Bot, label: '优先低延迟推理通道与完整提案回溯历史' },
-          { icon: Layers, label: '支持跨 Cluster 上下文交接包 Passport 导出' },
-          { icon: Check, label: '含完整电子收据与随时切换按年 8 折' },
+          {
+            icon: Sparkles,
+            label: L({
+              'zh-CN': 'Fast 3,000 / Heavy 800 / MAX 180 次月度额度',
+              'zh-TW': 'Fast 3,000 / Heavy 800 / MAX 180 次月度額度',
+              'en-US': '3,000 Fast / 800 Heavy / 180 MAX calls monthly',
+            }),
+          },
+          {
+            icon: KeyRound,
+            label: L({
+              'zh-CN': '解锁自定义第三方 API 密钥（OpenAI / Claude / Gemini）',
+              'zh-TW': '解鎖自訂第三方 API 金鑰（OpenAI / Claude / Gemini）',
+              'en-US': 'Unlock custom BYOK API keys (OpenAI / Claude / Gemini)',
+            }),
+          },
+          {
+            icon: SlidersHorizontal,
+            label: L({
+              'zh-CN': '任务路由矩阵：起草、对话、对照独立指定模型',
+              'zh-TW': '任務路由矩陣：起草、對話、對照獨立指定模型',
+              'en-US': 'Task routing matrix for drafting, chat & contrast',
+            }),
+          },
+          {
+            icon: Zap,
+            label: L({
+              'zh-CN': '常驻自动化队列扩容至 20 条，支持手动试跑看日志',
+              'zh-TW': '常駐自動化佇列擴容至 20 條，支援手動試跑看日誌',
+              'en-US': 'Up to 20 background automations with manual test logs',
+            }),
+          },
+          {
+            icon: FolderKanban,
+            label: L({
+              'zh-CN': '无限量协作 Cluster 与多维检索材料空间',
+              'zh-TW': '無限量協作 Cluster 與多維檢索材料空間',
+              'en-US': 'Unlimited Clusters & multi-axis material workspace',
+            }),
+          },
+          {
+            icon: Bot,
+            label: L({
+              'zh-CN': '优先低延迟推理通道与完整提案回溯历史',
+              'zh-TW': '優先低延遲推理通道與完整提案回溯歷史',
+              'en-US': 'Priority low-latency inference & full verdict history',
+            }),
+          },
+          {
+            icon: Layers,
+            label: L({
+              'zh-CN': '支持跨 Cluster 上下文交接包 Context Passport 导出',
+              'zh-TW': '支援跨 Cluster 上下文交接包 Context Passport 匯出',
+              'en-US': 'Cross-Cluster Context Passport export bundles',
+            }),
+          },
+          {
+            icon: Check,
+            label: L({
+              'zh-CN': '含完整电子收据与随时切换按年 8 折',
+              'zh-TW': '含完整電子收據與隨時切換按年 8 折',
+              'en-US': 'Full digital receipts & 20% off with annual billing',
+            }),
+          },
         ]
       : [
-          { icon: Sparkles, label: 'Fast 12,000 / Heavy 3,600 / MAX 900 次月度额度' },
-          { icon: KeyRound, label: '全量托管自有 API 与私有网关 / Ollama 本地端点' },
-          { icon: SlidersHorizontal, label: '高并发 MAX 旗舰推理专用通道与零排队响应' },
-          { icon: Zap, label: '无限常驻自动化、Webhook 写入与定时调度策略' },
-          { icon: FolderKanban, label: '多成员协作角色权限与团队共享上下文边界' },
-          { icon: Bot, label: '支持 Claude Code / Cursor / MCP 双向同步' },
-          { icon: ShieldCheck, label: '团队审计日志导出与跨项目防幻觉红线策略' },
-          { icon: Check, label: '专属企业电子对账单与优先技术支持' },
+          {
+            icon: Sparkles,
+            label: L({
+              'zh-CN': 'Fast 12,000 / Heavy 3,600 / MAX 900 次月度额度',
+              'zh-TW': 'Fast 12,000 / Heavy 3,600 / MAX 900 次月度額度',
+              'en-US': '12,000 Fast / 3,600 Heavy / 900 MAX calls monthly',
+            }),
+          },
+          {
+            icon: KeyRound,
+            label: L({
+              'zh-CN': '全量托管自有 API 与私有网关 / Ollama 本地端点',
+              'zh-TW': '全量託管自有 API 與私有閘道 / Ollama 本地端點',
+              'en-US': 'Full BYOK management & private gateways / Ollama local',
+            }),
+          },
+          {
+            icon: SlidersHorizontal,
+            label: L({
+              'zh-CN': '高并发 MAX 旗舰推理专用通道与零排队响应',
+              'zh-TW': '高並發 MAX 旗艦推理專用通道與零排隊回應',
+              'en-US': 'High-concurrency MAX lane with zero-queue priority',
+            }),
+          },
+          {
+            icon: Zap,
+            label: L({
+              'zh-CN': '无限常驻自动化、Webhook 写入与定时调度策略',
+              'zh-TW': '無限常駐自動化、Webhook 寫入與定時調度策略',
+              'en-US': 'Unlimited automations, Webhook triggers & schedules',
+            }),
+          },
+          {
+            icon: FolderKanban,
+            label: L({
+              'zh-CN': '多成员协作角色权限与团队共享上下文边界',
+              'zh-TW': '多成員協作角色權限與團隊共享上下文邊界',
+              'en-US': 'Multi-member role permissions & shared Cluster scopes',
+            }),
+          },
+          {
+            icon: Bot,
+            label: L({
+              'zh-CN': '支持 Claude Code / Cursor / MCP 双向同步',
+              'zh-TW': '支援 Claude Code / Cursor / MCP 雙向同步',
+              'en-US': 'Two-way sync with Claude Code / Cursor / MCP',
+            }),
+          },
+          {
+            icon: ShieldCheck,
+            label: L({
+              'zh-CN': '团队审计日志导出与跨项目防幻觉红线策略',
+              'zh-TW': '團隊審計日誌匯出與跨專案防幻覺紅線策略',
+              'en-US': 'Team audit exports & cross-project evidence guardrails',
+            }),
+          },
+          {
+            icon: Check,
+            label: L({
+              'zh-CN': '专属企业电子对账单与优先技术支持',
+              'zh-TW': '專屬企業電子對帳單與優先技術支援',
+              'en-US': 'Dedicated billing statements & priority support',
+            }),
+          },
         ];
+
+  const primaryUnitPrice =
+    effectiveCurrency === 'USD' ? featuredCharge.unitUsd : featuredCharge.unitCny;
+  const secondaryUnitPriceLabel =
+    effectiveCurrency === 'USD'
+      ? `≈ ¥${featuredCharge.unitCny} CNY`
+      : `$${featuredCharge.unitUsd} USD`;
 
   return (
     <div className="gsc-page-enter mx-auto max-w-[960px] px-2 sm:px-4 pt-2 pb-14 space-y-8">
       {/* Subtle Top-Left Return Action */}
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between gap-3">
         <button
           type="button"
           onClick={() => navigate('/settings/model')}
           className="inline-flex items-center gap-1.5 text-[12.5px] font-medium text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)] transition-colors cursor-pointer"
         >
           <ArrowLeft className="h-3.5 w-3.5" />
-          <span>返回模型与 API 设置</span>
+          <span>
+            {L({
+              'zh-CN': '返回模型与 API 设置',
+              'zh-TW': '返回模型與 API 設定',
+              'en-US': 'Back to Model & API Settings',
+            })}
+          </span>
         </button>
 
         {/* Subtle Monthly / Yearly Pill Toggle */}
         <div
           role="group"
-          aria-label="计费周期"
+          aria-label={L({ 'zh-CN': '计费周期', 'zh-TW': '計費週期', 'en-US': 'Billing cycle' })}
           className="inline-flex items-center rounded-full border border-[var(--gsc-border)] bg-[var(--gsc-surface-muted)]/80 p-0.5 text-[12px]"
         >
           <button
             type="button"
             onClick={() => setCycle('monthly')}
-            className={`rounded-full px-3 py-1 font-medium transition-all cursor-pointer ${
+            className={`rounded-full px-3 py-1 font-medium transition-all cursor-pointer whitespace-nowrap ${
               cycle === 'monthly'
                 ? 'bg-[var(--gsc-surface)] text-[var(--gsc-ink-primary)] shadow-xs'
                 : 'text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)]'
             }`}
           >
-            按月
+            {L({ 'zh-CN': '按月', 'zh-TW': '按月', 'en-US': 'Monthly' })}
           </button>
           <button
             type="button"
             onClick={() => setCycle('yearly')}
-            className={`inline-flex items-center gap-1 rounded-full px-3 py-1 font-medium transition-all cursor-pointer ${
+            className={`inline-flex items-center gap-1 rounded-full px-3 py-1 font-medium transition-all cursor-pointer whitespace-nowrap ${
               cycle === 'yearly'
                 ? 'bg-[var(--gsc-surface)] text-[var(--gsc-ink-primary)] shadow-xs'
                 : 'text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)]'
             }`}
           >
-            <span>按年</span>
+            <span>{L({ 'zh-CN': '按年', 'zh-TW': '按年', 'en-US': 'Yearly' })}</span>
             <span className="font-mono-tabular text-[11px] font-semibold text-[#0285FF] dark:text-[#60A5FA]">
               -20%
             </span>
@@ -372,15 +562,15 @@ export const BillingPage: React.FC<BillingPageProps> = ({ initialPlan }) => {
         </div>
       </div>
 
-      {/* Centered Hero Title & Capsule Segment Switcher (Modeled After Reference) */}
+      {/* Centered Hero Title & Capsule Segment Switcher */}
       <header className="flex flex-col items-center text-center space-y-5">
         <h1 className="text-[30px] sm:text-[34px] font-bold tracking-[-0.025em] text-[var(--gsc-ink-primary)]">
-          升级套餐
+          {L({ 'zh-CN': '升级套餐', 'zh-TW': '升級方案', 'en-US': 'Upgrade Plan' })}
         </h1>
 
         <div
           role="tablist"
-          aria-label="套餐分类"
+          aria-label={L({ 'zh-CN': '套餐分类', 'zh-TW': '方案分類', 'en-US': 'Plan segment' })}
           className="inline-flex items-center rounded-full border border-[var(--gsc-border)] bg-[var(--gsc-surface-muted)] p-1"
         >
           <button
@@ -388,46 +578,50 @@ export const BillingPage: React.FC<BillingPageProps> = ({ initialPlan }) => {
             role="tab"
             aria-selected={segment === 'personal'}
             onClick={() => setSegment('personal')}
-            className={`h-8 rounded-full px-5 text-[13px] font-semibold transition-all cursor-pointer ${
+            className={`h-8 rounded-full px-5 text-[13px] font-semibold transition-all cursor-pointer whitespace-nowrap ${
               segment === 'personal'
                 ? 'bg-[var(--gsc-surface)] text-[var(--gsc-ink-primary)] shadow-[var(--shadow-btn-secondary)]'
                 : 'text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)]'
             }`}
           >
-            个人
+            {L({ 'zh-CN': '个人', 'zh-TW': '個人', 'en-US': 'Personal' })}
           </button>
           <button
             type="button"
             role="tab"
             aria-selected={segment === 'pro'}
             onClick={() => setSegment('pro')}
-            className={`h-8 rounded-full px-5 text-[13px] font-semibold transition-all cursor-pointer ${
+            className={`h-8 rounded-full px-5 text-[13px] font-semibold transition-all cursor-pointer whitespace-nowrap ${
               segment === 'pro'
                 ? 'bg-[var(--gsc-surface)] text-[var(--gsc-ink-primary)] shadow-[var(--shadow-btn-secondary)]'
                 : 'text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)]'
             }`}
           >
-            团队 · Pro
+            {L({ 'zh-CN': '团队 · Pro', 'zh-TW': '團隊 · Pro', 'en-US': 'Team · Pro' })}
           </button>
         </div>
       </header>
 
       {/* Dual Comparison Cards — Left Matte Starter vs Right Oceanic Sapphire Upgrade Card */}
       <section
-        aria-label="核心套餐对比"
+        aria-label={L({ 'zh-CN': '核心套餐对比', 'zh-TW': '核心方案對比', 'en-US': 'Core Plan Comparison' })}
         className="mx-auto grid max-w-[820px] grid-cols-1 md:grid-cols-2 gap-5 items-stretch"
       >
-        {/* Left Card: 免费版 · 试用 GSC */}
+        {/* Left Card: Free Starter */}
         <div className="flex flex-col justify-between rounded-[22px] border border-[var(--gsc-border)] bg-[var(--gsc-surface)]/85 dark:bg-[#202022]/95 p-7 sm:p-8 shadow-[var(--shadow-card)]">
           <div>
             <div className="text-[13.5px] font-semibold text-[var(--gsc-ink-primary)]">
-              免费版
+              {L({ 'zh-CN': '免费版', 'zh-TW': '免費版', 'en-US': 'Free' })}
             </div>
             <h2 className="mt-2.5 text-[24px] font-bold tracking-tight text-[var(--gsc-ink-primary)]">
-              试用 GSC
+              {L({ 'zh-CN': '试用 GSC', 'zh-TW': '試用 GSC', 'en-US': 'Try GSC' })}
             </h2>
             <p className="mt-1 text-[13px] text-[var(--gsc-ink-secondary)]">
-              体验共享上下文与默认三挡位工作流。
+              {L({
+                'zh-CN': '体验共享上下文与默认三挡位工作流。',
+                'zh-TW': '體驗共享上下文與預設三檔位工作流。',
+                'en-US': 'Explore shared context and the built-in 3-tier workflow.',
+              })}
             </p>
 
             {/* Full-width Capsule Status Button */}
@@ -437,20 +631,22 @@ export const BillingPage: React.FC<BillingPageProps> = ({ initialPlan }) => {
                 disabled
                 className="h-11 w-full rounded-full border border-[var(--gsc-border-strong)] bg-transparent text-[13px] font-semibold text-[var(--gsc-ink-muted)] cursor-default"
               >
-                {sub.plan === 'free' ? '你的当前套餐' : '已包含全部基础能力'}
+                {sub.plan === 'free'
+                  ? L({ 'zh-CN': '你的当前套餐', 'zh-TW': '你的目前方案', 'en-US': 'Your current plan' })
+                  : L({ 'zh-CN': '已包含全部基础能力', 'zh-TW': '已包含全部基礎能力', 'en-US': 'Included in your plan' })}
               </button>
             </div>
 
             {/* Superscript Currency + Display Price */}
             <div className="mt-6 flex items-baseline gap-1">
               <span className="text-[14px] font-semibold text-[var(--gsc-ink-muted)] self-start mt-1.5">
-                ¥
+                {effectiveCurrency === 'USD' ? '$' : '¥'}
               </span>
               <span className="font-mono-tabular text-[38px] font-bold tracking-tight leading-none text-[var(--gsc-ink-primary)]">
                 0
               </span>
               <span className="ml-1 text-[13px] text-[var(--gsc-ink-muted)]">
-                / 月
+                {L({ 'zh-CN': '/ 月', 'zh-TW': '/ 月', 'en-US': '/ mo' })}
               </span>
             </div>
 
@@ -472,15 +668,25 @@ export const BillingPage: React.FC<BillingPageProps> = ({ initialPlan }) => {
           </div>
 
           <div className="mt-8 pt-4 text-[11.5px] leading-relaxed text-[var(--gsc-ink-muted)]">
-            <p>内置默认档位按月重置配额，受公平使用规则约束。</p>
+            <p>
+              {L({
+                'zh-CN': '内置默认档位按月重置配额，受公平使用规则约束。',
+                'zh-TW': '內建預設檔位按月重設配額，受公平使用規則約束。',
+                'en-US': 'Built-in tier quotas reset monthly under fair use guidelines.',
+              })}
+            </p>
             <p className="mt-0.5">
-              想对比高阶配额？{' '}
+              {L({ 'zh-CN': '想对比高阶配额？', 'zh-TW': '想對比高階配額？', 'en-US': 'Need higher quotas?' })}{' '}
               <button
                 type="button"
                 onClick={() => setShowAllPlans((v) => !v)}
                 className="underline underline-offset-4 hover:text-[var(--gsc-ink-primary)] cursor-pointer transition-colors"
               >
-                查看详细配额与账单记录
+                {L({
+                  'zh-CN': '查看详细配额与账单记录',
+                  'zh-TW': '查看詳細配額與帳單記錄',
+                  'en-US': 'View detailed quotas & receipts',
+                })}
               </button>
             </p>
           </div>
@@ -499,17 +705,29 @@ export const BillingPage: React.FC<BillingPageProps> = ({ initialPlan }) => {
                 {featuredSpec.name}
               </span>
               <span className="rounded-full bg-[#0285FF]/14 dark:bg-[#3898FF]/20 px-3 py-0.5 text-[11.5px] font-semibold text-[#0285FF] dark:text-[#7CC0FF]">
-                {featuredPlanId === 'plus' ? '推荐' : '高密度团队'}
+                {featuredPlanId === 'plus'
+                  ? L({ 'zh-CN': '推荐', 'zh-TW': '推薦', 'en-US': 'Recommended' })
+                  : L({ 'zh-CN': '高密度团队', 'zh-TW': '高密度團隊', 'en-US': 'Teams' })}
               </span>
             </div>
 
             <h2 className="mt-2.5 text-[24px] font-bold tracking-tight text-[var(--gsc-ink-primary)]">
-              {featuredPlanId === 'plus' ? '高级功能' : '全量智能协同'}
+              {featuredPlanId === 'plus'
+                ? L({ 'zh-CN': '高级功能', 'zh-TW': '進階功能', 'en-US': 'Power Features' })
+                : L({ 'zh-CN': '全量智能协同', 'zh-TW': '全量智能協同', 'en-US': 'Full Team Collaboration' })}
             </h2>
             <p className="mt-1 text-[13px] text-[var(--gsc-ink-secondary)]">
               {featuredPlanId === 'plus'
-                ? '高配额多挡位推理与自有 API，助力深度研究与工作。'
-                : '为研发团队提供高并发推理、自动化管线与私有网关支持。'}
+                ? L({
+                    'zh-CN': '高配额多挡位推理与自有 API，助力深度研究与工作。',
+                    'zh-TW': '高配額多檔位推理與自有 API，助力深度研究與工作。',
+                    'en-US': 'High-quota multi-tier reasoning & BYOK endpoints for deep work.',
+                  })
+                : L({
+                    'zh-CN': '为研发团队提供高并发推理、自动化管线与私有网关支持。',
+                    'zh-TW': '為研發團隊提供高並發推理、自動化管線與私有閘道支援。',
+                    'en-US': 'High-concurrency reasoning, automations, and private gateways for teams.',
+                  })}
             </p>
 
             {/* Iconic Electric Sapphire Blue Full-Width Capsule CTA */}
@@ -522,8 +740,16 @@ export const BillingPage: React.FC<BillingPageProps> = ({ initialPlan }) => {
                 <Sparkles className="h-4 w-4 fill-current" strokeWidth={1.8} />
                 <span>
                   {sub.plan === featuredPlanId
-                    ? `续费 ${featuredSpec.name}`
-                    : `升级至 ${featuredSpec.name}`}
+                    ? L({
+                        'zh-CN': `续费 ${featuredSpec.name}`,
+                        'zh-TW': `續費 ${featuredSpec.name}`,
+                        'en-US': `Renew ${featuredSpec.name}`,
+                      })
+                    : L({
+                        'zh-CN': `升级至 ${featuredSpec.name}`,
+                        'zh-TW': `升級至 ${featuredSpec.name}`,
+                        'en-US': `Upgrade to ${featuredSpec.name}`,
+                      })}
                 </span>
               </button>
             </div>
@@ -531,16 +757,20 @@ export const BillingPage: React.FC<BillingPageProps> = ({ initialPlan }) => {
             {/* Superscript Currency + Display Price */}
             <div className="mt-6 flex items-baseline gap-1">
               <span className="text-[14px] font-semibold text-[var(--gsc-ink-secondary)] self-start mt-1.5">
-                ¥
+                {effectiveCurrency === 'USD' ? '$' : '¥'}
               </span>
               <span className="font-mono-tabular text-[38px] font-bold tracking-tight leading-none text-[var(--gsc-ink-primary)]">
-                {featuredCharge.unitCny}
+                {primaryUnitPrice}
               </span>
               <span className="ml-1 text-[13px] text-[var(--gsc-ink-muted)]">
-                / 月{cycle === 'yearly' ? '（年付折合）' : ''}
+                {L({
+                  'zh-CN': `/ 月${cycle === 'yearly' ? '（年付折合）' : ''}`,
+                  'zh-TW': `/ 月${cycle === 'yearly' ? '（年付折合）' : ''}`,
+                  'en-US': `/ mo${cycle === 'yearly' ? ' (billed annually)' : ''}`,
+                })}
               </span>
               <span className="ml-auto font-mono-tabular text-[12px] text-[var(--gsc-ink-muted)]">
-                ${featuredCharge.unitUsd} USD
+                {secondaryUnitPriceLabel}
               </span>
             </div>
 
@@ -562,26 +792,36 @@ export const BillingPage: React.FC<BillingPageProps> = ({ initialPlan }) => {
           </div>
 
           <div className="mt-7 pt-3 flex items-center justify-between gap-2 text-[11.5px] text-[var(--gsc-ink-muted)]">
-            <span>支持微信支付、支付宝与 PayPal 即时开通。</span>
+            <span>
+              {L({
+                'zh-CN': '支持微信支付、支付宝与 PayPal 即时开通。',
+                'zh-TW': '支援微信支付、支付寶與 PayPal 即時開通。',
+                'en-US': 'Instant activation via WeChat Pay, Alipay & PayPal.',
+              })}
+            </span>
             <button
               type="button"
               onClick={() => openCheckoutFor(featuredPlanId)}
-              className="font-semibold text-[#0285FF] dark:text-[#60A5FA] hover:underline cursor-pointer shrink-0"
+              className="font-semibold text-[#0285FF] dark:text-[#60A5FA] hover:underline cursor-pointer shrink-0 whitespace-nowrap"
             >
-              打开收银台 →
+              {L({ 'zh-CN': '打开收银台 →', 'zh-TW': '開啟收銀台 →', 'en-US': 'Open Checkout →' })}
             </button>
           </div>
         </div>
       </section>
 
-      {/* Centered "查看所有套餐" Underlined Link (Matching Screenshot Bottom Center) */}
+      {/* Centered "View all plans" Underlined Link */}
       <div className="flex justify-center pt-1">
         <button
           type="button"
           onClick={() => setShowAllPlans((v) => !v)}
           className="inline-flex items-center gap-1.5 text-[13.5px] font-medium text-[var(--gsc-ink-primary)] underline decoration-dotted underline-offset-[6px] hover:opacity-80 cursor-pointer transition-opacity"
         >
-          <span>{showAllPlans ? '收起所有套餐与配额详情' : '查看所有套餐'}</span>
+          <span>
+            {showAllPlans
+              ? L({ 'zh-CN': '收起所有套餐与配额详情', 'zh-TW': '收起所有方案與配額詳情', 'en-US': 'Hide plan details & quotas' })
+              : L({ 'zh-CN': '查看所有套餐', 'zh-TW': '查看所有方案', 'en-US': 'View all plans' })}
+          </span>
           {showAllPlans ? (
             <ChevronUp className="h-3.5 w-3.5" />
           ) : (
@@ -598,21 +838,33 @@ export const BillingPage: React.FC<BillingPageProps> = ({ initialPlan }) => {
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="space-y-0.5">
                 <h3 className="text-[14.5px] font-bold text-[var(--gsc-ink-primary)]">
-                  当前内置挡位月度配额（Default）
+                  {L({
+                    'zh-CN': '当前内置挡位月度配额（Default）',
+                    'zh-TW': '目前內建檔位月度配額（Default）',
+                    'en-US': 'Built-in Model Tier Monthly Quotas (Default)',
+                  })}
                 </h3>
                 <p className="text-[12px] text-[var(--gsc-ink-muted)]">
-                  点击下方卡片可随时切换当前默认挡位，无需离开页面。
+                  {L({
+                    'zh-CN': '点击下方卡片可随时切换当前默认挡位，无需离开页面。',
+                    'zh-TW': '點擊下方卡片可隨時切換目前預設檔位，無需離開頁面。',
+                    'en-US': 'Click any tier card below to switch the active default tier.',
+                  })}
                 </p>
               </div>
               <span className="font-mono-tabular text-[12px] text-[var(--gsc-ink-muted)]">
                 {sub.plan === 'free'
-                  ? '每月 1 日自动重置'
-                  : `有效期至 ${sub.renewalDate.slice(0, 10)}`}
+                  ? L({ 'zh-CN': '每月 1 日自动重置', 'zh-TW': '每月 1 日自動重設', 'en-US': 'Resets on the 1st of each month' })
+                  : L({
+                      'zh-CN': `有效期至 ${sub.renewalDate.slice(0, 10)}`,
+                      'zh-TW': `有效期至 ${sub.renewalDate.slice(0, 10)}`,
+                      'en-US': `Valid until ${sub.renewalDate.slice(0, 10)}`,
+                    })}
               </span>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              {MODEL_TIERS.map((tier) => {
+              {localizedTiers.map((tier) => {
                 const usage = sub.tierUsage[tier.id];
                 const remaining = Math.max(0, usage.limit - usage.used);
                 const pct = Math.min(
@@ -628,7 +880,14 @@ export const BillingPage: React.FC<BillingPageProps> = ({ initialPlan }) => {
                     type="button"
                     onClick={() => {
                       gscActions.selectModelTier(tier.id);
-                      emitTactileToast(`已切换默认挡位至 ${tier.label}`, 'info');
+                      emitTactileToast(
+                        L({
+                          'zh-CN': `已切换默认挡位至 ${tier.label}`,
+                          'zh-TW': `已切換預設檔位至 ${tier.label}`,
+                          'en-US': `Switched default tier to ${tier.label}`,
+                        }),
+                        'info'
+                      );
                     }}
                     className={`rounded-[12px] border p-3.5 text-left transition-all cursor-pointer ${
                       isActiveTier
@@ -641,7 +900,9 @@ export const BillingPage: React.FC<BillingPageProps> = ({ initialPlan }) => {
                         {tier.label}
                       </span>
                       <span className="text-[11px] font-semibold text-[#0285FF] dark:text-[#60A5FA]">
-                        {isActiveTier ? '使用中' : tier.shortTag}
+                        {isActiveTier
+                          ? L({ 'zh-CN': '使用中', 'zh-TW': '使用中', 'en-US': 'Active' })
+                          : tier.shortTag}
                       </span>
                     </div>
                     <div className="mt-2.5 h-1.5 w-full rounded-full bg-[var(--gsc-border)] overflow-hidden">
@@ -652,9 +913,19 @@ export const BillingPage: React.FC<BillingPageProps> = ({ initialPlan }) => {
                     </div>
                     <div className="mt-2 flex items-center justify-between text-[11.5px] font-mono-tabular text-[var(--gsc-ink-muted)]">
                       <span>
-                        已用 {usage.used} / {usage.limit}
+                        {L({
+                          'zh-CN': `已用 ${formatLocalizedNumber(usage.used, language)} / ${formatLocalizedNumber(usage.limit, language)}`,
+                          'zh-TW': `已用 ${formatLocalizedNumber(usage.used, language)} / ${formatLocalizedNumber(usage.limit, language)}`,
+                          'en-US': `Used ${formatLocalizedNumber(usage.used, language)} / ${formatLocalizedNumber(usage.limit, language)}`,
+                        })}
                       </span>
-                      <span>剩余 {remaining}</span>
+                      <span>
+                        {L({
+                          'zh-CN': `剩余 ${formatLocalizedNumber(remaining, language)}`,
+                          'zh-TW': `剩餘 ${formatLocalizedNumber(remaining, language)}`,
+                          'en-US': `${formatLocalizedNumber(remaining, language)} left`,
+                        })}
+                      </span>
                     </div>
                   </button>
                 );
@@ -667,47 +938,67 @@ export const BillingPage: React.FC<BillingPageProps> = ({ initialPlan }) => {
             <table className="w-full text-left border-collapse text-[13px]">
               <thead>
                 <tr className="border-b border-[var(--gsc-border)] bg-[var(--gsc-surface-muted)]/55 text-[12px] text-[var(--gsc-ink-muted)]">
-                  <th className="py-3 px-5 font-semibold">套餐层级</th>
-                  <th className="py-3 px-4 font-semibold">月费</th>
-                  <th className="py-3 px-4 font-semibold">Fast / Heavy / MAX 配额</th>
-                  <th className="py-3 px-4 font-semibold">自有外部 API</th>
-                  <th className="py-3 px-5 font-semibold text-right">操作</th>
+                  <th className="py-3 px-5 font-semibold">
+                    {L({ 'zh-CN': '套餐层级', 'zh-TW': '方案層級', 'en-US': 'Plan Tier' })}
+                  </th>
+                  <th className="py-3 px-4 font-semibold">
+                    {L({ 'zh-CN': '月费', 'zh-TW': '月費', 'en-US': 'Monthly Rate' })}
+                  </th>
+                  <th className="py-3 px-4 font-semibold">
+                    {L({ 'zh-CN': 'Fast / Heavy / MAX 配额', 'zh-TW': 'Fast / Heavy / MAX 配額', 'en-US': 'Fast / Heavy / MAX Quotas' })}
+                  </th>
+                  <th className="py-3 px-4 font-semibold">
+                    {L({ 'zh-CN': '自有外部 API', 'zh-TW': '自有外部 API', 'en-US': 'Custom BYOK API' })}
+                  </th>
+                  <th className="py-3 px-5 font-semibold text-right">
+                    {L({ 'zh-CN': '操作', 'zh-TW': '操作', 'en-US': 'Action' })}
+                  </th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[var(--gsc-border)]">
-                {SUBSCRIPTION_PLANS.map((plan) => {
+                {localizedPlans.map((plan) => {
                   const pCharge = getPlanCharge(plan, cycle);
                   const isCurrent = sub.plan === plan.id;
+                  const unitPriceFormatted = formatLocalizedCurrency(
+                    effectiveCurrency === 'USD' ? pCharge.unitUsd : pCharge.unitCny,
+                    effectiveCurrency,
+                    language
+                  );
                   return (
                     <tr key={plan.id} className="h-14">
                       <td className="px-5 font-bold text-[var(--gsc-ink-primary)]">
-                        {plan.id === 'free' ? '免费版' : plan.name}
+                        {plan.id === 'free'
+                          ? L({ 'zh-CN': '免费版', 'zh-TW': '免費版', 'en-US': 'Free' })
+                          : plan.name}
                       </td>
                       <td className="px-4 font-mono-tabular text-[var(--gsc-ink-primary)]">
-                        ¥{pCharge.unitCny}/月
+                        {unitPriceFormatted}
+                        {L({ 'zh-CN': '/月', 'zh-TW': '/月', 'en-US': '/mo' })}
                       </td>
                       <td className="px-4 font-mono-tabular text-[var(--gsc-ink-secondary)]">
-                        {plan.quotas.fast.toLocaleString()} /{' '}
-                        {plan.quotas.heavy.toLocaleString()} /{' '}
-                        {plan.quotas.max.toLocaleString()}
+                        {formatLocalizedNumber(plan.quotas.fast, language)} /{' '}
+                        {formatLocalizedNumber(plan.quotas.heavy, language)} /{' '}
+                        {formatLocalizedNumber(plan.quotas.max, language)}
                       </td>
                       <td className="px-4">
                         {plan.allowCustomApi ? (
                           <span className="inline-flex items-center gap-1 text-[12px] font-semibold text-[var(--gsc-emerald)]">
                             <Check className="h-3.5 w-3.5" />
-                            <span>已解锁</span>
+                            <span>{L({ 'zh-CN': '已解锁', 'zh-TW': '已解鎖', 'en-US': 'Unlocked' })}</span>
                           </span>
                         ) : (
                           <span className="inline-flex items-center gap-1 text-[12px] text-[var(--gsc-ink-muted)]">
                             <Lock className="h-3.5 w-3.5" />
-                            <span>仅内置挡位</span>
+                            <span>{L({ 'zh-CN': '仅内置挡位', 'zh-TW': '僅內建檔位', 'en-US': 'Built-in only' })}</span>
                           </span>
                         )}
                       </td>
                       <td className="px-5 text-right">
                         {plan.id === 'free' ? (
                           <span className="text-[12px] text-[var(--gsc-ink-muted)]">
-                            {isCurrent ? '当前基础版' : '已包含'}
+                            {isCurrent
+                              ? L({ 'zh-CN': '当前基础版', 'zh-TW': '目前基礎版', 'en-US': 'Current Base' })
+                              : L({ 'zh-CN': '已包含', 'zh-TW': '已包含', 'en-US': 'Included' })}
                           </span>
                         ) : (
                           <button
@@ -715,9 +1006,17 @@ export const BillingPage: React.FC<BillingPageProps> = ({ initialPlan }) => {
                             onClick={() =>
                               openCheckoutFor(plan.id === 'pro' ? 'pro' : 'plus')
                             }
-                            className="inline-flex items-center gap-1 rounded-full bg-[#0285FF] hover:bg-[#1990FF] px-3.5 py-1.5 text-[12px] font-semibold text-white cursor-pointer transition-colors"
+                            className="inline-flex items-center gap-1 rounded-full bg-[#0285FF] hover:bg-[#1990FF] px-3.5 py-1.5 text-[12px] font-semibold text-white cursor-pointer transition-colors whitespace-nowrap"
                           >
-                            <span>{isCurrent ? '续费' : `选择 ${plan.name}`}</span>
+                            <span>
+                              {isCurrent
+                                ? L({ 'zh-CN': '续费', 'zh-TW': '續費', 'en-US': 'Renew' })
+                                : L({
+                                    'zh-CN': `选择 ${plan.name}`,
+                                    'zh-TW': `選擇 ${plan.name}`,
+                                    'en-US': `Select ${plan.name}`,
+                                  })}
+                            </span>
                             <ArrowRight className="h-3 w-3" />
                           </button>
                         )}
@@ -735,18 +1034,28 @@ export const BillingPage: React.FC<BillingPageProps> = ({ initialPlan }) => {
               <div className="flex items-center gap-2">
                 <Receipt className="h-4 w-4 text-[var(--gsc-ink-muted)]" />
                 <h3 className="text-[14.5px] font-bold text-[var(--gsc-ink-primary)]">
-                  支付凭证记录
+                  {L({ 'zh-CN': '支付凭证记录', 'zh-TW': '支付憑證記錄', 'en-US': 'Payment Receipts' })}
                 </h3>
               </div>
               <div className="cf-card overflow-x-auto">
                 <table className="w-full text-left border-collapse text-[12.5px]">
                   <thead>
                     <tr className="border-b border-[var(--gsc-border)] bg-[var(--gsc-surface-muted)] text-[11.5px] text-[var(--gsc-ink-muted)]">
-                      <th className="py-2.5 px-4 font-medium">凭证号</th>
-                      <th className="py-2.5 px-3 font-medium">订阅方案</th>
-                      <th className="py-2.5 px-3 font-medium">支付渠道</th>
-                      <th className="py-2.5 px-3 font-medium">金额</th>
-                      <th className="py-2.5 px-4 font-medium text-right">时间</th>
+                      <th className="py-2.5 px-4 font-medium">
+                        {L({ 'zh-CN': '凭证号', 'zh-TW': '憑證號', 'en-US': 'Receipt ID' })}
+                      </th>
+                      <th className="py-2.5 px-3 font-medium">
+                        {L({ 'zh-CN': '订阅方案', 'zh-TW': '訂閱方案', 'en-US': 'Plan' })}
+                      </th>
+                      <th className="py-2.5 px-3 font-medium">
+                        {L({ 'zh-CN': '支付渠道', 'zh-TW': '支付管道', 'en-US': 'Channel' })}
+                      </th>
+                      <th className="py-2.5 px-3 font-medium">
+                        {L({ 'zh-CN': '金额', 'zh-TW': '金額', 'en-US': 'Amount' })}
+                      </th>
+                      <th className="py-2.5 px-4 font-medium text-right">
+                        {L({ 'zh-CN': '时间', 'zh-TW': '時間', 'en-US': 'Time' })}
+                      </th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[var(--gsc-border)]">
@@ -756,23 +1065,25 @@ export const BillingPage: React.FC<BillingPageProps> = ({ initialPlan }) => {
                           {rec.receiptCode}
                         </td>
                         <td className="px-3 text-[var(--gsc-ink-secondary)]">
-                          {getPlanSpec(rec.plan).name} ·{' '}
-                          {rec.cycle === 'yearly' ? '年付' : '月付'}
+                          {getPlanSpec(rec.plan, language).name} ·{' '}
+                          {rec.cycle === 'yearly'
+                            ? L({ 'zh-CN': '年付', 'zh-TW': '年付', 'en-US': 'Yearly' })
+                            : L({ 'zh-CN': '月付', 'zh-TW': '月付', 'en-US': 'Monthly' })}
                         </td>
                         <td className="px-3 text-[var(--gsc-ink-secondary)]">
                           {rec.method === 'paypal'
                             ? 'PayPal'
                             : rec.method === 'wechat'
-                            ? '微信支付'
-                            : '支付宝'}
+                            ? L({ 'zh-CN': '微信支付', 'zh-TW': '微信支付', 'en-US': 'WeChat Pay' })
+                            : L({ 'zh-CN': '支付宝', 'zh-TW': '支付寶', 'en-US': 'Alipay' })}
                         </td>
                         <td className="px-3 font-mono-tabular font-semibold text-[var(--gsc-ink-primary)]">
                           {rec.method === 'paypal'
-                            ? `$${rec.amountUsd.toFixed(2)}`
-                            : `¥${rec.amountCny.toFixed(2)}`}
+                            ? formatLocalizedCurrency(rec.amountUsd, 'USD', language)
+                            : formatLocalizedCurrency(rec.amountCny, 'CNY', language)}
                         </td>
                         <td className="px-4 text-right font-mono-tabular text-[var(--gsc-ink-muted)]">
-                          {rec.createdAt.slice(0, 16).replace('T', ' ')}
+                          {formatShortDate(rec.createdAt, { language })}
                         </td>
                       </tr>
                     ))}
@@ -793,7 +1104,7 @@ export const BillingPage: React.FC<BillingPageProps> = ({ initialPlan }) => {
           onClick={() => setCheckoutOpen(false)}
           role="dialog"
           aria-modal="true"
-          aria-label="收银台"
+          aria-label={L({ 'zh-CN': '收银台', 'zh-TW': '收銀台', 'en-US': 'Checkout' })}
         >
           <div
             onClick={(e) => e.stopPropagation()}
@@ -804,7 +1115,11 @@ export const BillingPage: React.FC<BillingPageProps> = ({ initialPlan }) => {
               <div className="flex items-center gap-2.5">
                 <ShieldCheck className="h-4 w-4 text-[var(--gsc-emerald)]" />
                 <span className="text-[15px] font-bold text-[var(--gsc-ink-primary)]">
-                  GSC 安全收银台
+                  {L({
+                    'zh-CN': 'GSC 安全收银台',
+                    'zh-TW': 'GSC 安全收銀台',
+                    'en-US': 'GSC Secure Checkout',
+                  })}
                 </span>
                 <span className="font-mono-tabular text-[11.5px] text-[var(--gsc-ink-muted)]">
                   · {orderId}
@@ -814,7 +1129,7 @@ export const BillingPage: React.FC<BillingPageProps> = ({ initialPlan }) => {
                 type="button"
                 onClick={() => setCheckoutOpen(false)}
                 className="rounded-full p-1.5 text-[var(--gsc-ink-muted)] hover:bg-[var(--gsc-surface-muted)] hover:text-[var(--gsc-ink-primary)] transition-colors cursor-pointer"
-                aria-label="关闭收银台"
+                aria-label={L({ 'zh-CN': '关闭收银台', 'zh-TW': '關閉收銀台', 'en-US': 'Close checkout' })}
               >
                 <X className="h-4 w-4" />
               </button>
@@ -827,10 +1142,18 @@ export const BillingPage: React.FC<BillingPageProps> = ({ initialPlan }) => {
                     <CheckCircle2 className="h-7 w-7 text-[var(--gsc-emerald)] shrink-0 mt-0.5" />
                     <div className="space-y-1">
                       <h3 className="text-[17px] font-bold text-[var(--gsc-ink-primary)]">
-                        支付成功，{checkoutPlanSpec.name} 已开通
+                        {L({
+                          'zh-CN': `支付成功，${checkoutPlanSpec.name} 已开通`,
+                          'zh-TW': `支付成功，${checkoutPlanSpec.name} 已開通`,
+                          'en-US': `Payment Successful · ${checkoutPlanSpec.name} Active`,
+                        })}
                       </h3>
                       <p className="text-[13px] text-[var(--gsc-ink-secondary)]">
-                        Fast / Heavy / MAX 月度配额已完成扩容，所有第三方模型与自定义 API 配置已解锁。
+                        {L({
+                          'zh-CN': 'Fast / Heavy / MAX 月度配额已完成扩容，所有第三方模型与自定义 API 配置已解锁。',
+                          'zh-TW': 'Fast / Heavy / MAX 月度配額已完成擴容，所有第三方模型與自訂 API 設定已解鎖。',
+                          'en-US': 'Fast / Heavy / MAX monthly quotas are expanded, and third-party custom API endpoints are unlocked.',
+                        })}
                       </p>
                     </div>
                   </div>
@@ -841,7 +1164,11 @@ export const BillingPage: React.FC<BillingPageProps> = ({ initialPlan }) => {
                         : `¥${latestReceipt.amountCny.toFixed(2)}`}
                     </div>
                     <div className="text-[11px] text-[var(--gsc-ink-muted)]">
-                      凭证 {latestReceipt.receiptCode}
+                      {L({
+                        'zh-CN': `凭证 ${latestReceipt.receiptCode}`,
+                        'zh-TW': `憑證 ${latestReceipt.receiptCode}`,
+                        'en-US': `Receipt ${latestReceipt.receiptCode}`,
+                      })}
                     </div>
                   </div>
                 </div>
@@ -853,10 +1180,16 @@ export const BillingPage: React.FC<BillingPageProps> = ({ initialPlan }) => {
                       setCheckoutOpen(false);
                       navigate('/settings/model');
                     }}
-                    className="inline-flex h-10 items-center gap-2 rounded-full border border-[var(--gsc-border-strong)] px-5 text-[13px] font-semibold text-[var(--gsc-ink-primary)] hover:bg-[var(--gsc-surface-muted)] cursor-pointer transition-colors"
+                    className="inline-flex h-10 items-center gap-2 rounded-full border border-[var(--gsc-border-strong)] px-5 text-[13px] font-semibold text-[var(--gsc-ink-primary)] hover:bg-[var(--gsc-surface-muted)] cursor-pointer transition-colors whitespace-nowrap"
                   >
                     <KeyRound className="h-4 w-4" />
-                    <span>去配置自有 API</span>
+                    <span>
+                      {L({
+                        'zh-CN': '去配置自有 API',
+                        'zh-TW': '去設定自有 API',
+                        'en-US': 'Configure Custom API',
+                      })}
+                    </span>
                   </button>
                   <button
                     type="button"
@@ -864,10 +1197,16 @@ export const BillingPage: React.FC<BillingPageProps> = ({ initialPlan }) => {
                       setCheckoutOpen(false);
                       navigate('/');
                     }}
-                    className="inline-flex h-10 items-center gap-2 rounded-full bg-[#0285FF] hover:bg-[#1990FF] px-5 text-[13px] font-semibold text-white cursor-pointer transition-colors"
+                    className="inline-flex h-10 items-center gap-2 rounded-full bg-[#0285FF] hover:bg-[#1990FF] px-5 text-[13px] font-semibold text-white cursor-pointer transition-colors whitespace-nowrap"
                   >
                     <Sparkles className="h-4 w-4" />
-                    <span>回到 Start 开始工作</span>
+                    <span>
+                      {L({
+                        'zh-CN': '回到 Start 开始工作',
+                        'zh-TW': '回到 Start 開始工作',
+                        'en-US': 'Back to Start',
+                      })}
+                    </span>
                   </button>
                 </div>
               </div>
@@ -878,7 +1217,7 @@ export const BillingPage: React.FC<BillingPageProps> = ({ initialPlan }) => {
                   <div className="space-y-4">
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-[12px] font-semibold text-[var(--gsc-ink-muted)]">
-                        选择方案
+                        {L({ 'zh-CN': '选择方案', 'zh-TW': '選擇方案', 'en-US': 'Plan' })}
                       </span>
                       <div className="inline-flex rounded-full border border-[var(--gsc-border)] bg-[var(--gsc-surface)] p-0.5">
                         {(['plus', 'pro'] as const).map((pid) => (
@@ -906,42 +1245,65 @@ export const BillingPage: React.FC<BillingPageProps> = ({ initialPlan }) => {
                           </div>
                           <div className="text-[12px] text-[var(--gsc-ink-muted)]">
                             {cycle === 'yearly'
-                              ? '按年订阅（已享 8 折优惠）'
-                              : '按月订阅 · 随时取消'}
+                              ? L({
+                                  'zh-CN': '按年订阅（已享 8 折优惠）',
+                                  'zh-TW': '按年訂閱（已享 8 折優惠）',
+                                  'en-US': 'Annual billing (20% off)',
+                                })
+                              : L({
+                                  'zh-CN': '按月订阅 · 随时取消',
+                                  'zh-TW': '按月訂閱 · 隨時取消',
+                                  'en-US': 'Monthly billing · Cancel anytime',
+                                })}
                           </div>
                         </div>
                         <div className="text-right font-mono-tabular">
                           <div className="text-[17px] font-bold text-[var(--gsc-ink-primary)]">
-                            ¥{charge.cny}
+                            {effectiveCurrency === 'USD'
+                              ? `$${charge.usd}`
+                              : `¥${charge.cny}`}
                           </div>
                           <div className="text-[11px] text-[var(--gsc-ink-muted)]">
-                            ≈ ${charge.usd} USD
+                            {effectiveCurrency === 'USD'
+                              ? `≈ ¥${charge.cny} CNY`
+                              : `≈ $${charge.usd} USD`}
                           </div>
                         </div>
                       </div>
 
                       <div className="border-t border-[var(--gsc-border)] pt-3 space-y-1.5 text-[12px] text-[var(--gsc-ink-secondary)]">
                         <div className="flex justify-between font-mono-tabular">
-                          <span>Fast 挡位月额度</span>
+                          <span>
+                            {L({ 'zh-CN': 'Fast 挡位月额度', 'zh-TW': 'Fast 檔位月額度', 'en-US': 'Fast Monthly Quota' })}
+                          </span>
                           <span className="font-semibold text-[var(--gsc-ink-primary)]">
-                            {checkoutPlanSpec.quotas.fast.toLocaleString()} 次
+                            {formatLocalizedNumber(checkoutPlanSpec.quotas.fast, language)}{' '}
+                            {L({ 'zh-CN': '次', 'zh-TW': '次', 'en-US': 'calls' })}
                           </span>
                         </div>
                         <div className="flex justify-between font-mono-tabular">
-                          <span>Heavy 挡位月额度</span>
+                          <span>
+                            {L({ 'zh-CN': 'Heavy 挡位月额度', 'zh-TW': 'Heavy 檔位月額度', 'en-US': 'Heavy Monthly Quota' })}
+                          </span>
                           <span className="font-semibold text-[var(--gsc-ink-primary)]">
-                            {checkoutPlanSpec.quotas.heavy.toLocaleString()} 次
+                            {formatLocalizedNumber(checkoutPlanSpec.quotas.heavy, language)}{' '}
+                            {L({ 'zh-CN': '次', 'zh-TW': '次', 'en-US': 'calls' })}
                           </span>
                         </div>
                         <div className="flex justify-between font-mono-tabular">
-                          <span>MAX 挡位月额度</span>
+                          <span>
+                            {L({ 'zh-CN': 'MAX 挡位月额度', 'zh-TW': 'MAX 檔位月額度', 'en-US': 'MAX Monthly Quota' })}
+                          </span>
                           <span className="font-semibold text-[var(--gsc-ink-primary)]">
-                            {checkoutPlanSpec.quotas.max.toLocaleString()} 次
+                            {formatLocalizedNumber(checkoutPlanSpec.quotas.max, language)}{' '}
+                            {L({ 'zh-CN': '次', 'zh-TW': '次', 'en-US': 'calls' })}
                           </span>
                         </div>
                         <div className="flex justify-between pt-1 text-[var(--gsc-emerald)] font-medium">
-                          <span>第三方自定义 API</span>
-                          <span>包含</span>
+                          <span>
+                            {L({ 'zh-CN': '第三方自定义 API', 'zh-TW': '第三方自訂 API', 'en-US': 'Custom BYOK API' })}
+                          </span>
+                          <span>{L({ 'zh-CN': '包含', 'zh-TW': '包含', 'en-US': 'Included' })}</span>
                         </div>
                       </div>
                     </div>
@@ -950,7 +1312,7 @@ export const BillingPage: React.FC<BillingPageProps> = ({ initialPlan }) => {
                   <div className="border-t border-[var(--gsc-border)] pt-4 space-y-1">
                     <div className="flex items-baseline justify-between">
                       <span className="text-[13px] font-semibold text-[var(--gsc-ink-secondary)]">
-                        应付金额
+                        {L({ 'zh-CN': '应付金额', 'zh-TW': '應付金額', 'en-US': 'Amount Due' })}
                       </span>
                       <div className="font-mono-tabular">
                         <span className="text-[26px] font-bold text-[var(--gsc-ink-primary)]">
@@ -964,7 +1326,11 @@ export const BillingPage: React.FC<BillingPageProps> = ({ initialPlan }) => {
                       </div>
                     </div>
                     <p className="text-[11px] text-[var(--gsc-ink-muted)]">
-                      开通即刻解锁权益并生成电子收据。
+                      {L({
+                        'zh-CN': '开通即刻解锁权益并生成电子收据。',
+                        'zh-TW': '開通即刻解鎖權益並產生電子收據。',
+                        'en-US': 'Instant activation with digital receipt upon payment.',
+                      })}
                     </p>
                   </div>
                 </div>
@@ -973,7 +1339,7 @@ export const BillingPage: React.FC<BillingPageProps> = ({ initialPlan }) => {
                 <div className="md:col-span-7 p-6 space-y-4">
                   <div
                     role="tablist"
-                    aria-label="选择支付方式"
+                    aria-label={L({ 'zh-CN': '选择支付方式', 'zh-TW': '選擇支付方式', 'en-US': 'Payment Method' })}
                     className="grid grid-cols-3 gap-2"
                   >
                     <button
@@ -981,14 +1347,14 @@ export const BillingPage: React.FC<BillingPageProps> = ({ initialPlan }) => {
                       role="tab"
                       aria-selected={paymentMethod === 'wechat'}
                       onClick={() => setPaymentMethod('wechat')}
-                      className={`flex items-center justify-center gap-2 h-10 rounded-[11px] border text-[12.5px] font-semibold transition-all cursor-pointer ${
+                      className={`flex items-center justify-center gap-2 h-10 rounded-[11px] border text-[12.5px] font-semibold transition-all cursor-pointer whitespace-nowrap ${
                         paymentMethod === 'wechat'
                           ? 'border-[#07C160] bg-[#07C160]/10 text-[var(--gsc-ink-primary)]'
                           : 'border-[var(--gsc-border)] bg-[var(--gsc-surface-muted)]/35 text-[var(--gsc-ink-secondary)] hover:border-[var(--gsc-border-strong)]'
                       }`}
                     >
                       <WeChatPayIcon size={17} />
-                      <span>微信支付</span>
+                      <span>{L({ 'zh-CN': '微信支付', 'zh-TW': '微信支付', 'en-US': 'WeChat Pay' })}</span>
                     </button>
 
                     <button
@@ -996,14 +1362,14 @@ export const BillingPage: React.FC<BillingPageProps> = ({ initialPlan }) => {
                       role="tab"
                       aria-selected={paymentMethod === 'alipay'}
                       onClick={() => setPaymentMethod('alipay')}
-                      className={`flex items-center justify-center gap-2 h-10 rounded-[11px] border text-[12.5px] font-semibold transition-all cursor-pointer ${
+                      className={`flex items-center justify-center gap-2 h-10 rounded-[11px] border text-[12.5px] font-semibold transition-all cursor-pointer whitespace-nowrap ${
                         paymentMethod === 'alipay'
                           ? 'border-[#1677FF] bg-[#1677FF]/10 text-[var(--gsc-ink-primary)]'
                           : 'border-[var(--gsc-border)] bg-[var(--gsc-surface-muted)]/35 text-[var(--gsc-ink-secondary)] hover:border-[var(--gsc-border-strong)]'
                       }`}
                     >
                       <AlipayIcon size={17} />
-                      <span>支付宝</span>
+                      <span>{L({ 'zh-CN': '支付宝', 'zh-TW': '支付寶', 'en-US': 'Alipay' })}</span>
                     </button>
 
                     <button
@@ -1030,11 +1396,19 @@ export const BillingPage: React.FC<BillingPageProps> = ({ initialPlan }) => {
                         <div className="flex items-center gap-2">
                           <WeChatPayIcon size={19} />
                           <span className="text-[13px] font-bold">
-                            微信支付 WeChat Pay
+                            {L({
+                              'zh-CN': '微信支付 WeChat Pay',
+                              'zh-TW': '微信支付 WeChat Pay',
+                              'en-US': 'WeChat Pay',
+                            })}
                           </span>
                         </div>
                         <span className="font-mono-tabular text-[11.5px] opacity-95">
-                          有效 {countdownLabel}
+                          {L({
+                            'zh-CN': `有效 ${countdownLabel}`,
+                            'zh-TW': `有效 ${countdownLabel}`,
+                            'en-US': `Expires in ${countdownLabel}`,
+                          })}
                         </span>
                       </div>
 
@@ -1043,11 +1417,16 @@ export const BillingPage: React.FC<BillingPageProps> = ({ initialPlan }) => {
                           seed={`wxpay://f2f0?order=${orderId}&amt=${charge.cny}`}
                           accentColor="#07C160"
                           centerBadge={<WeChatPayIcon size={22} />}
+                          ariaLabel={L({ 'zh-CN': '微信付款二维码', 'zh-TW': '微信付款二維碼', 'en-US': 'WeChat Pay QR Code' })}
                         />
                         <div className="flex-1 space-y-3 text-center sm:text-left">
                           <div>
                             <div className="text-[12px] text-[var(--gsc-ink-muted)]">
-                              打开微信扫一扫支付
+                              {L({
+                                'zh-CN': '打开微信扫一扫支付',
+                                'zh-TW': '打開微信掃一掃支付',
+                                'en-US': 'Scan with WeChat to pay',
+                              })}
                             </div>
                             <div className="font-mono-tabular text-[26px] font-bold text-[var(--gsc-ink-primary)] mt-0.5">
                               ¥{charge.cny.toFixed(2)}
@@ -1062,8 +1441,8 @@ export const BillingPage: React.FC<BillingPageProps> = ({ initialPlan }) => {
                             <Smartphone className="h-4 w-4" />
                             <span>
                               {checkoutStep === 'processing'
-                                ? '核验入账中…'
-                                : '我已完成微信扫码'}
+                                ? L({ 'zh-CN': '核验入账中…', 'zh-TW': '核驗入帳中…', 'en-US': 'Verifying payment…' })
+                                : L({ 'zh-CN': '我已完成微信扫码', 'zh-TW': '我已完成微信掃碼', 'en-US': "I've completed WeChat scan" })}
                             </span>
                           </button>
                         </div>
@@ -1078,31 +1457,35 @@ export const BillingPage: React.FC<BillingPageProps> = ({ initialPlan }) => {
                         <div className="flex items-center gap-2">
                           <AlipayIcon size={19} />
                           <span className="text-[13px] font-bold">
-                            支付宝 Alipay
+                            {L({
+                              'zh-CN': '支付宝 Alipay',
+                              'zh-TW': '支付寶 Alipay',
+                              'en-US': 'Alipay',
+                            })}
                           </span>
                         </div>
                         <div className="inline-flex rounded-full bg-white/15 p-0.5 text-[11px]">
                           <button
                             type="button"
                             onClick={() => setAlipayMode('qr')}
-                            className={`rounded-full px-2.5 py-0.5 font-medium cursor-pointer transition-colors ${
+                            className={`rounded-full px-2.5 py-0.5 font-medium cursor-pointer transition-colors whitespace-nowrap ${
                               alipayMode === 'qr'
                                 ? 'bg-white text-[#1677FF]'
                                 : 'text-white'
                             }`}
                           >
-                            扫码付
+                            {L({ 'zh-CN': '扫码付', 'zh-TW': '掃碼付', 'en-US': 'QR Scan' })}
                           </button>
                           <button
                             type="button"
                             onClick={() => setAlipayMode('express')}
-                            className={`rounded-full px-2.5 py-0.5 font-medium cursor-pointer transition-colors ${
+                            className={`rounded-full px-2.5 py-0.5 font-medium cursor-pointer transition-colors whitespace-nowrap ${
                               alipayMode === 'express'
                                 ? 'bg-white text-[#1677FF]'
                                 : 'text-white'
                             }`}
                           >
-                            账户快捷付
+                            {L({ 'zh-CN': '账户快捷付', 'zh-TW': '帳戶快捷付', 'en-US': 'Express' })}
                           </button>
                         </div>
                       </div>
@@ -1113,11 +1496,16 @@ export const BillingPage: React.FC<BillingPageProps> = ({ initialPlan }) => {
                             seed={`https://qr.alipay.com/bax/${orderId}/${charge.cny}`}
                             accentColor="#1677FF"
                             centerBadge={<AlipayIcon size={22} />}
+                            ariaLabel={L({ 'zh-CN': '支付宝付款二维码', 'zh-TW': '支付寶付款二維碼', 'en-US': 'Alipay QR Code' })}
                           />
                           <div className="flex-1 space-y-3 text-center sm:text-left">
                             <div>
                               <div className="text-[12px] text-[var(--gsc-ink-muted)]">
-                                支付宝扫一扫（花呗 / 余额宝可用）
+                                {L({
+                                  'zh-CN': '支付宝扫一扫（花呗 / 余额宝可用）',
+                                  'zh-TW': '支付寶掃一掃（花唄 / 餘額寶可用）',
+                                  'en-US': 'Scan with Alipay app to pay',
+                                })}
                               </div>
                               <div className="font-mono-tabular text-[26px] font-bold text-[var(--gsc-ink-primary)] mt-0.5">
                                 ¥{charge.cny.toFixed(2)}
@@ -1132,8 +1520,12 @@ export const BillingPage: React.FC<BillingPageProps> = ({ initialPlan }) => {
                               <Check className="h-4 w-4" />
                               <span>
                                 {checkoutStep === 'processing'
-                                  ? '核验回执中…'
-                                  : `确认完成支付宝付款 ¥${charge.cny}`}
+                                  ? L({ 'zh-CN': '核验回执中…', 'zh-TW': '核驗回執中…', 'en-US': 'Verifying receipt…' })
+                                  : L({
+                                      'zh-CN': `确认完成支付宝付款 ¥${charge.cny}`,
+                                      'zh-TW': `確認完成支付寶付款 ¥${charge.cny}`,
+                                      'en-US': `Confirm Alipay Payment ¥${charge.cny}`,
+                                    })}
                               </span>
                             </button>
                           </div>
@@ -1145,10 +1537,18 @@ export const BillingPage: React.FC<BillingPageProps> = ({ initialPlan }) => {
                               <AlipayIcon size={28} />
                               <div>
                                 <div className="text-[13px] font-bold text-[var(--gsc-ink-primary)]">
-                                  支付宝账户：138••••8042
+                                  {L({
+                                    'zh-CN': '支付宝账户：138••••8042',
+                                    'zh-TW': '支付寶帳戶：138••••8042',
+                                    'en-US': 'Alipay Account: 138••••8042',
+                                  })}
                                 </div>
                                 <div className="text-[11.5px] text-[var(--gsc-ink-muted)]">
-                                  扣款通道：余额宝 / 招商银行（尾号 6190）
+                                  {L({
+                                    'zh-CN': '扣款通道：余额宝 / 招商银行（尾号 6190）',
+                                    'zh-TW': '扣款通道：餘額寶 / 招商銀行（尾號 6190）',
+                                    'en-US': 'Source: Yu’e Bao / CMB Card (•••• 6190)',
+                                  })}
                                 </div>
                               </div>
                             </div>
@@ -1163,8 +1563,12 @@ export const BillingPage: React.FC<BillingPageProps> = ({ initialPlan }) => {
                             className="w-full h-10 rounded-full bg-[#1677FF] text-[13.5px] font-bold text-white hover:bg-[#0e67e8] disabled:opacity-60 transition-colors cursor-pointer"
                           >
                             {checkoutStep === 'processing'
-                              ? '安全校验与扣款中…'
-                              : `支付宝一键确认支付 ¥${charge.cny.toFixed(2)}`}
+                              ? L({ 'zh-CN': '安全校验与扣款中…', 'zh-TW': '安全校驗與扣款中…', 'en-US': 'Authorizing payment…' })
+                              : L({
+                                  'zh-CN': `支付宝一键确认支付 ¥${charge.cny.toFixed(2)}`,
+                                  'zh-TW': `支付寶一鍵確認支付 ¥${charge.cny.toFixed(2)}`,
+                                  'en-US': `Pay ¥${charge.cny.toFixed(2)} with Alipay Express`,
+                                })}
                           </button>
                         </div>
                       )}
@@ -1187,7 +1591,11 @@ export const BillingPage: React.FC<BillingPageProps> = ({ initialPlan }) => {
                             htmlFor="paypal-email"
                             className="block text-[11.5px] font-semibold text-[var(--gsc-ink-secondary)]"
                           >
-                            PayPal 账户邮箱
+                            {L({
+                              'zh-CN': 'PayPal 账户邮箱',
+                              'zh-TW': 'PayPal 帳戶信箱',
+                              'en-US': 'PayPal Account Email',
+                            })}
                           </label>
                           <input
                             id="paypal-email"
@@ -1214,7 +1622,7 @@ export const BillingPage: React.FC<BillingPageProps> = ({ initialPlan }) => {
                                 Visa •••• 4242
                               </div>
                               <div className="text-[10.5px] text-[var(--gsc-ink-muted)]">
-                                信用卡 USD
+                                {L({ 'zh-CN': '信用卡 USD', 'zh-TW': '信用卡 USD', 'en-US': 'Credit Card · USD' })}
                               </div>
                             </div>
                           </button>
@@ -1234,7 +1642,7 @@ export const BillingPage: React.FC<BillingPageProps> = ({ initialPlan }) => {
                                 PayPal Balance
                               </div>
                               <div className="text-[10.5px] text-[var(--gsc-ink-muted)]">
-                                $248.50 可用
+                                {L({ 'zh-CN': '$248.50 可用', 'zh-TW': '$248.50 可用', 'en-US': '$248.50 available' })}
                               </div>
                             </div>
                           </button>
@@ -1248,8 +1656,16 @@ export const BillingPage: React.FC<BillingPageProps> = ({ initialPlan }) => {
                         >
                           <span>
                             {checkoutStep === 'processing'
-                              ? 'Connecting to PayPal Express…'
-                              : `Pay $${charge.usd.toFixed(2)} USD with PayPal`}
+                              ? L({
+                                  'zh-CN': '正在连接 PayPal Express…',
+                                  'zh-TW': '正在連線 PayPal Express…',
+                                  'en-US': 'Connecting to PayPal Express…',
+                                })
+                              : L({
+                                  'zh-CN': `使用 PayPal 支付 $${charge.usd.toFixed(2)} USD`,
+                                  'zh-TW': `使用 PayPal 支付 $${charge.usd.toFixed(2)} USD`,
+                                  'en-US': `Pay $${charge.usd.toFixed(2)} USD with PayPal`,
+                                })}
                           </span>
                         </button>
                       </div>

@@ -25,7 +25,7 @@ import { GlobalAddMaterialModal } from '../materials/GlobalAddMaterialModal';
 import { TactileToastHost, useInertialScroll } from '../ui/Primitives';
 import { navigate } from '../../router';
 import { gscActions, useGscStore } from '../../store/store';
-import { getLocaleStrings } from '../../i18n/locale';
+import { formatMessage, getLocaleStrings, pickLang } from '../../i18n/locale';
 
 interface AppShellProps {
   currentPath: string;
@@ -51,7 +51,8 @@ export const AppShell: React.FC<AppShellProps> = ({
   hideHeader = false,
 }) => {
   const store = useGscStore();
-  const t = getLocaleStrings(store.settings.language);
+  const lang = store.settings.language ?? 'zh-CN';
+  const t = getLocaleStrings(lang);
   const pendingCount = store.proposals.filter((p) => p.status === 'pending').length;
 
   const activeAutomationCount = store.automations.filter((a) => a.enabled).length;
@@ -258,7 +259,7 @@ export const AppShell: React.FC<AppShellProps> = ({
           {item.base === '/overview' && store.settings.sidebarPendingBadge && pendingCount > 0 && (
             <span
               className="text-[11px] font-medium font-mono-tabular text-[var(--gsc-tau)]"
-              title={`${pendingCount} 条待裁决建议`}
+              title={formatMessage(t.nav.pendingCountLabel, { count: pendingCount })}
             >
               {pendingCount}
             </span>
@@ -266,7 +267,9 @@ export const AppShell: React.FC<AppShellProps> = ({
           {item.base === '/automations' && activeAutomationCount > 0 && (
             <span
               className="text-[11px] font-medium font-mono-tabular text-[var(--gsc-ink-muted)]"
-              title={`${activeAutomationCount} 个自动化正在运行`}
+              title={formatMessage(t.automations.activeRulesCount, {
+                count: activeAutomationCount,
+              })}
             >
               {activeAutomationCount}
             </span>
@@ -278,7 +281,11 @@ export const AppShell: React.FC<AppShellProps> = ({
 
   const currentPlan = store.subscription?.plan ?? 'free';
   const planDisplayLabel =
-    currentPlan === 'pro' ? 'Pro' : currentPlan === 'plus' ? 'Plus' : '升级 Plus';
+    currentPlan === 'pro'
+      ? 'Pro'
+      : currentPlan === 'plus'
+      ? 'Plus'
+      : t.model.upgradePlusBtn;
 
   return (
     <div className="flex h-screen w-full overflow-hidden bg-[var(--gsc-rail)] text-[var(--gsc-ink-primary)]">
@@ -310,8 +317,8 @@ export const AppShell: React.FC<AppShellProps> = ({
                 type="button"
                 onClick={() => setRailCollapsed(true)}
                 className="rounded-[6px] p-1 text-[var(--gsc-ink-muted)] hover:bg-[var(--gsc-surface-muted)]/70 hover:text-[var(--gsc-ink-primary)] transition-colors cursor-pointer"
-                title="收起侧栏"
-                aria-label="收起侧栏"
+                title={t.nav.collapseSidebar}
+                aria-label={t.nav.collapseSidebar}
                 tabIndex={railCollapsed ? -1 : 0}
               >
                 <PanelLeftClose className="h-3.5 w-3.5" strokeWidth={2.2} />
@@ -330,7 +337,15 @@ export const AppShell: React.FC<AppShellProps> = ({
               </button>
             </div>
 
-            <nav ref={navRef} aria-label="主导航" className="relative space-y-4">
+            <nav
+              ref={navRef}
+              aria-label={pickLang(lang, {
+                'zh-CN': '主导航',
+                'zh-TW': '主導航',
+                'en-US': 'Main navigation',
+              })}
+              className="relative space-y-4"
+            >
               {navIndicator.ready && (
                 <>
                   <span
@@ -464,7 +479,11 @@ export const AppShell: React.FC<AppShellProps> = ({
                                 {hasAttention && (
                                   <span
                                     className="h-1.5 w-1.5 rounded-full bg-[var(--gsc-tau)] shrink-0 group-hover:opacity-0 transition-opacity"
-                                    title="含待裁决或进行中建议"
+                                    title={pickLang(lang, {
+                                      'zh-CN': '含待裁决或进行中建议',
+                                      'zh-TW': '含待裁決或進行中建議',
+                                      'en-US': 'Contains pending proposals or active tasks',
+                                    })}
                                     aria-hidden="true"
                                   />
                                 )}
@@ -473,8 +492,8 @@ export const AppShell: React.FC<AppShellProps> = ({
                                 type="button"
                                 onClick={(e) => handleDeleteSidebarChat(e, chat.id)}
                                 className="absolute right-1.5 top-1.5 z-20 rounded-[4px] p-1 text-[var(--gsc-ink-muted)] opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 hover:bg-[var(--gsc-surface)] hover:text-[var(--gsc-crimson)] transition-opacity cursor-pointer"
-                                aria-label={`删除对话 ${chat.title}`}
-                                title="删除对话"
+                                aria-label={`${t.chat.deleteChat}: ${chat.title}`}
+                                title={t.chat.deleteChat}
                               >
                                 <Trash2 className="h-3 w-3" strokeWidth={2.2} />
                               </button>
@@ -574,8 +593,12 @@ export const AppShell: React.FC<AppShellProps> = ({
                   }`}
                   title={
                     currentPlan === 'free'
-                      ? '升级 Plus 解锁自定义 API 与高额 DeepSeek 挡位'
-                      : `当前方案：${planDisplayLabel} · 查看额度与账单`
+                      ? pickLang(lang, {
+                          'zh-CN': '升级 Plus 解锁自定义 API 与高额 DeepSeek 挡位',
+                          'zh-TW': '升級 Plus 解鎖自訂 API 與高額 DeepSeek 檔位',
+                          'en-US': 'Upgrade to Plus for custom API endpoints and higher quotas',
+                        })
+                      : `${t.system.billingCurrentPlan}: ${planDisplayLabel}`
                   }
                 >
                   {planDisplayLabel}
@@ -653,12 +676,19 @@ export const AppShell: React.FC<AppShellProps> = ({
                       ? 'w-7 p-1.5 opacity-100 translate-x-0 cursor-pointer'
                       : 'w-0 p-0 opacity-0 -translate-x-2 pointer-events-none'
                   }`}
-                  title="展开侧栏"
-                  aria-label="展开侧栏"
+                  title={t.nav.expandSidebar}
+                  aria-label={t.nav.expandSidebar}
                 >
                   <PanelLeftOpen className="h-4 w-4" strokeWidth={2.2} />
                 </button>
-                <nav aria-label="面包屑" className="flex items-center gap-2 text-[13px] min-w-0">
+                <nav
+                  aria-label={pickLang(lang, {
+                    'zh-CN': '面包屑',
+                    'zh-TW': '麵包屑',
+                    'en-US': 'Breadcrumb',
+                  })}
+                  className="flex items-center gap-2 text-[13px] min-w-0"
+                >
                   {breadcrumb.map((crumb, idx) => {
                     const isLast = idx === breadcrumb.length - 1;
                     return (
@@ -698,8 +728,8 @@ export const AppShell: React.FC<AppShellProps> = ({
                   ? 'opacity-100 translate-x-0 scale-100 cursor-pointer'
                   : 'opacity-0 -translate-x-2 scale-95 pointer-events-none'
               }`}
-              title="展开侧栏"
-              aria-label="展开侧栏"
+              title={t.nav.expandSidebar}
+              aria-label={t.nav.expandSidebar}
             >
               <PanelLeftOpen className="h-4 w-4" strokeWidth={2.2} />
             </button>

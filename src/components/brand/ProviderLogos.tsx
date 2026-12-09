@@ -1,5 +1,6 @@
 import React, { useId } from 'react';
-import type { ModelProviderId } from '../../types/gsc';
+import { pickLang } from '../../i18n/locale';
+import type { AppLanguage, ModelProviderId } from '../../types/gsc';
 
 export interface ProviderCatalogItem {
   id: ModelProviderId;
@@ -10,124 +11,190 @@ export interface ProviderCatalogItem {
   needsKey: boolean;
 }
 
-export const PROVIDER_CATALOG: ProviderCatalogItem[] = [
-  {
-    id: 'gemini',
-    label: 'Google Gemini',
-    tag: 'Gemini 4 · 长上下文首选',
-    defaultUrl: 'https://generativelanguage.googleapis.com/v1beta',
-    models: [
-      'gemini-4-carbon',
-      'gemini-4-neon',
-      'gemini-4-hydrogen',
-      'gemini-3.8-flash',
-    ],
-    needsKey: true,
-  },
-  {
-    id: 'openai',
-    label: 'OpenAI',
-    tag: 'GPT-6 系列',
-    defaultUrl: 'https://api.openai.com/v1',
-    models: [
-      'gpt-6.2-astra',
-      'gpt-6.2-sol',
-      'gpt-6.1-terra',
-      'gpt-6-luna',
-    ],
-    needsKey: true,
-  },
-  {
-    id: 'anthropic',
-    label: 'Anthropic Claude',
-    tag: 'Claude 5 · 精密长文与代码',
-    defaultUrl: 'https://api.anthropic.com/v1',
-    models: [
-      'claude-opus-5-5',
-      'claude-sonnet-5-5',
-      'claude-fable-5-2',
-      'claude-haiku-5-5',
-    ],
-    needsKey: true,
-  },
-  {
-    id: 'deepseek',
-    label: 'DeepSeek',
-    tag: 'V4 高性价比推理',
-    defaultUrl: 'https://api.deepseek.com/v1',
-    models: ['deepseek-v4-pro', 'deepseek-v4.1-flash', 'deepseek-flash'],
-    needsKey: true,
-  },
-  {
-    id: 'qwen',
-    label: '通义千问 Qwen',
-    tag: 'Qwen 3.8 系列',
-    defaultUrl: 'https://dashscope.aliyuncs.com/compatible-mode/v1',
-    models: ['qwen3.8-max', 'qwen3.7-plus', 'qwen3.8-flash'],
-    needsKey: true,
-  },
-  {
-    id: 'moonshot',
-    label: 'Moonshot Kimi',
-    tag: 'K3 超长文档精读',
-    defaultUrl: 'https://api.moonshot.cn/v1',
-    models: ['kimi-k3.1-pro', 'kimi-k3.1-pro-highspeed', 'kimi-k3'],
-    needsKey: true,
-  },
-  {
-    id: 'mistral',
-    label: 'Mistral AI',
-    tag: 'Large 4 欧洲合规主力',
-    defaultUrl: 'https://api.mistral.ai/v1',
-    models: ['mistral-large-4', 'mistral-small-4', 'ministral-3'],
-    needsKey: true,
-  },
-  {
-    id: 'xai',
-    label: 'xAI Grok',
-    tag: 'Grok 4.7 实时对照',
-    defaultUrl: 'https://api.x.ai/v1',
-    models: ['grok-4.7', 'grok-4.6', 'grok-4.3'],
-    needsKey: true,
-  },
-  {
-    id: 'openrouter',
-    label: 'OpenRouter',
-    tag: '多模型聚合网关',
-    defaultUrl: 'https://openrouter.ai/api/v1',
-    models: [
-      'anthropic/claude-opus-5-5',
-      'google/gemini-4-carbon',
-      'openai/gpt-6.2-astra',
-      'deepseek/deepseek-v4-pro',
-    ],
-    needsKey: true,
-  },
-  {
-    id: 'groq',
-    label: 'Groq',
-    tag: 'LPU 亚秒级极速推理',
-    defaultUrl: 'https://api.groq.com/openai/v1',
-    models: ['llama-4-maverick-17b-128e', 'qwen-3.8-27b-groq', 'gpt-oss-120b'],
-    needsKey: true,
-  },
-  {
-    id: 'ollama',
-    label: 'Ollama 本地',
-    tag: '离线私有部署',
-    defaultUrl: 'http://127.0.0.1:11434',
-    models: ['qwen3.8:27b', 'llama4:scout', 'gemma4:12b', 'qwen3-coder:30b'],
-    needsKey: false,
-  },
-  {
-    id: 'local_demo',
-    label: 'GSC 本地演示引擎',
-    tag: '零请求确定性',
-    defaultUrl: 'local://gsc-deterministic-engine',
-    models: ['gsc-local-rules-v1'],
-    needsKey: false,
-  },
-];
+export function getProviderCatalog(language: AppLanguage = 'zh-CN'): ProviderCatalogItem[] {
+  const L = (m: { 'zh-CN': string; 'zh-TW': string; 'en-US': string }) =>
+    pickLang(language, m);
+  return [
+    {
+      id: 'gemini',
+      label: 'Google Gemini',
+      tag: L({
+        'zh-CN': 'Gemini 4 · 长上下文首选',
+        'zh-TW': 'Gemini 4 · 長上下文首選',
+        'en-US': 'Gemini 4 · Long-context pick',
+      }),
+      defaultUrl: 'https://generativelanguage.googleapis.com/v1beta',
+      models: [
+        'gemini-4-carbon',
+        'gemini-4-neon',
+        'gemini-4-hydrogen',
+        'gemini-3.8-flash',
+      ],
+      needsKey: true,
+    },
+    {
+      id: 'openai',
+      label: 'OpenAI',
+      tag: L({
+        'zh-CN': 'GPT-6 系列',
+        'zh-TW': 'GPT-6 系列',
+        'en-US': 'GPT-6 Series',
+      }),
+      defaultUrl: 'https://api.openai.com/v1',
+      models: [
+        'gpt-6.2-astra',
+        'gpt-6.2-sol',
+        'gpt-6.1-terra',
+        'gpt-6-luna',
+      ],
+      needsKey: true,
+    },
+    {
+      id: 'anthropic',
+      label: 'Anthropic Claude',
+      tag: L({
+        'zh-CN': 'Claude 5 · 精密长文与代码',
+        'zh-TW': 'Claude 5 · 精密長文與程式碼',
+        'en-US': 'Claude 5 · Long-form & code',
+      }),
+      defaultUrl: 'https://api.anthropic.com/v1',
+      models: [
+        'claude-opus-5-5',
+        'claude-sonnet-5-5',
+        'claude-fable-5-2',
+        'claude-haiku-5-5',
+      ],
+      needsKey: true,
+    },
+    {
+      id: 'deepseek',
+      label: 'DeepSeek',
+      tag: L({
+        'zh-CN': 'V4 高性价比推理',
+        'zh-TW': 'V4 高性價比推理',
+        'en-US': 'V4 Cost-efficient reasoning',
+      }),
+      defaultUrl: 'https://api.deepseek.com/v1',
+      models: ['deepseek-v4-pro', 'deepseek-v4.1-flash', 'deepseek-flash'],
+      needsKey: true,
+    },
+    {
+      id: 'qwen',
+      label: L({
+        'zh-CN': '通义千问 Qwen',
+        'zh-TW': '通義千問 Qwen',
+        'en-US': 'Alibaba Qwen',
+      }),
+      tag: L({
+        'zh-CN': 'Qwen 3.8 系列',
+        'zh-TW': 'Qwen 3.8 系列',
+        'en-US': 'Qwen 3.8 Series',
+      }),
+      defaultUrl: 'https://dashscope.aliyuncs.com/compatible-mode/v1',
+      models: ['qwen3.8-max', 'qwen3.7-plus', 'qwen3.8-flash'],
+      needsKey: true,
+    },
+    {
+      id: 'moonshot',
+      label: 'Moonshot Kimi',
+      tag: L({
+        'zh-CN': 'K3 超长文档精读',
+        'zh-TW': 'K3 超長文件精讀',
+        'en-US': 'K3 Ultra-long doc reading',
+      }),
+      defaultUrl: 'https://api.moonshot.cn/v1',
+      models: ['kimi-k3.1-pro', 'kimi-k3.1-pro-highspeed', 'kimi-k3'],
+      needsKey: true,
+    },
+    {
+      id: 'mistral',
+      label: 'Mistral AI',
+      tag: L({
+        'zh-CN': 'Large 4 欧洲合规主力',
+        'zh-TW': 'Large 4 歐洲合規主力',
+        'en-US': 'Large 4 EU-compliant',
+      }),
+      defaultUrl: 'https://api.mistral.ai/v1',
+      models: ['mistral-large-4', 'mistral-small-4', 'ministral-3'],
+      needsKey: true,
+    },
+    {
+      id: 'xai',
+      label: 'xAI Grok',
+      tag: L({
+        'zh-CN': 'Grok 4.7 实时对照',
+        'zh-TW': 'Grok 4.7 即時對照',
+        'en-US': 'Grok 4.7 Live contrast',
+      }),
+      defaultUrl: 'https://api.x.ai/v1',
+      models: ['grok-4.7', 'grok-4.6', 'grok-4.3'],
+      needsKey: true,
+    },
+    {
+      id: 'openrouter',
+      label: 'OpenRouter',
+      tag: L({
+        'zh-CN': '多模型聚合网关',
+        'zh-TW': '多模型聚合閘道',
+        'en-US': 'Multi-model router',
+      }),
+      defaultUrl: 'https://openrouter.ai/api/v1',
+      models: [
+        'anthropic/claude-opus-5-5',
+        'google/gemini-4-carbon',
+        'openai/gpt-6.2-astra',
+        'deepseek/deepseek-v4-pro',
+      ],
+      needsKey: true,
+    },
+    {
+      id: 'groq',
+      label: 'Groq',
+      tag: L({
+        'zh-CN': 'LPU 亚秒级极速推理',
+        'zh-TW': 'LPU 亞秒級極速推理',
+        'en-US': 'LPU sub-second inference',
+      }),
+      defaultUrl: 'https://api.groq.com/openai/v1',
+      models: ['llama-4-maverick-17b-128e', 'qwen-3.8-27b-groq', 'gpt-oss-120b'],
+      needsKey: true,
+    },
+    {
+      id: 'ollama',
+      label: L({
+        'zh-CN': 'Ollama 本地',
+        'zh-TW': 'Ollama 本地',
+        'en-US': 'Ollama Local',
+      }),
+      tag: L({
+        'zh-CN': '离线私有部署',
+        'zh-TW': '離線私有部署',
+        'en-US': 'Offline private host',
+      }),
+      defaultUrl: 'http://127.0.0.1:11434',
+      models: ['qwen3.8:27b', 'llama4:scout', 'gemma4:12b', 'qwen3-coder:30b'],
+      needsKey: false,
+    },
+    {
+      id: 'local_demo',
+      label: L({
+        'zh-CN': 'GSC 本地演示引擎',
+        'zh-TW': 'GSC 本地示範引擎',
+        'en-US': 'GSC Local Demo Engine',
+      }),
+      tag: L({
+        'zh-CN': '零请求确定性',
+        'zh-TW': '零請求確定性',
+        'en-US': 'Zero-request deterministic',
+      }),
+      defaultUrl: 'local://gsc-deterministic-engine',
+      models: ['gsc-local-rules-v1'],
+      needsKey: false,
+    },
+  ];
+}
+
+export const PROVIDER_CATALOG: ProviderCatalogItem[] = getProviderCatalog('zh-CN');
 
 const LOCAL_PROVIDER_LOGO_META: Partial<
   Record<
@@ -139,7 +206,7 @@ const LOCAL_PROVIDER_LOGO_META: Partial<
   openai: { src: '/assets/providers/openai.svg', alt: 'OpenAI', monochrome: true },
   anthropic: { src: '/assets/providers/anthropic.svg', alt: 'Anthropic Claude' },
   deepseek: { src: '/assets/providers/deepseek.svg', alt: 'DeepSeek' },
-  qwen: { src: '/assets/providers/qwen.svg', alt: '通义千问 Qwen' },
+  qwen: { src: '/assets/providers/qwen.svg', alt: 'Qwen' },
   moonshot: { src: '/assets/providers/moonshot.svg', alt: 'Moonshot Kimi', lightPlate: true },
   mistral: { src: '/assets/providers/mistral.svg', alt: 'Mistral AI' },
   xai: { src: '/assets/providers/xai.svg', alt: 'xAI Grok', monochrome: true },

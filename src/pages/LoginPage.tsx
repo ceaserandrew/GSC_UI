@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   ArrowLeft,
   ArrowUp,
@@ -7,88 +7,526 @@ import {
   Eye,
   EyeOff,
   Layers,
-  Lock,
+  Loader2,
   Moon,
   RotateCcw,
-  ShieldCheck,
-  Sparkles,
   Sun,
   X,
 } from 'lucide-react';
 import { GSCLogo, GammaSpirit, TauSpirit } from '../components/brand/BrandAssets';
+import { LanguageQuickSwitch } from '../components/i18n/LanguageQuickSwitch';
 import { ActionButton, PendingMarker } from '../components/ui/Primitives';
+import { formatMessage, pickLang, useI18n } from '../i18n/locale';
 import { navigate } from '../router';
 import { gscActions, useGscStore } from '../store/store';
-import type { UserRole } from '../types/gsc';
+import type { AppLanguage, ModelTierId, UserRole } from '../types/gsc';
 
 interface LoginPageProps {
   initialMode?: 'login' | 'register';
 }
 
-const ROLE_OPTIONS: Array<{
-  id: UserRole;
-  label: string;
-  hint: string;
-}> = [
-  { id: 'owner', label: '所有者', hint: '完整裁决权' },
-  { id: 'editor', label: '协作者', hint: '起草与裁决' },
-  { id: 'viewer', label: '只读', hint: '浏览证据链' },
-];
+type ProposalVerdict = 'pending' | 'accepted' | 'rejected';
+
+interface SandboxProposal {
+  id: string;
+  title: string;
+  source: string;
+  impact: string;
+  acceptedText: string;
+  rejectedText: string;
+  verdict: ProposalVerdict;
+}
+
+interface SandboxMessage {
+  id: string;
+  role: 'user' | 'assistant';
+  text: string;
+  tier?: ModelTierId;
+  withGamma?: boolean;
+  proposal?: SandboxProposal;
+}
 
 interface ShowcaseScenario {
   id: string;
   tabLabel: string;
-  userPrompt: string;
-  aiSummary: string;
-  proposalTitle: string;
-  proposalSource: string;
-  proposalImpact: string;
-  acceptedText: string;
-  rejectedText: string;
+  quickPrompts: string[];
+  initialMessages: SandboxMessage[];
 }
 
-const SHOWCASE_SCENARIOS: ShowcaseScenario[] = [
-  {
-    id: 'adjudication',
-    tabLabel: '提案隔离裁决',
-    userPrompt: '梳理第三轮用户访谈，找出与“旗舰一体床”假设冲突的一手原话。',
-    aiSummary:
-      '已检索《华东第三轮访谈》并唤起 @Gamma 对照检查，发现 3 位高频出差用户明确拒绝整床更换，建议修订产品主线定义并补充反方证据：',
-    proposalTitle: '将「分体轻薄适配垫优先」纳入「智能床垫」核心能力问题',
-    proposalSource: '依据：华东第三轮访谈原话 #14 · @Gamma 交叉核验',
-    proposalImpact: '仅更新 1 条能力定义与 2 处证据锚点',
-    acceptedText: '已写入「智能床垫」Cluster 事实库并记录事件溯源',
-    rejectedText: '已忽略该建议，原项目定义保持不变',
-  },
-  {
-    id: 'contrast',
-    tabLabel: '@Gamma 反方对照',
-    userPrompt: '@Gamma 检查《架构备忘 A/B》是否存在单一上下文过早收敛风险。',
-    aiSummary:
-      '对照引擎发现备忘 B 忽略了跨 Cluster 检索噪音实测数据。建议为当前工作流新增一条防幻觉写回红线：',
-    proposalTitle: '未裁决的 Pending Proposal 禁止被下游子 Agent 读取或互相引用',
-    proposalSource: '依据：Multi-Agent 幻觉传播复盘 · 实测降漂移 73%',
-    proposalImpact: '写入「Agent 架构研究」协作红线规则',
-    acceptedText: '已锁定协作红线，子 Agent 仅可读取已确认事实',
-    rejectedText: '已保留现有策略，未启用写回锁定',
-  },
-  {
-    id: 'passport',
-    tabLabel: 'Context Passport',
-    userPrompt: '打包「Novbee 项目」核心取舍与待补齐阻塞，生成外部交接简报。',
-    aiSummary:
-      '已按严格勾选边界提取 4 项已确认决策与 1 项未闭合阻塞，生成可直接粘贴至外部模型的标准上下文护照：',
-    proposalTitle: '签发「Novbee 项目」v2.4 Context Passport（含三栏实测依据）',
-    proposalSource: '依据：Novbee 首屏信息密度对比 + 权限边界确认',
-    proposalImpact: '生成只读交接快照，不修改原始材料',
-    acceptedText: '已签发 Context Passport v2.4 并归档交接记录',
-    rejectedText: '已取消本次交接快照签发',
-  },
-];
+function getShowcaseScenarios(lang: AppLanguage): ShowcaseScenario[] {
+  if (lang === 'en-US') {
+    return [
+      {
+        id: 'adjudication',
+        tabLabel: 'Proposal Quarantine',
+        quickPrompts: [
+          'Pull direct quotes backing the split pad',
+          'Have @Gamma audit misread risks',
+        ],
+        initialMessages: [
+          {
+            id: 'adj-u1',
+            role: 'user',
+            text: 'Review Round 3 user interviews and surface first-hand quotes contradicting the "flagship unibody mattress" assumption.',
+          },
+          {
+            id: 'adj-a1',
+            role: 'assistant',
+            text: 'Retrieved Round 3 East China interviews with @Gamma cross-check. Three frequent travelers explicitly rejected replacing their full bed—proposing a scope update with counter-evidence:',
+            tier: 'heavy',
+            withGamma: true,
+            proposal: {
+              id: 'adj-p1',
+              title: 'Prioritize "Ultra-thin Split Adapter Pad" in Smart Mattress Core CQ',
+              source: 'Source: Round 3 Quote #14 · @Gamma Cross-Check',
+              impact: 'Updates 1 capability definition & 2 evidence anchors',
+              acceptedText: 'Committed to Smart Mattress Cluster facts with audit trail',
+              rejectedText: 'Proposal skipped; existing project definition unchanged',
+              verdict: 'pending',
+            },
+          },
+        ],
+      },
+      {
+        id: 'contrast',
+        tabLabel: '@Gamma Contrast',
+        quickPrompts: [
+          'Surface another counter-example',
+          'Draft cross-agent quarantine rule',
+        ],
+        initialMessages: [
+          {
+            id: 'con-u1',
+            role: 'user',
+            text: '@Gamma Audit Architecture Memo A/B for premature convergence on a single context.',
+          },
+          {
+            id: 'con-a1',
+            role: 'assistant',
+            text: 'Contrast engine flagged that Memo B omits cross-Cluster retrieval noise benchmarks. Proposing an anti-hallucination writeback guardrail:',
+            tier: 'max',
+            withGamma: true,
+            proposal: {
+              id: 'con-p1',
+              title: 'Block downstream sub-agents from reading unverified Pending Proposals',
+              source: 'Source: Multi-Agent Drift Postmortem · -73% Drift',
+              impact: 'Adds collaboration rule to Agent Architecture Research',
+              acceptedText: 'Guardrail locked; sub-agents read confirmed facts only',
+              rejectedText: 'Kept current policy without writeback lock',
+              verdict: 'pending',
+            },
+          },
+        ],
+      },
+      {
+        id: 'passport',
+        tabLabel: 'Context Passport',
+        quickPrompts: [
+          'Append open blockers',
+          'Trim to 3 handoff bullets',
+        ],
+        initialMessages: [
+          {
+            id: 'pas-u1',
+            role: 'user',
+            text: 'Bundle confirmed trade-offs and open blockers for "Novbee Project" into an external handoff brief.',
+          },
+          {
+            id: 'pas-a1',
+            role: 'assistant',
+            text: 'Extracted 4 confirmed decisions and 1 open blocker within strict boundary checks into a portable Context Passport:',
+            tier: 'heavy',
+            proposal: {
+              id: 'pas-p1',
+              title: 'Issue "Novbee Project" v2.4 Context Passport (with 3-col benchmarks)',
+              source: 'Source: First-screen density audit + permission boundaries',
+              impact: 'Generates read-only handoff snapshot; raw sources untouched',
+              acceptedText: 'Issued Context Passport v2.4 and archived handoff log',
+              rejectedText: 'Canceled Context Passport issuance',
+              verdict: 'pending',
+            },
+          },
+        ],
+      },
+    ];
+  }
+
+  if (lang === 'zh-TW') {
+    return [
+      {
+        id: 'adjudication',
+        tabLabel: '提案隔離裁決',
+        quickPrompts: ['找出支持分體方案的原話', '讓 @Gamma 檢查誤判風險'],
+        initialMessages: [
+          {
+            id: 'adj-u1',
+            role: 'user',
+            text: '梳理第三輪用戶訪談，找出與「旗艦一體床」假設衝突的一手原話。',
+          },
+          {
+            id: 'adj-a1',
+            role: 'assistant',
+            text: '已檢索《華東第三輪訪談》並喚起 @Gamma 對照檢查，發現 3 位高頻出差用戶明確拒絕整床更換，建議修訂產品主線定義並補充反方證據：',
+            tier: 'heavy',
+            withGamma: true,
+            proposal: {
+              id: 'adj-p1',
+              title: '將「分體輕薄適配墊優先」納入「智能床墊」核心能力問題',
+              source: '依據：華東第三輪訪談原話 #14 · @Gamma 交叉核驗',
+              impact: '僅更新 1 條能力定義與 2 處證據錨點',
+              acceptedText: '已寫入「智能床墊」Cluster 事實庫並記錄事件溯源',
+              rejectedText: '已忽略該建議，原專案定義保持不變',
+              verdict: 'pending',
+            },
+          },
+        ],
+      },
+      {
+        id: 'contrast',
+        tabLabel: '@Gamma 反方對照',
+        quickPrompts: ['再給一條反方反例', '生成跨 Agent 隔離條款'],
+        initialMessages: [
+          {
+            id: 'con-u1',
+            role: 'user',
+            text: '@Gamma 檢查《架構備忘 A/B》是否存在單一上下文過早收斂風險。',
+          },
+          {
+            id: 'con-a1',
+            role: 'assistant',
+            text: '對照引擎發現備忘 B 忽略了跨 Cluster 檢索噪音實測數據。建議為當前工作流新增一條防幻覺寫回紅線：',
+            tier: 'max',
+            withGamma: true,
+            proposal: {
+              id: 'con-p1',
+              title: '未裁決的 Pending Proposal 禁止被下游子 Agent 讀取或互相引用',
+              source: '依據：Multi-Agent 幻覺傳播覆盤 · 實測降漂移 73%',
+              impact: '寫入「Agent 架構研究」協作紅線規則',
+              acceptedText: '已鎖定協作紅線，子 Agent 僅可讀取已確認事實',
+              rejectedText: '已保留現有策略，未啟用寫回鎖定',
+              verdict: 'pending',
+            },
+          },
+        ],
+      },
+      {
+        id: 'passport',
+        tabLabel: 'Context Passport',
+        quickPrompts: ['追加未閉合阻塞項', '精簡為 3 條交接要點'],
+        initialMessages: [
+          {
+            id: 'pas-u1',
+            role: 'user',
+            text: '打包「Novbee 專案」核心取捨與待補齊阻塞，生成外部交接簡報。',
+          },
+          {
+            id: 'pas-a1',
+            role: 'assistant',
+            text: '已按嚴格勾選邊界提取 4 項已確認決策與 1 項未閉合阻塞，生成可直接貼至外部模型的標準上下文護照：',
+            tier: 'heavy',
+            proposal: {
+              id: 'pas-p1',
+              title: '簽發「Novbee 專案」v2.4 Context Passport（含三欄實測依據）',
+              source: '依據：Novbee 首屏資訊密度對比 + 權限邊界確認',
+              impact: '生成唯讀交接快照，不修改原始材料',
+              acceptedText: '已簽發 Context Passport v2.4 並歸檔交接記錄',
+              rejectedText: '已取消本次交接快照簽發',
+              verdict: 'pending',
+            },
+          },
+        ],
+      },
+    ];
+  }
+
+  return [
+    {
+      id: 'adjudication',
+      tabLabel: '提案隔离裁决',
+      quickPrompts: ['找出支持分体方案的原话', '让 @Gamma 检查误判风险'],
+      initialMessages: [
+        {
+          id: 'adj-u1',
+          role: 'user',
+          text: '梳理第三轮用户访谈，找出与“旗舰一体床”假设冲突的一手原话。',
+        },
+        {
+          id: 'adj-a1',
+          role: 'assistant',
+          text: '已检索《华东第三轮访谈》并唤起 @Gamma 对照检查，发现 3 位高频出差用户明确拒绝整床更换，建议修订产品主线定义并补充反方证据：',
+          tier: 'heavy',
+          withGamma: true,
+          proposal: {
+            id: 'adj-p1',
+            title: '将「分体轻薄适配垫优先」纳入「智能床垫」核心能力问题',
+            source: '依据：华东第三轮访谈原话 #14 · @Gamma 交叉核验',
+            impact: '仅更新 1 条能力定义与 2 处证据锚点',
+            acceptedText: '已写入「智能床垫」Cluster 事实库并记录事件溯源',
+            rejectedText: '已忽略该建议，原项目定义保持不变',
+            verdict: 'pending',
+          },
+        },
+      ],
+    },
+    {
+      id: 'contrast',
+      tabLabel: '@Gamma 反方对照',
+      quickPrompts: ['再给一条反方反例', '生成跨 Agent 隔离条款'],
+      initialMessages: [
+        {
+          id: 'con-u1',
+          role: 'user',
+          text: '@Gamma 检查《架构备忘 A/B》是否存在单一上下文过早收敛风险。',
+        },
+        {
+          id: 'con-a1',
+          role: 'assistant',
+          text: '对照引擎发现备忘 B 忽略了跨 Cluster 检索噪音实测数据。建议为当前工作流新增一条防幻觉写回红线：',
+          tier: 'max',
+          withGamma: true,
+          proposal: {
+            id: 'con-p1',
+            title: '未裁决的 Pending Proposal 禁止被下游子 Agent 读取或互相引用',
+            source: '依据：Multi-Agent 幻觉传播复盘 · 实测降漂移 73%',
+            impact: '写入「Agent 架构研究」协作红线规则',
+            acceptedText: '已锁定协作红线，子 Agent 仅可读取已确认事实',
+            rejectedText: '已保留现有策略，未启用写回锁定',
+            verdict: 'pending',
+          },
+        },
+      ],
+    },
+    {
+      id: 'passport',
+      tabLabel: 'Context Passport',
+      quickPrompts: ['追加未闭合阻塞项', '精简为 3 条交接要点'],
+      initialMessages: [
+        {
+          id: 'pas-u1',
+          role: 'user',
+          text: '打包「Novbee 项目」核心取舍与待补齐阻塞，生成外部交接简报。',
+        },
+        {
+          id: 'pas-a1',
+          role: 'assistant',
+          text: '已按严格勾选边界提取 4 项已确认决策与 1 项未闭合阻塞，生成可直接粘贴至外部模型的标准上下文护照：',
+          tier: 'heavy',
+          proposal: {
+            id: 'pas-p1',
+            title: '签发「Novbee 项目」v2.4 Context Passport（含三栏实测依据）',
+            source: '依据：Novbee 首屏信息密度对比 + 权限边界确认',
+            impact: '生成只读交接快照，不修改原始材料',
+            acceptedText: '已签发 Context Passport v2.4 并归档交接记录',
+            rejectedText: '已取消本次交接快照签发',
+            verdict: 'pending',
+          },
+        },
+      ],
+    },
+  ];
+}
+
+function createInitialThreads(lang: AppLanguage): Record<string, SandboxMessage[]> {
+  const out: Record<string, SandboxMessage[]> = {};
+  for (const sc of getShowcaseScenarios(lang)) {
+    out[sc.id] = sc.initialMessages.map((m) => ({
+      ...m,
+      proposal: m.proposal ? { ...m.proposal } : undefined,
+    }));
+  }
+  return out;
+}
+
+function buildSandboxReply(
+  prompt: string,
+  scenarioId: string,
+  tier: ModelTierId,
+  withGamma: boolean,
+  lang: AppLanguage
+): SandboxMessage {
+  const trimmed = prompt.trim();
+  const gammaActive = withGamma || /@gamma/i.test(trimmed);
+  const tierLabel = tier === 'fast' ? 'Fast' : tier === 'max' ? 'MAX' : 'Heavy';
+  const id = `sb-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+  const shortText = `${trimmed.slice(0, 22)}${trimmed.length > 22 ? '…' : ''}`;
+  const shortTitle = `${trimmed.slice(0, 18)}${trimmed.length > 18 ? '…' : ''}`;
+
+  if (lang === 'en-US') {
+    if (gammaActive) {
+      return {
+        id,
+        role: 'assistant',
+        tier,
+        withGamma: true,
+        text: `Stress-tested "${shortText}" via Default · ${tierLabel} with @Gamma contrast audit and surfaced 1 assumption risk as a pending proposal:`,
+        proposal: {
+          id: `${id}-p`,
+          title: `Add counter-boundary check for "${shortTitle}"`,
+          source: `Source: @Gamma Contrast · Default ${tierLabel}`,
+          impact: 'Stages 1 constraint proposal (isolated until confirmed)',
+          acceptedText: 'Adopted constraint into active context rules',
+          rejectedText: 'Skipped constraint; original assumption kept',
+          verdict: 'pending',
+        },
+      };
+    }
+
+    if (scenarioId === 'passport' || /handoff|passport|brief|summary/i.test(trimmed)) {
+      return {
+        id,
+        role: 'assistant',
+        tier,
+        text: `Compiled confirmed facts and blockers via Default · ${tierLabel} into a portable Context Passport update:`,
+        proposal: {
+          id: `${id}-p`,
+          title: `Append handoff bullet: "${shortTitle}"`,
+          source: `Source: Confirmed boundary · Default ${tierLabel}`,
+          impact: 'Appends 1 handoff item; source files remain read-only',
+          acceptedText: 'Updated latest Context Passport snapshot',
+          rejectedText: 'Skipped handoff addition',
+          verdict: 'pending',
+        },
+      };
+    }
+
+    return {
+      id,
+      role: 'assistant',
+      tier,
+      text: `Synthesized response with Default · ${tierLabel} across selected scope. Changes are isolated below for your verdict:`,
+      proposal: {
+        id: `${id}-p`,
+        title: `Revise working hypothesis around "${shortTitle}"`,
+        source: `Source: Active scope · Default ${tierLabel}`,
+        impact: 'Pending verdict; committed with provenance once accepted',
+        acceptedText: 'Adopted and synced to workspace facts',
+        rejectedText: 'Rejected candidate change; facts unchanged',
+        verdict: 'pending',
+      },
+    };
+  }
+
+  if (lang === 'zh-TW') {
+    if (gammaActive) {
+      return {
+        id,
+        role: 'assistant',
+        tier,
+        withGamma: true,
+        text: `已透過 Default · ${tierLabel} 聯合 @Gamma 對「${shortText}」進行反方壓力測試，定位到 1 處前提脆弱點並整理為待裁決提案：`,
+        proposal: {
+          id: `${id}-p`,
+          title: `補充反向邊界條件：針對「${shortTitle}」設定驗證門檻`,
+          source: `依據：@Gamma 反方對照 · Default ${tierLabel} 推演`,
+          impact: '新增 1 條待審閱約束（未採用前不污染已確認事實）',
+          acceptedText: '已採納該約束並寫入當前上下文規則集',
+          rejectedText: '已跳過該約束建議，維持原有假設',
+          verdict: 'pending',
+        },
+      };
+    }
+
+    if (scenarioId === 'passport' || /交接|passport|摘要|打包/i.test(trimmed)) {
+      return {
+        id,
+        role: 'assistant',
+        tier,
+        text: `已按 Default · ${tierLabel} 提取已裁決事實與當前阻塞點，生成可跨工具複用的增量交接提案：`,
+        proposal: {
+          id: `${id}-p`,
+          title: `更新交接快照要點：納入「${shortTitle}」`,
+          source: `依據：已確認事實邊界 · Default ${tierLabel} 歸納`,
+          impact: '僅追加 1 條交接條目，原始資料保持唯讀',
+          acceptedText: '已更新至 Context Passport 最新版',
+          rejectedText: '已忽略該補充條目',
+          verdict: 'pending',
+        },
+      };
+    }
+
+    return {
+      id,
+      role: 'assistant',
+      tier,
+      text: `已使用 Default · ${tierLabel} 結合當前勾選上下文完成推演。為保證事實庫零污染，以下修改建議已隔離為候選提案，等待你的裁決：`,
+      proposal: {
+        id: `${id}-p`,
+        title: `基於「${shortTitle}」修訂工作台工作假設`,
+        source: `依據：當前作用域上下文 · Default ${tierLabel}`,
+        impact: '待裁決狀態，採用後寫入事實庫並保留溯源記錄',
+        acceptedText: '已採用並同步至當前工作台事實庫',
+        rejectedText: '已拒絕該候選修改，原結論不受影響',
+        verdict: 'pending',
+      },
+    };
+  }
+
+  if (gammaActive) {
+    return {
+      id,
+      role: 'assistant',
+      tier,
+      withGamma: true,
+      text: `已通过 Default · ${tierLabel} 联合 @Gamma 对「${shortText}」进行反方压力测试，定位到 1 处前提脆弱点并整理为待裁决提案：`,
+      proposal: {
+        id: `${id}-p`,
+        title: `补充反向边界条件：针对「${shortTitle}」设置验证门槛`,
+        source: `依据：@Gamma 反方对照 · Default ${tierLabel} 推演`,
+        impact: '新增 1 条待审阅约束（未采用前不污染已确认事实）',
+        acceptedText: '已采纳该约束并写入当前上下文规则集',
+        rejectedText: '已跳过该约束建议，维持原有假设',
+        verdict: 'pending',
+      },
+    };
+  }
+
+  if (scenarioId === 'passport' || /交接|passport|摘要|打包/i.test(trimmed)) {
+    return {
+      id,
+      role: 'assistant',
+      tier,
+      text: `已按 Default · ${tierLabel} 提取已裁决事实与当前阻塞点，生成可跨工具复用的增量交接提案：`,
+      proposal: {
+        id: `${id}-p`,
+        title: `更新交接快照要点：纳入「${shortTitle}」`,
+        source: `依据：已确认事实边界 · Default ${tierLabel} 归纳`,
+        impact: '仅追加 1 条交接条目，原始资料保持只读',
+        acceptedText: '已更新至 Context Passport 最新版',
+        rejectedText: '已忽略该补充条目',
+        verdict: 'pending',
+      },
+    };
+  }
+
+  return {
+    id,
+    role: 'assistant',
+    tier,
+    text: `已使用 Default · ${tierLabel} 结合当前勾选上下文完成推演。为保证事实库零污染，以下修改建议已隔离为候选提案，等待你的裁决：`,
+    proposal: {
+      id: `${id}-p`,
+      title: `基于「${shortTitle}」修订工作台工作假设`,
+      source: `依据：当前作用域上下文 · Default ${tierLabel}`,
+      impact: '待裁决状态，采用后写入事实库并保留溯源记录',
+      acceptedText: '已采用并同步至当前工作台事实库',
+      rejectedText: '已拒绝该候选修改，原结论不受影响',
+      verdict: 'pending',
+    },
+  };
+}
 
 export const LoginPage: React.FC<LoginPageProps> = ({ initialMode = 'login' }) => {
   const store = useGscStore();
+  const { language, t, fmt } = useI18n();
   const [mode, setMode] = useState<'login' | 'register'>(initialMode);
+
+  const roleOptions: Array<{ id: UserRole; label: string; hint: string }> = [
+    { id: 'owner', label: t.auth.roleOwner, hint: t.auth.roleOwnerHint },
+    { id: 'editor', label: t.auth.roleEditor, hint: t.auth.roleEditorHint },
+    { id: 'viewer', label: t.auth.roleViewer, hint: t.auth.roleViewerHint },
+  ];
+
+  const showcaseScenarios = getShowcaseScenarios(language);
 
   useEffect(() => {
     setMode(initialMode);
@@ -115,13 +553,133 @@ export const LoginPage: React.FC<LoginPageProps> = ({ initialMode = 'login' }) =
   const [runOnboarding, setRunOnboarding] = useState(true);
   const [regError, setRegError] = useState<string | null>(null);
 
-  // 右侧 Anthropic 风格产品展示卡交互状态
+  // 右侧可交互工作台沙盒状态
   const [scenarioIndex, setScenarioIndex] = useState(0);
-  const [demoVerdict, setDemoVerdict] = useState<'pending' | 'accepted' | 'rejected'>('pending');
+  const [threadsByScenario, setThreadsByScenario] = useState<Record<string, SandboxMessage[]>>(
+    () => createInitialThreads(language)
+  );
+  const [sandboxDraft, setSandboxDraft] = useState('');
+  const [sandboxTier, setSandboxTier] = useState<ModelTierId>('heavy');
+  const [sandboxGamma, setSandboxGamma] = useState(false);
+  const [sandboxThinking, setSandboxThinking] = useState(false);
+  const streamEndRef = useRef<HTMLDivElement>(null);
+  const replyTimerRef = useRef<number | null>(null);
+
+  // Sync default scenario messages when language switches while preserving custom prompts/verdicts
+  useEffect(() => {
+    const localized = getShowcaseScenarios(language);
+    setThreadsByScenario((prev) => {
+      const next: Record<string, SandboxMessage[]> = {};
+      for (const sc of localized) {
+        const existing = prev[sc.id] ?? [];
+        const hasExtra = existing.length > sc.initialMessages.length;
+        if (hasExtra) {
+          next[sc.id] = existing;
+        } else {
+          next[sc.id] = sc.initialMessages.map((m) => {
+            const old = existing.find((o) => o.id === m.id);
+            return {
+              ...m,
+              proposal: m.proposal
+                ? {
+                    ...m.proposal,
+                    verdict: old?.proposal?.verdict ?? m.proposal.verdict,
+                  }
+                : undefined,
+            };
+          });
+        }
+      }
+      return next;
+    });
+  }, [language]);
 
   const selectedUser =
     store.users.find((u) => u.id === selectedUserId) ?? store.users[0];
-  const activeScenario = SHOWCASE_SCENARIOS[scenarioIndex] ?? SHOWCASE_SCENARIOS[0];
+  const activeScenario = showcaseScenarios[scenarioIndex] ?? showcaseScenarios[0];
+  const activeMessages = threadsByScenario[activeScenario.id] ?? activeScenario.initialMessages;
+
+  useEffect(() => {
+    return () => {
+      if (replyTimerRef.current !== null) {
+        window.clearTimeout(replyTimerRef.current);
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    streamEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
+  }, [activeMessages.length, sandboxThinking, scenarioIndex]);
+
+  const handleVerdictChange = (
+    scenarioId: string,
+    proposalId: string,
+    verdict: ProposalVerdict
+  ) => {
+    setThreadsByScenario((prev) => ({
+      ...prev,
+      [scenarioId]: (prev[scenarioId] ?? []).map((msg) =>
+        msg.proposal && msg.proposal.id === proposalId
+          ? { ...msg, proposal: { ...msg.proposal, verdict } }
+          : msg
+      ),
+    }));
+  };
+
+  const handleSandboxSend = (rawText?: string) => {
+    const text = (rawText ?? sandboxDraft).trim();
+    if (!text || sandboxThinking) return;
+
+    const targetScenarioId = activeScenario.id;
+    const usedTier = sandboxTier;
+    const usedGamma = sandboxGamma;
+    const userMsg: SandboxMessage = {
+      id: `sb-u-${Date.now()}`,
+      role: 'user',
+      text: usedGamma && !/@gamma/i.test(text) ? `@Gamma ${text}` : text,
+    };
+
+    setThreadsByScenario((prev) => ({
+      ...prev,
+      [targetScenarioId]: [...(prev[targetScenarioId] ?? []), userMsg],
+    }));
+    if (rawText === undefined) {
+      setSandboxDraft('');
+    }
+    setSandboxThinking(true);
+
+    if (replyTimerRef.current !== null) {
+      window.clearTimeout(replyTimerRef.current);
+    }
+    replyTimerRef.current = window.setTimeout(() => {
+      const assistantMsg = buildSandboxReply(text, targetScenarioId, usedTier, usedGamma, language);
+      setThreadsByScenario((prev) => ({
+        ...prev,
+        [targetScenarioId]: [...(prev[targetScenarioId] ?? []), assistantMsg],
+      }));
+      setSandboxThinking(false);
+    }, 420);
+  };
+
+  const handleResetActiveScenario = () => {
+    if (replyTimerRef.current !== null) {
+      window.clearTimeout(replyTimerRef.current);
+      replyTimerRef.current = null;
+    }
+    setSandboxThinking(false);
+    setSandboxDraft('');
+    setThreadsByScenario((prev) => ({
+      ...prev,
+      [activeScenario.id]: activeScenario.initialMessages.map((m) => ({
+        ...m,
+        proposal: m.proposal ? { ...m.proposal } : undefined,
+      })),
+    }));
+  };
+
+  const hasCustomActivity =
+    activeMessages.length > activeScenario.initialMessages.length ||
+    activeMessages.some((m) => m.proposal && m.proposal.verdict !== 'pending');
 
   const switchMode = (next: 'login' | 'register') => {
     setMode(next);
@@ -141,11 +699,11 @@ export const LoginPage: React.FC<LoginPageProps> = ({ initialMode = 'login' }) =
     e.preventDefault();
     const email = loginEmail.trim();
     if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      setLoginError('请输入格式正确的邮箱地址（例如 ceaser@gsc.local）。');
+      setLoginError(t.auth.emailInvalidError);
       return;
     }
     if (loginPasscode.trim().length < 4) {
-      setLoginError('请输入至少 4 位的本地访问口令。');
+      setLoginError(t.auth.passcodeShortError);
       return;
     }
     setLoginError(null);
@@ -164,15 +722,15 @@ export const LoginPage: React.FC<LoginPageProps> = ({ initialMode = 'login' }) =
     const name = regName.trim();
     const email = regEmail.trim();
     if (name.length < 1) {
-      setRegError('请填写你的工作台称呼。');
+      setRegError(t.auth.nameRequiredError);
       return;
     }
     if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      setRegError('请填写有效邮箱或本地标识（例如 lin@studio.local）。');
+      setRegError(t.auth.regEmailInvalidError);
       return;
     }
     if (regPasscode.trim().length > 0 && regPasscode.trim().length < 4) {
-      setRegError('若设置本地访问口令，长度至少为 4 位。');
+      setRegError(t.auth.regPasscodeShortError);
       return;
     }
     setRegError(null);
@@ -186,9 +744,13 @@ export const LoginPage: React.FC<LoginPageProps> = ({ initialMode = 'login' }) =
     navigate(runOnboarding ? '/onboarding' : store.settings.defaultLanding || '/');
   };
 
-  const previewInitial = regName.trim() ? regName.trim().slice(0, 1).toUpperCase() : '新';
+  const previewInitial = regName.trim()
+    ? regName.trim().slice(0, 1).toUpperCase()
+    : language === 'en-US'
+    ? 'N'
+    : '新';
   const previewRoleLabel =
-    ROLE_OPTIONS.find((r) => r.id === regRole)?.label ?? '所有者';
+    roleOptions.find((r) => r.id === regRole)?.label ?? t.auth.roleOwner;
 
   return (
     <div className="gsc-page-enter min-h-screen grid grid-cols-1 lg:grid-cols-2 bg-[var(--gsc-canvas)] text-[var(--gsc-ink-primary)]">
@@ -202,26 +764,27 @@ export const LoginPage: React.FC<LoginPageProps> = ({ initialMode = 'login' }) =
             type="button"
             onClick={() => navigate('/')}
             className="flex items-center text-[var(--gsc-ink-primary)] cursor-pointer"
-            aria-label="返回开始页"
+            aria-label={t.common.backToWorkspace}
           >
             <GSCLogo height={22} />
           </button>
 
           <div className="flex items-center gap-2">
+            <LanguageQuickSwitch compact />
             <button
               type="button"
               onClick={() => navigate('/')}
-              className="inline-flex h-8 items-center gap-1.5 rounded-[8px] px-2.5 text-[12px] font-medium text-[var(--gsc-ink-secondary)] hover:bg-[var(--gsc-surface-muted)] hover:text-[var(--gsc-ink-primary)] transition-colors cursor-pointer"
+              className="inline-flex h-8 items-center gap-1.5 rounded-[8px] px-2.5 text-[12px] font-medium text-[var(--gsc-ink-secondary)] hover:bg-[var(--gsc-surface-muted)] hover:text-[var(--gsc-ink-primary)] transition-colors cursor-pointer whitespace-nowrap"
             >
               <ArrowLeft className="h-3.5 w-3.5" strokeWidth={1.8} />
-              <span>回到工作台</span>
+              <span>{t.common.backToWorkspace}</span>
             </button>
             <button
               type="button"
               onClick={() => gscActions.toggleTheme()}
               className="gsc-machined-keycap inline-flex h-8 w-8 items-center justify-center rounded-[8px] text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)] cursor-pointer"
-              aria-label="切换明暗主题"
-              title={store.settings.theme === 'light' ? '切换深色模式' : '切换浅色模式'}
+              aria-label={t.common.toggleTheme}
+              title={store.settings.theme === 'light' ? t.common.switchToDark : t.common.switchToLight}
             >
               {store.settings.theme === 'light' ? (
                 <Moon className="h-4 w-4" strokeWidth={1.8} />
@@ -237,13 +800,13 @@ export const LoginPage: React.FC<LoginPageProps> = ({ initialMode = 'login' }) =
           {/* Editorial Serif Headline Block */}
           <div className="text-center space-y-2.5">
             <h1 className="font-serif text-[34px] sm:text-[40px] font-normal tracking-[-0.025em] leading-[1.12] text-balance text-[var(--gsc-ink-primary)]">
-              {mode === 'login' ? '思考有据，裁决由你' : '开启你的思考工作台'}
+              {mode === 'login' ? t.auth.loginTitle : t.auth.registerTitle}
             </h1>
-            <p className="text-[14px] text-[var(--gsc-ink-secondary)] leading-relaxed">
-              {mode === 'login'
-                ? '人类与 Agent 共同的上下文基础设施，让每次归纳都可追溯。'
-                : '创建本地协作身份，将零散资料转化为可验证事实库。'}
-            </p>
+            {mode === 'register' && (
+              <p className="text-[14px] text-[var(--gsc-ink-secondary)] leading-relaxed">
+                {t.auth.registerSubtitle}
+              </p>
+            )}
           </div>
 
           {/* Crisp Framed Auth Card (Anthropic claude.ai/login structure) */}
@@ -265,7 +828,9 @@ export const LoginPage: React.FC<LoginPageProps> = ({ initialMode = 'login' }) =
                         {selectedUser?.initial ?? 'C'}
                       </span>
                       <span className="truncate">
-                        以 {selectedUser?.name ?? 'Ceaser'} 身份快速继续
+                        {fmt(t.auth.quickContinueAs, {
+                          name: selectedUser?.name ?? 'Ceaser',
+                        })}
                       </span>
                     </button>
 
@@ -273,8 +838,8 @@ export const LoginPage: React.FC<LoginPageProps> = ({ initialMode = 'login' }) =
                       type="button"
                       onClick={() => setUserDropdownOpen((v) => !v)}
                       aria-expanded={userDropdownOpen}
-                      aria-label="切换本机已保存账户"
-                      title="切换其他本机账户"
+                      aria-label={t.auth.switchSavedAccountAria}
+                      title={t.auth.switchSavedAccountAria}
                       className="gsc-machined-keycap h-11 w-11 shrink-0 rounded-[10px] inline-flex items-center justify-center text-[var(--gsc-ink-secondary)] hover:text-[var(--gsc-ink-primary)] cursor-pointer"
                     >
                       <ChevronDown
@@ -290,14 +855,14 @@ export const LoginPage: React.FC<LoginPageProps> = ({ initialMode = 'login' }) =
                   {userDropdownOpen && (
                     <div
                       role="listbox"
-                      aria-label="本机已保存身份"
+                      aria-label={t.auth.savedIdentitiesHeading}
                       className="cf-card gsc-row-drop-in absolute left-0 right-0 top-full mt-1.5 z-30 p-1.5 space-y-0.5"
                       style={{ boxShadow: 'var(--shadow-overlay)' }}
                     >
                       <div className="px-2.5 py-1 text-[11px] font-medium text-[var(--gsc-ink-muted)] flex items-center justify-between">
-                        <span>本机已保存身份</span>
+                        <span>{t.auth.savedIdentitiesHeading}</span>
                         <span className="font-mono-tabular tabular-nums">
-                          {store.users.length} 个
+                          {fmt(t.auth.accountsCount, { count: store.users.length })}
                         </span>
                       </div>
                       {store.users.map((u) => {
@@ -351,7 +916,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ initialMode = 'login' }) =
                 <div className="flex items-center gap-3">
                   <div className="h-[1px] flex-1 bg-[var(--gsc-border)]" />
                   <span className="text-[11px] font-medium text-[var(--gsc-ink-muted)]">
-                    或
+                    {t.auth.orDivider}
                   </span>
                   <div className="h-[1px] flex-1 bg-[var(--gsc-border)]" />
                 </div>
@@ -363,7 +928,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ initialMode = 'login' }) =
                       htmlFor="login-email"
                       className="sr-only"
                     >
-                      工作台邮箱
+                      {t.auth.emailSrLabel}
                     </label>
                     <input
                       id="login-email"
@@ -373,14 +938,14 @@ export const LoginPage: React.FC<LoginPageProps> = ({ initialMode = 'login' }) =
                         setLoginEmail(e.target.value);
                         if (loginError) setLoginError(null);
                       }}
-                      placeholder="输入你的工作台邮箱（如 ceaser@gsc.local）"
+                      placeholder={t.auth.emailPlaceholder}
                       className="cf-input-well w-full h-11 rounded-[10px] border border-[var(--gsc-border-strong)]/70 bg-[var(--gsc-canvas)]/70 px-3.5 text-[13.5px] text-[var(--gsc-ink-primary)] placeholder:text-[var(--gsc-ink-muted)] focus:outline-none focus:border-[var(--cf-orange)]"
                     />
                   </div>
 
                   <div className="relative">
                     <label htmlFor="login-passcode" className="sr-only">
-                      访问口令
+                      {t.auth.passcodeSrLabel}
                     </label>
                     <input
                       id="login-passcode"
@@ -390,14 +955,14 @@ export const LoginPage: React.FC<LoginPageProps> = ({ initialMode = 'login' }) =
                         setLoginPasscode(e.target.value);
                         if (loginError) setLoginError(null);
                       }}
-                      placeholder="输入本地访问口令（至少 4 位）"
+                      placeholder={t.auth.passcodePlaceholder}
                       className="cf-input-well w-full h-11 rounded-[10px] border border-[var(--gsc-border-strong)]/70 bg-[var(--gsc-canvas)]/70 pl-3.5 pr-10 text-[13.5px] text-[var(--gsc-ink-primary)] placeholder:text-[var(--gsc-ink-muted)] focus:outline-none focus:border-[var(--cf-orange)]"
                     />
                     <button
                       type="button"
                       onClick={() => setShowLoginPass((v) => !v)}
                       className="absolute right-3 top-3 text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)] cursor-pointer"
-                      aria-label={showLoginPass ? '隐藏口令' : '显示口令'}
+                      aria-label={showLoginPass ? t.auth.hidePasscode : t.auth.showPasscode}
                     >
                       {showLoginPass ? (
                         <EyeOff className="h-4 w-4" strokeWidth={1.7} />
@@ -417,12 +982,12 @@ export const LoginPage: React.FC<LoginPageProps> = ({ initialMode = 'login' }) =
                     type="submit"
                     className="cf-keycap w-full h-11 rounded-[10px] bg-[var(--gsc-ink-primary)] text-[var(--gsc-canvas)] text-[13.5px] font-semibold hover:opacity-90 transition-opacity cursor-pointer"
                   >
-                    使用邮箱继续
+                    {t.auth.continueWithEmail}
                   </button>
                 </form>
 
                 <p className="text-center text-[11.5px] leading-relaxed text-[var(--gsc-ink-muted)]">
-                  本地沙盒凭证仅用于当前浏览器工作台，不会上传外部服务器。
+                  {t.auth.localSandboxNotice}
                 </p>
               </>
             ) : (
@@ -435,13 +1000,14 @@ export const LoginPage: React.FC<LoginPageProps> = ({ initialMode = 'login' }) =
                   </span>
                   <div className="min-w-0">
                     <div className="text-[13.5px] font-semibold text-[var(--gsc-ink-primary)] truncate">
-                      {regName.trim() || '未命名新身份'}
+                      {regName.trim() || t.auth.unnamedIdentity}
                       <span className="ml-1.5 text-[12px] font-normal text-[var(--gsc-ink-muted)]">
                         · {previewRoleLabel}
                       </span>
                     </div>
                     <div className="text-[11.5px] text-[var(--gsc-ink-muted)] truncate">
-                      {regEmail.trim() || '等待填入邮箱'} · 伴灵 {regCompanion.trim() || 'Tau'}
+                      {regEmail.trim() || t.auth.waitingEmail} · {t.auth.companionPrefix}{' '}
+                      {regCompanion.trim() || 'Tau'}
                     </div>
                   </div>
                 </div>
@@ -452,7 +1018,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ initialMode = 'login' }) =
                       htmlFor="reg-name"
                       className="block text-[11.5px] font-medium text-[var(--gsc-ink-secondary)]"
                     >
-                      你的称呼
+                      {t.auth.regNameLabel}
                     </label>
                     <input
                       id="reg-name"
@@ -462,7 +1028,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ initialMode = 'login' }) =
                         setRegName(e.target.value);
                         if (regError) setRegError(null);
                       }}
-                      placeholder="例如 Lin"
+                      placeholder={t.auth.regNamePlaceholder}
                       className="cf-input-well w-full h-10 rounded-[9px] border border-[var(--gsc-border-strong)]/70 bg-[var(--gsc-canvas)]/70 px-3 text-[13px] focus:outline-none focus:border-[var(--cf-orange)]"
                     />
                   </div>
@@ -471,14 +1037,14 @@ export const LoginPage: React.FC<LoginPageProps> = ({ initialMode = 'login' }) =
                       htmlFor="reg-companion"
                       className="block text-[11.5px] font-medium text-[var(--gsc-ink-secondary)]"
                     >
-                      主伴灵名称
+                      {t.auth.regCompanionLabel}
                     </label>
                     <input
                       id="reg-companion"
                       type="text"
                       value={regCompanion}
                       onChange={(e) => setRegCompanion(e.target.value)}
-                      placeholder="默认 Tau"
+                      placeholder={t.auth.regCompanionPlaceholder}
                       className="cf-input-well w-full h-10 rounded-[9px] border border-[var(--gsc-border-strong)]/70 bg-[var(--gsc-canvas)]/70 px-3 text-[13px] focus:outline-none focus:border-[var(--cf-orange)]"
                     />
                   </div>
@@ -489,7 +1055,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ initialMode = 'login' }) =
                     htmlFor="reg-email"
                     className="block text-[11.5px] font-medium text-[var(--gsc-ink-secondary)]"
                   >
-                    邮箱或本地标识
+                    {t.auth.regEmailLabel}
                   </label>
                   <input
                     id="reg-email"
@@ -499,7 +1065,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ initialMode = 'login' }) =
                       setRegEmail(e.target.value);
                       if (regError) setRegError(null);
                     }}
-                    placeholder="例如 lin@studio.local"
+                    placeholder={t.auth.regEmailPlaceholder}
                     className="cf-input-well w-full h-10 rounded-[9px] border border-[var(--gsc-border-strong)]/70 bg-[var(--gsc-canvas)]/70 px-3 text-[13px] focus:outline-none focus:border-[var(--cf-orange)]"
                   />
                 </div>
@@ -509,7 +1075,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ initialMode = 'login' }) =
                     htmlFor="reg-passcode"
                     className="block text-[11.5px] font-medium text-[var(--gsc-ink-secondary)]"
                   >
-                    访问口令（可选，若填写至少 4 位）
+                    {t.auth.regPasscodeLabel}
                   </label>
                   <div className="relative">
                     <input
@@ -520,14 +1086,14 @@ export const LoginPage: React.FC<LoginPageProps> = ({ initialMode = 'login' }) =
                         setRegPasscode(e.target.value);
                         if (regError) setRegError(null);
                       }}
-                      placeholder="留空则默认免密快切"
+                      placeholder={t.auth.regPasscodePlaceholder}
                       className="cf-input-well w-full h-10 rounded-[9px] border border-[var(--gsc-border-strong)]/70 bg-[var(--gsc-canvas)]/70 pl-3 pr-9 text-[13px] focus:outline-none focus:border-[var(--cf-orange)]"
                     />
                     <button
                       type="button"
                       onClick={() => setShowRegPass((v) => !v)}
                       className="absolute right-2.5 top-2.5 text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)] cursor-pointer"
-                      aria-label={showRegPass ? '隐藏口令' : '显示口令'}
+                      aria-label={showRegPass ? t.auth.hidePasscode : t.auth.showPasscode}
                     >
                       {showRegPass ? (
                         <EyeOff className="h-4 w-4" strokeWidth={1.7} />
@@ -540,14 +1106,14 @@ export const LoginPage: React.FC<LoginPageProps> = ({ initialMode = 'login' }) =
 
                 <div className="space-y-1.5">
                   <div className="text-[11.5px] font-medium text-[var(--gsc-ink-secondary)]">
-                    工作台权限
+                    {t.auth.regRoleLabel}
                   </div>
                   <div
                     className="grid grid-cols-3 gap-2"
                     role="radiogroup"
-                    aria-label="选择工作台角色"
+                    aria-label={t.auth.regRoleLabel}
                   >
-                    {ROLE_OPTIONS.map((r) => {
+                    {roleOptions.map((r) => {
                       const active = regRole === r.id;
                       return (
                         <button
@@ -579,7 +1145,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ initialMode = 'login' }) =
                     onChange={(e) => setRunOnboarding(e.target.checked)}
                     className="h-4 w-4 accent-[var(--cf-orange)] rounded"
                   />
-                  <span>创建后立即进入 4 步上下文校准引导</span>
+                  <span>{t.auth.regOnboardingCheck}</span>
                 </label>
 
                 {regError && (
@@ -592,7 +1158,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ initialMode = 'login' }) =
                   type="submit"
                   className="cf-keycap w-full h-11 rounded-[10px] bg-[var(--gsc-ink-primary)] text-[var(--gsc-canvas)] text-[13.5px] font-semibold hover:opacity-90 transition-opacity cursor-pointer"
                 >
-                  创建本地账户并继续
+                  {t.auth.createAccountSubmit}
                 </button>
               </form>
             )}
@@ -602,24 +1168,24 @@ export const LoginPage: React.FC<LoginPageProps> = ({ initialMode = 'login' }) =
           <div className="text-center text-[13px] text-[var(--gsc-ink-secondary)]">
             {mode === 'login' ? (
               <>
-                <span>还没有工作台账户？</span>
+                <span>{t.auth.noAccountPrompt}</span>
                 <button
                   type="button"
                   onClick={() => switchMode('register')}
                   className="ml-1.5 font-semibold text-[var(--gsc-ink-primary)] underline underline-offset-4 decoration-[var(--gsc-border-strong)] hover:decoration-[var(--cf-orange)] cursor-pointer"
                 >
-                  创建本地身份
+                  {t.auth.createLocalIdentityBtn}
                 </button>
               </>
             ) : (
               <>
-                <span>已有本地身份？</span>
+                <span>{t.auth.hasAccountPrompt}</span>
                 <button
                   type="button"
                   onClick={() => switchMode('login')}
                   className="ml-1.5 font-semibold text-[var(--gsc-ink-primary)] underline underline-offset-4 decoration-[var(--gsc-border-strong)] hover:decoration-[var(--cf-orange)] cursor-pointer"
                 >
-                  返回登录
+                  {t.auth.backToLoginBtn}
                 </button>
               </>
             )}
@@ -628,22 +1194,18 @@ export const LoginPage: React.FC<LoginPageProps> = ({ initialMode = 'login' }) =
 
         {/* Quiet Editorial Footer */}
         <footer className="flex items-center justify-between text-[11.5px] text-[var(--gsc-ink-muted)]">
-          <span>GSC Workspace</span>
-          <span className="inline-flex items-center gap-1.5">
-            <ShieldCheck className="h-3.5 w-3.5" strokeWidth={1.8} />
-            <span>机器只提议 · 人裁决后成为事实</span>
-          </span>
+          <span>{t.common.appName}</span>
         </footer>
       </div>
 
       {/* ==================================================================== */}
-      {/* RIGHT COLUMN (50%): Anthropic-Style Padded Interactive Showcase      */}
+      {/* RIGHT COLUMN (50%): Interactive Anthropic-Style Showcase Sandbox     */}
       {/* ==================================================================== */}
       <aside
-        aria-label="GSC 交互工作流示例"
+        aria-label={t.auth.sandboxAria}
         className="p-3 sm:p-4 lg:p-5 flex"
       >
-        <div className="relative flex-1 rounded-[24px] border border-[var(--gsc-border)] bg-[#EFECE6] dark:bg-[#17181C] overflow-hidden flex flex-col justify-between p-6 sm:p-8 lg:p-10">
+        <div className="relative flex-1 rounded-[24px] border border-[var(--gsc-border)] bg-[#EFECE6] dark:bg-[#17181C] overflow-hidden flex flex-col justify-between p-5 sm:p-7 lg:p-8">
           {/* Subtle Ambient Light Wash (Cool Sapphire / Tau — zero orange) */}
           <div
             aria-hidden="true"
@@ -654,15 +1216,10 @@ export const LoginPage: React.FC<LoginPageProps> = ({ initialMode = 'login' }) =
             }}
           />
 
-          {/* Top Editorial Scenario Switcher */}
-          <div className="relative z-10 flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-2 text-[12px] font-medium text-[var(--gsc-ink-secondary)]">
-              <Sparkles className="h-3.5 w-3.5 text-[var(--cf-orange)]" strokeWidth={2} />
-              <span>真实工作台切片</span>
-            </div>
-
-            <div className="flex items-center gap-1.5" role="tablist" aria-label="演示场景切换">
-              {SHOWCASE_SCENARIOS.map((sc, idx) => {
+          {/* Top Scenario Switcher + Reset */}
+          <div className="relative z-10 flex flex-wrap items-center justify-between gap-2.5">
+            <div className="flex flex-wrap items-center gap-1.5" role="tablist" aria-label={t.auth.sandboxTabsAria}>
+              {showcaseScenarios.map((sc, idx) => {
                 const active = idx === scenarioIndex;
                 return (
                   <button
@@ -670,14 +1227,11 @@ export const LoginPage: React.FC<LoginPageProps> = ({ initialMode = 'login' }) =
                     type="button"
                     role="tab"
                     aria-selected={active}
-                    onClick={() => {
-                      setScenarioIndex(idx);
-                      setDemoVerdict('pending');
-                    }}
-                    className={`h-7 rounded-[7px] px-2.5 text-[11.5px] transition-all cursor-pointer whitespace-nowrap ${
+                    onClick={() => setScenarioIndex(idx)}
+                    className={`h-8 rounded-[8px] px-3 text-[12px] transition-all cursor-pointer whitespace-nowrap ${
                       active
                         ? 'bg-[var(--gsc-surface)] text-[var(--gsc-ink-primary)] font-semibold shadow-[var(--shadow-btn-secondary)] border border-[var(--gsc-border)]'
-                        : 'text-[var(--gsc-ink-secondary)] hover:text-[var(--gsc-ink-primary)]'
+                        : 'text-[var(--gsc-ink-secondary)] hover:text-[var(--gsc-ink-primary)] hover:bg-[var(--gsc-surface)]/45'
                     }`}
                   >
                     {sc.tabLabel}
@@ -685,133 +1239,285 @@ export const LoginPage: React.FC<LoginPageProps> = ({ initialMode = 'login' }) =
                 );
               })}
             </div>
+
+            {hasCustomActivity && (
+              <button
+                type="button"
+                onClick={handleResetActiveScenario}
+                className="inline-flex h-7 items-center gap-1.5 rounded-[7px] border border-[var(--gsc-border)] bg-[var(--gsc-surface)]/75 px-2.5 text-[11.5px] font-medium text-[var(--gsc-ink-secondary)] hover:text-[var(--gsc-ink-primary)] hover:bg-[var(--gsc-surface)] transition-colors cursor-pointer whitespace-nowrap"
+              >
+                <RotateCcw className="h-3 w-3" strokeWidth={2} />
+                <span>{t.auth.sandboxResetExample}</span>
+              </button>
+            )}
           </div>
 
-          {/* Center Floating Interactive Artifact Card (Claude-style conversation + artifact) */}
-          <div className="relative z-10 my-8 w-full max-w-[500px] mx-auto">
-            <div className="rounded-[18px] border border-[var(--gsc-border)] bg-[var(--gsc-surface)] shadow-[var(--shadow-overlay)] overflow-hidden">
-              {/* Simulated Conversation Stream */}
-              <div className="p-5 sm:p-6 space-y-5">
-                {/* User Message Bubble */}
-                <div className="flex justify-end">
-                  <div className="max-w-[88%] rounded-[14px] rounded-tr-[4px] bg-[var(--gsc-surface-muted)] px-4 py-2.5 text-[13px] text-[var(--gsc-ink-primary)] leading-relaxed">
-                    {activeScenario.userPrompt}
+          {/* Center Interactive Floating Conversation + Proposal Card */}
+          <div className="relative z-10 my-5 w-full max-w-[520px] mx-auto">
+            <div className="rounded-[18px] border border-[var(--gsc-border)] bg-[var(--gsc-surface)] shadow-[var(--shadow-overlay)] overflow-hidden flex flex-col">
+              {/* Live Scrollable Conversation Stream */}
+              <div className="p-5 sm:p-6 space-y-5 max-h-[410px] overflow-y-auto">
+                {activeMessages.map((msg) =>
+                  msg.role === 'user' ? (
+                    <div key={msg.id} className="flex justify-end">
+                      <div className="max-w-[88%] rounded-[14px] rounded-tr-[4px] bg-[var(--gsc-surface-muted)] px-4 py-2.5 text-[13px] text-[var(--gsc-ink-primary)] leading-relaxed">
+                        {msg.text}
+                      </div>
+                    </div>
+                  ) : (
+                    <div key={msg.id} className="flex items-start gap-3">
+                      <div className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-[var(--gsc-border)] bg-[var(--gsc-surface)]">
+                        <TauSpirit size={19} />
+                      </div>
+
+                      <div className="min-w-0 flex-1 space-y-3">
+                        <div className="space-y-1">
+                          {(msg.tier || msg.withGamma) && (
+                            <div className="flex items-center gap-2 text-[10.5px] font-medium text-[var(--gsc-ink-muted)]">
+                              {msg.tier && (
+                                <span className="uppercase tracking-[0.04em]">
+                                  Default · {msg.tier}
+                                </span>
+                              )}
+                              {msg.withGamma && <span>· {t.auth.sandboxCrossVerified}</span>}
+                            </div>
+                          )}
+                          <p className="text-[13px] leading-[1.6] text-[var(--gsc-ink-secondary)]">
+                            {msg.text}
+                          </p>
+                        </div>
+
+                        {msg.proposal && (
+                          <div className="rounded-[12px] border border-[var(--gsc-border-strong)]/80 bg-[var(--gsc-canvas)]/70 p-4 space-y-3">
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="inline-flex items-center gap-1.5 text-[11.5px] font-medium text-[var(--gsc-ink-muted)]">
+                                <GammaSpirit size={16} />
+                                <span>{t.auth.sandboxCandidateProposal}</span>
+                              </span>
+                              {msg.proposal.verdict === 'pending' ? (
+                                <PendingMarker />
+                              ) : (
+                                <span
+                                  className={`text-[11.5px] font-semibold ${
+                                    msg.proposal.verdict === 'accepted'
+                                      ? 'text-[var(--gsc-emerald)]'
+                                      : 'text-[var(--gsc-ink-muted)]'
+                                  }`}
+                                >
+                                  {msg.proposal.verdict === 'accepted'
+                                    ? t.auth.sandboxWrittenToFacts
+                                    : t.auth.sandboxSkippedProposal}
+                                </span>
+                              )}
+                            </div>
+
+                            <div className="text-[13.5px] font-semibold text-[var(--gsc-ink-primary)] leading-snug">
+                              {msg.proposal.title}
+                            </div>
+
+                            <div className="text-[11.5px] text-[var(--gsc-ink-muted)] leading-relaxed">
+                              {msg.proposal.source} · {msg.proposal.impact}
+                            </div>
+
+                            <div className="flex items-center justify-between gap-2 pt-0.5">
+                              <div className="flex items-center gap-2">
+                                <ActionButton
+                                  size="sm"
+                                  variant={
+                                    msg.proposal.verdict === 'accepted' ? 'tau' : 'outline'
+                                  }
+                                  onClick={() =>
+                                    handleVerdictChange(
+                                      activeScenario.id,
+                                      msg.proposal!.id,
+                                      'accepted'
+                                    )
+                                  }
+                                >
+                                  <Check className="h-3.5 w-3.5" strokeWidth={2} />
+                                  <span>
+                                    {msg.proposal.verdict === 'accepted'
+                                      ? t.auth.sandboxAdopted
+                                      : t.auth.sandboxAdopt}
+                                  </span>
+                                </ActionButton>
+                                <ActionButton
+                                  size="sm"
+                                  variant={
+                                    msg.proposal.verdict === 'rejected' ? 'primary' : 'outline'
+                                  }
+                                  onClick={() =>
+                                    handleVerdictChange(
+                                      activeScenario.id,
+                                      msg.proposal!.id,
+                                      'rejected'
+                                    )
+                                  }
+                                >
+                                  <X className="h-3.5 w-3.5" strokeWidth={2} />
+                                  <span>
+                                    {msg.proposal.verdict === 'rejected'
+                                      ? t.auth.sandboxRejected
+                                      : t.auth.sandboxReject}
+                                  </span>
+                                </ActionButton>
+                              </div>
+
+                              {msg.proposal.verdict !== 'pending' && (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    handleVerdictChange(
+                                      activeScenario.id,
+                                      msg.proposal!.id,
+                                      'pending'
+                                    )
+                                  }
+                                  className="inline-flex items-center gap-1 text-[11.5px] font-medium text-[var(--cf-blue)] hover:underline cursor-pointer"
+                                >
+                                  <RotateCcw className="h-3 w-3" strokeWidth={2} />
+                                  <span>{t.common.reset}</span>
+                                </button>
+                              )}
+                            </div>
+
+                            {msg.proposal.verdict !== 'pending' && (
+                              <div className="pt-2 border-t border-[var(--gsc-border-subtle)] text-[11.5px] text-[var(--gsc-ink-secondary)]">
+                                {msg.proposal.verdict === 'accepted'
+                                  ? msg.proposal.acceptedText
+                                  : msg.proposal.rejectedText}
+                              </div>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  )
+                )}
+
+                {sandboxThinking && (
+                  <div className="flex items-center gap-3 text-[12.5px] text-[var(--gsc-ink-muted)]">
+                    <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-[var(--gsc-border)] bg-[var(--gsc-surface)]">
+                      <TauSpirit size={19} />
+                    </div>
+                    <span className="inline-flex items-center gap-2">
+                      <Loader2 className="h-3.5 w-3.5 animate-spin text-[var(--cf-orange)]" />
+                      <span>{t.auth.sandboxThinking}</span>
+                    </span>
                   </div>
+                )}
+
+                <div ref={streamEndRef} />
+              </div>
+
+              {/* Interactive Follow-up Chips + Real Working Composer */}
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  handleSandboxSend();
+                }}
+                className="border-t border-[var(--gsc-border-subtle)] bg-[var(--gsc-surface-muted)]/40 px-4 pt-2.5 pb-3 space-y-2.5"
+              >
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {activeScenario.quickPrompts.map((qp) => (
+                    <button
+                      key={qp}
+                      type="button"
+                      disabled={sandboxThinking}
+                      onClick={() => handleSandboxSend(qp)}
+                      className="rounded-[7px] border border-[var(--gsc-border)] bg-[var(--gsc-surface)]/80 px-2.5 py-1 text-[11px] font-medium text-[var(--gsc-ink-secondary)] hover:text-[var(--gsc-ink-primary)] hover:border-[var(--gsc-border-strong)] transition-colors cursor-pointer disabled:opacity-50"
+                    >
+                      {qp}
+                    </button>
+                  ))}
                 </div>
 
-                {/* Companion Response + Interactive Proposal Card */}
-                <div className="flex items-start gap-3">
-                  <div className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-[var(--gsc-border)] bg-[var(--gsc-surface)]">
-                    <TauSpirit size={19} />
-                  </div>
+                <div className="flex items-center gap-2 rounded-[12px] border border-[var(--gsc-border)] bg-[var(--gsc-surface)] px-3 py-2 focus-within:border-[var(--cf-orange)] transition-colors">
+                  <input
+                    type="text"
+                    value={sandboxDraft}
+                    onChange={(e) => setSandboxDraft(e.target.value)}
+                    placeholder={t.auth.sandboxInputPlaceholder}
+                    aria-label={t.auth.sandboxInputPlaceholder}
+                    className="min-w-0 flex-1 bg-transparent text-[12.5px] text-[var(--gsc-ink-primary)] placeholder:text-[var(--gsc-ink-muted)] focus:outline-none"
+                  />
 
-                  <div className="min-w-0 flex-1 space-y-3.5">
-                    <p className="text-[13px] leading-[1.6] text-[var(--gsc-ink-secondary)]">
-                      {activeScenario.aiSummary}
-                    </p>
+                  <button
+                    type="submit"
+                    disabled={!sandboxDraft.trim() || sandboxThinking}
+                    aria-label={t.auth.sandboxSendAria}
+                    className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full transition-all ${
+                      sandboxDraft.trim() && !sandboxThinking
+                        ? 'bg-[var(--gsc-ink-primary)] text-[var(--gsc-canvas)] cursor-pointer hover:opacity-90'
+                        : 'bg-[var(--gsc-surface-muted)] text-[var(--gsc-ink-muted)] cursor-not-allowed'
+                    }`}
+                  >
+                    <ArrowUp className="h-3.5 w-3.5" strokeWidth={2.2} />
+                  </button>
+                </div>
 
-                    {/* Interactive Proposal Card */}
-                    <div className="rounded-[12px] border border-[var(--gsc-border-strong)]/80 bg-[var(--gsc-canvas)]/70 p-4 space-y-3">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="inline-flex items-center gap-1.5 text-[11.5px] font-medium text-[var(--gsc-ink-muted)]">
-                          <GammaSpirit size={16} />
-                          <span>候选提案</span>
-                        </span>
-                        {demoVerdict === 'pending' ? (
-                          <PendingMarker />
-                        ) : (
-                          <span
-                            className={`text-[11.5px] font-semibold ${
-                              demoVerdict === 'accepted'
-                                ? 'text-[var(--gsc-emerald)]'
-                                : 'text-[var(--gsc-ink-muted)]'
+                <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                  <div className="flex items-center gap-1.5">
+                    <span className="inline-flex items-center gap-1 font-medium text-[var(--gsc-ink-secondary)] pr-1">
+                      <Layers className="h-3 w-3 text-[var(--cf-orange)]" strokeWidth={2} />
+                      <span>{t.model.defaultLabel}</span>
+                    </span>
+
+                    <div
+                      role="radiogroup"
+                      aria-label={pickLang(language, {
+                        'zh-CN': '选择沙盒推理挡位',
+                        'zh-TW': '選擇沙盒推理檔位',
+                        'en-US': 'Select sandbox tier',
+                      })}
+                      className="inline-flex items-center rounded-[7px] bg-[var(--gsc-surface-muted)] p-0.5"
+                    >
+                      {(['fast', 'heavy', 'max'] as ModelTierId[]).map((tier) => {
+                        const active = sandboxTier === tier;
+                        const label =
+                          tier === 'fast' ? 'Fast' : tier === 'heavy' ? 'Heavy' : 'MAX';
+                        return (
+                          <button
+                            key={tier}
+                            type="button"
+                            role="radio"
+                            aria-checked={active}
+                            onClick={() => setSandboxTier(tier)}
+                            className={`rounded-[5px] px-2 py-0.5 text-[10.5px] font-semibold transition-all cursor-pointer ${
+                              active
+                                ? 'bg-[var(--gsc-surface)] text-[var(--gsc-ink-primary)] shadow-[var(--shadow-btn-secondary)]'
+                                : 'text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)]'
                             }`}
                           >
-                            {demoVerdict === 'accepted' ? '已写入事实库' : '已跳过该提议'}
-                          </span>
-                        )}
-                      </div>
-
-                      <div className="text-[13.5px] font-semibold text-[var(--gsc-ink-primary)] leading-snug">
-                        {activeScenario.proposalTitle}
-                      </div>
-
-                      <div className="text-[11.5px] text-[var(--gsc-ink-muted)] leading-relaxed">
-                        {activeScenario.proposalSource} · {activeScenario.proposalImpact}
-                      </div>
-
-                      <div className="flex items-center justify-between gap-2 pt-0.5">
-                        <div className="flex items-center gap-2">
-                          <ActionButton
-                            size="sm"
-                            variant={demoVerdict === 'accepted' ? 'tau' : 'outline'}
-                            onClick={() => setDemoVerdict('accepted')}
-                          >
-                            <Check className="h-3.5 w-3.5" strokeWidth={2} />
-                            <span>{demoVerdict === 'accepted' ? '已采用' : '采用'}</span>
-                          </ActionButton>
-                          <ActionButton
-                            size="sm"
-                            variant={demoVerdict === 'rejected' ? 'primary' : 'outline'}
-                            onClick={() => setDemoVerdict('rejected')}
-                          >
-                            <X className="h-3.5 w-3.5" strokeWidth={2} />
-                            <span>{demoVerdict === 'rejected' ? '已跳过' : '不用'}</span>
-                          </ActionButton>
-                        </div>
-
-                        {demoVerdict !== 'pending' && (
-                          <button
-                            type="button"
-                            onClick={() => setDemoVerdict('pending')}
-                            className="inline-flex items-center gap-1 text-[11.5px] font-medium text-[var(--cf-blue)] hover:underline cursor-pointer"
-                          >
-                            <RotateCcw className="h-3 w-3" strokeWidth={2} />
-                            <span>重置</span>
+                            {label}
                           </button>
-                        )}
-                      </div>
-
-                      {demoVerdict !== 'pending' && (
-                        <div className="pt-2 border-t border-[var(--gsc-border-subtle)] text-[11.5px] text-[var(--gsc-ink-secondary)]">
-                          {demoVerdict === 'accepted'
-                            ? activeScenario.acceptedText
-                            : activeScenario.rejectedText}
-                        </div>
-                      )}
+                        );
+                      })}
                     </div>
                   </div>
-                </div>
-              </div>
 
-              {/* Bottom Simulated Composer Strip inside Showcase */}
-              <div className="border-t border-[var(--gsc-border-subtle)] bg-[var(--gsc-surface-muted)]/45 px-4 py-3 flex items-center justify-between gap-3">
-                <div className="flex items-center gap-2 text-[11.5px] text-[var(--gsc-ink-muted)]">
-                  <span className="inline-flex items-center gap-1 font-medium text-[var(--gsc-ink-secondary)]">
-                    <Layers className="h-3.5 w-3.5 text-[var(--cf-orange)]" strokeWidth={2} />
-                    <span>Default · Heavy</span>
-                  </span>
-                  <span aria-hidden="true">·</span>
-                  <span>仅限已勾选上下文边界</span>
+                  <button
+                    type="button"
+                    aria-pressed={sandboxGamma}
+                    onClick={() => setSandboxGamma((v) => !v)}
+                    className={`inline-flex items-center gap-1.5 rounded-[7px] border px-2 py-0.5 text-[11px] font-medium transition-colors cursor-pointer ${
+                      sandboxGamma
+                        ? 'border-[var(--cf-orange)] bg-[var(--cf-orange-soft)]/70 text-[var(--gsc-ink-primary)]'
+                        : 'border-[var(--gsc-border)] bg-[var(--gsc-surface)]/70 text-[var(--gsc-ink-secondary)] hover:text-[var(--gsc-ink-primary)]'
+                    }`}
+                  >
+                    <GammaSpirit size={13} />
+                    <span>{t.auth.sandboxGammaBtn}</span>
+                  </button>
                 </div>
-                <span
-                  aria-hidden="true"
-                  className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-[var(--gsc-ink-primary)] text-[var(--gsc-canvas)]"
-                >
-                  <ArrowUp className="h-3.5 w-3.5" strokeWidth={2.2} />
-                </span>
-              </div>
+              </form>
             </div>
           </div>
 
           {/* Bottom Editorial Caption inside Showcase */}
           <div className="relative z-10 flex flex-wrap items-center justify-between gap-3 text-[12px] text-[var(--gsc-ink-secondary)]">
             <span className="font-serif italic text-[14px] text-[var(--gsc-ink-primary)]">
-              “Drafted by AI. Verified by you.”
-            </span>
-            <span className="inline-flex items-center gap-1.5 text-[11.5px] text-[var(--gsc-ink-muted)]">
-              <Lock className="h-3 w-3" strokeWidth={1.9} />
-              <span>可点击上方「采用 / 不用」直接体验裁决锁</span>
+              “{t.auth.sandboxQuote}”
             </span>
           </div>
         </div>

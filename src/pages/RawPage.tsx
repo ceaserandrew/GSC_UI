@@ -16,6 +16,7 @@ import { RawDocumentInspector } from '../components/materials/RawDocumentInspect
 import { MaterialFormatLogo } from '../components/ui/MaterialFormatLogo';
 import { ActionButton, EmptyState, emitTactileToast } from '../components/ui/Primitives';
 import { getKindLabel } from '../components/ui/TypeIcon';
+import { pickLang, useI18n } from '../i18n/locale';
 import { navigate } from '../router';
 import { gscActions, useGscStore } from '../store/store';
 import type { Item, RawItemKind } from '../types/gsc';
@@ -28,6 +29,8 @@ interface RawPageProps {
 
 export const RawPage: React.FC<RawPageProps> = ({ selectedId }) => {
   const store = useGscStore();
+  const { language } = useI18n();
+  const L = (m: { 'zh-CN': string; 'zh-TW': string; 'en-US': string }) => pickLang(language, m);
   const [kindFilter, setKindFilter] = useState<'all' | RawItemKind | 'cloud_visual'>('all');
   const [domainFilter, setDomainFilter] = useState<string>('all');
   const [timeFilter, setTimeFilter] = useState<'all' | '24h' | '7d'>('all');
@@ -142,12 +145,22 @@ export const RawPage: React.FC<RawPageProps> = ({ selectedId }) => {
   if (rawItems.length === 0) {
     return (
       <div className="gsc-page-enter mx-auto max-w-[960px] px-6 py-8">
-        <h1 className="text-[28px] font-semibold tracking-tight mb-6">原始信息</h1>
+        <h1 className="text-[28px] font-semibold tracking-tight mb-6">
+          {L({ 'zh-CN': '原始信息', 'zh-TW': '原始資訊', 'en-US': 'Raw Materials' })}
+        </h1>
         <EmptyState
-          description="工作台里还没有原始文档、对话或文件。"
-          actionLabel="去同步来源"
+          description={L({
+            'zh-CN': '工作台里还没有原始文档、对话或文件。',
+            'zh-TW': '工作台裡還沒有原始文件、對話或檔案。',
+            'en-US': 'No raw documents, conversations, or files in the workspace yet.',
+          })}
+          actionLabel={L({ 'zh-CN': '去同步来源', 'zh-TW': '去同步來源', 'en-US': 'Sync sources' })}
           onAction={() => navigate('/sync')}
-          secondaryLabel="新建 Cluster 并导入"
+          secondaryLabel={L({
+            'zh-CN': '新建 Cluster 并导入',
+            'zh-TW': '新建 Cluster 並匯入',
+            'en-US': 'Create Cluster & import',
+          })}
           onSecondaryAction={() => navigate('/clusters')}
         />
       </div>
@@ -161,15 +174,15 @@ export const RawPage: React.FC<RawPageProps> = ({ selectedId }) => {
       {/* 子页 1：筛选与分类面板（可独立收缩为 44px 窄轨） */}
       {filtersCollapsed ? (
         <aside
-          aria-label="筛选面板已收起"
+          aria-label={L({ 'zh-CN': '筛选面板已收起', 'zh-TW': '篩選面板已收起', 'en-US': 'Filter panel collapsed' })}
           className="flex md:w-[44px] shrink-0 items-center justify-between md:justify-start md:flex-col border-b md:border-b-0 md:border-r border-[var(--gsc-border)] bg-[var(--gsc-surface)]/75 px-3 py-2 md:px-0 md:py-3 gap-3"
         >
           <button
             type="button"
             onClick={() => setFiltersCollapsed(false)}
             className="cf-keycap relative rounded-[6px] p-1.5 text-[var(--gsc-ink-secondary)] hover:bg-[var(--gsc-surface-muted)] hover:text-[var(--cf-orange)] transition-colors cursor-pointer"
-            title="展开筛选视图"
-            aria-label="展开筛选视图"
+            title={L({ 'zh-CN': '展开筛选视图', 'zh-TW': '展開篩選檢視', 'en-US': 'Expand filters' })}
+            aria-label={L({ 'zh-CN': '展开筛选视图', 'zh-TW': '展開篩選檢視', 'en-US': 'Expand filters' })}
           >
             <PanelLeftOpen className="h-4 w-4" strokeWidth={1.7} />
             {hasActiveFilter && (
@@ -184,29 +197,29 @@ export const RawPage: React.FC<RawPageProps> = ({ selectedId }) => {
             onClick={() => setFiltersCollapsed(false)}
             className="text-[11px] font-medium text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)] md:[writing-mode:vertical-rl] tracking-widest py-1 cursor-pointer"
           >
-            筛选视图
+            {L({ 'zh-CN': '筛选视图', 'zh-TW': '篩選檢視', 'en-US': 'Filters' })}
           </button>
         </aside>
       ) : (
         <aside
-          aria-label="筛选与分类"
+          aria-label={L({ 'zh-CN': '筛选与分类', 'zh-TW': '篩選與分類', 'en-US': 'Filters & categories' })}
           className="flex w-full md:w-[204px] xl:w-[222px] shrink-0 flex-col border-b md:border-b-0 md:border-r border-[var(--gsc-border)] bg-[var(--gsc-surface)]/65 overflow-hidden max-h-[260px] md:max-h-none"
         >
           {/* 顶部栏 */}
           <div className="flex h-12 shrink-0 items-center justify-between gap-2 border-b border-[var(--gsc-border-subtle)] px-4">
             <div className="flex items-center gap-2 min-w-0">
               <span className="text-[13px] font-semibold text-[var(--gsc-ink-primary)] truncate">
-                筛选视图
+                {L({ 'zh-CN': '筛选视图', 'zh-TW': '篩選檢視', 'en-US': 'Filters' })}
               </span>
               {hasActiveFilter && (
                 <button
                   type="button"
                   onClick={resetFilters}
                   className="inline-flex items-center gap-0.5 text-[11px] font-medium text-[var(--cf-blue)] hover:underline shrink-0 cursor-pointer"
-                  title="重置筛选条件"
+                  title={L({ 'zh-CN': '重置筛选条件', 'zh-TW': '重設篩選條件', 'en-US': 'Reset filters' })}
                 >
                   <RotateCcw className="h-2.5 w-2.5" />
-                  <span>重置</span>
+                  <span>{L({ 'zh-CN': '重置', 'zh-TW': '重設', 'en-US': 'Reset' })}</span>
                 </button>
               )}
             </div>
@@ -215,8 +228,8 @@ export const RawPage: React.FC<RawPageProps> = ({ selectedId }) => {
               type="button"
               onClick={() => setFiltersCollapsed(true)}
               className="cf-keycap rounded-[6px] p-1.5 text-[var(--gsc-ink-muted)] hover:bg-[var(--gsc-surface-muted)] hover:text-[var(--gsc-ink-primary)] transition-colors cursor-pointer shrink-0"
-              title="收起筛选子页"
-              aria-label="收起筛选子页"
+              title={L({ 'zh-CN': '收起筛选子页', 'zh-TW': '收起篩選子頁', 'en-US': 'Collapse filters' })}
+              aria-label={L({ 'zh-CN': '收起筛选子页', 'zh-TW': '收起篩選子頁', 'en-US': 'Collapse filters' })}
             >
               <PanelLeftClose className="h-4 w-4" strokeWidth={1.7} />
             </button>
@@ -233,14 +246,18 @@ export const RawPage: React.FC<RawPageProps> = ({ selectedId }) => {
                   type="text"
                   value={searchText}
                   onChange={(e) => setSearchText(e.target.value)}
-                  placeholder="搜索标题或正文…"
+                  placeholder={L({
+                    'zh-CN': '搜索标题或正文…',
+                    'zh-TW': '搜尋標題或正文…',
+                    'en-US': 'Search title or body…',
+                  })}
                   className="cf-input-well w-full h-8 pl-8 pr-7 rounded-[7px] bg-[var(--gsc-surface)] border border-[var(--gsc-border)] text-[12px] focus:outline-none focus:border-[var(--cf-orange)]"
                 />
                 {searchText && (
                   <button
                     type="button"
                     onClick={() => setSearchText('')}
-                    aria-label="清空搜索"
+                    aria-label={L({ 'zh-CN': '清空搜索', 'zh-TW': '清空搜尋', 'en-US': 'Clear search' })}
                     className="absolute right-2 top-2 text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)] cursor-pointer"
                   >
                     <X className="h-3.5 w-3.5" />
@@ -255,7 +272,13 @@ export const RawPage: React.FC<RawPageProps> = ({ selectedId }) => {
                   onChange={(e) => setOnlyUngrouped(e.target.checked)}
                   className="h-3.5 w-3.5 accent-[var(--cf-orange)]"
                 />
-                <span>仅看尚未归组材料</span>
+                <span>
+                  {L({
+                    'zh-CN': '仅看尚未归组材料',
+                    'zh-TW': '僅看尚未歸組材料',
+                    'en-US': 'Unassigned only',
+                  })}
+                </span>
               </label>
             </div>
 
@@ -266,7 +289,7 @@ export const RawPage: React.FC<RawPageProps> = ({ selectedId }) => {
                 onClick={() => setKindGroupOpen((v) => !v)}
                 className="flex w-full items-center justify-between px-1 py-1 text-[11.5px] font-medium text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)] cursor-pointer"
               >
-                <span>类型</span>
+                <span>{L({ 'zh-CN': '类型', 'zh-TW': '類型', 'en-US': 'Type' })}</span>
                 {kindGroupOpen ? (
                   <ChevronDown className="h-3.5 w-3.5" />
                 ) : (
@@ -276,11 +299,11 @@ export const RawPage: React.FC<RawPageProps> = ({ selectedId }) => {
               {kindGroupOpen && (
                 <div className="flex flex-col gap-0.5">
                   {[
-                    { id: 'all', label: '全部类型' },
-                    { id: 'cloud_visual', label: '云端视觉资产' },
-                    { id: 'document', label: '文档' },
-                    { id: 'conversation', label: '对话' },
-                    { id: 'file', label: '文件' },
+                    { id: 'all', label: L({ 'zh-CN': '全部类型', 'zh-TW': '全部類型', 'en-US': 'All types' }) },
+                    { id: 'cloud_visual', label: L({ 'zh-CN': '云端视觉资产', 'zh-TW': '雲端視覺資產', 'en-US': 'Cloud visual assets' }) },
+                    { id: 'document', label: getKindLabel('document', language) },
+                    { id: 'conversation', label: getKindLabel('conversation', language) },
+                    { id: 'file', label: getKindLabel('file', language) },
                   ].map((opt) => (
                     <button
                       key={opt.id}
@@ -308,7 +331,13 @@ export const RawPage: React.FC<RawPageProps> = ({ selectedId }) => {
                 onClick={() => setDomainGroupOpen((v) => !v)}
                 className="flex w-full items-center justify-between px-1 py-1 text-[11.5px] font-medium text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)] cursor-pointer"
               >
-                <span>域 ({domains.length})</span>
+                <span>
+                  {L({
+                    'zh-CN': `域 (${domains.length})`,
+                    'zh-TW': `域 (${domains.length})`,
+                    'en-US': `Domains (${domains.length})`,
+                  })}
+                </span>
                 {domainGroupOpen ? (
                   <ChevronDown className="h-3.5 w-3.5" />
                 ) : (
@@ -326,7 +355,7 @@ export const RawPage: React.FC<RawPageProps> = ({ selectedId }) => {
                         : 'border-transparent text-[var(--gsc-ink-secondary)] hover:bg-[var(--gsc-surface)]/75 hover:text-[var(--gsc-ink-primary)]'
                     }`}
                   >
-                    全部领域
+                    {L({ 'zh-CN': '全部领域', 'zh-TW': '全部領域', 'en-US': 'All domains' })}
                   </button>
                   {domains.map((dom) => (
                     <button
@@ -353,7 +382,7 @@ export const RawPage: React.FC<RawPageProps> = ({ selectedId }) => {
                 onClick={() => setTimeGroupOpen((v) => !v)}
                 className="flex w-full items-center justify-between px-1 py-1 text-[11.5px] font-medium text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)] cursor-pointer"
               >
-                <span>时间范围</span>
+                <span>{L({ 'zh-CN': '时间范围', 'zh-TW': '時間範圍', 'en-US': 'Time range' })}</span>
                 {timeGroupOpen ? (
                   <ChevronDown className="h-3.5 w-3.5" />
                 ) : (
@@ -363,9 +392,9 @@ export const RawPage: React.FC<RawPageProps> = ({ selectedId }) => {
               {timeGroupOpen && (
                 <div className="flex flex-col gap-0.5">
                   {[
-                    { id: 'all', label: '全部时间' },
-                    { id: '24h', label: '24 小时内' },
-                    { id: '7d', label: '最近 7 天' },
+                    { id: 'all', label: L({ 'zh-CN': '全部时间', 'zh-TW': '全部時間', 'en-US': 'All time' }) },
+                    { id: '24h', label: L({ 'zh-CN': '24 小时内', 'zh-TW': '24 小時內', 'en-US': 'Past 24 hours' }) },
+                    { id: '7d', label: L({ 'zh-CN': '最近 7 天', 'zh-TW': '最近 7 天', 'en-US': 'Last 7 days' }) },
                   ].map((opt) => (
                     <button
                       key={opt.id}
@@ -390,15 +419,15 @@ export const RawPage: React.FC<RawPageProps> = ({ selectedId }) => {
       {/* 子页 2：材料目录列表（可独立收缩为 44px 窄轨并附上下篇快速翻页） */}
       {listCollapsed ? (
         <aside
-          aria-label="材料列表已收起"
+          aria-label={L({ 'zh-CN': '材料列表已收起', 'zh-TW': '材料列表已收起', 'en-US': 'Material list collapsed' })}
           className="flex md:w-[44px] shrink-0 items-center justify-between md:justify-start md:flex-col border-b md:border-b-0 md:border-r border-[var(--gsc-border)] bg-[var(--gsc-surface)]/75 px-3 py-2 md:px-0 md:py-3 gap-2.5"
         >
           <button
             type="button"
             onClick={() => setListCollapsed(false)}
             className="cf-keycap rounded-[6px] p-1.5 text-[var(--gsc-ink-secondary)] hover:bg-[var(--gsc-surface-muted)] hover:text-[var(--cf-orange)] transition-colors cursor-pointer"
-            title="展开材料目录"
-            aria-label="展开材料目录"
+            title={L({ 'zh-CN': '展开材料目录', 'zh-TW': '展開材料目錄', 'en-US': 'Expand material list' })}
+            aria-label={L({ 'zh-CN': '展开材料目录', 'zh-TW': '展開材料目錄', 'en-US': 'Expand material list' })}
           >
             <PanelLeftOpen className="h-4 w-4" strokeWidth={1.7} />
           </button>
@@ -409,8 +438,8 @@ export const RawPage: React.FC<RawPageProps> = ({ selectedId }) => {
                 type="button"
                 onClick={() => stepActiveItem(-1)}
                 className="rounded-[5px] p-1 text-[var(--gsc-ink-muted)] hover:bg-[var(--gsc-surface-muted)] hover:text-[var(--gsc-ink-primary)] cursor-pointer"
-                title="上一份材料"
-                aria-label="上一份材料"
+                title={L({ 'zh-CN': '上一份材料', 'zh-TW': '上一份材料', 'en-US': 'Previous material' })}
+                aria-label={L({ 'zh-CN': '上一份材料', 'zh-TW': '上一份材料', 'en-US': 'Previous material' })}
               >
                 <ChevronUp className="h-3.5 w-3.5" />
               </button>
@@ -418,8 +447,8 @@ export const RawPage: React.FC<RawPageProps> = ({ selectedId }) => {
                 type="button"
                 onClick={() => stepActiveItem(1)}
                 className="rounded-[5px] p-1 text-[var(--gsc-ink-muted)] hover:bg-[var(--gsc-surface-muted)] hover:text-[var(--gsc-ink-primary)] cursor-pointer"
-                title="下一份材料"
-                aria-label="下一份材料"
+                title={L({ 'zh-CN': '下一份材料', 'zh-TW': '下一份材料', 'en-US': 'Next material' })}
+                aria-label={L({ 'zh-CN': '下一份材料', 'zh-TW': '下一份材料', 'en-US': 'Next material' })}
               >
                 <ChevronDown className="h-3.5 w-3.5" />
               </button>
@@ -431,12 +460,12 @@ export const RawPage: React.FC<RawPageProps> = ({ selectedId }) => {
             onClick={() => setListCollapsed(false)}
             className="text-[11px] font-medium text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)] md:[writing-mode:vertical-rl] tracking-widest py-1 cursor-pointer"
           >
-            材料目录 · {filtered.length}
+            {L({ 'zh-CN': '材料目录', 'zh-TW': '材料目錄', 'en-US': 'Materials' })} · {filtered.length}
           </button>
         </aside>
       ) : (
         <section
-          aria-label="原始材料列表"
+          aria-label={L({ 'zh-CN': '原始材料列表', 'zh-TW': '原始材料列表', 'en-US': 'Raw material list' })}
           className={`flex flex-col border-b md:border-b-0 md:border-r border-[var(--gsc-border)] bg-[var(--gsc-surface)]/35 overflow-hidden ${
             rightCollapsed
               ? 'flex-1 min-w-0'
@@ -447,7 +476,7 @@ export const RawPage: React.FC<RawPageProps> = ({ selectedId }) => {
           <div className="flex h-12 shrink-0 items-center justify-between gap-2 border-b border-[var(--gsc-border)] bg-[var(--gsc-surface)]/75 px-4">
             <div className="flex items-center gap-2 min-w-0">
               <h1 className="text-[14px] font-semibold text-[var(--gsc-ink-primary)] truncate">
-                原始信息
+                {L({ 'zh-CN': '原始信息', 'zh-TW': '原始資訊', 'en-US': 'Raw Materials' })}
               </h1>
               <span className="font-mono-tabular text-[11.5px] text-[var(--gsc-ink-muted)] shrink-0">
                 {filtered.length}/{rawItems.length}
@@ -461,15 +490,15 @@ export const RawPage: React.FC<RawPageProps> = ({ selectedId }) => {
                   onClick={() => setFiltersCollapsed(false)}
                   className="inline-flex items-center gap-1 rounded-[6px] px-2 h-7 text-[11.5px] font-medium text-[var(--gsc-ink-secondary)] hover:bg-[var(--gsc-surface-muted)] cursor-pointer"
                 >
-                  筛选
+                  {L({ 'zh-CN': '筛选', 'zh-TW': '篩選', 'en-US': 'Filters' })}
                 </button>
               )}
               <button
                 type="button"
                 onClick={() => setListCollapsed(true)}
                 className="cf-keycap rounded-[6px] p-1.5 text-[var(--gsc-ink-muted)] hover:bg-[var(--gsc-surface-muted)] hover:text-[var(--gsc-ink-primary)] transition-colors cursor-pointer"
-                title="收起材料列表子页"
-                aria-label="收起材料列表子页"
+                title={L({ 'zh-CN': '收起材料列表子页', 'zh-TW': '收起材料列表子頁', 'en-US': 'Collapse material list' })}
+                aria-label={L({ 'zh-CN': '收起材料列表子页', 'zh-TW': '收起材料列表子頁', 'en-US': 'Collapse material list' })}
               >
                 <PanelLeftClose className="h-4 w-4" strokeWidth={1.7} />
               </button>
@@ -480,8 +509,12 @@ export const RawPage: React.FC<RawPageProps> = ({ selectedId }) => {
             {filtered.length === 0 ? (
               <div className="p-4">
                 <EmptyState
-                  description="当前筛选条件下没有匹配的原始材料。"
-                  actionLabel="重置筛选"
+                  description={L({
+                    'zh-CN': '当前筛选条件下没有匹配的原始材料。',
+                    'zh-TW': '當前篩選條件下沒有符合的原始材料。',
+                    'en-US': 'No raw materials match the current filters.',
+                  })}
+                  actionLabel={L({ 'zh-CN': '重置筛选', 'zh-TW': '重設篩選', 'en-US': 'Reset filters' })}
                   onAction={resetFilters}
                 />
               </div>
@@ -501,7 +534,10 @@ export const RawPage: React.FC<RawPageProps> = ({ selectedId }) => {
                               if (e.key === 'Enter') {
                                 gscActions.renameItem(item.id, renameText);
                                 setRenamingId(null);
-                                emitTactileToast('已更新材料标题', 'success');
+                                emitTactileToast(
+                                  L({ 'zh-CN': '已更新材料标题', 'zh-TW': '已更新材料標題', 'en-US': 'Material title updated' }),
+                                  'success'
+                                );
                               } else if (e.key === 'Escape') {
                                 setRenamingId(null);
                               }
@@ -515,10 +551,13 @@ export const RawPage: React.FC<RawPageProps> = ({ selectedId }) => {
                             onClick={() => {
                               gscActions.renameItem(item.id, renameText);
                               setRenamingId(null);
-                              emitTactileToast('已更新材料标题', 'success');
+                              emitTactileToast(
+                                L({ 'zh-CN': '已更新材料标题', 'zh-TW': '已更新材料標題', 'en-US': 'Material title updated' }),
+                                'success'
+                              );
                             }}
                           >
-                            保存
+                            {L({ 'zh-CN': '保存', 'zh-TW': '儲存', 'en-US': 'Save' })}
                           </ActionButton>
                         </div>
                       ) : (
@@ -566,8 +605,8 @@ export const RawPage: React.FC<RawPageProps> = ({ selectedId }) => {
                             <div className="flex items-center gap-1.5 text-[11.5px] text-[var(--gsc-ink-muted)] truncate">
                               <span className="truncate">
                                 {item.storageMode === 'cloud_visual'
-                                  ? '云端视觉'
-                                  : getKindLabel(item.kind)}
+                                  ? L({ 'zh-CN': '云端视觉', 'zh-TW': '雲端視覺', 'en-US': 'Cloud visual' })
+                                  : getKindLabel(item.kind, language)}
                               </span>
                               <span aria-hidden="true">·</span>
                               <span className="truncate">
@@ -577,13 +616,13 @@ export const RawPage: React.FC<RawPageProps> = ({ selectedId }) => {
                               </span>
                               <span aria-hidden="true">·</span>
                               <span className="font-mono-tabular shrink-0">
-                                {formatRelativeTime(item.lastTouchedAt)}
+                                {formatRelativeTime(item.lastTouchedAt, language)}
                               </span>
                               {item.clusterIds.length === 0 && (
                                 <>
                                   <span aria-hidden="true">·</span>
                                   <span className="text-[var(--gsc-amber)] shrink-0">
-                                    未归组
+                                    {L({ 'zh-CN': '未归组', 'zh-TW': '未歸組', 'en-US': 'Unassigned' })}
                                   </span>
                                 </>
                               )}
@@ -601,10 +640,10 @@ export const RawPage: React.FC<RawPageProps> = ({ selectedId }) => {
                                 setGroupingId(groupingId === item.id ? null : item.id)
                               }
                               className="inline-flex items-center gap-1 rounded-[5px] px-1.5 h-6 text-[11px] font-medium text-[var(--gsc-ink-secondary)] hover:bg-[var(--gsc-surface-muted)] hover:text-[var(--gsc-ink-primary)] cursor-pointer"
-                              title="加进 Cluster"
+                              title={L({ 'zh-CN': '加进 Cluster', 'zh-TW': '加進 Cluster', 'en-US': 'Add to Cluster' })}
                             >
                               <FolderPlus className="h-3 w-3" strokeWidth={1.6} />
-                              <span>归组</span>
+                              <span>{L({ 'zh-CN': '归组', 'zh-TW': '歸組', 'en-US': 'Group' })}</span>
                             </button>
                             <button
                               type="button"
@@ -613,8 +652,8 @@ export const RawPage: React.FC<RawPageProps> = ({ selectedId }) => {
                                 setRenameText(item.title);
                               }}
                               className="inline-flex items-center justify-center rounded-[5px] w-6 h-6 text-[var(--gsc-ink-secondary)] hover:bg-[var(--gsc-surface-muted)] hover:text-[var(--gsc-ink-primary)] cursor-pointer"
-                              title="重命名"
-                              aria-label="重命名"
+                              title={L({ 'zh-CN': '重命名', 'zh-TW': '重新命名', 'en-US': 'Rename' })}
+                              aria-label={L({ 'zh-CN': '重命名', 'zh-TW': '重新命名', 'en-US': 'Rename' })}
                             >
                               <Pencil className="h-3 w-3" strokeWidth={1.6} />
                             </button>
@@ -628,13 +667,19 @@ export const RawPage: React.FC<RawPageProps> = ({ selectedId }) => {
                           onClick={(e) => e.stopPropagation()}
                         >
                           <div className="flex items-center justify-between text-[11.5px] text-[var(--gsc-ink-muted)]">
-                            <span>选择要归入的 Cluster：</span>
+                            <span>
+                              {L({
+                                'zh-CN': '选择要归入的 Cluster：',
+                                'zh-TW': '選擇要歸入的 Cluster：',
+                                'en-US': 'Select Cluster to assign:',
+                              })}
+                            </span>
                             <button
                               type="button"
                               onClick={() => setGroupingId(null)}
                               className="hover:text-[var(--gsc-ink-primary)] cursor-pointer"
                             >
-                              关闭
+                              {L({ 'zh-CN': '关闭', 'zh-TW': '關閉', 'en-US': 'Close' })}
                             </button>
                           </div>
                           <div className="flex flex-wrap gap-1.5">
@@ -651,10 +696,27 @@ export const RawPage: React.FC<RawPageProps> = ({ selectedId }) => {
                                       existingItemId: item.id,
                                     });
                                     setGroupingId(null);
-                                    emitTactileToast(`已收入「${c.name}」`, 'success');
+                                    emitTactileToast(
+                                      L({
+                                        'zh-CN': `已收入「${c.name}」`,
+                                        'zh-TW': `已收入「${c.name}」`,
+                                        'en-US': `Added to "${c.name}"`,
+                                      }),
+                                      'success'
+                                    );
                                   }}
                                 >
-                                  {alreadyIn ? `已在 ${c.name}` : `收入 ${c.name}`}
+                                  {alreadyIn
+                                    ? L({
+                                        'zh-CN': `已在 ${c.name}`,
+                                        'zh-TW': `已在 ${c.name}`,
+                                        'en-US': `In ${c.name}`,
+                                      })
+                                    : L({
+                                        'zh-CN': `收入 ${c.name}`,
+                                        'zh-TW': `收入 ${c.name}`,
+                                        'en-US': `Add to ${c.name}`,
+                                      })}
                                 </ActionButton>
                               );
                             })}
@@ -673,15 +735,15 @@ export const RawPage: React.FC<RawPageProps> = ({ selectedId }) => {
       {/* 子页 3：最右侧文档阅读器（10x 质感编辑阅读器，可独立收缩） */}
       {rightCollapsed ? (
         <aside
-          aria-label="文档面板已收起"
+          aria-label={L({ 'zh-CN': '文档面板已收起', 'zh-TW': '文件面板已收起', 'en-US': 'Document panel collapsed' })}
           className="flex md:w-[44px] shrink-0 items-center justify-between md:justify-start md:flex-col border-t md:border-t-0 md:border-l border-[var(--gsc-border)] bg-[var(--gsc-surface)]/75 px-3 py-2 md:px-0 md:py-3 gap-3"
         >
           <button
             type="button"
             onClick={() => setRightCollapsed(false)}
             className="cf-keycap rounded-[6px] p-1.5 text-[var(--gsc-ink-secondary)] hover:bg-[var(--gsc-surface-muted)] hover:text-[var(--cf-orange)] transition-colors cursor-pointer"
-            title="展开文档正文"
-            aria-label="展开文档正文"
+            title={L({ 'zh-CN': '展开文档正文', 'zh-TW': '展開文件正文', 'en-US': 'Expand document reader' })}
+            aria-label={L({ 'zh-CN': '展开文档正文', 'zh-TW': '展開文件正文', 'en-US': 'Expand document reader' })}
           >
             <PanelRightOpen className="h-4 w-4" strokeWidth={1.7} />
           </button>
@@ -690,11 +752,14 @@ export const RawPage: React.FC<RawPageProps> = ({ selectedId }) => {
             onClick={() => setRightCollapsed(false)}
             className="text-[11px] font-medium text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)] md:[writing-mode:vertical-rl] tracking-widest py-1 cursor-pointer"
           >
-            文档阅读
+            {L({ 'zh-CN': '文档阅读', 'zh-TW': '文件閱讀', 'en-US': 'Reader' })}
           </button>
         </aside>
       ) : (
-        <section aria-label="文档阅读区" className="flex-1 min-w-0 h-full overflow-hidden">
+        <section
+          aria-label={L({ 'zh-CN': '文档阅读区', 'zh-TW': '文件閱讀區', 'en-US': 'Document reader' })}
+          className="flex-1 min-w-0 h-full overflow-hidden"
+        >
           <RawDocumentInspector
             item={activeItem}
             isFocusMode={isFocusMode}
@@ -708,7 +773,11 @@ export const RawPage: React.FC<RawPageProps> = ({ selectedId }) => {
       {allCollapsed && (
         <div className="flex flex-1 flex-col items-center justify-center gap-4 p-8 text-center">
           <p className="text-[14px] text-[var(--gsc-ink-secondary)]">
-            三个子页均已收起，可随时按需展开任意工作面板。
+            {L({
+              'zh-CN': '三个子页均已收起，可随时按需展开任意工作面板。',
+              'zh-TW': '三個子頁均已收起，可隨時按需展開任意工作面板。',
+              'en-US': 'All three panes are collapsed. Reopen any pane whenever needed.',
+            })}
           </p>
           <div className="flex flex-wrap items-center justify-center gap-2.5">
             <ActionButton
@@ -716,21 +785,21 @@ export const RawPage: React.FC<RawPageProps> = ({ selectedId }) => {
               variant="outline"
               onClick={() => setFiltersCollapsed(false)}
             >
-              展开筛选视图
+              {L({ 'zh-CN': '展开筛选视图', 'zh-TW': '展開篩選檢視', 'en-US': 'Expand filters' })}
             </ActionButton>
             <ActionButton
               size="sm"
               variant="outline"
               onClick={() => setListCollapsed(false)}
             >
-              展开材料目录
+              {L({ 'zh-CN': '展开材料目录', 'zh-TW': '展開材料目錄', 'en-US': 'Expand material list' })}
             </ActionButton>
             <ActionButton
               size="sm"
               variant="cf-primary"
               onClick={() => setRightCollapsed(false)}
             >
-              展开文档阅读
+              {L({ 'zh-CN': '展开文档阅读', 'zh-TW': '展開文件閱讀', 'en-US': 'Expand reader' })}
             </ActionButton>
           </div>
         </div>

@@ -9,6 +9,7 @@ import {
   Plus,
   Terminal,
 } from 'lucide-react';
+import { pickLang, useI18n } from '../../i18n/locale';
 import { navigate } from '../../router';
 import type {
   Cluster,
@@ -49,6 +50,9 @@ export const ClusterArchGraphView: React.FC<ClusterArchGraphViewProps> = ({
   onOpenPassport,
   onOpenGovernance,
 }) => {
+  const { language } = useI18n();
+  const L = (m: { 'zh-CN': string; 'zh-TW': string; 'en-US': string }) => pickLang(language, m);
+
   const [zoom, setZoom] = useState(1);
   const [hoveredNodeId, setHoveredNodeId] = useState<string | null>(null);
 
@@ -59,9 +63,10 @@ export const ClusterArchGraphView: React.FC<ClusterArchGraphViewProps> = ({
         clusterItems,
         clusterObjects,
         pendingProposals,
-        extension
+        extension,
+        language
       ),
-    [cluster, clusterItems, clusterObjects, pendingProposals, extension]
+    [cluster, clusterItems, clusterObjects, pendingProposals, extension, language]
   );
 
   // Deterministic node coordinates for clean symmetrical bezier topology
@@ -144,18 +149,18 @@ export const ClusterArchGraphView: React.FC<ClusterArchGraphViewProps> = ({
       {/* Top-Left Subtle Topology Title + Status Legend */}
       <div className="pointer-events-none absolute left-4 top-4 z-20 flex flex-wrap items-center gap-3 rounded-[8px] border border-[var(--gsc-border)] bg-[var(--gsc-surface)]/85 px-3 py-1.5 backdrop-blur-md text-[11px] text-[var(--gsc-ink-secondary)]">
         <span className="font-bold text-[var(--gsc-ink-primary)]">
-          来源分布与部署拓扑
+          {L({ 'zh-CN': '来源分布与部署拓扑', 'zh-TW': '來源分佈與部署拓撲', 'en-US': 'Source & Deployment Topology' })}
         </span>
         <span aria-hidden="true" className="text-[var(--gsc-ink-muted)]">
           ·
         </span>
         <span className="inline-flex items-center gap-1.5">
           <span className="h-1.5 w-1.5 rounded-full bg-[#22C55E]" />
-          <span>已同步 / 运行中</span>
+          <span>{L({ 'zh-CN': '已同步 / 运行中', 'zh-TW': '已同步 / 運行中', 'en-US': 'Synced / Active' })}</span>
         </span>
         <span className="inline-flex items-center gap-1.5">
           <span className="h-1.5 w-1.5 rounded-full bg-[var(--gsc-amber)]" />
-          <span>草稿 / 待处理</span>
+          <span>{L({ 'zh-CN': '草稿 / 待处理', 'zh-TW': '草稿 / 待處理', 'en-US': 'Draft / Pending' })}</span>
         </span>
       </div>
 
@@ -165,8 +170,8 @@ export const ClusterArchGraphView: React.FC<ClusterArchGraphViewProps> = ({
           type="button"
           onClick={() => setZoom((z) => Math.max(0.7, Number((z - 0.1).toFixed(2))))}
           className="rounded-[6px] p-1 text-[var(--gsc-ink-secondary)] hover:bg-[var(--gsc-surface-muted)] hover:text-[var(--gsc-ink-primary)] cursor-pointer"
-          title="缩小"
-          aria-label="缩小架构图"
+          title={L({ 'zh-CN': '缩小', 'zh-TW': '縮小', 'en-US': 'Zoom out' })}
+          aria-label={L({ 'zh-CN': '缩小架构图', 'zh-TW': '縮小架構圖', 'en-US': 'Zoom out graph' })}
         >
           <Minus className="h-3.5 w-3.5" strokeWidth={2.2} />
         </button>
@@ -177,8 +182,8 @@ export const ClusterArchGraphView: React.FC<ClusterArchGraphViewProps> = ({
           type="button"
           onClick={() => setZoom((z) => Math.min(1.25, Number((z + 0.1).toFixed(2))))}
           className="rounded-[6px] p-1 text-[var(--gsc-ink-secondary)] hover:bg-[var(--gsc-surface-muted)] hover:text-[var(--gsc-ink-primary)] cursor-pointer"
-          title="放大"
-          aria-label="放大架构图"
+          title={L({ 'zh-CN': '放大', 'zh-TW': '放大', 'en-US': 'Zoom in' })}
+          aria-label={L({ 'zh-CN': '放大架构图', 'zh-TW': '放大架構圖', 'en-US': 'Zoom in graph' })}
         >
           <Plus className="h-3.5 w-3.5" strokeWidth={2.2} />
         </button>
@@ -186,8 +191,8 @@ export const ClusterArchGraphView: React.FC<ClusterArchGraphViewProps> = ({
           type="button"
           onClick={() => setZoom(1)}
           className="rounded-[6px] p-1 text-[var(--gsc-ink-secondary)] hover:bg-[var(--gsc-surface-muted)] hover:text-[var(--gsc-ink-primary)] cursor-pointer"
-          title="重置视图缩放"
-          aria-label="重置缩放"
+          title={L({ 'zh-CN': '重置视图缩放', 'zh-TW': '重設視圖縮放', 'en-US': 'Reset zoom' })}
+          aria-label={L({ 'zh-CN': '重置缩放', 'zh-TW': '重設縮放', 'en-US': 'Reset zoom' })}
         >
           <Maximize2 className="h-3.5 w-3.5" strokeWidth={2.2} />
         </button>
@@ -302,7 +307,11 @@ export const ClusterArchGraphView: React.FC<ClusterArchGraphViewProps> = ({
                 {graph.root.slug}
               </div>
               <p className="text-[11.5px] text-[var(--gsc-ink-secondary)] line-clamp-1">
-                {graph.root.title} · 边界 {graph.root.selectedCount}/{graph.root.totalCount}
+                {L({
+                  'zh-CN': `${graph.root.title} · 边界 ${graph.root.selectedCount}/${graph.root.totalCount}`,
+                  'zh-TW': `${graph.root.title} · 邊界 ${graph.root.selectedCount}/${graph.root.totalCount}`,
+                  'en-US': `${graph.root.title} · Scope ${graph.root.selectedCount}/${graph.root.totalCount}`,
+                })}
               </p>
             </div>
 
@@ -316,7 +325,7 @@ export const ClusterArchGraphView: React.FC<ClusterArchGraphViewProps> = ({
               </span>
               <span className="inline-flex items-center gap-1">
                 <Clock className="h-3 w-3" strokeWidth={2.2} />
-                <span>{formatRelativeTime(graph.root.lastTouchedAt)}</span>
+                <span>{formatRelativeTime(graph.root.lastTouchedAt, language)}</span>
               </span>
             </div>
 
@@ -343,8 +352,8 @@ export const ClusterArchGraphView: React.FC<ClusterArchGraphViewProps> = ({
                 type="button"
                 onClick={() => onOpenGovernance('proposals')}
                 className="text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)] cursor-pointer"
-                title="查看提案与治理"
-                aria-label="查看提案与治理"
+                title={L({ 'zh-CN': '查看提案与治理', 'zh-TW': '查看提案與治理', 'en-US': 'View proposals & governance' })}
+                aria-label={L({ 'zh-CN': '查看提案与治理', 'zh-TW': '查看提案與治理', 'en-US': 'View proposals & governance' })}
               >
                 <MoreHorizontal className="h-3.5 w-3.5" strokeWidth={2.2} />
               </button>
@@ -365,10 +374,10 @@ export const ClusterArchGraphView: React.FC<ClusterArchGraphViewProps> = ({
                 Source Distribution
               </div>
               <div className="text-[13px] font-bold text-[var(--gsc-ink-primary)]">
-                暂无来源分布节点
+                {L({ 'zh-CN': '暂无来源分布节点', 'zh-TW': '暫無來源分佈節點', 'en-US': 'No source nodes yet' })}
               </div>
               <p className="text-[11.5px] text-[var(--gsc-ink-muted)]">
-                从左侧资料库导入材料后自动映射来源拓扑
+                {L({ 'zh-CN': '从左侧资料库导入材料后自动映射来源拓扑', 'zh-TW': '從左側資料庫匯入材料後自動映射來源拓撲', 'en-US': 'Import materials from the left library to auto-map source topology' })}
               </p>
             </div>
           ) : (
@@ -412,7 +421,7 @@ export const ClusterArchGraphView: React.FC<ClusterArchGraphViewProps> = ({
                   </span>
                   <span className="inline-flex items-center gap-1">
                     <Clock className="h-3 w-3" strokeWidth={2.2} />
-                    <span>{formatRelativeTime(node.lastTouchedAt)}</span>
+                    <span>{formatRelativeTime(node.lastTouchedAt, language)}</span>
                   </span>
                 </div>
 
@@ -424,11 +433,11 @@ export const ClusterArchGraphView: React.FC<ClusterArchGraphViewProps> = ({
                       className="inline-flex items-center gap-1 hover:text-[var(--gsc-ink-primary)] cursor-pointer"
                     >
                       <ExternalLink className="h-3 w-3" strokeWidth={2.2} />
-                      <span>查看材料</span>
+                      <span>{L({ 'zh-CN': '查看材料', 'zh-TW': '查看材料', 'en-US': 'View Files' })}</span>
                     </button>
                   </div>
                   <span className="text-[10.5px] font-mono-tabular text-[var(--gsc-ink-muted)]">
-                    {node.itemCount} 份
+                    {L({ 'zh-CN': `${node.itemCount} 份`, 'zh-TW': `${node.itemCount} 份`, 'en-US': `${node.itemCount}` })}
                   </span>
                 </div>
               </div>
@@ -480,7 +489,7 @@ export const ClusterArchGraphView: React.FC<ClusterArchGraphViewProps> = ({
                 </span>
                 <span className="inline-flex items-center gap-1">
                   <Clock className="h-3 w-3" strokeWidth={2.2} />
-                  <span>{formatRelativeTime(node.updatedAt)}</span>
+                  <span>{formatRelativeTime(node.updatedAt, language)}</span>
                 </span>
               </div>
 
@@ -499,7 +508,7 @@ export const ClusterArchGraphView: React.FC<ClusterArchGraphViewProps> = ({
                   type="button"
                   onClick={() => onOpenGovernance('traces')}
                   className="text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)] cursor-pointer"
-                  title="查看运行日志"
+                  title={L({ 'zh-CN': '查看运行日志', 'zh-TW': '查看運行日誌', 'en-US': 'View runtime logs' })}
                 >
                   {node.secondaryActionLabel}
                 </button>

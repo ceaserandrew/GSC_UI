@@ -12,6 +12,7 @@ import {
   RotateCcw,
   ShieldCheck,
 } from 'lucide-react';
+import { pickLang, useI18n } from '../../i18n/locale';
 import { gscActions } from '../../store/store';
 import type {
   PlanDiffEntry,
@@ -42,28 +43,6 @@ interface PlanGraphCardProps {
   externalFocusTrigger?: number;
 }
 
-const KIND_LABEL: Record<PlanStageKind, string> = {
-  collect: '采集检索',
-  synthesize: '对比融合',
-  compose: '组装草稿',
-  confirm: '写前确认',
-};
-
-const STATUS_LABEL: Record<PlanStageStatus, string> = {
-  pending: '待执行',
-  running: '执行中',
-  awaiting_user: '待你审阅/确认',
-  done: '已完成',
-  failed: '已回退/中断',
-};
-
-const QUICK_STAGE_PRESETS = [
-  '这里不该直接融合，先按主题分类',
-  '补充前置假设核对步骤',
-  '上移优先级提前核验',
-  '删除此阶段',
-];
-
 export const PlanGraphCard: React.FC<PlanGraphCardProps> = ({
   chatId,
   blockId,
@@ -76,6 +55,86 @@ export const PlanGraphCard: React.FC<PlanGraphCardProps> = ({
   defaultExpanded = false,
   externalFocusTrigger = 0,
 }) => {
+  const { language, t } = useI18n();
+
+  const kindLabel: Record<PlanStageKind, string> = useMemo(
+    () =>
+      pickLang(language, {
+        'zh-CN': {
+          collect: '采集检索',
+          synthesize: '对比融合',
+          compose: '组装草稿',
+          confirm: '写前确认',
+        },
+        'zh-TW': {
+          collect: '採集檢索',
+          synthesize: '對比融合',
+          compose: '組裝草稿',
+          confirm: '寫前確認',
+        },
+        'en-US': {
+          collect: 'Collect & retrieve',
+          synthesize: 'Contrast & merge',
+          compose: 'Compose draft',
+          confirm: 'Pre-write confirm',
+        },
+      }),
+    [language]
+  );
+
+  const statusLabel: Record<PlanStageStatus, string> = useMemo(
+    () =>
+      pickLang(language, {
+        'zh-CN': {
+          pending: '待执行',
+          running: '执行中',
+          awaiting_user: '待你审阅/确认',
+          done: '已完成',
+          failed: '已回退/中断',
+        },
+        'zh-TW': {
+          pending: '待執行',
+          running: '執行中',
+          awaiting_user: '待你審閱/確認',
+          done: '已完成',
+          failed: '已回退/中斷',
+        },
+        'en-US': {
+          pending: 'Pending',
+          running: 'Running',
+          awaiting_user: 'Awaiting review',
+          done: 'Done',
+          failed: 'Rolled back / failed',
+        },
+      }),
+    [language]
+  );
+
+  const quickStagePresets = useMemo(
+    () =>
+      pickLang(language, {
+        'zh-CN': [
+          '这里不该直接融合，先按主题分类',
+          '补充前置假设核对步骤',
+          '上移优先级提前核验',
+          '删除此阶段',
+        ],
+        'zh-TW': [
+          '這裡不該直接融合，先按主題分類',
+          '補充前置假設核對步驟',
+          '上移優先級提前核驗',
+          '刪除此階段',
+        ],
+        'en-US': [
+          'Group by topic before merging here',
+          'Add pre-assumption verification step',
+          'Raise priority and verify earlier',
+          'Remove this stage',
+        ],
+      }),
+    [language]
+  );
+
   // Default collapsed to phases (§5.1); expanded when user clicks or triggers "先审阅"
   const [cardExpanded, setCardExpanded] = useState(defaultExpanded);
   const [expandedStages, setExpandedStages] = useState<Record<string, boolean>>({});
@@ -148,8 +207,8 @@ export const PlanGraphCard: React.FC<PlanGraphCardProps> = ({
       setStagePreviewDiff(null);
       return;
     }
-    const ops = parseNaturalLanguagePatch(val, nodes, stageId);
-    const diffs = computePlanDiffPreview(nodes, ops);
+    const ops = parseNaturalLanguagePatch(val, nodes, stageId, language);
+    const diffs = computePlanDiffPreview(nodes, ops, language);
     setStagePreviewDiff({ stageId, ops, diffs, comment: val.trim() });
   };
 
@@ -173,8 +232,8 @@ export const PlanGraphCard: React.FC<PlanGraphCardProps> = ({
       setCardPreviewDiff(null);
       return;
     }
-    const ops = parseNaturalLanguagePatch(val, nodes);
-    const diffs = computePlanDiffPreview(nodes, ops);
+    const ops = parseNaturalLanguagePatch(val, nodes, undefined, language);
+    const diffs = computePlanDiffPreview(nodes, ops, language);
     setCardPreviewDiff({ ops, diffs, comment: val.trim() });
   };
 
@@ -188,9 +247,21 @@ export const PlanGraphCard: React.FC<PlanGraphCardProps> = ({
   const renderDiffBlock = (diffs: PlanDiffEntry[]) => (
     <div className="rounded-[9px] border border-[var(--gsc-border)] bg-[var(--gsc-surface)] p-3 space-y-2 text-[12px]">
       <div className="flex flex-wrap items-center justify-between gap-2 text-[11.5px] font-medium text-[var(--gsc-ink-secondary)]">
-        <span>计划变更 Diff 预览（确认后生效）</span>
+        <span>
+          {pickLang(language, {
+            'zh-CN': '计划变更 Diff 预览（确认后生效）',
+            'zh-TW': '計劃變更 Diff 預覽（確認後生效）',
+            'en-US': 'Plan diff preview (takes effect on confirmation)',
+          })}
+        </span>
         {diffs.some((d) => d.requiresProposal) && (
-          <span className="text-[var(--gsc-tau)]">含已确认阶段变更 · 将生成待裁决提案</span>
+          <span className="text-[var(--gsc-tau)]">
+            {pickLang(language, {
+              'zh-CN': '含已确认阶段变更 · 将生成待裁决提案',
+              'zh-TW': '含已確認階段變更 · 將生成待裁決提案',
+              'en-US': 'Includes confirmed stage edit · Will emit proposal',
+            })}
+          </span>
         )}
       </div>
       <div className="space-y-2">
@@ -251,10 +322,14 @@ export const PlanGraphCard: React.FC<PlanGraphCardProps> = ({
             strokeWidth={1.7}
           />
           <span className="truncate font-medium text-[var(--gsc-ink-primary)]">
-            {planTitle || '分层执行计划'}
+            {planTitle || t.chat.planGraphTitle}
           </span>
           <span className="font-mono-tabular text-[11.5px] text-[var(--gsc-ink-muted)] shrink-0">
-            · v{planVersion} · {phaseGroups.length} 阶段组 · {completedCount}/{nodes.length} 已完成
+            {pickLang(language, {
+              'zh-CN': `· v${planVersion} · ${phaseGroups.length} 阶段组 · ${completedCount}/${nodes.length} 已完成`,
+              'zh-TW': `· v${planVersion} · ${phaseGroups.length} 階段組 · ${completedCount}/${nodes.length} 已完成`,
+              'en-US': `· v${planVersion} · ${phaseGroups.length} phases · ${completedCount}/${nodes.length} done`,
+            })}
           </span>
         </button>
 
@@ -269,7 +344,13 @@ export const PlanGraphCard: React.FC<PlanGraphCardProps> = ({
               className="inline-flex items-center gap-1 rounded-[6px] px-2 py-1 text-[11.5px] text-[var(--gsc-ink-muted)] hover:bg-[var(--gsc-surface-muted)] hover:text-[var(--gsc-ink-primary)] cursor-pointer whitespace-nowrap"
             >
               <History className="h-3 w-3" />
-              <span className="font-mono-tabular">{checkpoints.length} 检查点</span>
+              <span className="font-mono-tabular">
+                {pickLang(language, {
+                  'zh-CN': `${checkpoints.length} 检查点`,
+                  'zh-TW': `${checkpoints.length} 檢查點`,
+                  'en-US': `${checkpoints.length} checkpoints`,
+                })}
+              </span>
             </button>
           )}
 
@@ -280,11 +361,21 @@ export const PlanGraphCard: React.FC<PlanGraphCardProps> = ({
               onClick={() => gscActions.authorizePlanExecution(chatId, blockId)}
             >
               <ShieldCheck className="h-3 w-3" />
-              <span>授权执行</span>
+              <span>
+                {pickLang(language, {
+                  'zh-CN': '授权执行',
+                  'zh-TW': '授權執行',
+                  'en-US': 'Authorize',
+                })}
+              </span>
             </ActionButton>
           ) : (
             <span className="text-[11px] font-mono-tabular text-[var(--gsc-emerald)] whitespace-nowrap">
-              ✓ {authorizedBy ?? 'Ceaser'} 已授权
+              {pickLang(language, {
+                'zh-CN': `✓ ${authorizedBy ?? 'Ceaser'} 已授权`,
+                'zh-TW': `✓ ${authorizedBy ?? 'Ceaser'} 已授權`,
+                'en-US': `✓ Authorized by ${authorizedBy ?? 'Ceaser'}`,
+              })}
             </span>
           )}
         </div>
@@ -323,7 +414,11 @@ export const PlanGraphCard: React.FC<PlanGraphCardProps> = ({
             })}
           </div>
           <span className="text-[11.5px] text-[var(--cf-blue)] font-medium whitespace-nowrap">
-            展开节点审阅与批注 →
+            {pickLang(language, {
+              'zh-CN': '展开节点审阅与批注 →',
+              'zh-TW': '展開節點審閱與批註 →',
+              'en-US': 'Expand to review & annotate →',
+            })}
           </span>
         </div>
       )}
@@ -365,14 +460,22 @@ export const PlanGraphCard: React.FC<PlanGraphCardProps> = ({
                 <div className="flex items-center justify-between text-[11.5px] font-semibold text-[var(--gsc-ink-primary)]">
                   <span className="inline-flex items-center gap-1.5">
                     <GitBranch className="h-3.5 w-3.5 text-[var(--cf-blue)]" />
-                    阶段检查点与恢复快照（Task-State VM）
+                    {pickLang(language, {
+                      'zh-CN': '阶段检查点与恢复快照（Task-State VM）',
+                      'zh-TW': '階段檢查點與恢復快照（Task-State VM）',
+                      'en-US': 'Stage Checkpoints & Snapshots (Task-State VM)',
+                    })}
                   </span>
                   <button
                     type="button"
                     onClick={() => setShowCheckpoints(false)}
                     className="text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)] cursor-pointer text-[11px]"
                   >
-                    收起
+                    {pickLang(language, {
+                      'zh-CN': '收起',
+                      'zh-TW': '收起',
+                      'en-US': 'Collapse',
+                    })}
                   </button>
                 </div>
                 <div className="divide-y divide-[var(--gsc-border-subtle)] max-h-44 overflow-y-auto">
@@ -392,8 +495,18 @@ export const PlanGraphCard: React.FC<PlanGraphCardProps> = ({
                           <span className="text-[var(--gsc-ink-muted)]">· {cp.label}</span>
                         </div>
                         <div className="text-[11px] font-mono-tabular text-[var(--gsc-ink-muted)]">
-                          {formatRelativeTime(cp.createdAt)} ·{' '}
-                          {cp.reversible ? '可逆检查点' : '不可逆动作前快照'}
+                          {formatRelativeTime(cp.createdAt, language)} ·{' '}
+                          {cp.reversible
+                            ? pickLang(language, {
+                                'zh-CN': '可逆检查点',
+                                'zh-TW': '可逆檢查點',
+                                'en-US': 'Reversible checkpoint',
+                              })
+                            : pickLang(language, {
+                                'zh-CN': '不可逆动作前快照',
+                                'zh-TW': '不可逆動作前快照',
+                                'en-US': 'Pre-irreversible snapshot',
+                              })}
                         </div>
                       </div>
 
@@ -403,7 +516,13 @@ export const PlanGraphCard: React.FC<PlanGraphCardProps> = ({
                         onClick={() => setRollbackTarget(cp)}
                       >
                         <RotateCcw className="h-3 w-3" />
-                        <span>回滚至此</span>
+                        <span>
+                          {pickLang(language, {
+                            'zh-CN': '回滚至此',
+                            'zh-TW': '回滾至此',
+                            'en-US': 'Rollback',
+                          })}
+                        </span>
                       </ActionButton>
                     </div>
                   ))}
@@ -460,16 +579,24 @@ export const PlanGraphCard: React.FC<PlanGraphCardProps> = ({
                                 {node.name}
                               </span>
                               <span className="hidden sm:inline text-[11px] text-[var(--gsc-ink-muted)] shrink-0">
-                                · {KIND_LABEL[node.kind]}
+                                · {kindLabel[node.kind]}
                               </span>
                               {node.reversible === false && (
                                 <span className="text-[11px] font-medium text-[var(--gsc-crimson)] shrink-0">
-                                  · 不可逆
+                                  {pickLang(language, {
+                                    'zh-CN': '· 不可逆',
+                                    'zh-TW': '· 不可逆',
+                                    'en-US': '· Irreversible',
+                                  })}
                                 </span>
                               )}
                               {commentCount > 0 && (
                                 <span className="font-mono-tabular text-[11px] text-[var(--cf-blue)] shrink-0">
-                                  · {commentCount} 条批注
+                                  {pickLang(language, {
+                                    'zh-CN': `· ${commentCount} 条批注`,
+                                    'zh-TW': `· ${commentCount} 條批註`,
+                                    'en-US': `· ${commentCount} notes`,
+                                  })}
                                 </span>
                               )}
                             </button>
@@ -488,7 +615,7 @@ export const PlanGraphCard: React.FC<PlanGraphCardProps> = ({
                                     : 'text-[var(--gsc-ink-muted)]'
                                 }`}
                               >
-                                {STATUS_LABEL[node.status]}
+                                {statusLabel[node.status]}
                               </span>
 
                               {/* Click 2 (or direct 1-click): In-node comment box trigger */}
@@ -502,7 +629,7 @@ export const PlanGraphCard: React.FC<PlanGraphCardProps> = ({
                                 }`}
                               >
                                 <MessageSquarePlus className="h-3 w-3" />
-                                <span>批注/修改</span>
+                                <span>{t.chat.planEditStageComment}</span>
                               </button>
                             </div>
                           </div>
@@ -514,7 +641,11 @@ export const PlanGraphCard: React.FC<PlanGraphCardProps> = ({
                               {node.assumption && (
                                 <div className="rounded-[8px] border border-[var(--gsc-border)] bg-[var(--gsc-surface)] px-3 py-2 space-y-0.5">
                                   <div className="text-[11px] font-medium text-[var(--gsc-ink-muted)]">
-                                    前置假设（可评论或推翻）
+                                    {pickLang(language, {
+                                      'zh-CN': '前置假设（可评论或推翻）',
+                                      'zh-TW': '前置假設（可評論或推翻）',
+                                      'en-US': 'Assumption (comment or challenge)',
+                                    })}
                                   </div>
                                   <p className="text-[12.5px] text-[var(--gsc-ink-primary)] leading-relaxed">
                                     {node.assumption}
@@ -539,7 +670,11 @@ export const PlanGraphCard: React.FC<PlanGraphCardProps> = ({
                                   />
                                   <div className="space-y-0.5 min-w-0">
                                     <div className="text-[11px] font-medium text-[var(--gsc-ink-muted)]">
-                                      验收标准
+                                      {pickLang(language, {
+                                        'zh-CN': '验收标准',
+                                        'zh-TW': '驗收標準',
+                                        'en-US': 'Acceptance criteria',
+                                      })}
                                     </div>
                                     <div
                                       className={`text-[12px] ${
@@ -575,7 +710,11 @@ export const PlanGraphCard: React.FC<PlanGraphCardProps> = ({
                               {node.comments && node.comments.length > 0 && (
                                 <div className="space-y-1 pt-1">
                                   <div className="text-[11px] font-medium text-[var(--gsc-ink-muted)]">
-                                    节点审阅批注记录
+                                    {pickLang(language, {
+                                      'zh-CN': '节点审阅批注记录',
+                                      'zh-TW': '節點審閱批註記錄',
+                                      'en-US': 'Stage review comments',
+                                    })}
                                   </div>
                                   {node.comments.map((cm) => (
                                     <div
@@ -589,7 +728,7 @@ export const PlanGraphCard: React.FC<PlanGraphCardProps> = ({
                                         {cm.body}
                                       </span>
                                       <span className="font-mono-tabular text-[10.5px] text-[var(--gsc-ink-muted)] shrink-0">
-                                        {formatRelativeTime(cm.createdAt)}
+                                        {formatRelativeTime(cm.createdAt, language)}
                                       </span>
                                     </div>
                                   ))}
@@ -600,9 +739,23 @@ export const PlanGraphCard: React.FC<PlanGraphCardProps> = ({
                               <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
                                 <div className="text-[11px] font-mono-tabular text-[var(--gsc-ink-muted)]">
                                   {node.checkpointId
-                                    ? `检查点 ${node.checkpointId.slice(-6)}`
-                                    : '未生成检查点'}
-                                  {node.updatedBy ? ` · 由 ${node.updatedBy} 修订` : ''}
+                                    ? pickLang(language, {
+                                        'zh-CN': `检查点 ${node.checkpointId.slice(-6)}`,
+                                        'zh-TW': `檢查點 ${node.checkpointId.slice(-6)}`,
+                                        'en-US': `Checkpoint ${node.checkpointId.slice(-6)}`,
+                                      })
+                                    : pickLang(language, {
+                                        'zh-CN': '未生成检查点',
+                                        'zh-TW': '未生成檢查點',
+                                        'en-US': 'No checkpoint yet',
+                                      })}
+                                  {node.updatedBy
+                                    ? pickLang(language, {
+                                        'zh-CN': ` · 由 ${node.updatedBy} 修订`,
+                                        'zh-TW': ` · 由 ${node.updatedBy} 修訂`,
+                                        'en-US': ` · Edited by ${node.updatedBy}`,
+                                      })
+                                    : ''}
                                 </div>
 
                                 <div className="flex items-center gap-2">
@@ -627,8 +780,16 @@ export const PlanGraphCard: React.FC<PlanGraphCardProps> = ({
                                       <Play className="h-3 w-3" />
                                       <span>
                                         {node.status === 'pending'
-                                          ? '执行此阶段'
-                                          : '标记阶段完成'}
+                                          ? pickLang(language, {
+                                              'zh-CN': '执行此阶段',
+                                              'zh-TW': '執行此階段',
+                                              'en-US': 'Run stage',
+                                            })
+                                          : pickLang(language, {
+                                              'zh-CN': '标记阶段完成',
+                                              'zh-TW': '標記階段完成',
+                                              'en-US': 'Mark done',
+                                            })}
                                       </span>
                                     </ActionButton>
                                   )}
@@ -639,7 +800,13 @@ export const PlanGraphCard: React.FC<PlanGraphCardProps> = ({
                               {isCommenting && (
                                 <div className="rounded-[10px] border border-[var(--cf-orange)]/45 bg-[var(--gsc-surface)] p-3 space-y-2.5">
                                   <div className="flex items-center justify-between text-[11.5px] font-medium text-[var(--gsc-ink-primary)]">
-                                    <span>针对「{node.name}」提出修改意见或推翻假设</span>
+                                    <span>
+                                      {pickLang(language, {
+                                        'zh-CN': `针对「${node.name}」提出修改意见或推翻假设`,
+                                        'zh-TW': `針對「${node.name}」提出修改意見或推翻假設`,
+                                        'en-US': `Suggest edit or challenge assumption on "${node.name}"`,
+                                      })}
+                                    </span>
                                     <button
                                       type="button"
                                       onClick={() => {
@@ -648,12 +815,12 @@ export const PlanGraphCard: React.FC<PlanGraphCardProps> = ({
                                       }}
                                       className="text-[11px] text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)] cursor-pointer"
                                     >
-                                      关闭
+                                      {t.common.close}
                                     </button>
                                   </div>
 
                                   <div className="flex flex-wrap gap-1.5">
-                                    {QUICK_STAGE_PRESETS.map((preset) => (
+                                    {quickStagePresets.map((preset) => (
                                       <button
                                         key={preset}
                                         type="button"
@@ -681,7 +848,11 @@ export const PlanGraphCard: React.FC<PlanGraphCardProps> = ({
                                           commitStagePatch();
                                         }
                                       }}
-                                      placeholder="例如：这里不该先融合，先按主题分类…"
+                                      placeholder={pickLang(language, {
+                                        'zh-CN': '例如：这里不该先融合，先按主题分类…',
+                                        'zh-TW': '例如：這裡不該先融合，先按主題分類…',
+                                        'en-US': 'e.g. Group by topic before merging here…',
+                                      })}
                                       className="cf-input-well h-8 flex-1 rounded-[7px] border border-[var(--gsc-border)] bg-[var(--gsc-surface-muted)] px-2.5 text-[12px] text-[var(--gsc-ink-primary)]"
                                     />
                                     <ActionButton
@@ -695,8 +866,12 @@ export const PlanGraphCard: React.FC<PlanGraphCardProps> = ({
                                         {stagePreviewDiff?.diffs.some(
                                           (d) => d.requiresProposal
                                         )
-                                          ? '生成修订提案'
-                                          : '应用补丁'}
+                                          ? pickLang(language, {
+                                              'zh-CN': '生成修订提案',
+                                              'zh-TW': '生成修訂提案',
+                                              'en-US': 'Create revision proposal',
+                                            })
+                                          : t.chat.planConfirmPatch}
                                       </span>
                                     </ActionButton>
                                   </div>
@@ -730,7 +905,7 @@ export const PlanGraphCard: React.FC<PlanGraphCardProps> = ({
                         commitCardPatch();
                       }
                     }}
-                    placeholder="还有想添加的？输入补充阶段或顺序调整，先预览 Diff 再应用…"
+                    placeholder={t.chat.planAddMorePlaceholder}
                     className="cf-input-well h-8 w-full rounded-[8px] border border-[var(--gsc-border)] bg-[var(--gsc-surface)] pl-3 pr-3 text-[12px] text-[var(--gsc-ink-primary)]"
                   />
                 </div>
@@ -741,7 +916,7 @@ export const PlanGraphCard: React.FC<PlanGraphCardProps> = ({
                   onClick={commitCardPatch}
                 >
                   <Plus className="h-3 w-3" />
-                  <span>应用计划补丁</span>
+                  <span>{t.chat.planConfirmPatch}</span>
                 </ActionButton>
               </div>
 
@@ -754,11 +929,19 @@ export const PlanGraphCard: React.FC<PlanGraphCardProps> = ({
       {/* V3.3 Irreversible Stage Confirmation Modal */}
       <IrreversibleGuardModal
         open={Boolean(guardStage)}
-        title="确认执行不可逆阶段"
+        title={pickLang(language, {
+          'zh-CN': '确认执行不可逆阶段',
+          'zh-TW': '確認執行不可逆階段',
+          'en-US': 'Confirm irreversible stage',
+        })}
         targetLabel={guardStage?.name ?? ''}
         impactDescription={
           guardStage?.assumption ||
-          '该阶段标注为不可逆（reversible = false），执行后将创建正式写入提案或落库动作。系统已在执行前自动保存检查点快照。'
+          pickLang(language, {
+            'zh-CN': '该阶段标注为不可逆（reversible = false），执行后将创建正式写入提案或落库动作。系统已在执行前自动保存检查点快照。',
+            'zh-TW': '該階段標註為不可逆（reversible = false），執行後將建立正式寫入提案或落庫動作。系統已在執行前自動保存檢查點快照。',
+            'en-US': 'This stage is marked irreversible (reversible = false). Running it emits a formal write proposal or persistence action. A checkpoint snapshot has been saved.',
+          })
         }
         onCancel={() => setGuardStage(null)}
         onConfirm={() => {
@@ -772,14 +955,22 @@ export const PlanGraphCard: React.FC<PlanGraphCardProps> = ({
       {/* Checkpoint Rollback Confirmation Modal */}
       <IrreversibleGuardModal
         open={Boolean(rollbackTarget)}
-        title="回滚至历史检查点"
+        title={t.chat.planRollbackCheckpoint}
         targetLabel={
           rollbackTarget
             ? `#${rollbackTarget.stateHash} · ${rollbackTarget.stageName}`
             : ''
         }
-        impactDescription="回滚将把计划图阶段状态与关联未提交界面表单恢复至该检查点快照，并在消息流中写入一条可追溯撤回记录。"
-        confirmButtonLabel="确认回滚至此快照"
+        impactDescription={pickLang(language, {
+          'zh-CN': '回滚将把计划图阶段状态与关联未提交界面表单恢复至该检查点快照，并在消息流中写入一条可追溯撤回记录。',
+          'zh-TW': '回滾將把計劃圖階段狀態與關聯未提交介面表單恢復至該檢查點快照，並在訊息流中寫入一條可追溯撤回記錄。',
+          'en-US': 'Rolling back restores stage statuses and unsubmitted UI forms to this checkpoint snapshot, recording a traceable undo entry in the thread.',
+        })}
+        confirmButtonLabel={pickLang(language, {
+          'zh-CN': '确认回滚至此快照',
+          'zh-TW': '確認回滾至此快照',
+          'en-US': 'Confirm rollback to snapshot',
+        })}
         onCancel={() => setRollbackTarget(null)}
         onConfirm={() => {
           if (rollbackTarget) {
@@ -794,7 +985,11 @@ export const PlanGraphCard: React.FC<PlanGraphCardProps> = ({
         <div className="flex items-center justify-between rounded-[8px] border border-[var(--gsc-crimson)]/35 bg-[var(--gsc-crimson-soft)]/45 px-3 py-2 text-[12px]">
           <span className="inline-flex items-center gap-1.5 text-[var(--gsc-crimson)] font-medium">
             <AlertTriangle className="h-3.5 w-3.5" />
-            检测到阶段异常中断，可通过上方检查点快速回滚
+            {pickLang(language, {
+              'zh-CN': '检测到阶段异常中断，可通过上方检查点快速回滚',
+              'zh-TW': '偵測到階段異常中斷，可透過上方檢查點快速回滾',
+              'en-US': 'Stage interruption detected. Roll back quickly using a checkpoint above.',
+            })}
           </span>
           {checkpoints.length > 0 && (
             <ActionButton
@@ -803,7 +998,13 @@ export const PlanGraphCard: React.FC<PlanGraphCardProps> = ({
               onClick={() => setRollbackTarget(checkpoints[checkpoints.length - 1])}
             >
               <RotateCcw className="h-3 w-3" />
-              <span>回滚至最近检查点</span>
+              <span>
+                {pickLang(language, {
+                  'zh-CN': '回滚至最近检查点',
+                  'zh-TW': '回滾至最近檢查點',
+                  'en-US': 'Rollback to latest checkpoint',
+                })}
+              </span>
             </ActionButton>
           )}
         </div>

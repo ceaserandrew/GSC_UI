@@ -13,6 +13,7 @@ import {
   Search,
   X,
 } from 'lucide-react';
+import { pickLang, useI18n } from '../../i18n/locale';
 import { gscActions } from '../../store/store';
 import type { Cluster, Item } from '../../types/gsc';
 import { MaterialFormatLogo, resolveMaterialFormat } from '../ui/MaterialFormatLogo';
@@ -56,6 +57,9 @@ export const MaterialLibraryPane: React.FC<MaterialLibraryPaneProps> = ({
   onChangeSearch,
   onOpenItem,
 }) => {
+  const { language } = useI18n();
+  const L = (m: { 'zh-CN': string; 'zh-TW': string; 'en-US': string }) => pickLang(language, m);
+
   const [viewMode, setViewMode] = useState<LibraryViewMode>('list');
   const [showAddMenu, setShowAddMenu] = useState(false);
   const [newMatTitle, setNewMatTitle] = useState('');
@@ -75,7 +79,11 @@ export const MaterialLibraryPane: React.FC<MaterialLibraryPaneProps> = ({
         gscActions.addMaterialToCluster(cluster.id, {
           title: f.name.replace(/\.[^.]+$/, ''),
           kind: 'file',
-          content: `从本地拖入文件：${f.name}（${Math.max(1, Math.round(f.size / 1024))} KB）。`,
+          content: L({
+            'zh-CN': `从本地拖入文件：${f.name}（${Math.max(1, Math.round(f.size / 1024))} KB）。`,
+            'zh-TW': `從本地拖入檔案：${f.name}（${Math.max(1, Math.round(f.size / 1024))} KB）。`,
+            'en-US': `Dropped local file: ${f.name} (${Math.max(1, Math.round(f.size / 1024))} KB).`,
+          }),
         });
       });
     } else {
@@ -116,12 +124,16 @@ export const MaterialLibraryPane: React.FC<MaterialLibraryPaneProps> = ({
         type="button"
         onClick={() => onToggleCollapse(false)}
         className="flex w-full lg:w-8 shrink-0 flex-row lg:flex-col items-center justify-between rounded-[14px] border border-[var(--gsc-border)] bg-[var(--gsc-surface)]/85 px-4 py-2.5 lg:px-0 lg:py-4 text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)] hover:border-[var(--gsc-border-strong)] transition-colors cursor-pointer"
-        title="展开资料库"
-        aria-label="展开资料库"
+        title={L({ 'zh-CN': '展开资料库', 'zh-TW': '展開資料庫', 'en-US': 'Expand material library' })}
+        aria-label={L({ 'zh-CN': '展开资料库', 'zh-TW': '展開資料庫', 'en-US': 'Expand material library' })}
       >
         <PanelLeftOpen className="h-3.5 w-3.5" strokeWidth={2.2} />
         <span className="text-[11px] font-bold tabular-nums tracking-widest lg:[writing-mode:vertical-rl]">
-          资料库 · {clusterItems.length} 份（已选 {cluster.selectedSourceIds.length}）
+          {L({
+            'zh-CN': `资料库 · ${clusterItems.length} 份（已选 ${cluster.selectedSourceIds.length}）`,
+            'zh-TW': `資料庫 · ${clusterItems.length} 份（已選 ${cluster.selectedSourceIds.length}）`,
+            'en-US': `Library · ${clusterItems.length} (${cluster.selectedSourceIds.length} selected)`,
+          })}
         </span>
         <span className="h-3" />
       </button>
@@ -129,10 +141,15 @@ export const MaterialLibraryPane: React.FC<MaterialLibraryPaneProps> = ({
   }
 
   const filterTabs: Array<{ id: LeftSourceFilter; label: string }> = [
-    { id: 'all', label: '全部' },
-    { id: 'selected', label: '已选' },
-    { id: 'draft', label: draftCount > 0 ? `草稿 ${draftCount}` : '草稿' },
-    { id: 'shared', label: '跨项目' },
+    { id: 'all', label: L({ 'zh-CN': '全部', 'zh-TW': '全部', 'en-US': 'All' }) },
+    { id: 'selected', label: L({ 'zh-CN': '已选', 'zh-TW': '已選', 'en-US': 'Selected' }) },
+    {
+      id: 'draft',
+      label: draftCount > 0
+        ? L({ 'zh-CN': `草稿 ${draftCount}`, 'zh-TW': `草稿 ${draftCount}`, 'en-US': `Drafts ${draftCount}` })
+        : L({ 'zh-CN': '草稿', 'zh-TW': '草稿', 'en-US': 'Drafts' }),
+    },
+    { id: 'shared', label: L({ 'zh-CN': '跨项目', 'zh-TW': '跨專案', 'en-US': 'Shared' }) },
   ];
 
   return (
@@ -143,7 +160,7 @@ export const MaterialLibraryPane: React.FC<MaterialLibraryPaneProps> = ({
       }}
       onDragLeave={() => setDragOverLeft(false)}
       onDrop={handleDropFiles}
-      aria-label="资料库"
+      aria-label={L({ 'zh-CN': '资料库', 'zh-TW': '資料庫', 'en-US': 'Material library' })}
       className={`flex flex-col rounded-[18px] border border-[var(--gsc-border)] bg-[var(--gsc-surface)]/75 transition-all overflow-hidden ${
         expanded
           ? 'flex-1 w-full h-full min-h-0'
@@ -163,10 +180,10 @@ export const MaterialLibraryPane: React.FC<MaterialLibraryPaneProps> = ({
                 expanded ? 'text-[19px]' : 'text-[14px]'
               }`}
             >
-              资料库
+              {L({ 'zh-CN': '资料库', 'zh-TW': '資料庫', 'en-US': 'Library' })}
             </span>
             <span className="text-[12px] font-semibold font-mono-tabular text-[var(--gsc-ink-muted)] tabular-nums shrink-0">
-              {clusterItems.length} 份
+              {L({ 'zh-CN': `${clusterItems.length} 份`, 'zh-TW': `${clusterItems.length} 份`, 'en-US': `${clusterItems.length}` })}
             </span>
             {expanded && (
               <span className="hidden sm:inline text-[12px] text-[var(--gsc-ink-muted)] truncate">
@@ -187,7 +204,7 @@ export const MaterialLibraryPane: React.FC<MaterialLibraryPaneProps> = ({
                   type="text"
                   value={sourceSearch}
                   onChange={(e) => onChangeSearch(e.target.value)}
-                  placeholder="搜索资料库…"
+                  placeholder={L({ 'zh-CN': '搜索资料库…', 'zh-TW': '搜尋資料庫…', 'en-US': 'Search library…' })}
                   className="cf-input-well w-full h-8.5 pl-8.5 pr-7 rounded-[9px] bg-[var(--gsc-rail)]/80 border border-[var(--gsc-border)] text-[12.5px] text-[var(--gsc-ink-primary)] placeholder:text-[var(--gsc-ink-muted)] focus:outline-none focus:border-[var(--cf-orange)]"
                 />
                 {sourceSearch && (
@@ -195,7 +212,7 @@ export const MaterialLibraryPane: React.FC<MaterialLibraryPaneProps> = ({
                     type="button"
                     onClick={() => onChangeSearch('')}
                     className="absolute right-2.5 top-2 text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)] cursor-pointer"
-                    aria-label="清除搜索"
+                    aria-label={L({ 'zh-CN': '清除搜索', 'zh-TW': '清除搜尋', 'en-US': 'Clear search' })}
                   >
                     <X className="h-3.5 w-3.5" strokeWidth={2.2} />
                   </button>
@@ -208,7 +225,7 @@ export const MaterialLibraryPane: React.FC<MaterialLibraryPaneProps> = ({
               className="inline-flex items-center rounded-[8px] bg-[var(--gsc-surface-muted)] border border-[var(--gsc-border)] p-0.5"
               style={{ boxShadow: 'var(--gsc-well-inset)' }}
               role="group"
-              aria-label="资料库视角切换"
+              aria-label={L({ 'zh-CN': '资料库视角切换', 'zh-TW': '資料庫視角切換', 'en-US': 'Library view toggle' })}
             >
               <button
                 type="button"
@@ -218,8 +235,8 @@ export const MaterialLibraryPane: React.FC<MaterialLibraryPaneProps> = ({
                     ? 'bg-[var(--gsc-surface)] text-[var(--gsc-ink-primary)] border border-[var(--gsc-border-strong)] shadow-[var(--shadow-btn-secondary)]'
                     : 'text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)] border border-transparent'
                 }`}
-                title="网格视角"
-                aria-label="网格视角"
+                title={L({ 'zh-CN': '网格视角', 'zh-TW': '網格視角', 'en-US': 'Grid view' })}
+                aria-label={L({ 'zh-CN': '网格视角', 'zh-TW': '網格視角', 'en-US': 'Grid view' })}
                 aria-pressed={viewMode === 'grid'}
               >
                 <LayoutGrid className="h-3.5 w-3.5" strokeWidth={2.2} />
@@ -232,8 +249,8 @@ export const MaterialLibraryPane: React.FC<MaterialLibraryPaneProps> = ({
                     ? 'bg-[var(--gsc-surface)] text-[var(--gsc-ink-primary)] border border-[var(--gsc-border-strong)] shadow-[var(--shadow-btn-secondary)]'
                     : 'text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)] border border-transparent'
                 }`}
-                title="列表视角"
-                aria-label="列表视角"
+                title={L({ 'zh-CN': '列表视角', 'zh-TW': '列表視角', 'en-US': 'List view' })}
+                aria-label={L({ 'zh-CN': '列表视角', 'zh-TW': '列表視角', 'en-US': 'List view' })}
                 aria-pressed={viewMode === 'list'}
               >
                 <List className="h-3.5 w-3.5" strokeWidth={2.2} />
@@ -248,17 +265,17 @@ export const MaterialLibraryPane: React.FC<MaterialLibraryPaneProps> = ({
                   ? 'h-8 bg-[var(--gsc-ink-primary)] text-[var(--gsc-canvas)] hover:opacity-90 text-[12px]'
                   : 'h-7 text-[11.5px] text-[var(--cf-orange)] hover:bg-[var(--cf-orange-soft)]'
               }`}
-              title="上传文件并智能分流"
+              title={L({ 'zh-CN': '上传文件并智能分流', 'zh-TW': '上傳檔案並智慧分流', 'en-US': 'Upload files & smart route' })}
             >
-              + 导入
+              {L({ 'zh-CN': '+ 导入', 'zh-TW': '+ 匯入', 'en-US': '+ Import' })}
             </button>
 
             <button
               type="button"
               onClick={() => setShowAddMenu((v) => !v)}
               className="rounded-[7px] p-1.5 text-[var(--gsc-ink-secondary)] hover:bg-[var(--gsc-surface-muted)] hover:text-[var(--gsc-ink-primary)] transition-colors duration-75 cursor-pointer"
-              title="快速文本录入或关联已有材料"
-              aria-label="快速文本录入或关联已有材料"
+              title={L({ 'zh-CN': '快速文本录入或关联已有材料', 'zh-TW': '快速文字錄入或關聯已有材料', 'en-US': 'Quick text note or link existing' })}
+              aria-label={L({ 'zh-CN': '快速文本录入或关联已有材料', 'zh-TW': '快速文字錄入或關聯已有材料', 'en-US': 'Quick text note or link existing' })}
             >
               <Plus className="h-3.5 w-3.5" strokeWidth={2.2} />
             </button>
@@ -272,13 +289,17 @@ export const MaterialLibraryPane: React.FC<MaterialLibraryPaneProps> = ({
                   ? 'border border-[var(--gsc-border-strong)] bg-[var(--gsc-surface-muted)] text-[var(--gsc-ink-primary)] hover:border-[var(--cf-orange)]'
                   : 'text-[var(--gsc-ink-muted)] hover:bg-[var(--gsc-surface-muted)] hover:text-[var(--gsc-ink-primary)]'
               }`}
-              title={expanded ? '退出展开，恢复工作台分栏' : '展开资料库全屏视图'}
-              aria-label={expanded ? '退出展开，恢复工作台分栏' : '展开资料库全屏视图'}
+              title={expanded
+                ? L({ 'zh-CN': '退出展开，恢复工作台分栏', 'zh-TW': '退出展開，恢復工作台分欄', 'en-US': 'Restore split view' })
+                : L({ 'zh-CN': '展开资料库全屏视图', 'zh-TW': '展開資料庫全螢幕視圖', 'en-US': 'Expand library view' })}
+              aria-label={expanded
+                ? L({ 'zh-CN': '退出展开，恢复工作台分栏', 'zh-TW': '退出展開，恢復工作台分欄', 'en-US': 'Restore split view' })
+                : L({ 'zh-CN': '展开资料库全屏视图', 'zh-TW': '展開資料庫全螢幕視圖', 'en-US': 'Expand library view' })}
             >
               {expanded ? (
                 <>
                   <Minimize2 className="h-3.5 w-3.5" strokeWidth={2.2} />
-                  <span className="hidden sm:inline">收起</span>
+                  <span className="hidden sm:inline">{L({ 'zh-CN': '收起', 'zh-TW': '收起', 'en-US': 'Collapse' })}</span>
                 </>
               ) : (
                 <Maximize2 className="h-3.5 w-3.5" strokeWidth={2.2} />
@@ -290,8 +311,8 @@ export const MaterialLibraryPane: React.FC<MaterialLibraryPaneProps> = ({
                 type="button"
                 onClick={() => onToggleCollapse(true)}
                 className="rounded-[7px] p-1.5 text-[var(--gsc-ink-muted)] hover:bg-[var(--gsc-surface-muted)] hover:text-[var(--gsc-ink-primary)] transition-colors duration-75 cursor-pointer"
-                title="折叠资料库"
-                aria-label="折叠资料库"
+                title={L({ 'zh-CN': '折叠资料库', 'zh-TW': '摺疊資料庫', 'en-US': 'Collapse library' })}
+                aria-label={L({ 'zh-CN': '折叠资料库', 'zh-TW': '摺疊資料庫', 'en-US': 'Collapse library' })}
               >
                 <PanelLeftClose className="h-3.5 w-3.5" strokeWidth={2.2} />
               </button>
@@ -302,13 +323,13 @@ export const MaterialLibraryPane: React.FC<MaterialLibraryPaneProps> = ({
         {showAddMenu && (
           <div className="cf-card p-3 space-y-2.5 max-w-xl">
             <div className="text-[12px] font-bold text-[var(--gsc-ink-primary)]">
-              录入或关联材料（支持直接拖入文件）
+              {L({ 'zh-CN': '录入或关联材料（支持直接拖入文件）', 'zh-TW': '錄入或關聯材料（支援直接拖入檔案）', 'en-US': 'Add or link material (drag & drop supported)' })}
             </div>
             <input
               type="text"
               value={newMatTitle}
               onChange={(e) => setNewMatTitle(e.target.value)}
-              placeholder="输入材料标题…"
+              placeholder={L({ 'zh-CN': '输入材料标题…', 'zh-TW': '輸入材料標題…', 'en-US': 'Material title…' })}
               onKeyDown={(e) => {
                 if (e.key === 'Enter' && newMatTitle.trim()) {
                   handleAddNewMaterial();
@@ -320,7 +341,7 @@ export const MaterialLibraryPane: React.FC<MaterialLibraryPaneProps> = ({
               rows={2}
               value={newMatContent}
               onChange={(e) => setNewMatContent(e.target.value)}
-              placeholder="可选：粘贴正文摘要或关键原话…"
+              placeholder={L({ 'zh-CN': '可选：粘贴正文摘要或关键原话…', 'zh-TW': '可選：貼上正文摘要或關鍵原話…', 'en-US': 'Optional: paste summary or key quote…' })}
               className="cf-input-well w-full p-2 rounded-[6px] bg-[var(--gsc-surface-muted)] text-[12px] border border-[var(--gsc-border)] focus:outline-none focus:border-[var(--cf-orange)] resize-none"
             />
             <div className="flex justify-end gap-1.5">
@@ -329,7 +350,7 @@ export const MaterialLibraryPane: React.FC<MaterialLibraryPaneProps> = ({
                 variant="ghost"
                 onClick={() => setShowAddMenu(false)}
               >
-                收起
+                {L({ 'zh-CN': '收起', 'zh-TW': '收起', 'en-US': 'Close' })}
               </ActionButton>
               <ActionButton
                 size="sm"
@@ -337,13 +358,13 @@ export const MaterialLibraryPane: React.FC<MaterialLibraryPaneProps> = ({
                 disabled={!newMatTitle.trim()}
                 onClick={handleAddNewMaterial}
               >
-                导入并勾选
+                {L({ 'zh-CN': '导入并勾选', 'zh-TW': '匯入並勾選', 'en-US': 'Import & Select' })}
               </ActionButton>
             </div>
             {unattachedGlobalItems.length > 0 && (
               <div className="pt-1.5 border-t border-[var(--gsc-border)] space-y-1">
                 <div className="text-[11px] text-[var(--gsc-ink-muted)]">
-                  从全局原始库关联：
+                  {L({ 'zh-CN': '从全局原始库关联：', 'zh-TW': '從全域原始庫關聯：', 'en-US': 'Link from global Raw library:' })}
                 </div>
                 <div className="max-h-24 overflow-y-auto space-y-0.5">
                   {unattachedGlobalItems.slice(0, 6).map((it) => (
@@ -374,7 +395,7 @@ export const MaterialLibraryPane: React.FC<MaterialLibraryPaneProps> = ({
               className="inline-flex items-center gap-1 rounded-[10px] bg-[var(--gsc-surface-muted)] p-1 border border-[var(--gsc-border)]"
               style={{ boxShadow: 'var(--gsc-well-inset)' }}
               role="tablist"
-              aria-label="资料库筛选"
+              aria-label={L({ 'zh-CN': '资料库筛选', 'zh-TW': '資料庫篩選', 'en-US': 'Library filter' })}
             >
               {filterTabs.map((tab) => (
                 <button
@@ -396,14 +417,20 @@ export const MaterialLibraryPane: React.FC<MaterialLibraryPaneProps> = ({
 
             <div className="flex items-center gap-3 text-[12px] text-[var(--gsc-ink-muted)]">
               <span className="font-mono-tabular tabular-nums">
-                已勾选 {cluster.selectedSourceIds.length} / {clusterItems.length} 份进入推理边界
+                {L({
+                  'zh-CN': `已勾选 ${cluster.selectedSourceIds.length} / ${clusterItems.length} 份进入推理边界`,
+                  'zh-TW': `已勾選 ${cluster.selectedSourceIds.length} / ${clusterItems.length} 份進入推理邊界`,
+                  'en-US': `${cluster.selectedSourceIds.length} / ${clusterItems.length} in reasoning boundary`,
+                })}
               </span>
               <button
                 type="button"
                 onClick={() => gscActions.toggleAllClusterSources(cluster.id)}
                 className="rounded-[7px] border border-[var(--gsc-border)] bg-[var(--gsc-surface)] px-2.5 h-7 text-[11.5px] font-bold text-[var(--gsc-ink-secondary)] hover:text-[var(--gsc-ink-primary)] hover:border-[var(--gsc-border-strong)] whitespace-nowrap cursor-pointer"
               >
-                {allSelected ? '全部取消' : '全选边界'}
+                {allSelected
+                  ? L({ 'zh-CN': '全部取消', 'zh-TW': '全部取消', 'en-US': 'Clear all' })
+                  : L({ 'zh-CN': '全选边界', 'zh-TW': '全選邊界', 'en-US': 'Select all' })}
               </button>
             </div>
           </div>
@@ -413,7 +440,7 @@ export const MaterialLibraryPane: React.FC<MaterialLibraryPaneProps> = ({
               className="grid grid-cols-4 gap-0.5 rounded-[8px] bg-[var(--gsc-surface-muted)] p-0.5 border border-[var(--gsc-border)]"
               style={{ boxShadow: 'var(--gsc-well-inset)' }}
               role="tablist"
-              aria-label="资料库筛选"
+              aria-label={L({ 'zh-CN': '资料库筛选', 'zh-TW': '資料庫篩選', 'en-US': 'Library filter' })}
             >
               {filterTabs.map((tab) => (
                 <button
@@ -443,7 +470,7 @@ export const MaterialLibraryPane: React.FC<MaterialLibraryPaneProps> = ({
                   type="text"
                   value={sourceSearch}
                   onChange={(e) => onChangeSearch(e.target.value)}
-                  placeholder="搜索材料…"
+                  placeholder={L({ 'zh-CN': '搜索材料…', 'zh-TW': '搜尋材料…', 'en-US': 'Search materials…' })}
                   className="cf-input-well w-full h-8 pl-8 pr-2.5 rounded-[8px] bg-[var(--gsc-surface-muted)] border border-[var(--gsc-border)] text-[12px] focus:outline-none focus:border-[var(--cf-orange)]"
                 />
               </div>
@@ -452,7 +479,9 @@ export const MaterialLibraryPane: React.FC<MaterialLibraryPaneProps> = ({
                 onClick={() => gscActions.toggleAllClusterSources(cluster.id)}
                 className="text-[11.5px] font-semibold text-[var(--gsc-ink-secondary)] hover:text-[var(--gsc-ink-primary)] whitespace-nowrap cursor-pointer px-1.5"
               >
-                {allSelected ? '全不选' : '全选'}
+                {allSelected
+                  ? L({ 'zh-CN': '全不选', 'zh-TW': '全不選', 'en-US': 'None' })
+                  : L({ 'zh-CN': '全选', 'zh-TW': '全選', 'en-US': 'All' })}
               </button>
             </div>
           </>
@@ -461,14 +490,18 @@ export const MaterialLibraryPane: React.FC<MaterialLibraryPaneProps> = ({
         {sourceFilter === 'draft' && draftCount > 0 && (
           <div className="flex items-center justify-between pt-0.5 text-[11px]">
             <span className="text-[var(--gsc-ink-muted)]">
-              {draftCount} 份随手草稿待清理
+              {L({
+                'zh-CN': `${draftCount} 份随手草稿待清理`,
+                'zh-TW': `${draftCount} 份隨手草稿待清理`,
+                'en-US': `${draftCount} quick draft(s) to confirm`,
+              })}
             </span>
             <button
               type="button"
               onClick={() => gscActions.confirmClusterDrafts(cluster.id)}
               className="font-bold text-[var(--cf-orange)] hover:underline cursor-pointer"
             >
-              全部转正
+              {L({ 'zh-CN': '全部转正', 'zh-TW': '全部轉正', 'en-US': 'Confirm All' })}
             </button>
           </div>
         )}
@@ -485,11 +518,13 @@ export const MaterialLibraryPane: React.FC<MaterialLibraryPaneProps> = ({
             <EmptyState
               description={
                 clusterItems.length === 0
-                  ? '这个 Cluster 还没有材料。'
-                  : '当前筛选下没有匹配材料。'
+                  ? L({ 'zh-CN': '这个 Cluster 还没有材料。', 'zh-TW': '這個 Cluster 還沒有材料。', 'en-US': 'No materials in this Cluster yet.' })
+                  : L({ 'zh-CN': '当前筛选下没有匹配材料。', 'zh-TW': '當前篩選下沒有符合材料。', 'en-US': 'No matching materials.' })
               }
               actionLabel={
-                clusterItems.length === 0 ? '导入第一份材料' : '显示全部来源'
+                clusterItems.length === 0
+                  ? L({ 'zh-CN': '导入第一份材料', 'zh-TW': '匯入第一份材料', 'en-US': 'Import First Material' })
+                  : L({ 'zh-CN': '显示全部来源', 'zh-TW': '顯示全部來源', 'en-US': 'Show All Sources' })
               }
               onAction={() => {
                 if (clusterItems.length === 0) {
@@ -557,7 +592,7 @@ export const MaterialLibraryPane: React.FC<MaterialLibraryPaneProps> = ({
                       onChange={() =>
                         gscActions.toggleClusterSource(cluster.id, item.id)
                       }
-                      aria-label={`勾选 ${item.title}`}
+                      aria-label={L({ 'zh-CN': `勾选 ${item.title}`, 'zh-TW': `勾選 ${item.title}`, 'en-US': `Select ${item.title}` })}
                       className="h-3.5 w-3.5 accent-[var(--cf-orange)] cursor-pointer shrink-0 rounded"
                     />
                   </div>
@@ -600,10 +635,10 @@ export const MaterialLibraryPane: React.FC<MaterialLibraryPaneProps> = ({
                         }`}
                         title={
                           item.isDraft
-                            ? '草稿'
+                            ? L({ 'zh-CN': '草稿', 'zh-TW': '草稿', 'en-US': 'Draft' })
                             : checked
-                            ? '已纳入推理边界'
-                            : '跨项目复用'
+                            ? L({ 'zh-CN': '已纳入推理边界', 'zh-TW': '已納入推理邊界', 'en-US': 'In reasoning boundary' })
+                            : L({ 'zh-CN': '跨项目复用', 'zh-TW': '跨專案復用', 'en-US': 'Shared across Clusters' })
                         }
                       />
                     )}
@@ -618,8 +653,8 @@ export const MaterialLibraryPane: React.FC<MaterialLibraryPaneProps> = ({
                           type="button"
                           onClick={() => gscActions.confirmDraftItem(item.id)}
                           className="p-1 rounded-[6px] text-[var(--gsc-tau)] hover:bg-[var(--gsc-surface-muted)] cursor-pointer"
-                          title="转为正式材料"
-                          aria-label={`转正 ${item.title}`}
+                          title={L({ 'zh-CN': '转为正式材料', 'zh-TW': '轉為正式材料', 'en-US': 'Promote to regular material' })}
+                          aria-label={L({ 'zh-CN': `转正 ${item.title}`, 'zh-TW': `轉正 ${item.title}`, 'en-US': `Confirm ${item.title}` })}
                         >
                           <Check className="h-3 w-3" strokeWidth={2.2} />
                         </button>
@@ -628,8 +663,8 @@ export const MaterialLibraryPane: React.FC<MaterialLibraryPaneProps> = ({
                         type="button"
                         onClick={() => onOpenItem(item.id)}
                         className="p-1 rounded-[6px] text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)] hover:bg-[var(--gsc-surface-muted)] cursor-pointer"
-                        title="打开文件预览器"
-                        aria-label={`预览 ${item.title}`}
+                        title={L({ 'zh-CN': '打开文件预览器', 'zh-TW': '打開檔案預覽器', 'en-US': 'Open file viewer' })}
+                        aria-label={L({ 'zh-CN': `预览 ${item.title}`, 'zh-TW': `預覽 ${item.title}`, 'en-US': `Preview ${item.title}` })}
                       >
                         <Eye className="h-3 w-3" strokeWidth={2.2} />
                       </button>
@@ -639,8 +674,8 @@ export const MaterialLibraryPane: React.FC<MaterialLibraryPaneProps> = ({
                           gscActions.removeMaterialFromCluster(cluster.id, item.id)
                         }
                         className="p-1 rounded-[6px] text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-crimson)] hover:bg-[var(--gsc-surface-muted)] cursor-pointer"
-                        title="从当前 Cluster 移出"
-                        aria-label={`移出 ${item.title}`}
+                        title={L({ 'zh-CN': '从当前 Cluster 移出', 'zh-TW': '從當前 Cluster 移出', 'en-US': 'Remove from Cluster' })}
+                        aria-label={L({ 'zh-CN': `移出 ${item.title}`, 'zh-TW': `移出 ${item.title}`, 'en-US': `Remove ${item.title}` })}
                       >
                         <FolderMinus className="h-3 w-3" strokeWidth={2.2} />
                       </button>
@@ -679,7 +714,7 @@ export const MaterialLibraryPane: React.FC<MaterialLibraryPaneProps> = ({
                     onChange={() =>
                       gscActions.toggleClusterSource(cluster.id, item.id)
                     }
-                    aria-label={`勾选 ${item.title}`}
+                    aria-label={L({ 'zh-CN': `勾选 ${item.title}`, 'zh-TW': `勾選 ${item.title}`, 'en-US': `Select ${item.title}` })}
                     className="h-3.5 w-3.5 accent-[var(--cf-orange)] cursor-pointer shrink-0 rounded"
                   />
 
@@ -719,7 +754,11 @@ export const MaterialLibraryPane: React.FC<MaterialLibraryPaneProps> = ({
                             ? 'bg-[var(--gsc-tau)]'
                             : 'bg-[var(--cf-blue)]'
                         }`}
-                        title={item.isDraft ? '草稿' : '跨项目复用材料'}
+                        title={
+                          item.isDraft
+                            ? L({ 'zh-CN': '草稿', 'zh-TW': '草稿', 'en-US': 'Draft' })
+                            : L({ 'zh-CN': '跨项目复用材料', 'zh-TW': '跨專案復用材料', 'en-US': 'Shared across Clusters' })
+                        }
                       />
                     )}
                   </button>
@@ -731,8 +770,8 @@ export const MaterialLibraryPane: React.FC<MaterialLibraryPaneProps> = ({
                         type="button"
                         onClick={() => gscActions.confirmDraftItem(item.id)}
                         className="p-1 rounded-[6px] text-[var(--gsc-tau)] hover:bg-[var(--gsc-surface-muted)] cursor-pointer"
-                        title="转为正式材料"
-                        aria-label={`转正 ${item.title}`}
+                        title={L({ 'zh-CN': '转为正式材料', 'zh-TW': '轉為正式材料', 'en-US': 'Promote to regular material' })}
+                        aria-label={L({ 'zh-CN': `转正 ${item.title}`, 'zh-TW': `轉正 ${item.title}`, 'en-US': `Confirm ${item.title}` })}
                       >
                         <Check className="h-3.5 w-3.5" strokeWidth={2.2} />
                       </button>
@@ -741,8 +780,8 @@ export const MaterialLibraryPane: React.FC<MaterialLibraryPaneProps> = ({
                       type="button"
                       onClick={() => onOpenItem(item.id)}
                       className="p-1 rounded-[6px] text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)] hover:bg-[var(--gsc-surface-muted)] cursor-pointer"
-                      title="打开文件预览器"
-                      aria-label={`预览 ${item.title}`}
+                      title={L({ 'zh-CN': '打开文件预览器', 'zh-TW': '打開檔案預覽器', 'en-US': 'Open file viewer' })}
+                      aria-label={L({ 'zh-CN': `预览 ${item.title}`, 'zh-TW': `預覽 ${item.title}`, 'en-US': `Preview ${item.title}` })}
                     >
                       <Eye className="h-3.5 w-3.5" strokeWidth={2.2} />
                     </button>
@@ -752,8 +791,8 @@ export const MaterialLibraryPane: React.FC<MaterialLibraryPaneProps> = ({
                         gscActions.removeMaterialFromCluster(cluster.id, item.id)
                       }
                       className="p-1 rounded-[6px] text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-crimson)] hover:bg-[var(--gsc-surface-muted)] cursor-pointer"
-                      title="从当前 Cluster 移出"
-                      aria-label={`移出 ${item.title}`}
+                      title={L({ 'zh-CN': '从当前 Cluster 移出', 'zh-TW': '從當前 Cluster 移出', 'en-US': 'Remove from Cluster' })}
+                      aria-label={L({ 'zh-CN': `移出 ${item.title}`, 'zh-TW': `移出 ${item.title}`, 'en-US': `Remove ${item.title}` })}
                     >
                       <FolderMinus className="h-3.5 w-3.5" strokeWidth={2.2} />
                     </button>
@@ -767,7 +806,13 @@ export const MaterialLibraryPane: React.FC<MaterialLibraryPaneProps> = ({
 
       {/* Footer Boundary Summary */}
       <div className="px-4 py-2.5 border-t border-[var(--gsc-border-subtle)] text-[11px] font-semibold text-[var(--gsc-ink-muted)] flex items-center justify-between">
-        <span>勾选即推理边界 · 点击直接预览文件</span>
+        <span>
+          {L({
+            'zh-CN': '勾选即推理边界 · 点击直接预览文件',
+            'zh-TW': '勾選即推理邊界 · 點擊直接預覽檔案',
+            'en-US': 'Checked = Reasoning boundary · Click to preview',
+          })}
+        </span>
         <span className="font-mono-tabular tabular-nums">
           {cluster.selectedSourceIds.length}/{clusterItems.length}
         </span>

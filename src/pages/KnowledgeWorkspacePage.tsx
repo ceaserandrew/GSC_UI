@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Filter, Sparkles, Wand2 } from 'lucide-react';
 import { SegmentedControl } from '../components/ui/Primitives';
+import { pickLang, useI18n } from '../i18n/locale';
 import { navigate } from '../router';
 import { useGscStore } from '../store/store';
 import { ContextsPage } from './ContextsPage';
@@ -21,6 +22,8 @@ export const KnowledgeWorkspacePage: React.FC<KnowledgeWorkspacePageProps> = ({
   initialQuery = '',
 }) => {
   const store = useGscStore();
+  const { language } = useI18n();
+  const L = (m: { 'zh-CN': string; 'zh-TW': string; 'en-US': string }) => pickLang(language, m);
   const [activeView, setActiveView] = useState<KnowledgeViewId>(initialView);
 
   useEffect(() => {
@@ -59,35 +62,43 @@ export const KnowledgeWorkspacePage: React.FC<KnowledgeWorkspacePageProps> = ({
       <header className="cf-glass-bar shrink-0 flex flex-wrap items-center justify-between gap-3 border-b border-[var(--gsc-border)] px-5 py-2.5">
         <div className="flex items-baseline gap-3 min-w-0">
           <h1 className="text-[16px] font-semibold tracking-tight text-[var(--gsc-ink-primary)]">
-            知识台
+            {L({ 'zh-CN': '知识台', 'zh-TW': '知識台', 'en-US': 'Knowledge' })}
           </h1>
           <span className="hidden sm:inline text-[12px] font-mono-tabular text-[var(--gsc-ink-muted)] truncate">
-            {objectCount} 个结构化对象
+            {L({
+              'zh-CN': `${objectCount} 个结构化对象`,
+              'zh-TW': `${objectCount} 個結構化物件`,
+              'en-US': `${objectCount} structured objects`,
+            })}
             {pendingObjectProposals > 0
-              ? ` · ${pendingObjectProposals} 项待裁决字段建议`
-              : ' · 结构完整'}
+              ? L({
+                  'zh-CN': ` · ${pendingObjectProposals} 项待裁决字段建议`,
+                  'zh-TW': ` · ${pendingObjectProposals} 項待裁決欄位建議`,
+                  'en-US': ` · ${pendingObjectProposals} pending field proposals`,
+                })
+              : L({ 'zh-CN': ' · 结构完整', 'zh-TW': ' · 結構完整', 'en-US': ' · Complete' })}
           </span>
         </div>
 
         <SegmentedControl<KnowledgeViewId>
-          ariaLabel="知识台视角切换"
+          ariaLabel={L({ 'zh-CN': '知识台视角切换', 'zh-TW': '知識台視角切換', 'en-US': 'Knowledge view switcher' })}
           tone="orange"
           value={activeView}
           onChange={handleViewChange}
           options={[
             {
               id: 'objects',
-              label: '结构化对象',
+              label: L({ 'zh-CN': '结构化对象', 'zh-TW': '結構化物件', 'en-US': 'Objects' }),
               icon: <Sparkles className="h-3.5 w-3.5 shrink-0" strokeWidth={1.6} />,
             },
             {
               id: 'contexts',
-              label: '上下文集合',
+              label: L({ 'zh-CN': '上下文集合', 'zh-TW': '上下文集合', 'en-US': 'Contexts' }),
               icon: <Filter className="h-3.5 w-3.5 shrink-0" strokeWidth={1.6} />,
             },
             {
               id: 'lightup',
-              label: '手动点亮',
+              label: L({ 'zh-CN': '手动点亮', 'zh-TW': '手動點亮', 'en-US': 'Lightup' }),
               icon: <Wand2 className="h-3.5 w-3.5 shrink-0" strokeWidth={1.6} />,
             },
           ]}

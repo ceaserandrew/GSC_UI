@@ -8,6 +8,7 @@ import {
   Users,
   X,
 } from 'lucide-react';
+import { pickLang, useI18n } from '../../i18n/locale';
 import { navigate } from '../../router';
 import { gscActions } from '../../store/store';
 import type { Cluster, Proposal, TraceEvent, User } from '../../types/gsc';
@@ -53,6 +54,9 @@ export const GovernanceMembersDrawer: React.FC<GovernanceMembersDrawerProps> = (
   onCopyHandoff,
   onOpenPassport,
 }) => {
+  const { language } = useI18n();
+  const L = (m: { 'zh-CN': string; 'zh-TW': string; 'en-US': string }) => pickLang(language, m);
+
   const [activeTab, setActiveTab] = useState<GovernanceDrawerTab>(initialTab);
   const [showAddMember, setShowAddMember] = useState(false);
   const [newMemberId, setNewMemberId] = useState('');
@@ -88,7 +92,7 @@ export const GovernanceMembersDrawer: React.FC<GovernanceMembersDrawerProps> = (
       <button
         type="button"
         onClick={onClose}
-        aria-label="关闭治理抽屉"
+        aria-label={L({ 'zh-CN': '关闭治理抽屉', 'zh-TW': '關閉治理抽屜', 'en-US': 'Close governance drawer' })}
         className="flex-1 bg-black/45 backdrop-blur-[2px] cursor-pointer"
       />
 
@@ -97,20 +101,20 @@ export const GovernanceMembersDrawer: React.FC<GovernanceMembersDrawerProps> = (
         className="gsc-page-enter relative flex h-full w-full max-w-[400px] flex-col border-l border-[var(--gsc-border)] bg-[var(--gsc-canvas)] shadow-[var(--shadow-overlay)]"
         role="dialog"
         aria-modal="true"
-        aria-label="Cluster 治理、成员与痕迹"
+        aria-label={L({ 'zh-CN': 'Cluster 治理、成员与痕迹', 'zh-TW': 'Cluster 治理、成員與痕跡', 'en-US': 'Cluster Governance, Members & Traces' })}
       >
         <div className="flex items-center justify-between gap-3 border-b border-[var(--gsc-border)] px-5 py-4">
           <div className="flex items-center gap-2 min-w-0">
             <ShieldCheck className="h-4 w-4 text-[var(--gsc-tau)] shrink-0" strokeWidth={2.2} />
             <h2 className="text-[15px] font-bold text-[var(--gsc-ink-primary)] truncate">
-              治理、成员与痕迹
+              {L({ 'zh-CN': '治理、成员与痕迹', 'zh-TW': '治理、成員與痕跡', 'en-US': 'Governance, Members & Traces' })}
             </h2>
           </div>
           <button
             type="button"
             onClick={onClose}
             className="rounded-[6px] p-1 text-[var(--gsc-ink-muted)] hover:bg-[var(--gsc-surface-muted)] hover:text-[var(--gsc-ink-primary)] cursor-pointer"
-            aria-label="关闭"
+            aria-label={L({ 'zh-CN': '关闭', 'zh-TW': '關閉', 'en-US': 'Close' })}
           >
             <X className="h-4 w-4" strokeWidth={2.2} />
           </button>
@@ -128,11 +132,29 @@ export const GovernanceMembersDrawer: React.FC<GovernanceMembersDrawerProps> = (
                   id: 'proposals',
                   label:
                     pendingProposals.length > 0
-                      ? `待裁决 (${pendingProposals.length})`
-                      : '提案与产出',
+                      ? L({
+                          'zh-CN': `待裁决 (${pendingProposals.length})`,
+                          'zh-TW': `待裁決 (${pendingProposals.length})`,
+                          'en-US': `Pending (${pendingProposals.length})`,
+                        })
+                      : L({ 'zh-CN': '提案与产出', 'zh-TW': '提案與產出', 'en-US': 'Proposals' }),
                 },
-                { id: 'members', label: `成员 (${cluster.members.length})` },
-                { id: 'traces', label: `痕迹 (${clusterEvents.length})` },
+                {
+                  id: 'members',
+                  label: L({
+                    'zh-CN': `成员 (${cluster.members.length})`,
+                    'zh-TW': `成員 (${cluster.members.length})`,
+                    'en-US': `Members (${cluster.members.length})`,
+                  }),
+                },
+                {
+                  id: 'traces',
+                  label: L({
+                    'zh-CN': `痕迹 (${clusterEvents.length})`,
+                    'zh-TW': `痕跡 (${clusterEvents.length})`,
+                    'en-US': `Traces (${clusterEvents.length})`,
+                  }),
+                },
               ] as const
             ).map((t) => (
               <button
@@ -159,7 +181,11 @@ export const GovernanceMembersDrawer: React.FC<GovernanceMembersDrawerProps> = (
             <div className="space-y-4">
               {pendingProposals.length === 0 ? (
                 <div className="cf-panel p-4 text-[12.5px] text-[var(--gsc-ink-secondary)]">
-                  当前没有待裁决提案，所有结构化共识已对齐。
+                  {L({
+                    'zh-CN': '当前没有待裁决提案，所有结构化共识已对齐。',
+                    'zh-TW': '當前沒有待裁決提案，所有結構化共識已對齊。',
+                    'en-US': 'No pending proposals. All structured consensus is aligned.',
+                  })}
                 </div>
               ) : (
                 <div className="space-y-2.5">
@@ -180,10 +206,16 @@ export const GovernanceMembersDrawer: React.FC<GovernanceMembersDrawerProps> = (
                           <div className="flex items-center justify-between gap-2">
                             <span className="text-[13px] font-bold text-[var(--gsc-ink-primary)] truncate group-hover:underline">
                               {p.type === 'definition'
-                                ? 'Cluster 定义草案'
-                                : `${p.typeLabel}建议`}
+                                ? L({ 'zh-CN': 'Cluster 定义草案', 'zh-TW': 'Cluster 定義草案', 'en-US': 'Cluster definition draft' })
+                                : L({ 'zh-CN': `${p.typeLabel}建议`, 'zh-TW': `${p.typeLabel}建議`, 'en-US': `${p.typeLabel} proposal` })}
                             </span>
-                            <PendingMarker label={isFading ? '已采纳' : '待确认'} />
+                            <PendingMarker
+                              label={
+                                isFading
+                                  ? L({ 'zh-CN': '已采纳', 'zh-TW': '已採納', 'en-US': 'Accepted' })
+                                  : L({ 'zh-CN': '待确认', 'zh-TW': '待確認', 'en-US': 'Pending' })
+                              }
+                            />
                           </div>
                           <p className="mt-1 text-[12px] text-[var(--gsc-ink-secondary)] line-clamp-2">
                             {p.title}
@@ -196,7 +228,7 @@ export const GovernanceMembersDrawer: React.FC<GovernanceMembersDrawerProps> = (
                             onClick={() => onInspectProposal(p)}
                             className="text-[11px] font-semibold text-[var(--cf-blue)] hover:underline cursor-pointer"
                           >
-                            查看影响范围
+                            {L({ 'zh-CN': '查看影响范围', 'zh-TW': '查看影響範圍', 'en-US': 'Inspect impact' })}
                           </button>
                           <div className="flex items-center gap-1.5">
                             <ActionButton
@@ -204,14 +236,14 @@ export const GovernanceMembersDrawer: React.FC<GovernanceMembersDrawerProps> = (
                               variant="outline"
                               onClick={() => onAdjudicate(p.id, 'rejected')}
                             >
-                              不用
+                              {L({ 'zh-CN': '不用', 'zh-TW': '不用', 'en-US': 'Dismiss' })}
                             </ActionButton>
                             <ActionButton
                               size="sm"
                               variant="tau"
                               onClick={() => onAdjudicate(p.id, 'accepted')}
                             >
-                              采用
+                              {L({ 'zh-CN': '采用', 'zh-TW': '採用', 'en-US': 'Accept' })}
                             </ActionButton>
                           </div>
                         </div>
@@ -224,7 +256,7 @@ export const GovernanceMembersDrawer: React.FC<GovernanceMembersDrawerProps> = (
               {acceptedProposals.length > 0 && (
                 <div className="space-y-2 pt-2 border-t border-[var(--gsc-border-subtle)]">
                   <div className="text-[11.5px] font-bold text-[var(--gsc-ink-muted)]">
-                    近期已采纳提案
+                    {L({ 'zh-CN': '近期已采纳提案', 'zh-TW': '近期已採納提案', 'en-US': 'Recently Accepted' })}
                   </div>
                   {acceptedProposals.slice(0, 3).map((p) => (
                     <div
@@ -235,7 +267,7 @@ export const GovernanceMembersDrawer: React.FC<GovernanceMembersDrawerProps> = (
                         {p.title}
                       </span>
                       <span className="text-[11px] text-[var(--gsc-ink-muted)] shrink-0">
-                        已采纳
+                        {L({ 'zh-CN': '已采纳', 'zh-TW': '已採納', 'en-US': 'Accepted' })}
                       </span>
                     </div>
                   ))}
@@ -246,39 +278,43 @@ export const GovernanceMembersDrawer: React.FC<GovernanceMembersDrawerProps> = (
               <div className="cf-card p-3.5 space-y-2.5">
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-[13px] font-bold text-[var(--gsc-ink-primary)]">
-                    导出与交接
+                    {L({ 'zh-CN': '导出与交接', 'zh-TW': '匯出與交接', 'en-US': 'Export & Handoff' })}
                   </span>
                   <span className="text-[11px] text-[var(--gsc-ink-muted)]">
-                    实时同步
+                    {L({ 'zh-CN': '实时同步', 'zh-TW': '即時同步', 'en-US': 'Live sync' })}
                   </span>
                 </div>
                 <p className="text-[12px] text-[var(--gsc-ink-muted)] tabular-nums">
-                  含 Cluster 定义、{answeredCount} 条已答问题及 {objectCount} 项结构化对象
+                  {L({
+                    'zh-CN': `含 Cluster 定义、${answeredCount} 条已答问题及 ${objectCount} 项结构化对象`,
+                    'zh-TW': `含 Cluster 定義、${answeredCount} 條已答問題及 ${objectCount} 項結構化對象`,
+                    'en-US': `Includes Cluster definition, ${answeredCount} answered CQs, and ${objectCount} objects`,
+                  })}
                 </p>
                 <div className="flex flex-wrap items-center gap-2">
                   <ActionButton size="sm" variant="outline" onClick={onCopyHandoff}>
                     {copiedHandoff ? (
                       <>
                         <Check className="h-3 w-3" strokeWidth={2.2} />
-                        <span>已复制</span>
+                        <span>{L({ 'zh-CN': '已复制', 'zh-TW': '已複製', 'en-US': 'Copied' })}</span>
                       </>
                     ) : (
                       <>
                         <Copy className="h-3 w-3" strokeWidth={2.2} />
-                        <span>复制摘要</span>
+                        <span>{L({ 'zh-CN': '复制摘要', 'zh-TW': '複製摘要', 'en-US': 'Copy Brief' })}</span>
                       </>
                     )}
                   </ActionButton>
                   <ActionButton size="sm" variant="outline" onClick={onOpenPassport}>
                     <IdCard className="h-3 w-3 text-[var(--cf-orange)]" strokeWidth={2.2} />
-                    <span>携带卡</span>
+                    <span>{L({ 'zh-CN': '携带卡', 'zh-TW': '攜帶卡', 'en-US': 'Passport' })}</span>
                   </ActionButton>
                   <ActionButton
                     size="sm"
                     variant="ghost"
                     onClick={() => navigate('/sync')}
                   >
-                    完整导出
+                    {L({ 'zh-CN': '完整导出', 'zh-TW': '完整匯出', 'en-US': 'Full Export' })}
                   </ActionButton>
                 </div>
               </div>
@@ -290,7 +326,7 @@ export const GovernanceMembersDrawer: React.FC<GovernanceMembersDrawerProps> = (
               <div className="flex items-center justify-between">
                 <span className="inline-flex items-center gap-1.5 text-[13px] font-bold">
                   <Users className="h-3.5 w-3.5 text-[var(--gsc-ink-muted)]" strokeWidth={2.2} />
-                  <span>成员与共享权限</span>
+                  <span>{L({ 'zh-CN': '成员与共享权限', 'zh-TW': '成員與共享權限', 'en-US': 'Members & Sharing' })}</span>
                 </span>
                 <div className="flex items-center gap-1">
                   {availableUsersToAdd.length > 0 && (
@@ -303,8 +339,8 @@ export const GovernanceMembersDrawer: React.FC<GovernanceMembersDrawerProps> = (
                         }
                       }}
                       className="p-1.5 rounded-[6px] text-[var(--gsc-ink-muted)] hover:bg-[var(--gsc-surface-muted)] hover:text-[var(--gsc-ink-primary)] cursor-pointer"
-                      title="添加协作者"
-                      aria-label="添加协作者"
+                      title={L({ 'zh-CN': '添加协作者', 'zh-TW': '新增協作者', 'en-US': 'Add collaborator' })}
+                      aria-label={L({ 'zh-CN': '添加协作者', 'zh-TW': '新增協作者', 'en-US': 'Add collaborator' })}
                     >
                       <UserPlus className="h-3.5 w-3.5" strokeWidth={2.2} />
                     </button>
@@ -314,7 +350,9 @@ export const GovernanceMembersDrawer: React.FC<GovernanceMembersDrawerProps> = (
                     variant="outline"
                     onClick={() => gscActions.toggleClusterShare(cluster.id)}
                   >
-                    {cluster.sharedPublic ? '团队共享' : '仅自己'}
+                    {cluster.sharedPublic
+                      ? L({ 'zh-CN': '团队共享', 'zh-TW': '團隊共享', 'en-US': 'Team Shared' })
+                      : L({ 'zh-CN': '仅自己', 'zh-TW': '僅自己', 'en-US': 'Private' })}
                   </ActionButton>
                 </div>
               </div>
@@ -323,7 +361,7 @@ export const GovernanceMembersDrawer: React.FC<GovernanceMembersDrawerProps> = (
                 <div className="cf-card p-3 space-y-2.5">
                   <div className="flex items-center gap-1.5">
                     <select
-                      aria-label="选择成员"
+                      aria-label={L({ 'zh-CN': '选择成员', 'zh-TW': '選擇成員', 'en-US': 'Select member' })}
                       value={newMemberId || availableUsersToAdd[0]?.id}
                       onChange={(e) => setNewMemberId(e.target.value)}
                       className="cf-input-well flex-1 h-8 px-2 rounded-[6px] bg-[var(--gsc-surface-muted)] text-[12px] border border-[var(--gsc-border)] focus:outline-none focus:border-[var(--cf-orange)]"
@@ -335,15 +373,15 @@ export const GovernanceMembersDrawer: React.FC<GovernanceMembersDrawerProps> = (
                       ))}
                     </select>
                     <select
-                      aria-label="选择角色"
+                      aria-label={L({ 'zh-CN': '选择角色', 'zh-TW': '選擇角色', 'en-US': 'Select role' })}
                       value={newMemberRole}
                       onChange={(e) =>
                         setNewMemberRole(e.target.value as 'editor' | 'viewer')
                       }
                       className="cf-input-well h-8 px-2 rounded-[6px] bg-[var(--gsc-surface-muted)] text-[12px] border border-[var(--gsc-border)] focus:outline-none focus:border-[var(--cf-orange)]"
                     >
-                      <option value="editor">协作者</option>
-                      <option value="viewer">只读</option>
+                      <option value="editor">{L({ 'zh-CN': '协作者', 'zh-TW': '協作者', 'en-US': 'Editor' })}</option>
+                      <option value="viewer">{L({ 'zh-CN': '只读', 'zh-TW': '唯讀', 'en-US': 'Viewer' })}</option>
                     </select>
                   </div>
                   <div className="flex justify-end gap-1.5">
@@ -352,7 +390,7 @@ export const GovernanceMembersDrawer: React.FC<GovernanceMembersDrawerProps> = (
                       variant="ghost"
                       onClick={() => setShowAddMember(false)}
                     >
-                      取消
+                      {L({ 'zh-CN': '取消', 'zh-TW': '取消', 'en-US': 'Cancel' })}
                     </ActionButton>
                     <ActionButton
                       size="sm"
@@ -365,7 +403,7 @@ export const GovernanceMembersDrawer: React.FC<GovernanceMembersDrawerProps> = (
                         setShowAddMember(false);
                       }}
                     >
-                      加入 Cluster
+                      {L({ 'zh-CN': '加入 Cluster', 'zh-TW': '加入 Cluster', 'en-US': 'Add to Cluster' })}
                     </ActionButton>
                   </div>
                 </div>
@@ -394,12 +432,16 @@ export const GovernanceMembersDrawer: React.FC<GovernanceMembersDrawerProps> = (
 
                       {isOwner ? (
                         <span className="text-[11px] font-semibold text-[var(--gsc-ink-muted)] shrink-0">
-                          所有者
+                          {L({ 'zh-CN': '所有者', 'zh-TW': '擁有者', 'en-US': 'Owner' })}
                         </span>
                       ) : (
                         <div className="flex items-center gap-1 shrink-0">
                           <select
-                            aria-label={`${u?.name ?? m.userId} 角色权限`}
+                            aria-label={L({
+                              'zh-CN': `${u?.name ?? m.userId} 角色权限`,
+                              'zh-TW': `${u?.name ?? m.userId} 角色權限`,
+                              'en-US': `${u?.name ?? m.userId} role`,
+                            })}
                             value={m.role}
                             onChange={(e) =>
                               gscActions.updateClusterMemberRole(
@@ -410,8 +452,8 @@ export const GovernanceMembersDrawer: React.FC<GovernanceMembersDrawerProps> = (
                             }
                             className="cf-input-well h-7 px-2 rounded-[6px] bg-[var(--gsc-surface-muted)] border border-[var(--gsc-border)] text-[11px] text-[var(--gsc-ink-secondary)] cursor-pointer focus:outline-none focus:border-[var(--cf-orange)]"
                           >
-                            <option value="editor">协作者</option>
-                            <option value="viewer">只读</option>
+                            <option value="editor">{L({ 'zh-CN': '协作者', 'zh-TW': '協作者', 'en-US': 'Editor' })}</option>
+                            <option value="viewer">{L({ 'zh-CN': '只读', 'zh-TW': '唯讀', 'en-US': 'Viewer' })}</option>
                           </select>
                           <button
                             type="button"
@@ -419,8 +461,8 @@ export const GovernanceMembersDrawer: React.FC<GovernanceMembersDrawerProps> = (
                               gscActions.removeClusterMember(cluster.id, m.userId)
                             }
                             className="p-1 rounded-[6px] text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-crimson)] cursor-pointer"
-                            title="移出成员"
-                            aria-label={`移出 ${u?.name ?? m.userId}`}
+                            title={L({ 'zh-CN': '移出成员', 'zh-TW': '移出成員', 'en-US': 'Remove member' })}
+                            aria-label={L({ 'zh-CN': `移出 ${u?.name ?? m.userId}`, 'zh-TW': `移出 ${u?.name ?? m.userId}`, 'en-US': `Remove ${u?.name ?? m.userId}` })}
                           >
                             <X className="h-3.5 w-3.5" strokeWidth={2.2} />
                           </button>
@@ -433,8 +475,16 @@ export const GovernanceMembersDrawer: React.FC<GovernanceMembersDrawerProps> = (
 
               <p className="text-[11.5px] text-[var(--gsc-ink-muted)] leading-relaxed">
                 {cluster.sharedPublic
-                  ? '只读成员可查看已采纳结论与导出物，不可裁决机器提案。'
-                  : `当前设为私有，仅所有者 ${ownerName} 可见完整材料与提案。`}
+                  ? L({
+                      'zh-CN': '只读成员可查看已采纳结论与导出物，不可确认修改提案。',
+                      'zh-TW': '唯讀成員可查看已採納結論與匯出物，不可確認修改提案。',
+                      'en-US': 'Viewers can read accepted conclusions & exports, but cannot approve proposals.',
+                    })
+                  : L({
+                      'zh-CN': `当前设为私有，仅所有者 ${ownerName} 可见完整材料与提案。`,
+                      'zh-TW': `當前設為私有，僅擁有者 ${ownerName} 可見完整材料與提案。`,
+                      'en-US': `Currently private — only owner ${ownerName} can see full materials and proposals.`,
+                    })}
               </p>
             </div>
           )}
@@ -443,7 +493,7 @@ export const GovernanceMembersDrawer: React.FC<GovernanceMembersDrawerProps> = (
             <div className="space-y-3">
               {clusterEvents.length === 0 ? (
                 <div className="cf-panel p-4 text-[12.5px] text-[var(--gsc-ink-muted)]">
-                  暂无操作痕迹记录。
+                  {L({ 'zh-CN': '暂无操作痕迹记录。', 'zh-TW': '暫無操作痕跡記錄。', 'en-US': 'No trace events yet.' })}
                 </div>
               ) : (
                 <ul className="divide-y divide-[var(--gsc-border-subtle)] rounded-[12px] border border-[var(--gsc-border)] bg-[var(--gsc-surface)] px-3.5">
@@ -453,7 +503,7 @@ export const GovernanceMembersDrawer: React.FC<GovernanceMembersDrawerProps> = (
                         {evt.narrative}
                       </p>
                       <div className="text-[11px] text-[var(--gsc-ink-muted)] tabular-nums">
-                        {evt.actorName} · {formatRelativeTime(evt.createdAt)}
+                        {evt.actorName} · {formatRelativeTime(evt.createdAt, language)}
                       </div>
                     </li>
                   ))}

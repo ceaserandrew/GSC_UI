@@ -1,4 +1,5 @@
 import type {
+  AppLanguage,
   AutomationCatalogPreset,
   AutomationRule,
   AutomationRunLog,
@@ -285,3 +286,138 @@ export const DEFAULT_AUTOMATION_RUNS: AutomationRunLog[] = [
     ],
   },
 ];
+
+const CATALOG_TRANSLATIONS: Record<
+  'zh-TW' | 'en-US',
+  Record<string, { name?: string; description: string; scheduleLabel: string }>
+> = {
+  'zh-TW': {
+    tpl_conflict_sentinel: {
+      name: 'Cluster 衝突與證據哨兵',
+      description: '自動掃描多份入庫材料間的立論矛盾，喚起 Gamma 對照視角並提交待裁決提案。',
+      scheduleLabel: '材料矛盾觸發 · 即時巡檢',
+    },
+    tpl_portrait_scout: {
+      name: 'Personal Model 演化偵察',
+      description: '交叉比對跨項目對話與批註，發現反覆出現的偏好並提出候選個人畫像更新。',
+      scheduleLabel: '每週五 18:00',
+    },
+    tpl_context_triage: {
+      name: '零散材料自動歸類建議',
+      description: '當瀏覽器擴充功能或本機資料夾投遞未歸類碎片時，推薦相符的 Cluster 並排隊裁決。',
+      scheduleLabel: '新材料入庫觸發',
+    },
+    tpl_bom_guard: {
+      name: 'BOM 與關鍵指標異動守護',
+      description: '持續比對新匯入報價表或設計規格與歷史定稿口徑，防止舊指標繼續在對話中被引用。',
+      scheduleLabel: '表格/文件更新觸發',
+    },
+    tpl_morning_brief: {
+      description: '每日早間彙總過夜上下文變更、關鍵行業動態與今日優先待裁決事項。',
+      scheduleLabel: '每天 08:30',
+    },
+    tpl_ai_news_digest: {
+      description: '追蹤模型發布、Agent 協議更新與評測基準波動，提煉可寫入研究庫的訊號。',
+      scheduleLabel: '每天 09:00',
+    },
+    tpl_x_trends: {
+      description: '每日提煉 5 場最具資訊密度的架構師與認知科學公開討論。',
+      scheduleLabel: '每天 20:00',
+    },
+    tpl_paper_aligner: {
+      name: '跨論文概念對齊助手',
+      description: '新論文或部落格入庫後，對比既有「概念」物件欄位差異並補充引用鏈。',
+      scheduleLabel: '文獻入庫觸發',
+    },
+    tpl_github_rfc_sync: {
+      name: 'GitHub RFC 與 PR 決策捕捉',
+      description: '監聽綁定倉庫的架構 RFC 與 PR 合併討論，沉澱為可追溯的「決策」候選。',
+      scheduleLabel: 'GitHub Webhook 觸發',
+    },
+    tpl_daily_planner: {
+      description: '結合目前 Cluster 未解答能力問題與截稿節奏，規劃當日聚焦深度工作清單。',
+      scheduleLabel: '工作日 08:45',
+    },
+    tpl_weekly_review: {
+      description: '週度收口復盤：總結本週已拍板決策、材料增量與遺留未決上下文缺口。',
+      scheduleLabel: '每週日 20:30',
+    },
+    tpl_task_extractor: {
+      description: '從近期會議紀要與對話記錄中自動抽離行動項、負責人與驗證期限。',
+      scheduleLabel: '會議紀要入庫觸發',
+    },
+  },
+  'en-US': {
+    tpl_conflict_sentinel: {
+      name: 'Cluster Conflict Sentinel',
+      description: 'Scan incoming materials for contradicting claims, summon @Gamma counter-views, and file verdict proposals.',
+      scheduleLabel: 'On conflict · Real-time',
+    },
+    tpl_portrait_scout: {
+      name: 'Personal Model Scout',
+      description: 'Cross-check discussions and notes to surface recurring preferences as Personal Model proposals.',
+      scheduleLabel: 'Fridays 18:00',
+    },
+    tpl_context_triage: {
+      name: 'Auto-Triage Inbox',
+      description: 'Match unclustered clips from the browser extension or folders to candidate Clusters for review.',
+      scheduleLabel: 'On material capture',
+    },
+    tpl_bom_guard: {
+      name: 'BOM & Metric Drift Guard',
+      description: 'Compare new spec sheets against confirmed baselines so stale numbers never leak into chats.',
+      scheduleLabel: 'On sheet / doc update',
+    },
+    tpl_morning_brief: {
+      description: 'Summarize overnight context changes, industry shifts, and top pending verdicts every morning.',
+      scheduleLabel: 'Daily 08:30',
+    },
+    tpl_ai_news_digest: {
+      description: 'Track model releases, agent protocols, and benchmark shifts into structured research leads.',
+      scheduleLabel: 'Daily 09:00',
+    },
+    tpl_x_trends: {
+      description: 'Distill 5 high-signal public threads from systems architects and cognitive researchers daily.',
+      scheduleLabel: 'Daily 20:00',
+    },
+    tpl_paper_aligner: {
+      name: 'Cross-Paper Concept Aligner',
+      description: 'Compare newly added papers against existing Concept fields and extend provenance links.',
+      scheduleLabel: 'On literature import',
+    },
+    tpl_github_rfc_sync: {
+      name: 'GitHub RFC & PR Decision Sync',
+      description: 'Capture architecture RFCs and merged PR trade-offs as traceable Decision candidates.',
+      scheduleLabel: 'On GitHub Webhook',
+    },
+    tpl_daily_planner: {
+      description: 'Plan today’s deep work list around unanswered Cluster key questions and deadlines.',
+      scheduleLabel: 'Weekdays 08:45',
+    },
+    tpl_weekly_review: {
+      description: 'Summarize weekly adjudicated decisions, new materials, and remaining context gaps.',
+      scheduleLabel: 'Sundays 20:30',
+    },
+    tpl_task_extractor: {
+      description: 'Extract action items, owners, and due dates from recent meeting notes and transcripts.',
+      scheduleLabel: 'On meeting note import',
+    },
+  },
+};
+
+export function getLocalizedAutomationCatalog(
+  language: AppLanguage = 'zh-CN'
+): AutomationCatalogPreset[] {
+  if (language === 'zh-CN') return AUTOMATION_CATALOG;
+  const overrides = CATALOG_TRANSLATIONS[language];
+  return AUTOMATION_CATALOG.map((preset) => {
+    const tr = overrides?.[preset.templateId];
+    if (!tr) return preset;
+    return {
+      ...preset,
+      name: tr.name ?? preset.name,
+      description: tr.description,
+      scheduleLabel: tr.scheduleLabel,
+    };
+  });
+}

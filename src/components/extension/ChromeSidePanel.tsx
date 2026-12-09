@@ -26,16 +26,19 @@ import {
   normalizeUrlForDedup,
   type SimulatedWebPage,
 } from '../../data/extensionPages';
+import { pickLang, useI18n } from '../../i18n/locale';
 import { navigate } from '../../router';
 import { gscActions, useGscStore } from '../../store/store';
 import type {
+  AxisType,
   ExtensionCaptureMode,
   ExtensionCaptureRecord,
   Item,
 } from '../../types/gsc';
-import { formatRelativeTime } from '../../utils/time';
+import { formatLocalizedNumber, formatRelativeTime } from '../../utils/time';
 import { GSCLogo } from '../brand/BrandAssets';
 import { ActionButton, emitTactileToast, SegmentedControl } from '../ui/Primitives';
+import { getAxisLabel } from '../ui/TypeIcon';
 import { SiteFavicon } from './SiteFavicons';
 
 export interface SavedCaptureFeedback {
@@ -92,6 +95,9 @@ export const ChromeSidePanel: React.FC<ChromeSidePanelProps> = ({
   onNotifyCaptureSuccess,
 }) => {
   const store = useGscStore();
+  const { language, t } = useI18n();
+  const L = (m: { 'zh-CN': string; 'zh-TW': string; 'en-US': string }) =>
+    pickLang(language, m);
   const ext = store.extensionGateway;
 
   const [noteInput, setNoteInput] = useState('');
@@ -199,13 +205,28 @@ export const ChromeSidePanel: React.FC<ChromeSidePanelProps> = ({
   const handleToggleConnection = () => {
     if (ext.connectionStatus === 'connected') {
       gscActions.setExtensionConnection('offline');
-      emitTactileToast('已切换离线队列：新捕获将在重连后自动同步', 'info');
+      emitTactileToast(
+        L({
+          'zh-CN': '已切换离线队列：新捕获将在重连后自动同步',
+          'zh-TW': '已切換離線佇列：新捕獲將在重連後自動同步',
+          'en-US': 'Switched to offline queue: new captures will sync on reconnect',
+        }),
+        'info'
+      );
     } else {
       const { flushedCount } = gscActions.setExtensionConnection('connected');
       emitTactileToast(
         flushedCount > 0
-          ? `已重连 GSC，自动同步 ${flushedCount} 条离线队列捕获`
-          : '已恢复连接 GSC 本地工作台',
+          ? L({
+              'zh-CN': `已重连 GSC，自动同步 ${flushedCount} 条离线队列捕获`,
+              'zh-TW': `已重連 GSC，自動同步 ${flushedCount} 條離線佇列捕獲`,
+              'en-US': `Reconnected to GSC and synced ${flushedCount} queued captures`,
+            })
+          : L({
+              'zh-CN': '已恢复连接 GSC 本地工作台',
+              'zh-TW': '已恢復連接 GSC 本地工作台',
+              'en-US': 'Reconnected to local GSC workspace',
+            }),
         'success'
       );
     }
@@ -236,7 +257,14 @@ export const ChromeSidePanel: React.FC<ChromeSidePanelProps> = ({
 
   const handleCapture = (forceSaveDuplicate = false) => {
     if (captureMode === 'selection' && !selectedExcerpt.trim()) {
-      emitTactileToast('请先在左侧网页正文划选需要捕获的文本片段', 'info');
+      emitTactileToast(
+        L({
+          'zh-CN': '请先在左侧网页正文划选需要捕获的文本片段',
+          'zh-TW': '請先在左側網頁正文劃選需要捕獲的文字片段',
+          'en-US': 'Select a passage in the webpage on the left first',
+        }),
+        'info'
+      );
       return;
     }
 
@@ -255,7 +283,14 @@ export const ChromeSidePanel: React.FC<ChromeSidePanelProps> = ({
     });
 
     if (res.status === 'dedup_skipped') {
-      emitTactileToast('检测到主库已有同源内容，已去重跳过', 'info');
+      emitTactileToast(
+        L({
+          'zh-CN': '检测到主库已有同源内容，已去重跳过',
+          'zh-TW': '檢測到主庫已有同源內容，已去重跳過',
+          'en-US': 'Duplicate source detected in library, skipped',
+        }),
+        'info'
+      );
       return;
     }
 
@@ -269,7 +304,11 @@ export const ChromeSidePanel: React.FC<ChromeSidePanelProps> = ({
       onNotifyCaptureSuccess({
         recordId: res.record.id,
         url: page.url,
-        label: '已存入离线待同步队列',
+        label: L({
+          'zh-CN': '已存入离线待同步队列',
+          'zh-TW': '已存入離線待同步佇列',
+          'en-US': 'Queued offline for sync',
+        }),
         timestamp: Date.now(),
       });
       return;
@@ -277,16 +316,20 @@ export const ChromeSidePanel: React.FC<ChromeSidePanelProps> = ({
 
     const modeName =
       captureMode === 'selection'
-        ? '选区摘录'
+        ? L({ 'zh-CN': '选区摘录', 'zh-TW': '選區摘錄', 'en-US': 'Selection clip' })
         : captureMode === 'link'
-        ? '网页链接'
-        : '整页快照';
+        ? L({ 'zh-CN': '网页链接', 'zh-TW': '網頁連結', 'en-US': 'Page link' })
+        : L({ 'zh-CN': '整页快照', 'zh-TW': '整頁快照', 'en-US': 'Page snapshot' });
 
     onNotifyCaptureSuccess({
       recordId: res.record.id,
       itemId: res.item?.id,
       url: page.url,
-      label: `${modeName}已存入 GSC 草稿`,
+      label: L({
+        'zh-CN': `${modeName}已存入 GSC 草稿`,
+        'zh-TW': `${modeName}已存入 GSC 草稿`,
+        'en-US': `${modeName} saved to GSC drafts`,
+      }),
       timestamp: Date.now(),
     });
   };
@@ -301,21 +344,21 @@ export const ChromeSidePanel: React.FC<ChromeSidePanelProps> = ({
       ? store.items.find((i) => i.id === rec.itemId)
       : undefined;
 
-    let statusLabel = '已入库';
+    let statusLabel = L({ 'zh-CN': '已入库', 'zh-TW': '已入庫', 'en-US': 'Saved' });
     let statusTone = 'text-[var(--gsc-ink-muted)]';
 
     if (rec.status === 'dedup_skipped') {
-      statusLabel = '已去重跳过';
+      statusLabel = L({ 'zh-CN': '已去重跳过', 'zh-TW': '已去重跳過', 'en-US': 'Deduplicated' });
       statusTone = 'text-[var(--gsc-amber)]';
     } else if (rec.status === 'queued_offline') {
-      statusLabel = '待同步队列';
+      statusLabel = L({ 'zh-CN': '待同步队列', 'zh-TW': '待同步佇列', 'en-US': 'Queued offline' });
       statusTone = 'text-[var(--gsc-amber)]';
     } else if (linkedItem) {
       if (linkedItem.isDraft) {
-        statusLabel = '草稿待整理';
+        statusLabel = L({ 'zh-CN': '草稿待整理', 'zh-TW': '草稿待整理', 'en-US': 'Draft' });
         statusTone = 'text-[var(--gsc-tau)]';
       } else {
-        statusLabel = '已转正入库';
+        statusLabel = L({ 'zh-CN': '已转正入库', 'zh-TW': '已轉正入庫', 'en-US': 'Promoted' });
         statusTone = 'text-[var(--gsc-emerald)]';
       }
     }
@@ -325,26 +368,26 @@ export const ChromeSidePanel: React.FC<ChromeSidePanelProps> = ({
         ? rec.contextIds
             .map((cid) => store.clusters.find((c) => c.id === cid)?.name)
             .filter(Boolean)
-            .join('、')
-        : '暂不归类';
+            .join(language === 'en-US' ? ', ' : '、')
+        : L({ 'zh-CN': '暂不归类', 'zh-TW': '暫不歸類', 'en-US': 'Uncategorized' });
 
     const modePrefix = rec.isAuto
-      ? '自动'
+      ? L({ 'zh-CN': '自动', 'zh-TW': '自動', 'en-US': 'Auto' })
       : rec.mode === 'selection'
-      ? '选区'
+      ? L({ 'zh-CN': '选区', 'zh-TW': '選區', 'en-US': 'Clip' })
       : rec.mode === 'link'
-      ? '链接'
-      : '整页';
+      ? L({ 'zh-CN': '链接', 'zh-TW': '連結', 'en-US': 'Link' })
+      : L({ 'zh-CN': '整页', 'zh-TW': '整頁', 'en-US': 'Page' });
 
     return { linkedItem, statusLabel, statusTone, contextNames, modePrefix };
   };
 
   const captureCtaLabel =
     captureMode === 'selection'
-      ? '捕获选中文本'
+      ? L({ 'zh-CN': '捕获选中文本', 'zh-TW': '捕獲選中文字', 'en-US': 'Capture Selection' })
       : captureMode === 'link'
-      ? '保存网页链接'
-      : '捕获整页到 GSC';
+      ? L({ 'zh-CN': '保存网页链接', 'zh-TW': '儲存網頁連結', 'en-US': 'Save Page Link' })
+      : L({ 'zh-CN': '捕获整页到 GSC', 'zh-TW': '捕獲整頁到 GSC', 'en-US': 'Capture Page to GSC' });
 
   const showInlineSaved =
     lastSavedFeedback &&
@@ -352,7 +395,11 @@ export const ChromeSidePanel: React.FC<ChromeSidePanelProps> = ({
 
   return (
     <aside
-      aria-label="GSC 浏览器拓展 Side Panel"
+      aria-label={L({
+        'zh-CN': 'GSC 浏览器拓展 Side Panel',
+        'zh-TW': 'GSC 瀏覽器擴充功能 Side Panel',
+        'en-US': 'GSC Browser Extension Side Panel',
+      })}
       className="gsc-liquid-glass relative flex h-full w-full flex-col border-l border-[var(--gsc-border)] text-[var(--gsc-ink-primary)] select-none overflow-hidden"
     >
       {/* 捕获瞬时顶部光学微光扫掠 */}
@@ -380,10 +427,18 @@ export const ChromeSidePanel: React.FC<ChromeSidePanelProps> = ({
             onClick={() => onToggleSettings(true)}
             title={
               ext.boundAccount.isBound
-                ? `已绑定账户：${ext.boundAccount.accountName} (${ext.boundAccount.email}) · 点击管理`
-                : '尚未绑定 GSC 账户 · 点击前往绑定'
+                ? L({
+                    'zh-CN': `已绑定账户：${ext.boundAccount.accountName} (${ext.boundAccount.email}) · 点击管理`,
+                    'zh-TW': `已綁定帳戶：${ext.boundAccount.accountName} (${ext.boundAccount.email}) · 點擊管理`,
+                    'en-US': `Bound account: ${ext.boundAccount.accountName} (${ext.boundAccount.email}) · Click to manage`,
+                  })
+                : L({
+                    'zh-CN': '尚未绑定 GSC 账户 · 点击前往绑定',
+                    'zh-TW': '尚未綁定 GSC 帳戶 · 點擊前往綁定',
+                    'en-US': 'GSC account not bound · Click to bind',
+                  })
             }
-            className={`inline-flex items-center gap-1.5 rounded-[6px] px-1.5 py-1 text-[11.5px] font-medium transition-colors cursor-pointer ${
+            className={`inline-flex items-center gap-1.5 rounded-[6px] px-1.5 py-1 text-[11.5px] font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
               ext.boundAccount.isBound
                 ? 'text-[var(--gsc-ink-secondary)] hover:bg-[var(--gsc-surface-muted)]/60'
                 : 'text-[var(--gsc-amber)] hover:bg-[var(--gsc-amber-soft)]'
@@ -406,7 +461,9 @@ export const ChromeSidePanel: React.FC<ChromeSidePanelProps> = ({
                 </span>
               </>
             ) : (
-              <span>未绑定</span>
+              <span>
+                {L({ 'zh-CN': '未绑定', 'zh-TW': '未綁定', 'en-US': 'Unbound' })}
+              </span>
             )}
           </button>
 
@@ -415,10 +472,18 @@ export const ChromeSidePanel: React.FC<ChromeSidePanelProps> = ({
             onClick={handleToggleConnection}
             title={
               ext.connectionStatus === 'connected'
-                ? '已连接本地 GSC 工作台（点击模拟离线）'
-                : '当前处于离线队列模式（点击重连并同步）'
+                ? L({
+                    'zh-CN': '已连接本地 GSC 工作台（点击模拟离线）',
+                    'zh-TW': '已連線本地 GSC 工作台（點擊模擬離線）',
+                    'en-US': 'Connected to local GSC workspace (click to simulate offline)',
+                  })
+                : L({
+                    'zh-CN': '当前处于离线队列模式（点击重连并同步）',
+                    'zh-TW': '目前處於離線佇列模式（點擊重連並同步）',
+                    'en-US': 'Currently in offline queue mode (click to reconnect and sync)',
+                  })
             }
-            className="inline-flex items-center gap-1.5 rounded-[6px] px-1.5 py-1 text-[11.5px] font-medium text-[var(--gsc-ink-secondary)] hover:bg-[var(--gsc-surface-muted)]/60 transition-colors cursor-pointer whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 rounded-[6px] px-1.5 py-1 text-[11.5px] font-medium text-[var(--gsc-ink-secondary)] hover:bg-[var(--gsc-surface-muted)]/60 transition-colors cursor-pointer whitespace-nowrap shrink-0"
           >
             {ext.connectionStatus === 'connected' ? (
               <>
@@ -427,8 +492,8 @@ export const ChromeSidePanel: React.FC<ChromeSidePanelProps> = ({
                   aria-hidden="true"
                 />
                 <Wifi className="h-3 w-3 text-[var(--gsc-emerald)]" strokeWidth={1.8} />
-                <span className="max-w-0 overflow-hidden opacity-0 group-hover/header:max-w-[52px] group-hover/header:opacity-100 group-focus-within/header:max-w-[52px] group-focus-within/header:opacity-100 transition-all duration-200">
-                  已连接
+                <span className="max-w-0 overflow-hidden opacity-0 group-hover/header:max-w-[68px] group-hover/header:opacity-100 group-focus-within/header:max-w-[68px] group-focus-within/header:opacity-100 transition-all duration-200">
+                  {L({ 'zh-CN': '已连接', 'zh-TW': '已連線', 'en-US': 'Online' })}
                 </span>
               </>
             ) : (
@@ -438,7 +503,9 @@ export const ChromeSidePanel: React.FC<ChromeSidePanelProps> = ({
                   aria-hidden="true"
                 />
                 <WifiOff className="h-3 w-3 text-[var(--gsc-amber)]" strokeWidth={1.8} />
-                <span className="text-[var(--gsc-amber)]">离线</span>
+                <span className="text-[var(--gsc-amber)]">
+                  {L({ 'zh-CN': '离线', 'zh-TW': '離線', 'en-US': 'Offline' })}
+                </span>
               </>
             )}
           </button>
@@ -447,9 +514,17 @@ export const ChromeSidePanel: React.FC<ChromeSidePanelProps> = ({
             type="button"
             onClick={() => onToggleShortcuts()}
             aria-expanded={shortcutsOpen}
-            aria-label="快捷键参考"
-            title="快捷键工作流参考"
-            className={`cf-keycap rounded-[6px] p-1.5 transition-colors cursor-pointer ${
+            aria-label={L({
+              'zh-CN': '快捷键参考',
+              'zh-TW': '快速鍵參考',
+              'en-US': 'Keyboard shortcuts reference',
+            })}
+            title={L({
+              'zh-CN': '快捷键工作流参考',
+              'zh-TW': '快速鍵工作流參考',
+              'en-US': 'Keyboard workflow reference',
+            })}
+            className={`cf-keycap rounded-[6px] p-1.5 transition-colors cursor-pointer shrink-0 ${
               shortcutsOpen
                 ? 'bg-[var(--cf-orange-soft)] text-[var(--cf-orange)]'
                 : 'text-[var(--gsc-ink-muted)] hover:bg-[var(--gsc-surface-muted)]/60 hover:text-[var(--gsc-ink-primary)]'
@@ -462,9 +537,17 @@ export const ChromeSidePanel: React.FC<ChromeSidePanelProps> = ({
             type="button"
             onClick={() => onToggleSettings()}
             aria-pressed={settingsOpen}
-            aria-label="打开拓展设置页面"
-            title="打开拓展设置与账户绑定页面"
-            className={`cf-keycap rounded-[6px] p-1.5 transition-colors cursor-pointer ${
+            aria-label={L({
+              'zh-CN': '打开拓展设置页面',
+              'zh-TW': '開啟擴充功能設定頁面',
+              'en-US': 'Open extension settings',
+            })}
+            title={L({
+              'zh-CN': '打开拓展设置与账户绑定页面',
+              'zh-TW': '開啟擴充功能設定與帳戶綁定頁面',
+              'en-US': 'Open extension settings & account binding',
+            })}
+            className={`cf-keycap rounded-[6px] p-1.5 transition-colors cursor-pointer shrink-0 ${
               settingsOpen
                 ? 'bg-[var(--cf-orange-soft)] text-[var(--cf-orange)]'
                 : 'text-[var(--gsc-ink-muted)] hover:bg-[var(--gsc-surface-muted)]/60 hover:text-[var(--gsc-ink-primary)]'
@@ -483,20 +566,30 @@ export const ChromeSidePanel: React.FC<ChromeSidePanelProps> = ({
         <div className="gsc-collapse-inner border-b border-[var(--gsc-border-subtle)] bg-[var(--gsc-surface-muted)]/45 px-4 py-2.5 text-[11.5px]">
           <div className="flex items-center justify-between pb-1.5">
             <span className="font-semibold text-[var(--gsc-ink-primary)]">
-              Side Panel 键盘工作流
+              {L({
+                'zh-CN': 'Side Panel 键盘工作流',
+                'zh-TW': 'Side Panel 鍵盤工作流',
+                'en-US': 'Side Panel Keyboard Workflow',
+              })}
             </span>
             <button
               type="button"
               onClick={() => onToggleShortcuts(false)}
               className="text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)] cursor-pointer"
-              aria-label="关闭快捷键提示"
+              aria-label={L({
+                'zh-CN': '关闭快捷键提示',
+                'zh-TW': '關閉快速鍵提示',
+                'en-US': 'Close keyboard shortcuts',
+              })}
             >
               <X className="h-3.5 w-3.5" />
             </button>
           </div>
           <div className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-[var(--gsc-ink-secondary)]">
             <div className="flex items-center justify-between">
-              <span>切换捕获模式</span>
+              <span>
+                {L({ 'zh-CN': '切换捕获模式', 'zh-TW': '切換捕獲模式', 'en-US': 'Switch mode' })}
+              </span>
               <span className="flex items-center gap-0.5">
                 <kbd className="gsc-kbd">1</kbd>
                 <kbd className="gsc-kbd">2</kbd>
@@ -504,15 +597,21 @@ export const ChromeSidePanel: React.FC<ChromeSidePanelProps> = ({
               </span>
             </div>
             <div className="flex items-center justify-between">
-              <span>执行捕获</span>
+              <span>
+                {L({ 'zh-CN': '执行捕获', 'zh-TW': '執行捕獲', 'en-US': 'Capture' })}
+              </span>
               <kbd className="gsc-kbd">⌘ ⏎</kbd>
             </div>
             <div className="flex items-center justify-between">
-              <span>搜索 Context</span>
+              <span>
+                {L({ 'zh-CN': '搜索 Context', 'zh-TW': '搜尋 Context', 'en-US': 'Search Context' })}
+              </span>
               <kbd className="gsc-kbd">⌘ K</kbd>
             </div>
             <div className="flex items-center justify-between">
-              <span>收起/展开面板</span>
+              <span>
+                {L({ 'zh-CN': '收起/展开面板', 'zh-TW': '收合/展開面板', 'en-US': 'Toggle panel' })}
+              </span>
               <kbd className="gsc-kbd">⌘ .</kbd>
             </div>
           </div>
@@ -522,7 +621,10 @@ export const ChromeSidePanel: React.FC<ChromeSidePanelProps> = ({
       {/* 单列色块堆栈：Current Page → Capture → Context Selector → Auto Mode → Recent Captures */}
       <div className="flex-1 overflow-y-auto p-3 space-y-2.5">
         {/* 2. Current Page（冷静珠光板岩色块）：去掉图标套盒，Hover 清晰显现时长与状态 */}
-        <section aria-label="当前网页" className="group/page gsc-color-block gsc-block-page p-3.5">
+        <section
+          aria-label={L({ 'zh-CN': '当前网页', 'zh-TW': '目前網頁', 'en-US': 'Current Page' })}
+          className="group/page gsc-color-block gsc-block-page p-3.5"
+        >
           <div className="flex items-start gap-3">
             <div className="relative mt-0.5 shrink-0">
               <SiteFavicon domain={page.domain} size={26} />
@@ -561,9 +663,9 @@ export const ChromeSidePanel: React.FC<ChromeSidePanelProps> = ({
                   <button
                     type="button"
                     onClick={() => navigate(`/raw/${lastSavedFeedback.itemId}`)}
-                    className="font-medium text-[var(--cf-blue)] hover:underline cursor-pointer"
+                    className="font-medium text-[var(--cf-blue)] hover:underline cursor-pointer whitespace-nowrap shrink-0"
                   >
-                    查看 ↗
+                    {L({ 'zh-CN': '查看 ↗', 'zh-TW': '檢視 ↗', 'en-US': 'View ↗' })}
                   </button>
                 )}
                 <button
@@ -571,12 +673,19 @@ export const ChromeSidePanel: React.FC<ChromeSidePanelProps> = ({
                   onClick={() => {
                     gscActions.undoExtensionCapture(lastSavedFeedback.recordId);
                     onClearSavedFeedback();
-                    emitTactileToast('已撤回本次浏览器捕获', 'info');
+                    emitTactileToast(
+                      L({
+                        'zh-CN': '已撤回本次浏览器捕获',
+                        'zh-TW': '已撤回本次瀏覽器捕獲',
+                        'en-US': 'Browser capture undone',
+                      }),
+                      'info'
+                    );
                   }}
-                  className="inline-flex items-center gap-0.5 font-medium text-[var(--gsc-ink-secondary)] hover:text-[var(--gsc-ink-primary)] cursor-pointer"
+                  className="inline-flex items-center gap-0.5 font-medium text-[var(--gsc-ink-secondary)] hover:text-[var(--gsc-ink-primary)] cursor-pointer whitespace-nowrap shrink-0"
                 >
                   <Undo2 className="h-3 w-3" />
-                  <span>撤回</span>
+                  <span>{L({ 'zh-CN': '撤回', 'zh-TW': '撤回', 'en-US': 'Undo' })}</span>
                 </button>
               </div>
             </div>
@@ -587,21 +696,41 @@ export const ChromeSidePanel: React.FC<ChromeSidePanelProps> = ({
                   {isExcluded ? (
                     <span className="inline-flex items-center gap-1.5 font-medium text-[var(--gsc-ink-muted)]">
                       <Ban className="h-3.5 w-3.5 shrink-0" strokeWidth={1.8} />
-                      <span>已排除此站点（Auto Mode 静默跳过）</span>
+                      <span>
+                        {L({
+                          'zh-CN': '已排除此站点（Auto Mode 静默跳过）',
+                          'zh-TW': '已排除此網站（Auto Mode 靜默略過）',
+                          'en-US': 'Site excluded (silently skipped by Auto Mode)',
+                        })}
+                      </span>
                     </span>
                   ) : existingItem ? (
                     <span className="inline-flex items-center gap-1.5 font-medium text-[var(--gsc-emerald)] min-w-0">
                       <ShieldCheck className="h-3.5 w-3.5 shrink-0" strokeWidth={1.8} />
                       <span className="truncate">
                         {existingItem.isDraft
-                          ? '已捕获 · 草稿待整理'
-                          : '主库已存在（已去重）'}
+                          ? L({
+                              'zh-CN': '已捕获 · 草稿待整理',
+                              'zh-TW': '已捕獲 · 草稿待整理',
+                              'en-US': 'Captured · Draft pending',
+                            })
+                          : L({
+                              'zh-CN': '主库已存在（已去重）',
+                              'zh-TW': '主庫已存在（已去重）',
+                              'en-US': 'Already in library (deduplicated)',
+                            })}
                       </span>
                     </span>
                   ) : queuedRecord ? (
                     <span className="inline-flex items-center gap-1.5 font-medium text-[var(--gsc-amber)]">
                       <Clock className="h-3.5 w-3.5 shrink-0" strokeWidth={1.8} />
-                      <span>已暂存离线同步队列</span>
+                      <span>
+                        {L({
+                          'zh-CN': '已暂存离线同步队列',
+                          'zh-TW': '已暫存離線同步佇列',
+                          'en-US': 'Staged in offline sync queue',
+                        })}
+                      </span>
                     </span>
                   ) : (
                     <span className="inline-flex items-center gap-1.5 text-[var(--gsc-ink-muted)]">
@@ -609,7 +738,13 @@ export const ChromeSidePanel: React.FC<ChromeSidePanelProps> = ({
                         className="h-1.5 w-1.5 rounded-full bg-[var(--gsc-border-strong)]"
                         aria-hidden="true"
                       />
-                      <span>未捕获 · 待采集</span>
+                      <span>
+                        {L({
+                          'zh-CN': '未捕获 · 待采集',
+                          'zh-TW': '未捕獲 · 待採集',
+                          'en-US': 'Not captured · Ready',
+                        })}
+                      </span>
                     </span>
                   )}
 
@@ -617,9 +752,9 @@ export const ChromeSidePanel: React.FC<ChromeSidePanelProps> = ({
                     <button
                       type="button"
                       onClick={() => navigate(`/raw/${existingItem.id}`)}
-                      className="inline-flex items-center gap-0.5 text-[11.5px] font-medium text-[var(--cf-blue)] hover:underline shrink-0 cursor-pointer"
+                      className="inline-flex items-center gap-0.5 text-[11.5px] font-medium text-[var(--cf-blue)] hover:underline shrink-0 cursor-pointer whitespace-nowrap"
                     >
-                      <span>查看</span>
+                      <span>{L({ 'zh-CN': '查看', 'zh-TW': '檢視', 'en-US': 'View' })}</span>
                       <ArrowUpRight className="h-3 w-3" />
                     </button>
                   )}
@@ -630,13 +765,23 @@ export const ChromeSidePanel: React.FC<ChromeSidePanelProps> = ({
         </section>
 
         {/* 3. Capture（暖琥珀橙主采集色块）：默认呈现模式切换、备忘输入与主按钮；Hover 展示标签、摘要预览与快捷键 */}
-        <section aria-label="捕获操作" className="group/capture gsc-color-block gsc-block-capture p-3.5 space-y-2.5">
+        <section
+          aria-label={L({ 'zh-CN': '捕获操作', 'zh-TW': '捕獲操作', 'en-US': 'Capture Controls' })}
+          className="group/capture gsc-color-block gsc-block-capture p-3.5 space-y-2.5"
+        >
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-1.5 opacity-0 group-hover/capture:opacity-100 group-focus-within/capture:opacity-100 transition-opacity duration-200">
               <span className="text-[11.5px] font-medium text-[#0285FF] dark:text-[#7CC0FF]">
                 Capture
               </span>
-              <span className="gsc-kbd hidden sm:inline-block" title="数字键 1 / 2 / 3 快速切换模式">
+              <span
+                className="gsc-kbd hidden sm:inline-block"
+                title={L({
+                  'zh-CN': '数字键 1 / 2 / 3 快速切换模式',
+                  'zh-TW': '數字鍵 1 / 2 / 3 快速切換模式',
+                  'en-US': 'Press 1 / 2 / 3 to switch capture mode',
+                })}
+              >
                 1·2·3
               </span>
             </div>
@@ -644,7 +789,11 @@ export const ChromeSidePanel: React.FC<ChromeSidePanelProps> = ({
             <SegmentedControl<ExtensionCaptureMode>
               size="xs"
               tone="orange"
-              ariaLabel="选择捕获模式"
+              ariaLabel={L({
+                'zh-CN': '选择捕获模式',
+                'zh-TW': '選擇捕獲模式',
+                'en-US': 'Select capture mode',
+              })}
               value={captureMode}
               onChange={onChangeCaptureMode}
               options={[
@@ -671,14 +820,18 @@ export const ChromeSidePanel: React.FC<ChromeSidePanelProps> = ({
             <div className="gsc-inner-well rounded-[9px] px-3 py-2 space-y-1.5">
               <div className="flex items-center justify-between text-[11px] text-[var(--gsc-ink-muted)]">
                 <span className="font-mono-tabular">
-                  已划选 {selectedExcerpt.trim().length} 字
+                  {L({
+                    'zh-CN': `已划选 ${formatLocalizedNumber(selectedExcerpt.trim().length, language)} 字`,
+                    'zh-TW': `已選取 ${formatLocalizedNumber(selectedExcerpt.trim().length, language)} 字`,
+                    'en-US': `${formatLocalizedNumber(selectedExcerpt.trim().length, language)} chars selected`,
+                  })}
                 </span>
                 <button
                   type="button"
                   onClick={onClearExcerpt}
-                  className="hover:text-[var(--gsc-ink-primary)] cursor-pointer"
+                  className="hover:text-[var(--gsc-ink-primary)] cursor-pointer whitespace-nowrap shrink-0"
                 >
-                  清除
+                  {L({ 'zh-CN': '清除', 'zh-TW': '清除', 'en-US': 'Clear' })}
                 </button>
               </div>
               <p className="text-[12px] leading-relaxed text-[var(--gsc-ink-primary)] line-clamp-3">
@@ -691,13 +844,23 @@ export const ChromeSidePanel: React.FC<ChromeSidePanelProps> = ({
                 <div className="pb-0.5">
                   {captureMode === 'selection' && (
                     <div className="gsc-inner-well rounded-[9px] px-3 py-2 flex items-center justify-between gap-2 text-[11.5px] text-[var(--gsc-ink-secondary)]">
-                      <span>在左侧网页正文划词，或直接点击</span>
+                      <span>
+                        {L({
+                          'zh-CN': '在左侧网页正文划词，或直接点击',
+                          'zh-TW': '在左側網頁正文劃詞，或直接點擊',
+                          'en-US': 'Highlight text on the left page, or click',
+                        })}
+                      </span>
                       <button
                         type="button"
                         onClick={onRequestSampleExcerpt}
-                        className="font-medium text-[var(--cf-blue)] hover:underline shrink-0 cursor-pointer"
+                        className="font-medium text-[var(--cf-blue)] hover:underline shrink-0 cursor-pointer whitespace-nowrap"
                       >
-                        试选金句
+                        {L({
+                          'zh-CN': '试选金句',
+                          'zh-TW': '試選金句',
+                          'en-US': 'Try sample',
+                        })}
                       </button>
                     </div>
                   )}
@@ -731,8 +894,16 @@ export const ChromeSidePanel: React.FC<ChromeSidePanelProps> = ({
             }}
             placeholder={
               page.noteHint
-                ? `附言备忘（如：${page.noteHint}）…`
-                : '补充一句上下文备忘（可选）…'
+                ? L({
+                    'zh-CN': `附言备忘（如：${page.noteHint}）…`,
+                    'zh-TW': `附言備忘（如：${page.noteHint}）…`,
+                    'en-US': `Add context note (e.g. ${page.noteHint})…`,
+                  })
+                : L({
+                    'zh-CN': '补充一句上下文备忘（可选）…',
+                    'zh-TW': '補充一句上下文備忘（可選）…',
+                    'en-US': 'Add a quick context note (optional)…',
+                  })
             }
             className="gsc-inner-well h-8 w-full rounded-[9px] px-2.5 text-[12px] text-[var(--gsc-ink-primary)] placeholder:text-[var(--gsc-ink-muted)] focus:outline-none focus:border-[var(--cf-orange)]"
           />
@@ -741,7 +912,7 @@ export const ChromeSidePanel: React.FC<ChromeSidePanelProps> = ({
             <ActionButton
               variant="cf-primary"
               size="md"
-              className="flex-1 justify-between px-3.5"
+              className="flex-1 justify-between px-3.5 whitespace-nowrap"
               disabled={captureMode === 'selection' && !selectedExcerpt.trim()}
               onClick={() => handleCapture(false)}
             >
@@ -755,17 +926,29 @@ export const ChromeSidePanel: React.FC<ChromeSidePanelProps> = ({
               <ActionButton
                 variant="outline"
                 size="md"
+                className="whitespace-nowrap shrink-0"
                 onClick={() => handleCapture(true)}
-                title="绕过去重校验，仍保留一份新快照"
+                title={L({
+                  'zh-CN': '绕过去重校验，仍保留一份新快照',
+                  'zh-TW': '繞過去重校驗，仍保留一份新快照',
+                  'en-US': 'Bypass deduplication and keep a new snapshot',
+                })}
               >
-                仍保存
+                {L({ 'zh-CN': '仍保存', 'zh-TW': '仍儲存', 'en-US': 'Save Anyway' })}
               </ActionButton>
             )}
           </div>
         </section>
 
         {/* 4. Context Selector（知性群青蓝块）：默认极简单行展示已选 Context；Hover 展开标签、快捷键与共识速览入口 */}
-        <section aria-label="关联上下文" className="group/context gsc-color-block gsc-block-context p-3.5">
+        <section
+          aria-label={L({
+            'zh-CN': '关联上下文',
+            'zh-TW': '關聯上下文',
+            'en-US': 'Context Selector',
+          })}
+          className="group/context gsc-color-block gsc-block-context p-3.5"
+        >
           <div
             className={`grid transition-[grid-template-rows,opacity] duration-200 ease-out ${
               contextPickerOpen
@@ -780,7 +963,11 @@ export const ChromeSidePanel: React.FC<ChromeSidePanelProps> = ({
                 </span>
                 {ext.rememberLastContext && (
                   <span className="text-[11px] text-[var(--gsc-ink-secondary)]">
-                    已记忆上次归属
+                    {L({
+                      'zh-CN': '已记忆上次归属',
+                      'zh-TW': '已記憶上次歸屬',
+                      'en-US': 'Last Context remembered',
+                    })}
                   </span>
                 )}
               </div>
@@ -807,7 +994,11 @@ export const ChromeSidePanel: React.FC<ChromeSidePanelProps> = ({
               />
               <span className="truncate text-[12.5px] font-medium text-[var(--gsc-ink-primary)]">
                 {uncategorized || selectedClusters.length === 0
-                  ? '暂不归类（进入未归档草稿）'
+                  ? L({
+                      'zh-CN': '暂不归类（进入未归档草稿）',
+                      'zh-TW': '暫不歸類（進入未歸檔草稿）',
+                      'en-US': 'Uncategorized (stage in Inbox Drafts)',
+                    })
                   : selectedClusters[0].name}
               </span>
               {selectedClusters.length > 1 && (
@@ -843,7 +1034,11 @@ export const ChromeSidePanel: React.FC<ChromeSidePanelProps> = ({
                     type="text"
                     value={contextQuery}
                     onChange={(e) => setContextQuery(e.target.value)}
-                    placeholder="搜索并多选 Context…"
+                    placeholder={L({
+                      'zh-CN': '搜索并多选 Context…',
+                      'zh-TW': '搜尋並多選 Context…',
+                      'en-US': 'Search & multi-select Context…',
+                    })}
                     className="w-full min-w-0 bg-transparent text-[12px] text-[var(--gsc-ink-primary)] placeholder:text-[var(--gsc-ink-muted)] focus:outline-none"
                   />
                   {contextQuery && (
@@ -851,7 +1046,11 @@ export const ChromeSidePanel: React.FC<ChromeSidePanelProps> = ({
                       type="button"
                       onClick={() => setContextQuery('')}
                       className="text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)] cursor-pointer"
-                      aria-label="清空搜索"
+                      aria-label={L({
+                        'zh-CN': '清空搜索',
+                        'zh-TW': '清空搜尋',
+                        'en-US': 'Clear search',
+                      })}
                     >
                       <X className="h-3 w-3" />
                     </button>
@@ -869,7 +1068,13 @@ export const ChromeSidePanel: React.FC<ChromeSidePanelProps> = ({
                           : 'text-[var(--gsc-ink-secondary)] hover:bg-[var(--gsc-surface-muted)]/40'
                       }`}
                     >
-                      <span>暂不归类（进入未归档草稿）</span>
+                      <span>
+                        {L({
+                          'zh-CN': '暂不归类（进入未归档草稿）',
+                          'zh-TW': '暫不歸類（進入未歸檔草稿）',
+                          'en-US': 'Uncategorized (stage in Inbox Drafts)',
+                        })}
+                      </span>
                       {uncategorized && (
                         <Check className="h-3.5 w-3.5 text-[var(--cf-blue)] shrink-0" />
                       )}
@@ -878,7 +1083,11 @@ export const ChromeSidePanel: React.FC<ChromeSidePanelProps> = ({
 
                   {filteredClusters.length === 0 ? (
                     <div className="px-3 py-3 text-center text-[11.5px] text-[var(--gsc-ink-muted)]">
-                      未找到匹配的 Context
+                      {L({
+                        'zh-CN': '未找到匹配的 Context',
+                        'zh-TW': '找不到符合的 Context',
+                        'en-US': 'No matching Context found',
+                      })}
                     </div>
                   ) : (
                     filteredClusters.map((cluster) => {
@@ -910,7 +1119,7 @@ export const ChromeSidePanel: React.FC<ChromeSidePanelProps> = ({
                             <span className="truncate">{cluster.name}</span>
                           </span>
                           <span className="font-mono-tabular text-[11px] text-[var(--gsc-ink-muted)] shrink-0">
-                            {cluster.itemIds.length}
+                            {formatLocalizedNumber(cluster.itemIds.length, language)}
                           </span>
                         </button>
                       );
@@ -926,7 +1135,7 @@ export const ChromeSidePanel: React.FC<ChromeSidePanelProps> = ({
                         rememberLastContext: !ext.rememberLastContext,
                       })
                     }
-                    className="inline-flex items-center gap-1.5 text-[var(--gsc-ink-secondary)] hover:text-[var(--gsc-ink-primary)] cursor-pointer"
+                    className="inline-flex items-center gap-1.5 text-[var(--gsc-ink-secondary)] hover:text-[var(--gsc-ink-primary)] cursor-pointer whitespace-nowrap"
                   >
                     <span
                       className={`inline-flex h-3.5 w-3.5 items-center justify-center rounded-[3px] border transition-colors ${
@@ -939,15 +1148,21 @@ export const ChromeSidePanel: React.FC<ChromeSidePanelProps> = ({
                         <Check className="h-2.5 w-2.5" strokeWidth={2.5} />
                       )}
                     </span>
-                    <span>记住上次 Context</span>
+                    <span>
+                      {L({
+                        'zh-CN': '记住上次 Context',
+                        'zh-TW': '記住上次 Context',
+                        'en-US': 'Remember last Context',
+                      })}
+                    </span>
                   </button>
 
                   <button
                     type="button"
                     onClick={() => onToggleContextPicker(false)}
-                    className="font-medium text-[var(--cf-blue)] hover:underline cursor-pointer"
+                    className="font-medium text-[var(--cf-blue)] hover:underline cursor-pointer whitespace-nowrap shrink-0"
                   >
-                    完成
+                    {L({ 'zh-CN': '完成', 'zh-TW': '完成', 'en-US': 'Done' })}
                   </button>
                 </div>
               </div>
@@ -977,15 +1192,19 @@ export const ChromeSidePanel: React.FC<ChromeSidePanelProps> = ({
                         <ChevronRight className="h-3 w-3 shrink-0" />
                       )}
                       <span className="truncate">
-                        Context 共识速览 · {activePeekCluster.name}
+                        {L({
+                          'zh-CN': `Context 共识速览 · ${activePeekCluster.name}`,
+                          'zh-TW': `Context 共識速覽 · ${activePeekCluster.name}`,
+                          'en-US': `Context Consensus Peek · ${activePeekCluster.name}`,
+                        })}
                       </span>
                     </button>
                     <button
                       type="button"
                       onClick={() => navigate(`/clusters/${activePeekCluster.id}`)}
-                      className="inline-flex items-center gap-0.5 text-[11px] font-medium text-[var(--cf-blue)] hover:underline shrink-0 cursor-pointer"
+                      className="inline-flex items-center gap-0.5 text-[11px] font-medium text-[var(--cf-blue)] hover:underline shrink-0 cursor-pointer whitespace-nowrap"
                     >
-                      <span>打开</span>
+                      <span>{L({ 'zh-CN': '打开', 'zh-TW': '開啟', 'en-US': 'Open' })}</span>
                       <ArrowUpRight className="h-3 w-3" />
                     </button>
                   </div>
@@ -1004,7 +1223,8 @@ export const ChromeSidePanel: React.FC<ChromeSidePanelProps> = ({
                             {activePeekAnswers.map((q) => (
                               <li key={q.id} className="leading-snug">
                                 <span className="text-[var(--gsc-ink-primary)] font-medium">
-                                  {q.axis}：
+                                  {getAxisLabel(q.axis as AxisType, language)}
+                                  {language === 'en-US' ? ': ' : '：'}
                                 </span>
                                 <span>{q.answerSummary}</span>
                               </li>
@@ -1022,7 +1242,11 @@ export const ChromeSidePanel: React.FC<ChromeSidePanelProps> = ({
 
         {/* 5. Auto Mode（Tau 玫瑰紫 / 关闭态灰石色块）：默认极简单行开关，Hover 展开规则说明与站点快捷操作 */}
         <section
-          aria-label="自动捕获模式"
+          aria-label={L({
+            'zh-CN': '自动捕获模式',
+            'zh-TW': '自動捕獲模式',
+            'en-US': 'Auto Mode',
+          })}
           className={`group/automode gsc-color-block p-3.5 ${
             ext.autoModeEnabled ? 'gsc-block-auto' : 'gsc-block-auto-off'
           }`}
@@ -1044,16 +1268,36 @@ export const ChromeSidePanel: React.FC<ChromeSidePanelProps> = ({
                 }`}
               >
                 {!ext.autoModeEnabled
-                  ? '已关闭'
+                  ? L({ 'zh-CN': '已关闭', 'zh-TW': '已關閉', 'en-US': 'Off' })
                   : isPaused
-                  ? '已暂停 30 分钟'
+                  ? L({
+                      'zh-CN': '已暂停 30 分钟',
+                      'zh-TW': '已暫停 30 分鐘',
+                      'en-US': 'Paused for 30m',
+                    })
                   : autoCheckPhase === 'scanning'
-                  ? '规则校验中…'
+                  ? L({
+                      'zh-CN': '规则校验中…',
+                      'zh-TW': '規則校驗中…',
+                      'en-US': 'Checking rules…',
+                    })
                   : isExcluded
-                  ? '当前站点已排除'
+                  ? L({
+                      'zh-CN': '当前站点已排除',
+                      'zh-TW': '目前網站已排除',
+                      'en-US': 'Current site excluded',
+                    })
                   : matchedRule
-                  ? '监听中 · 规则命中'
-                  : '监听中 · 待命中'}
+                  ? L({
+                      'zh-CN': '监听中 · 规则命中',
+                      'zh-TW': '監聽中 · 規則命中',
+                      'en-US': 'Watching · Rule matched',
+                    })
+                  : L({
+                      'zh-CN': '监听中 · 待命中',
+                      'zh-TW': '監聽中 · 待命中',
+                      'en-US': 'Watching · Standby',
+                    })}
               </span>
             </div>
 
@@ -1061,7 +1305,11 @@ export const ChromeSidePanel: React.FC<ChromeSidePanelProps> = ({
               type="button"
               role="switch"
               aria-checked={ext.autoModeEnabled}
-              aria-label="切换 Auto Mode"
+              aria-label={L({
+                'zh-CN': '切换 Auto Mode',
+                'zh-TW': '切換 Auto Mode',
+                'en-US': 'Toggle Auto Mode',
+              })}
               onClick={() => gscActions.toggleExtensionAutoMode()}
               className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full border transition-colors cursor-pointer ${
                 ext.autoModeEnabled
@@ -1082,10 +1330,22 @@ export const ChromeSidePanel: React.FC<ChromeSidePanelProps> = ({
               <div className="space-y-2 pt-2">
                 <p className="text-[11.5px] leading-relaxed text-[var(--gsc-ink-secondary)]">
                   {isExcluded
-                    ? `域名 ${page.domain} 位于排除名单，Auto Mode 绝不会自动采集此页。`
+                    ? L({
+                        'zh-CN': `域名 ${page.domain} 位于排除名单，Auto Mode 绝不会自动采集此页。`,
+                        'zh-TW': `網域 ${page.domain} 位於排除名單，Auto Mode 絕不會自動採集此頁。`,
+                        'en-US': `Domain ${page.domain} is excluded; Auto Mode will never auto-capture this page.`,
+                      })
                     : matchedRule
-                    ? `命中规则「${matchedRule.label}」(${matchedRule.pattern}) · 重复内容检测已启用。`
-                    : `当前域名 ${page.domain} 未命中自动规则 · 重复内容检测已启用。`}
+                    ? L({
+                        'zh-CN': `命中规则「${matchedRule.label}」(${matchedRule.pattern}) · 重复内容检测已启用。`,
+                        'zh-TW': `命中規則「${matchedRule.label}」(${matchedRule.pattern}) · 重複內容檢測已啟用。`,
+                        'en-US': `Matched rule "${matchedRule.label}" (${matchedRule.pattern}) · Dedup active.`,
+                      })
+                    : L({
+                        'zh-CN': `当前域名 ${page.domain} 未命中自动规则 · 重复内容检测已启用。`,
+                        'zh-TW': `目前網域 ${page.domain} 未命中自動規則 · 重複內容檢測已啟用。`,
+                        'en-US': `No auto rule matched for ${page.domain} · Dedup active.`,
+                      })}
                 </p>
 
                 <div className="flex flex-wrap items-center gap-3 text-[11.5px]">
@@ -1095,17 +1355,29 @@ export const ChromeSidePanel: React.FC<ChromeSidePanelProps> = ({
                       onClick={() =>
                         gscActions.pauseExtensionAutoMode(isPaused ? null : 30)
                       }
-                      className="inline-flex items-center gap-1 font-medium text-[var(--gsc-ink-secondary)] hover:text-[var(--gsc-ink-primary)] cursor-pointer"
+                      className="inline-flex items-center gap-1 font-medium text-[var(--gsc-ink-secondary)] hover:text-[var(--gsc-ink-primary)] cursor-pointer whitespace-nowrap"
                     >
                       {isPaused ? (
                         <>
                           <Play className="h-3 w-3" />
-                          <span>立即恢复</span>
+                          <span>
+                            {L({
+                              'zh-CN': '立即恢复',
+                              'zh-TW': '立即恢復',
+                              'en-US': 'Resume Now',
+                            })}
+                          </span>
                         </>
                       ) : (
                         <>
                           <Pause className="h-3 w-3" />
-                          <span>暂停 30 分钟</span>
+                          <span>
+                            {L({
+                              'zh-CN': '暂停 30 分钟',
+                              'zh-TW': '暫停 30 分鐘',
+                              'en-US': 'Pause 30m',
+                            })}
+                          </span>
                         </>
                       )}
                     </button>
@@ -1116,23 +1388,49 @@ export const ChromeSidePanel: React.FC<ChromeSidePanelProps> = ({
                       type="button"
                       onClick={() => {
                         gscActions.removeExcludedExtensionDomain(page.domain);
-                        emitTactileToast(`已将 ${page.domain} 移出排除名单`, 'info');
+                        emitTactileToast(
+                          L({
+                            'zh-CN': `已将 ${page.domain} 移出排除名单`,
+                            'zh-TW': `已將 ${page.domain} 移出排除名單`,
+                            'en-US': `Removed ${page.domain} from excluded list`,
+                          }),
+                          'info'
+                        );
                       }}
-                      className="inline-flex items-center gap-1 font-medium text-[var(--cf-blue)] hover:underline cursor-pointer"
+                      className="inline-flex items-center gap-1 font-medium text-[var(--cf-blue)] hover:underline cursor-pointer whitespace-nowrap"
                     >
-                      <span>允许此网站</span>
+                      <span>
+                        {L({
+                          'zh-CN': '允许此网站',
+                          'zh-TW': '允許此網站',
+                          'en-US': 'Allow This Site',
+                        })}
+                      </span>
                     </button>
                   ) : (
                     <button
                       type="button"
                       onClick={() => {
                         gscActions.excludeExtensionDomain(page.domain);
-                        emitTactileToast(`已排除 ${page.domain}，不再自动捕获`, 'info');
+                        emitTactileToast(
+                          L({
+                            'zh-CN': `已排除 ${page.domain}，不再自动捕获`,
+                            'zh-TW': `已排除 ${page.domain}，不再自動捕獲`,
+                            'en-US': `Excluded ${page.domain} from auto-capture`,
+                          }),
+                          'info'
+                        );
                       }}
-                      className="inline-flex items-center gap-1 font-medium text-[var(--gsc-ink-secondary)] hover:text-[var(--gsc-crimson)] cursor-pointer"
+                      className="inline-flex items-center gap-1 font-medium text-[var(--gsc-ink-secondary)] hover:text-[var(--gsc-crimson)] cursor-pointer whitespace-nowrap"
                     >
                       <Ban className="h-3 w-3" />
-                      <span>排除此网站</span>
+                      <span>
+                        {L({
+                          'zh-CN': '排除此网站',
+                          'zh-TW': '排除此網站',
+                          'en-US': 'Exclude Site',
+                        })}
+                      </span>
                     </button>
                   )}
 
@@ -1140,13 +1438,33 @@ export const ChromeSidePanel: React.FC<ChromeSidePanelProps> = ({
                     <button
                       type="button"
                       onClick={() => {
-                        gscActions.addExtensionAutoRule(page.domain, `${page.domain} 自动收录`);
-                        emitTactileToast(`已新增自动捕获规则：${page.domain}`, 'success');
+                        gscActions.addExtensionAutoRule(
+                          page.domain,
+                          L({
+                            'zh-CN': `${page.domain} 自动收录`,
+                            'zh-TW': `${page.domain} 自動收錄`,
+                            'en-US': `${page.domain} Auto Capture`,
+                          })
+                        );
+                        emitTactileToast(
+                          L({
+                            'zh-CN': `已新增自动捕获规则：${page.domain}`,
+                            'zh-TW': `已新增自動捕獲規則：${page.domain}`,
+                            'en-US': `Added auto-capture rule: ${page.domain}`,
+                          }),
+                          'success'
+                        );
                       }}
-                      className="inline-flex items-center gap-1 font-medium text-[var(--cf-blue)] hover:underline cursor-pointer"
+                      className="inline-flex items-center gap-1 font-medium text-[var(--cf-blue)] hover:underline cursor-pointer whitespace-nowrap"
                     >
                       <Plus className="h-3 w-3" />
-                      <span>添加站点规则</span>
+                      <span>
+                        {L({
+                          'zh-CN': '添加站点规则',
+                          'zh-TW': '新增網站規則',
+                          'en-US': 'Add Site Rule',
+                        })}
+                      </span>
                     </button>
                   )}
                 </div>
@@ -1156,19 +1474,34 @@ export const ChromeSidePanel: React.FC<ChromeSidePanelProps> = ({
         </section>
 
         {/* 6. Recent Captures（清润鼠尾草绿归档色块）：默认仅展示单行标题，Hover 单条展开归属/时间/状态 */}
-        <section aria-label="最近捕获记录" className="group/recent gsc-color-block gsc-block-recent p-3.5 space-y-2">
+        <section
+          aria-label={L({
+            'zh-CN': '最近捕获记录',
+            'zh-TW': '最近捕獲記錄',
+            'en-US': 'Recent Captures',
+          })}
+          className="group/recent gsc-color-block gsc-block-recent p-3.5 space-y-2"
+        >
           <div className="flex items-center justify-between gap-2">
             <span className="text-[11.5px] font-medium text-[var(--gsc-emerald)]">
               Recent Captures
             </span>
             <span className="font-mono-tabular text-[11px] text-[var(--gsc-ink-muted)] opacity-0 group-hover/recent:opacity-100 group-focus-within/recent:opacity-100 transition-opacity duration-200">
-              {ext.recentCaptures.length} 条记录
+              {L({
+                'zh-CN': `${formatLocalizedNumber(ext.recentCaptures.length, language)} 条记录`,
+                'zh-TW': `${formatLocalizedNumber(ext.recentCaptures.length, language)} 條記錄`,
+                'en-US': `${formatLocalizedNumber(ext.recentCaptures.length, language)} records`,
+              })}
             </span>
           </div>
 
           {ext.recentCaptures.length === 0 ? (
             <p className="py-1.5 text-[12px] text-[var(--gsc-ink-muted)]">
-              暂无捕获记录，按 ⌘⏎ 即可采集当前网页。
+              {L({
+                'zh-CN': '暂无捕获记录，按 ⌘⏎ 即可采集当前网页。',
+                'zh-TW': '暫無捕獲記錄，按 ⌘⏎ 即可採集目前網頁。',
+                'en-US': 'No captures yet — press ⌘⏎ to capture this page.',
+              })}
             </p>
           ) : (
             <ul className="divide-y divide-[rgba(5,150,105,0.12)] dark:divide-white/[0.07]">
@@ -1208,7 +1541,14 @@ export const ChromeSidePanel: React.FC<ChromeSidePanelProps> = ({
                         if (jumpId) {
                           navigate(`/raw/${jumpId}`);
                         } else {
-                          emitTactileToast('该条目仍在离线队列中，重连后即可查看详情', 'info');
+                          emitTactileToast(
+                            L({
+                              'zh-CN': '该条目仍在离线队列中，重连后即可查看详情',
+                              'zh-TW': '該條目仍在離線佇列中，重連後即可檢視詳情',
+                              'en-US': 'This item is still queued offline; reconnect to view details',
+                            }),
+                            'info'
+                          );
                         }
                       }}
                       className="group/row flex w-full items-start justify-between gap-2 rounded-[7px] px-1.5 py-0.5 -mx-1.5 text-left hover:bg-white/60 dark:hover:bg-white/[0.045] transition-colors cursor-pointer"
@@ -1228,7 +1568,7 @@ export const ChromeSidePanel: React.FC<ChromeSidePanelProps> = ({
                               <span className="truncate max-w-[130px]">{contextNames}</span>
                               <span aria-hidden="true">·</span>
                               <span className="font-mono-tabular shrink-0">
-                                {formatRelativeTime(rec.createdAt)}
+                                {formatRelativeTime(rec.createdAt, language)}
                               </span>
                               <span aria-hidden="true">·</span>
                               <span className={`font-medium shrink-0 ${statusTone}`}>
@@ -1258,9 +1598,15 @@ export const ChromeSidePanel: React.FC<ChromeSidePanelProps> = ({
                 <button
                   type="button"
                   onClick={() => navigate('/raw')}
-                  className="inline-flex items-center gap-1 text-[11.5px] font-medium text-[var(--cf-blue)] hover:underline cursor-pointer"
+                  className="inline-flex items-center gap-1 text-[11.5px] font-medium text-[var(--cf-blue)] hover:underline cursor-pointer whitespace-nowrap"
                 >
-                  <span>在 GSC 主应用中管理全部材料</span>
+                  <span>
+                    {L({
+                      'zh-CN': '在 GSC 主应用中管理全部材料',
+                      'zh-TW': '在 GSC 主應用中管理全部材料',
+                      'en-US': 'Manage all items in GSC Workspace',
+                    })}
+                  </span>
                   <ArrowUpRight className="h-3 w-3" />
                 </button>
               </div>

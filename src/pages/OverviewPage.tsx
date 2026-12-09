@@ -37,15 +37,17 @@ import {
 } from '../components/ui/Primitives';
 import { MaterialFormatLogo, resolveMaterialFormat } from '../components/ui/MaterialFormatLogo';
 import { ClusterSymbol, TypeIcon } from '../components/ui/TypeIcon';
+import { pickLang, useI18n } from '../i18n/locale';
 import { navigate } from '../router';
 import { gscActions, useGscStore } from '../store/store';
-import type { AxisType, ChatMentionRef, Cluster, Proposal } from '../types/gsc';
+import type { AppLanguage, AxisType, ChatMentionRef, Cluster, Proposal } from '../types/gsc';
 import {
   computeOverviewAnalytics,
   type MaterialTrackFilter,
 } from '../utils/overviewAnalytics';
 import { buildContextPassport } from '../utils/passport';
 import { formatRelativeTime } from '../utils/time';
+import { getAxisLabel } from '../components/ui/TypeIcon';
 
 type ActionFocusTab = 'triage' | 'clusters' | 'materials' | 'events';
 type ProposalFilterType = 'all' | Proposal['type'];
@@ -65,48 +67,48 @@ type DraftSettlementPhase =
 const PROPOSAL_KIND_META: Record<
   Proposal['type'],
   {
-    short: string;
+    short: Record<AppLanguage, string>;
     icon: React.ComponentType<{ className?: string; strokeWidth?: number }>;
     toneClass: string;
   }
 > = {
   pipeline_doc: {
-    short: '定稿',
+    short: { 'zh-CN': '定稿', 'zh-TW': '定稿', 'en-US': 'Doc' },
     icon: FileCheck2,
     toneClass: 'text-[var(--cf-blue)] bg-[var(--cf-blue-soft)] border-[var(--cf-blue)]/25',
   },
   definition: {
-    short: '定义',
+    short: { 'zh-CN': '定义', 'zh-TW': '定義', 'en-US': 'Def' },
     icon: FileEdit,
     toneClass: 'text-[var(--cf-orange)] bg-[var(--cf-orange-soft)] border-[var(--cf-orange)]/25',
   },
   group: {
-    short: '归组',
+    short: { 'zh-CN': '归组', 'zh-TW': '歸組', 'en-US': 'Group' },
     icon: FolderGit2,
     toneClass: 'text-[var(--gsc-tau)] bg-[var(--gsc-tau-soft)] border-[var(--gsc-tau)]/25',
   },
   rename: {
-    short: '命名',
+    short: { 'zh-CN': '命名', 'zh-TW': '命名', 'en-US': 'Rename' },
     icon: Type,
     toneClass: 'text-[var(--cf-blue)] bg-[var(--cf-blue-soft)] border-[var(--cf-blue)]/25',
   },
   tag: {
-    short: '标签',
+    short: { 'zh-CN': '标签', 'zh-TW': '標籤', 'en-US': 'Tag' },
     icon: Tag,
     toneClass: 'text-[var(--gsc-emerald)] bg-[var(--gsc-surface-muted)] border-[var(--gsc-emerald)]/30',
   },
   style: {
-    short: '风格',
+    short: { 'zh-CN': '风格', 'zh-TW': '風格', 'en-US': 'Style' },
     icon: Palette,
     toneClass: 'text-[var(--gsc-tau)] bg-[var(--gsc-tau-soft)] border-[var(--gsc-tau)]/25',
   },
   portrait: {
-    short: '画像',
+    short: { 'zh-CN': '画像', 'zh-TW': '畫像', 'en-US': 'Model' },
     icon: IdCard,
     toneClass: 'text-[var(--gsc-tau)] bg-[var(--gsc-tau-soft)] border-[var(--gsc-tau)]/25',
   },
   plan_patch: {
-    short: '计划',
+    short: { 'zh-CN': '计划', 'zh-TW': '計劃', 'en-US': 'Plan' },
     icon: GitBranch,
     toneClass: 'text-[var(--cf-blue)] bg-[var(--cf-blue-soft)] border-[var(--cf-blue)]/25',
   },
@@ -114,6 +116,10 @@ const PROPOSAL_KIND_META: Record<
 
 export const OverviewPage: React.FC = () => {
   const store = useGscStore();
+  const { language } = useI18n();
+  const L = (map: { 'zh-CN': string; 'zh-TW': string; 'en-US': string }) =>
+    pickLang(language, map);
+
   const workspaceSectionRef = useRef<HTMLElement>(null);
   const proposalsSectionRef = useRef<HTMLDivElement>(null);
   const draftsSectionRef = useRef<HTMLDivElement>(null);
@@ -158,7 +164,10 @@ export const OverviewPage: React.FC = () => {
     store.users.find((u) => u.id === store.loggedInUserId) ?? store.users[0];
   const companionName = store.settings.companionName || 'Tau';
 
-  const analytics = useMemo(() => computeOverviewAnalytics(store), [store]);
+  const analytics = useMemo(
+    () => computeOverviewAnalytics(store, language),
+    [store, language]
+  );
 
   const clusterById = useMemo(() => {
     const map = new Map<string, Cluster>();
@@ -172,7 +181,14 @@ export const OverviewPage: React.FC = () => {
       void navigator.clipboard.writeText(compiled.content);
     }
     setCopiedPassport(true);
-    emitTactileToast('已复制工作台上下文摘要到剪贴板', 'success');
+    emitTactileToast(
+      L({
+        'zh-CN': '已复制工作台上下文摘要到剪贴板',
+        'zh-TW': '已複製工作台上下文摘要到剪貼簿',
+        'en-US': 'Workspace context summary copied to clipboard',
+      }),
+      'success'
+    );
     window.setTimeout(() => setCopiedPassport(false), 2000);
   };
 
@@ -181,7 +197,14 @@ export const OverviewPage: React.FC = () => {
       void navigator.clipboard.writeText(uri);
     }
     setCopiedCloudUri(uri);
-    emitTactileToast('云端视觉地址已复制', 'success');
+    emitTactileToast(
+      L({
+        'zh-CN': '云端视觉地址已复制',
+        'zh-TW': '雲端視覺位址已複製',
+        'en-US': 'Cloud visual URI copied',
+      }),
+      'success'
+    );
     window.setTimeout(() => setCopiedCloudUri(null), 1800);
   };
 
@@ -197,14 +220,22 @@ export const OverviewPage: React.FC = () => {
       (window.matchMedia('(prefers-reduced-motion: reduce)').matches ||
         document.documentElement.classList.contains('reduce-motion'));
 
+    const toastText =
+      decision === 'accepted'
+        ? L({
+            'zh-CN': `已采纳「${proposal.title}」`,
+            'zh-TW': `已採納「${proposal.title}」`,
+            'en-US': `Accepted "${proposal.title}"`,
+          })
+        : L({
+            'zh-CN': `已归档跳过「${proposal.title}」`,
+            'zh-TW': `已歸檔跳過「${proposal.title}」`,
+            'en-US': `Dismissed "${proposal.title}"`,
+          });
+
     if (prefersReduced) {
       gscActions.adjudicateProposal(proposal.id, decision);
-      emitTactileToast(
-        decision === 'accepted'
-          ? `已采纳「${proposal.title}」`
-          : `已归档跳过「${proposal.title}」`,
-        decision === 'accepted' ? 'tau' : 'info'
-      );
+      emitTactileToast(toastText, decision === 'accepted' ? 'tau' : 'info');
       return;
     }
 
@@ -225,12 +256,7 @@ export const OverviewPage: React.FC = () => {
         delete next[proposal.id];
         return next;
       });
-      emitTactileToast(
-        decision === 'accepted'
-          ? `已采纳「${proposal.title}」`
-          : `已归档跳过「${proposal.title}」`,
-        decision === 'accepted' ? 'tau' : 'info'
-      );
+      emitTactileToast(toastText, decision === 'accepted' ? 'tau' : 'info');
     }, 620);
 
     timersRef.current.push(t1, t2);
@@ -249,13 +275,24 @@ export const OverviewPage: React.FC = () => {
       (window.matchMedia('(prefers-reduced-motion: reduce)').matches ||
         document.documentElement.classList.contains('reduce-motion'));
 
+    const toastConfirm = L({
+      'zh-CN': `已将「${draftTitle}」转正入库`,
+      'zh-TW': `已將「${draftTitle}」轉正入庫`,
+      'en-US': `Promoted "${draftTitle}" to confirmed fact`,
+    });
+    const toastDiscard = L({
+      'zh-CN': `已丢弃草稿「${draftTitle}」`,
+      'zh-TW': `已丟棄草稿「${draftTitle}」`,
+      'en-US': `Discarded draft "${draftTitle}"`,
+    });
+
     if (prefersReduced) {
       if (action === 'confirmed') {
         gscActions.confirmDraftItem(draftId);
-        emitTactileToast(`已将「${draftTitle}」转正入库`, 'success');
+        emitTactileToast(toastConfirm, 'success');
       } else {
         gscActions.discardDraftItem(draftId);
-        emitTactileToast(`已丢弃草稿「${draftTitle}」`, 'info');
+        emitTactileToast(toastDiscard, 'info');
       }
       return;
     }
@@ -273,10 +310,10 @@ export const OverviewPage: React.FC = () => {
     const t2 = window.setTimeout(() => {
       if (action === 'confirmed') {
         gscActions.confirmDraftItem(draftId);
-        emitTactileToast(`已将「${draftTitle}」转正入库`, 'success');
+        emitTactileToast(toastConfirm, 'success');
       } else {
         gscActions.discardDraftItem(draftId);
-        emitTactileToast(`已丢弃草稿「${draftTitle}」`, 'info');
+        emitTactileToast(toastDiscard, 'info');
       }
       setSettledDrafts((prev) => {
         const next = { ...prev };
@@ -342,7 +379,14 @@ export const OverviewPage: React.FC = () => {
     const res = gscActions.quickFeedDrop(clean);
     setInlineDraftText('');
     if (res) {
-      emitTactileToast(`已存入草稿「${res.item.title}」`, 'success');
+      emitTactileToast(
+        L({
+          'zh-CN': `已存入草稿「${res.item.title}」`,
+          'zh-TW': `已存入草稿「${res.item.title}」`,
+          'en-US': `Saved draft "${res.item.title}"`,
+        }),
+        'success'
+      );
     }
   };
 
@@ -404,10 +448,10 @@ export const OverviewPage: React.FC = () => {
     analytics.pendingProposals.length + analytics.draftItems.length;
 
   const focusTabs: Array<{ id: ActionFocusTab; label: string; count?: number }> = [
-    { id: 'triage', label: '待处理', count: triageCount },
+    { id: 'triage', label: L({ 'zh-CN': '待处理', 'zh-TW': '待處理', 'en-US': 'Triage' }), count: triageCount },
     { id: 'clusters', label: 'Cluster', count: store.clusters.length },
-    { id: 'materials', label: '近期资料', count: analytics.activeItems.length },
-    { id: 'events', label: '动态', count: store.events.length },
+    { id: 'materials', label: L({ 'zh-CN': '近期资料', 'zh-TW': '近期資料', 'en-US': 'Materials' }), count: analytics.activeItems.length },
+    { id: 'events', label: L({ 'zh-CN': '动态', 'zh-TW': '動態', 'en-US': 'Activity' }), count: store.events.length },
   ];
 
   return (
@@ -416,14 +460,22 @@ export const OverviewPage: React.FC = () => {
       <section className="grid grid-cols-1 lg:grid-cols-[1fr_auto] items-end gap-4">
         <div className="space-y-1">
           <h1 className="text-[26px] sm:text-[28px] font-semibold tracking-tight text-balance">
-            {currentUser?.name ?? 'Ceaser'} 的工作台
+            {L({
+              'zh-CN': `${currentUser?.name ?? 'Ceaser'} 的工作台`,
+              'zh-TW': `${currentUser?.name ?? 'Ceaser'} 的工作台`,
+              'en-US': `${currentUser?.name ?? 'Ceaser'}'s Workspace`,
+            })}
           </h1>
           <p className="text-[13.5px] text-[var(--gsc-ink-secondary)]">
-            今天有{' '}
+            {L({ 'zh-CN': '今天有 ', 'zh-TW': '今天有 ', 'en-US': 'Today: ' })}
             <span className="font-semibold font-mono-tabular text-[var(--gsc-tau)]">
               {analytics.pendingProposals.length}
-            </span>{' '}
-            条来自 {companionName} 的建议等待你拍板，{store.clusters.length} 个 Cluster 推进中。
+            </span>
+            {L({
+              'zh-CN': ` 条来自 ${companionName} 的建议等待你拍板，${store.clusters.length} 个 Cluster 推进中。`,
+              'zh-TW': ` 條來自 ${companionName} 的建議等待你拍板，${store.clusters.length} 個 Cluster 推進中。`,
+              'en-US': ` proposals from ${companionName} awaiting verdict across ${store.clusters.length} active Clusters.`,
+            })}
           </p>
         </div>
 
@@ -437,7 +489,7 @@ export const OverviewPage: React.FC = () => {
               className="h-3.5 w-3.5 text-[var(--cf-orange)] shrink-0"
               strokeWidth={1.7}
             />
-            <span>添加资料</span>
+            <span>{L({ 'zh-CN': '添加资料', 'zh-TW': '新增資料', 'en-US': 'Add Material' })}</span>
           </ActionButton>
           <ActionButton
             size="sm"
@@ -449,7 +501,11 @@ export const OverviewPage: React.FC = () => {
             ) : (
               <Copy className="h-3.5 w-3.5 shrink-0" strokeWidth={1.6} />
             )}
-            <span>{copiedPassport ? '已复制上下文' : '复制上下文'}</span>
+            <span>
+              {copiedPassport
+                ? L({ 'zh-CN': '已复制上下文', 'zh-TW': '已複製上下文', 'en-US': 'Copied Context' })
+                : L({ 'zh-CN': '复制上下文', 'zh-TW': '複製上下文', 'en-US': 'Copy Context' })}
+            </span>
           </ActionButton>
           <ActionButton
             size="sm"
@@ -457,7 +513,13 @@ export const OverviewPage: React.FC = () => {
             onClick={() => setPassportOpen(true)}
           >
             <IdCard className="h-3.5 w-3.5 shrink-0" strokeWidth={1.6} />
-            <span>带走 Context Passport</span>
+            <span>
+              {L({
+                'zh-CN': '带走 Context Passport',
+                'zh-TW': '帶走 Context Passport',
+                'en-US': 'Export Context Passport',
+              })}
+            </span>
           </ActionButton>
         </div>
       </section>
@@ -490,16 +552,20 @@ export const OverviewPage: React.FC = () => {
       {/* 5. 视觉降噪后的「工作区行动与内容处理」 */}
       <section
         ref={workspaceSectionRef}
-        aria-label="行动与处理工作区"
+        aria-label={L({ 'zh-CN': '行动与处理工作区', 'zh-TW': '行動與處理工作區', 'en-US': 'Action & triage workspace' })}
         className="pt-2 space-y-4"
       >
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--gsc-border)] pb-3">
           <h2 className="text-[16px] font-semibold text-[var(--gsc-ink-primary)]">
-            工作区行动与内容处理
+            {L({
+              'zh-CN': '工作区行动与内容处理',
+              'zh-TW': '工作區行動與內容處理',
+              'en-US': 'Workspace Actions & Triage',
+            })}
           </h2>
 
           <SegmentedControl<ActionFocusTab>
-            ariaLabel="行动区视图筛选"
+            ariaLabel={L({ 'zh-CN': '行动区视图筛选', 'zh-TW': '行動區檢視篩選', 'en-US': 'Action view filter' })}
             value={focusTab}
             onChange={setFocusTab}
             options={focusTabs}
@@ -516,10 +582,16 @@ export const OverviewPage: React.FC = () => {
               <div ref={proposalsSectionRef} className="space-y-3 min-w-0">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2.5">
-                    <h3 className="text-[14.5px] font-semibold">待拍板建议</h3>
+                    <h3 className="text-[14.5px] font-semibold">
+                      {L({ 'zh-CN': '待拍板建议', 'zh-TW': '待拍板建議', 'en-US': 'Pending Proposals' })}
+                    </h3>
                     {analytics.pendingProposals.length > 0 && (
                       <PendingMarker
-                        label={`${analytics.pendingProposals.length} 条`}
+                        label={L({
+                          'zh-CN': `${analytics.pendingProposals.length} 条`,
+                          'zh-TW': `${analytics.pendingProposals.length} 條`,
+                          'en-US': `${analytics.pendingProposals.length}`,
+                        })}
                       />
                     )}
                   </div>
@@ -528,20 +600,20 @@ export const OverviewPage: React.FC = () => {
                     onClick={() => navigate('/chat/chat_002')}
                     className="text-[12px] font-medium text-[var(--cf-blue)] hover:underline whitespace-nowrap shrink-0 cursor-pointer"
                   >
-                    对话流裁决 →
+                    {L({ 'zh-CN': '对话流裁决 →', 'zh-TW': '對話流裁決 →', 'en-US': 'Review in Chat →' })}
                   </button>
                 </div>
 
                 {store.lastVerdict && (
                   <div className="cf-panel flex flex-wrap items-center justify-between gap-3 px-3.5 py-2 text-[12px]">
                     <span className="text-[var(--gsc-ink-secondary)] truncate">
-                      刚刚已
-                      {store.lastVerdict.decision === 'accepted' ? '采纳' : '跳过'}
-                      ：「
+                      {store.lastVerdict.decision === 'accepted'
+                        ? L({ 'zh-CN': '刚刚已采纳：「', 'zh-TW': '剛剛已採納：「', 'en-US': 'Just accepted "' })
+                        : L({ 'zh-CN': '刚刚已跳过：「', 'zh-TW': '剛剛已跳過：「', 'en-US': 'Just dismissed "' })}
                       <span className="font-medium text-[var(--gsc-ink-primary)]">
                         {store.lastVerdict.proposalTitle}
                       </span>
-                      」
+                      {L({ 'zh-CN': '」', 'zh-TW': '」', 'en-US': '"' })}
                     </span>
                     <div className="flex items-center gap-2 shrink-0">
                       <ActionButton
@@ -549,17 +621,20 @@ export const OverviewPage: React.FC = () => {
                         variant="outline"
                         onClick={() => {
                           gscActions.undoLastVerdict();
-                          emitTactileToast('已撤回上一次裁决', 'info');
+                          emitTactileToast(
+                            L({ 'zh-CN': '已撤回上一次裁决', 'zh-TW': '已撤回上一次裁決', 'en-US': 'Undid last verdict' }),
+                            'info'
+                          );
                         }}
                       >
                         <RotateCcw className="h-3 w-3" strokeWidth={1.5} />
-                        <span>撤回</span>
+                        <span>{L({ 'zh-CN': '撤回', 'zh-TW': '撤回', 'en-US': 'Undo' })}</span>
                       </ActionButton>
                       <button
                         type="button"
                         onClick={() => gscActions.dismissLastVerdict()}
                         className="p-1 text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)] cursor-pointer"
-                        aria-label="关闭撤回提示"
+                        aria-label={L({ 'zh-CN': '关闭撤回提示', 'zh-TW': '關閉撤回提示', 'en-US': 'Dismiss undo banner' })}
                       >
                         <X className="h-3.5 w-3.5" strokeWidth={1.5} />
                       </button>
@@ -569,8 +644,16 @@ export const OverviewPage: React.FC = () => {
 
                 {analytics.pendingProposals.length === 0 ? (
                   <EmptyState
-                    description="所有机器建议均已由你拍板完毕，当前没有积压提案。"
-                    actionLabel="打开智能床垫补充新材料"
+                    description={L({
+                      'zh-CN': '所有待确认建议都已处理完毕，当前没有积压提案。',
+                      'zh-TW': '所有待確認建議都已處理完畢，目前沒有積壓提案。',
+                      'en-US': 'All pending proposals have been reviewed. No backlog right now.',
+                    })}
+                    actionLabel={L({
+                      'zh-CN': '打开智能床垫补充新材料',
+                      'zh-TW': '開啟智慧床墊補充新材料',
+                      'en-US': 'Open Cluster to add material',
+                    })}
                     onAction={() =>
                       setInspectorTarget({
                         kind: 'cluster',
@@ -584,13 +667,13 @@ export const OverviewPage: React.FC = () => {
                     <div className="flex items-center gap-1 overflow-x-auto border-b border-[var(--gsc-border)] bg-[var(--gsc-surface-muted)]/55 px-3 py-2">
                       {(
                         [
-                          { id: 'all', label: '全部', count: analytics.pendingProposals.length },
-                          { id: 'portrait', label: '画像', count: proposalTypeCounts.portrait },
-                          { id: 'pipeline_doc', label: '定稿', count: proposalTypeCounts.pipeline_doc },
-                          { id: 'definition', label: '定义', count: proposalTypeCounts.definition },
-                          { id: 'group', label: '归组', count: proposalTypeCounts.group },
-                          { id: 'rename', label: '命名', count: proposalTypeCounts.rename },
-                          { id: 'tag', label: '标签', count: proposalTypeCounts.tag },
+                          { id: 'all', label: L({ 'zh-CN': '全部', 'zh-TW': '全部', 'en-US': 'All' }), count: analytics.pendingProposals.length },
+                          { id: 'portrait', label: PROPOSAL_KIND_META.portrait.short[language], count: proposalTypeCounts.portrait },
+                          { id: 'pipeline_doc', label: PROPOSAL_KIND_META.pipeline_doc.short[language], count: proposalTypeCounts.pipeline_doc },
+                          { id: 'definition', label: PROPOSAL_KIND_META.definition.short[language], count: proposalTypeCounts.definition },
+                          { id: 'group', label: PROPOSAL_KIND_META.group.short[language], count: proposalTypeCounts.group },
+                          { id: 'rename', label: PROPOSAL_KIND_META.rename.short[language], count: proposalTypeCounts.rename },
+                          { id: 'tag', label: PROPOSAL_KIND_META.tag.short[language], count: proposalTypeCounts.tag },
                         ] as const
                       )
                         .filter((f) => f.id === 'all' || f.count > 0)
@@ -628,6 +711,7 @@ export const OverviewPage: React.FC = () => {
                           phase === 'collapsing-rejected';
                         const meta = PROPOSAL_KIND_META[p.type];
                         const KindIcon = meta.icon;
+                        const shortLabel = meta.short[language];
                         const targetCluster = p.targetClusterId
                           ? clusterById.get(p.targetClusterId)
                           : undefined;
@@ -657,7 +741,7 @@ export const OverviewPage: React.FC = () => {
                                 >
                                   <span
                                     className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-[5px] border ${meta.toneClass}`}
-                                    title={meta.short}
+                                    title={shortLabel}
                                   >
                                     <KindIcon className="h-3.5 w-3.5" strokeWidth={1.7} />
                                   </span>
@@ -665,7 +749,7 @@ export const OverviewPage: React.FC = () => {
                                   <div className="min-w-0 flex-1 space-y-0.5">
                                     <div className="flex items-center gap-2 min-w-0">
                                       <span className="text-[11px] font-medium text-[var(--gsc-ink-muted)] shrink-0">
-                                        [{meta.short}]
+                                        [{shortLabel}]
                                       </span>
                                       <span className="text-[13px] font-medium text-[var(--gsc-ink-primary)] group-hover:text-[var(--cf-blue)] truncate transition-colors">
                                         {p.title}
@@ -694,7 +778,9 @@ export const OverviewPage: React.FC = () => {
                                         : 'text-[var(--gsc-ink-muted)]'
                                     }`}
                                   >
-                                    {isAccepted ? '✓ 已采纳落定' : '已归档不用'}
+                                    {isAccepted
+                                      ? L({ 'zh-CN': '✓ 已采纳落定', 'zh-TW': '✓ 已採納落定', 'en-US': '✓ Accepted' })
+                                      : L({ 'zh-CN': '已归档不用', 'zh-TW': '已歸檔不用', 'en-US': 'Dismissed' })}
                                   </span>
                                 ) : (
                                   <div className="flex items-center gap-1.5 shrink-0">
@@ -706,7 +792,7 @@ export const OverviewPage: React.FC = () => {
                                       }
                                     >
                                       <Check className="h-3 w-3" strokeWidth={1.7} />
-                                      <span>采用</span>
+                                      <span>{L({ 'zh-CN': '采用', 'zh-TW': '採用', 'en-US': 'Accept' })}</span>
                                     </ActionButton>
                                     <ActionButton
                                       size="sm"
@@ -716,7 +802,7 @@ export const OverviewPage: React.FC = () => {
                                       }
                                     >
                                       <X className="h-3 w-3" strokeWidth={1.7} />
-                                      <span>不用</span>
+                                      <span>{L({ 'zh-CN': '不用', 'zh-TW': '不用', 'en-US': 'Dismiss' })}</span>
                                     </ActionButton>
                                   </div>
                                 )}
@@ -735,8 +821,16 @@ export const OverviewPage: React.FC = () => {
                           className="text-[12px] font-medium text-[var(--cf-blue)] hover:underline cursor-pointer"
                         >
                           {showAllProposals
-                            ? '收起部分待拍板建议'
-                            : `展开其余 ${filteredProposals.length - 5} 条待拍板建议`}
+                            ? L({
+                                'zh-CN': '收起部分待拍板建议',
+                                'zh-TW': '收起部分待拍板建議',
+                                'en-US': 'Show fewer proposals',
+                              })
+                            : L({
+                                'zh-CN': `展开其余 ${filteredProposals.length - 5} 条待拍板建议`,
+                                'zh-TW': `展開其餘 ${filteredProposals.length - 5} 條待拍板建議`,
+                                'en-US': `Show ${filteredProposals.length - 5} more proposals`,
+                              })}
                         </button>
                       </div>
                     )}
@@ -748,11 +842,19 @@ export const OverviewPage: React.FC = () => {
               <div ref={draftsSectionRef} className="space-y-3 min-w-0">
                 <div className="flex items-center justify-between gap-2">
                   <h3 className="text-[14.5px] font-semibold">
-                    随手记 & 草稿收件箱
+                    {L({
+                      'zh-CN': '随手记 & 草稿收件箱',
+                      'zh-TW': '隨手記 & 草稿收件匣',
+                      'en-US': 'Quick Notes & Draft Inbox',
+                    })}
                   </h3>
                   <div className="flex items-center gap-2 shrink-0">
                     <span className="text-[12px] font-mono-tabular text-[var(--gsc-ink-muted)]">
-                      {analytics.draftItems.length} 条
+                      {L({
+                        'zh-CN': `${analytics.draftItems.length} 条`,
+                        'zh-TW': `${analytics.draftItems.length} 條`,
+                        'en-US': `${analytics.draftItems.length}`,
+                      })}
                     </span>
                     {analytics.draftItems.length > 0 && (
                       <ActionButton
@@ -760,14 +862,21 @@ export const OverviewPage: React.FC = () => {
                         variant="outline"
                         onClick={() => {
                           gscActions.confirmAllDraftItems();
-                          emitTactileToast('已将全部草稿一键转正入库', 'success');
+                          emitTactileToast(
+                            L({
+                              'zh-CN': '已将全部草稿一键转正入库',
+                              'zh-TW': '已將全部草稿一鍵轉正入庫',
+                              'en-US': 'Promoted all drafts to confirmed facts',
+                            }),
+                            'success'
+                          );
                         }}
                       >
                         <Check
                           className="h-3 w-3 text-[var(--gsc-emerald)]"
                           strokeWidth={1.8}
                         />
-                        <span>全部转正</span>
+                        <span>{L({ 'zh-CN': '全部转正', 'zh-TW': '全部轉正', 'en-US': 'Confirm All' })}</span>
                       </ActionButton>
                     )}
                   </div>
@@ -782,7 +891,11 @@ export const OverviewPage: React.FC = () => {
                       type="text"
                       value={inlineDraftText}
                       onChange={(e) => setInlineDraftText(e.target.value)}
-                      placeholder="快速记一条备忘、要点或链接…"
+                      placeholder={L({
+                        'zh-CN': '快速记一条备忘、要点或链接…',
+                        'zh-TW': '快速記一條備忘、要點或連結…',
+                        'en-US': 'Jot down a quick note, point, or URL…',
+                      })}
                       className="cf-input-well flex-1 h-8 rounded-[6px] border border-[var(--gsc-border)] bg-[var(--gsc-surface)] px-2.5 text-[12.5px] text-[var(--gsc-ink-primary)] placeholder:text-[var(--gsc-ink-muted)] focus:border-[var(--cf-orange)] focus:outline-none"
                     />
                     <ActionButton
@@ -792,13 +905,17 @@ export const OverviewPage: React.FC = () => {
                       disabled={!inlineDraftText.trim()}
                     >
                       <Plus className="h-3 w-3" strokeWidth={1.8} />
-                      <span>存入</span>
+                      <span>{L({ 'zh-CN': '存入', 'zh-TW': '存入', 'en-US': 'Save' })}</span>
                     </ActionButton>
                   </form>
 
                   {analytics.draftItems.length === 0 ? (
                     <div className="px-4 py-7 text-center text-[12px] text-[var(--gsc-ink-muted)]">
-                      草稿箱已清空，上方输入随时可记下新灵感。
+                      {L({
+                        'zh-CN': '草稿箱已清空，上方输入随时可记下新灵感。',
+                        'zh-TW': '草稿匣已清空，上方輸入隨時可記下新靈感。',
+                        'en-US': 'Draft inbox is empty. Jot down an idea above anytime.',
+                      })}
                     </div>
                   ) : (
                     <ul className="divide-y divide-[var(--gsc-border)]">
@@ -849,13 +966,15 @@ export const OverviewPage: React.FC = () => {
                                     {draft.title}
                                   </span>
                                   <span className="text-[11px] font-mono-tabular text-[var(--gsc-ink-muted)] shrink-0">
-                                    {formatRelativeTime(draft.createdAt)}
+                                    {formatRelativeTime(draft.createdAt, language)}
                                   </span>
                                 </button>
 
                                 {isSettling ? (
                                   <span className="text-[11.5px] font-semibold whitespace-nowrap shrink-0">
-                                    {isConfirmed ? '✓ 已转正' : '已丢弃'}
+                                    {isConfirmed
+                                      ? L({ 'zh-CN': '✓ 已转正', 'zh-TW': '✓ 已轉正', 'en-US': '✓ Confirmed' })
+                                      : L({ 'zh-CN': '已丢弃', 'zh-TW': '已丟棄', 'en-US': 'Discarded' })}
                                   </span>
                                 ) : (
                                   <div className="flex items-center gap-1 shrink-0">
@@ -874,7 +993,7 @@ export const OverviewPage: React.FC = () => {
                                         className="h-3 w-3 text-[var(--gsc-emerald)]"
                                         strokeWidth={1.75}
                                       />
-                                      <span>转正</span>
+                                      <span>{L({ 'zh-CN': '转正', 'zh-TW': '轉正', 'en-US': 'Confirm' })}</span>
                                     </ActionButton>
                                     <ActionButton
                                       size="sm"
@@ -886,7 +1005,11 @@ export const OverviewPage: React.FC = () => {
                                           'discarded'
                                         )
                                       }
-                                      aria-label={`丢弃草稿 ${draft.title}`}
+                                      aria-label={L({
+                                        'zh-CN': `丢弃草稿 ${draft.title}`,
+                                        'zh-TW': `丟棄草稿 ${draft.title}`,
+                                        'en-US': `Discard draft ${draft.title}`,
+                                      })}
                                     >
                                       <Trash2 className="h-3 w-3" strokeWidth={1.5} />
                                     </ActionButton>
@@ -910,14 +1033,16 @@ export const OverviewPage: React.FC = () => {
           {focusTab === 'clusters' && (
             <div className="space-y-3.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <h3 className="text-[14.5px] font-semibold">推进中的 Cluster</h3>
+                <h3 className="text-[14.5px] font-semibold">
+                  {L({ 'zh-CN': '推进中的 Cluster', 'zh-TW': '推進中的 Cluster', 'en-US': 'Active Clusters' })}
+                </h3>
                 <ActionButton
                   size="sm"
                   variant="outline"
                   onClick={() => setInspectorTarget({ kind: 'create_project' })}
                 >
                   <FolderPlus className="h-3.5 w-3.5 text-[var(--cf-orange)]" strokeWidth={1.6} />
-                  <span>新建 Cluster</span>
+                  <span>{L({ 'zh-CN': '新建 Cluster', 'zh-TW': '新增 Cluster', 'en-US': 'New Cluster' })}</span>
                 </ActionButton>
               </div>
 
@@ -950,8 +1075,18 @@ export const OverviewPage: React.FC = () => {
                               {cluster.name}
                             </div>
                             <div className="text-[11.5px] font-mono-tabular text-[var(--gsc-ink-muted)]">
-                              {cluster.itemIds.length} 份材料
-                              {pendingForCluster > 0 ? ` · ${pendingForCluster} 待确认` : ''}
+                              {L({
+                                'zh-CN': `${cluster.itemIds.length} 份材料`,
+                                'zh-TW': `${cluster.itemIds.length} 份材料`,
+                                'en-US': `${cluster.itemIds.length} materials`,
+                              })}
+                              {pendingForCluster > 0
+                                ? L({
+                                    'zh-CN': ` · ${pendingForCluster} 待确认`,
+                                    'zh-TW': ` · ${pendingForCluster} 待確認`,
+                                    'en-US': ` · ${pendingForCluster} pending`,
+                                  })
+                                : ''}
                             </div>
                           </div>
                         </div>
@@ -960,9 +1095,17 @@ export const OverviewPage: React.FC = () => {
                       {/* 3-槽可视化准备度信号（替代大段文字定义） */}
                       <div className="space-y-1.5">
                         <div className="flex items-center justify-between text-[11px] text-[var(--gsc-ink-muted)]">
-                          <span>能力问题就绪槽</span>
+                          <span>
+                            {L({
+                              'zh-CN': '能力问题就绪槽',
+                              'zh-TW': '能力問題就緒槽',
+                              'en-US': 'Capability Slots',
+                            })}
+                          </span>
                           <span className="font-mono-tabular font-medium text-[var(--gsc-ink-primary)]">
-                            {total > 0 ? `${answered}/${total}` : '未设问题'}
+                            {total > 0
+                              ? `${answered}/${total}`
+                              : L({ 'zh-CN': '未设问题', 'zh-TW': '未設問題', 'en-US': 'No questions' })}
                           </span>
                         </div>
                         <div className="grid grid-cols-3 gap-1.5">
@@ -971,7 +1114,8 @@ export const OverviewPage: React.FC = () => {
                             : [null, null, null]
                           ).map((q, idx) => {
                             const filled = Boolean(q && q.supportingItemIds.length > 0);
-                            const label = q?.axis ?? ['信息', '轨迹', '立场'][idx];
+                            const rawAxis = q?.axis ?? (['信息', '轨迹', '立场'][idx] as AxisType);
+                            const label = getAxisLabel(rawAxis, language);
                             return (
                               <div
                                 key={q?.id ?? idx}
@@ -983,7 +1127,7 @@ export const OverviewPage: React.FC = () => {
                                     : 'border-dashed border-[var(--gsc-border-strong)] bg-[var(--gsc-surface-muted)]/40 text-[var(--gsc-ink-muted)]'
                                 }`}
                               >
-                                <span>{label}</span>
+                                <span className="truncate">{label}</span>
                                 <span className="font-mono-tabular">
                                   {q ? q.supportingItemIds.length : 0}
                                 </span>
@@ -996,7 +1140,7 @@ export const OverviewPage: React.FC = () => {
                       <div className="flex items-center justify-between pt-1 border-t border-[var(--gsc-border)]/70">
                         <MemberDots members={cluster.members} users={store.users} />
                         <span className="text-[11.5px] font-mono-tabular text-[var(--gsc-ink-muted)]">
-                          {formatRelativeTime(cluster.lastTouchedAt)}
+                          {formatRelativeTime(cluster.lastTouchedAt, language)}
                         </span>
                       </div>
                     </button>
@@ -1013,10 +1157,14 @@ export const OverviewPage: React.FC = () => {
                     strokeWidth={1.6}
                   />
                   <span className="text-[13px] font-medium text-[var(--gsc-ink-primary)]">
-                    新建 Cluster
+                    {L({ 'zh-CN': '新建 Cluster', 'zh-TW': '新增 Cluster', 'en-US': 'New Cluster' })}
                   </span>
                   <span className="text-[11.5px] text-[var(--gsc-ink-muted)]">
-                    在抽屉内创建并套用模板
+                    {L({
+                      'zh-CN': '在抽屉内创建并套用模板',
+                      'zh-TW': '在抽屜內建立並套用模板',
+                      'en-US': 'Create with starter templates in drawer',
+                    })}
                   </span>
                 </button>
               </div>
@@ -1031,7 +1179,11 @@ export const OverviewPage: React.FC = () => {
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2.5">
                   <h3 className="text-[14.5px] font-semibold">
-                    近期资料与云端视觉资产
+                    {L({
+                      'zh-CN': '近期资料与云端视觉资产',
+                      'zh-TW': '近期資料與雲端視覺資產',
+                      'en-US': 'Recent Materials & Cloud Visuals',
+                    })}
                   </h3>
                   {axisFilter !== 'all' && (
                     <button
@@ -1039,29 +1191,34 @@ export const OverviewPage: React.FC = () => {
                       onClick={() => setAxisFilter('all')}
                       className="text-[11.5px] text-[var(--cf-orange)] hover:underline cursor-pointer"
                     >
-                      维度：{axisFilter} ×
+                      {L({ 'zh-CN': '维度：', 'zh-TW': '維度：', 'en-US': 'Axis: ' })}
+                      {getAxisLabel(axisFilter, language)} ×
                     </button>
                   )}
                 </div>
 
                 <SegmentedControl<MaterialTrackFilter>
-                  ariaLabel="资料轨道筛选"
+                  ariaLabel={L({ 'zh-CN': '资料轨道筛选', 'zh-TW': '資料軌道篩選', 'en-US': 'Material track filter' })}
                   size="xs"
                   value={trackFilter}
                   onChange={setTrackFilter}
                   options={[
-                    { id: 'all', label: '全部' },
-                    { id: 'cloud_visual', label: '云端视觉' },
-                    { id: 'canonical_doc', label: '标准文档' },
-                    { id: 'standard_raw', label: '原始材料' },
+                    { id: 'all', label: L({ 'zh-CN': '全部', 'zh-TW': '全部', 'en-US': 'All' }) },
+                    { id: 'cloud_visual', label: L({ 'zh-CN': '云端视觉', 'zh-TW': '雲端視覺', 'en-US': 'Visuals' }) },
+                    { id: 'canonical_doc', label: L({ 'zh-CN': '标准文档', 'zh-TW': '標準文件', 'en-US': 'Canonical' }) },
+                    { id: 'standard_raw', label: L({ 'zh-CN': '原始材料', 'zh-TW': '原始材料', 'en-US': 'Raw' }) },
                   ]}
                 />
               </div>
 
               {displayedMaterials.length === 0 ? (
                 <EmptyState
-                  description="当前筛选条件下暂无资料，可上传视觉原件或文档。"
-                  actionLabel="立即添加资料"
+                  description={L({
+                    'zh-CN': '当前筛选条件下暂无资料，可上传视觉原件或文档。',
+                    'zh-TW': '目前篩選條件下暫無資料，可上傳視覺原件或文件。',
+                    'en-US': 'No materials match this filter. Upload a visual or document.',
+                  })}
+                  actionLabel={L({ 'zh-CN': '立即添加资料', 'zh-TW': '立即新增資料', 'en-US': 'Add Material' })}
                   onAction={() => gscActions.openAddMaterialModal()}
                 />
               ) : (
@@ -1070,9 +1227,9 @@ export const OverviewPage: React.FC = () => {
                     const { badgeLabel } = resolveMaterialFormat(item);
                     const trackLabel =
                       item.storageMode === 'cloud_visual'
-                        ? '云端视觉'
+                        ? L({ 'zh-CN': '云端视觉', 'zh-TW': '雲端視覺', 'en-US': 'Cloud Visual' })
                         : item.storageMode === 'canonical_doc'
-                        ? '标准文档'
+                        ? L({ 'zh-CN': '标准文档', 'zh-TW': '標準文件', 'en-US': 'Canonical' })
                         : badgeLabel;
                     return (
                       <div
@@ -1087,7 +1244,11 @@ export const OverviewPage: React.FC = () => {
                               setInspectorTarget({ kind: 'item', itemId: item.id })
                             }
                             className="w-full h-full flex items-center justify-center cursor-pointer"
-                            aria-label={`预览 ${item.title}`}
+                            aria-label={L({
+                              'zh-CN': `预览 ${item.title}`,
+                              'zh-TW': `預覽 ${item.title}`,
+                              'en-US': `Preview ${item.title}`,
+                            })}
                           >
                             {item.cloudAsset?.previewDataUrl ? (
                               <div
@@ -1130,7 +1291,7 @@ export const OverviewPage: React.FC = () => {
                               {copiedCloudUri === item.cloudAsset.uri ? (
                                 <>
                                   <Check className="h-3 w-3 text-[var(--gsc-emerald)]" />
-                                  <span>已复制</span>
+                                  <span>{L({ 'zh-CN': '已复制', 'zh-TW': '已複製', 'en-US': 'Copied' })}</span>
                                 </>
                               ) : (
                                 <>
@@ -1154,7 +1315,7 @@ export const OverviewPage: React.FC = () => {
                             {item.title}
                           </span>
                           <span className="text-[11px] font-mono-tabular text-[var(--gsc-ink-muted)] shrink-0">
-                            {formatRelativeTime(item.lastTouchedAt)}
+                            {formatRelativeTime(item.lastTouchedAt, language)}
                           </span>
                         </button>
                       </div>
@@ -1171,20 +1332,26 @@ export const OverviewPage: React.FC = () => {
           {focusTab === 'events' && (
             <div className="space-y-3">
               <div className="flex items-center justify-between">
-                <h3 className="text-[14.5px] font-semibold">最近工作动态</h3>
+                <h3 className="text-[14.5px] font-semibold">
+                  {L({ 'zh-CN': '最近工作动态', 'zh-TW': '最近工作動態', 'en-US': 'Recent Workspace Activity' })}
+                </h3>
                 <button
                   type="button"
                   onClick={() => navigate('/recent')}
                   className="text-[12px] font-medium text-[var(--cf-blue)] hover:underline whitespace-nowrap shrink-0 cursor-pointer"
                 >
-                  查看完整时间线 →
+                  {L({ 'zh-CN': '查看完整时间线 →', 'zh-TW': '查看完整時間軸 →', 'en-US': 'Full Timeline →' })}
                 </button>
               </div>
 
               {store.events.length === 0 ? (
                 <EmptyState
-                  description="工作台还没有活动记录，添加资料或向 Tau 提问后将自动留痕。"
-                  actionLabel="添加第一份资料"
+                  description={L({
+                    'zh-CN': '工作台还没有活动记录，添加资料或向 Tau 提问后将自动留痕。',
+                    'zh-TW': '工作台還沒有活動記錄，新增資料或向 Tau 提問後將自動留痕。',
+                    'en-US': 'No workspace activity yet. Add materials or ask Tau to get started.',
+                  })}
+                  actionLabel={L({ 'zh-CN': '添加第一份资料', 'zh-TW': '新增第一份資料', 'en-US': 'Add First Material' })}
                   onAction={() => gscActions.openAddMaterialModal()}
                 />
               ) : (
@@ -1221,7 +1388,7 @@ export const OverviewPage: React.FC = () => {
                           </span>
                           <span className="inline-flex items-center gap-1 text-[11.5px] font-mono-tabular text-[var(--gsc-ink-muted)] shrink-0">
                             <Clock className="h-3 w-3 opacity-60" strokeWidth={1.5} />
-                            {formatRelativeTime(evt.createdAt)}
+                            {formatRelativeTime(evt.createdAt, language)}
                           </span>
                         </li>
                       );

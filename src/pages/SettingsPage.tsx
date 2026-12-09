@@ -22,7 +22,7 @@ import {
   X,
 } from 'lucide-react';
 import { GammaSpirit, TauSpirit, ThinkingOrbs } from '../components/brand/BrandAssets';
-import { PROVIDER_CATALOG, ProviderLogo } from '../components/brand/ProviderLogos';
+import { getProviderCatalog, ProviderLogo } from '../components/brand/ProviderLogos';
 import {
   ActionButton,
   EmptyState,
@@ -31,16 +31,27 @@ import {
   emitTactileToast,
 } from '../components/ui/Primitives';
 import { MODEL_TIERS, getPlanSpec } from '../data/plans';
-import { getLocaleStrings } from '../i18n/locale';
+import { formatMessage, getLocaleStrings, pickLang } from '../i18n/locale';
 import { navigate } from '../router';
 import { gscActions, useGscStore } from '../store/store';
 import type {
-  AppLanguage,
+  AppLanguageMode,
+  CurrencyPreference,
   ExtensionCaptureMode,
+  HourCyclePreference,
   ModelProviderId,
   TaskRouteConfig,
+  TimezonePreference,
 } from '../types/gsc';
-import { formatRelativeTime } from '../utils/time';
+import {
+  TIMEZONE_OPTIONS,
+  formatLocalizedCurrency,
+  formatLocalizedNumber,
+  formatRelativeTime,
+  formatShortDate,
+  resolveEffectiveCurrency,
+  resolveEffectiveTimezone,
+} from '../utils/time';
 import { DocsPage } from './DocsPage';
 
 export type SettingsSectionId =
@@ -59,7 +70,7 @@ interface SettingsPageProps {
 }
 
 function findProviderByModel(modelName: string): ModelProviderId {
-  const found = PROVIDER_CATALOG.find((p) => p.models.includes(modelName));
+  const found = getProviderCatalog('zh-CN').find((p) => p.models.includes(modelName));
   return found?.id ?? 'gemini';
 }
 
@@ -108,6 +119,15 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
   const s = store.settings;
   const ext = store.extensionGateway;
   const t = getLocaleStrings(s.language);
+  const L = (m: { 'zh-CN': string; 'zh-TW': string; 'en-US': string }) =>
+    pickLang(s.language, m);
+  const providerCatalog = useMemo(() => getProviderCatalog(s.language), [s.language]);
+  const stanceLabel = (st: TaskRouteConfig['stance']) =>
+    st === '保守归纳'
+      ? L({ 'zh-CN': '保守归纳', 'zh-TW': '保守歸納', 'en-US': 'Conservative' })
+      : st === '均衡推理'
+      ? L({ 'zh-CN': '均衡推理', 'zh-TW': '均衡推理', 'en-US': 'Balanced' })
+      : L({ 'zh-CN': '多视角对比', 'zh-TW': '多視角對比', 'en-US': 'Multi-Perspective' });
 
   const [activeSection, setActiveSection] = useState<SettingsSectionId>(initialSection);
 
@@ -155,18 +175,18 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
   const isCustomApiMode = s.modelSourceMode === 'custom_api' && canCustomApi;
 
   const activeProviderMeta =
-    PROVIDER_CATALOG.find((p) => p.id === draftProviderId) ?? PROVIDER_CATALOG[0];
+    providerCatalog.find((p) => p.id === draftProviderId) ?? providerCatalog[0];
 
   const savedProviderMeta =
-    PROVIDER_CATALOG.find((p) => p.id === s.providerId) ?? PROVIDER_CATALOG[0];
+    providerCatalog.find((p) => p.id === s.providerId) ?? providerCatalog[0];
 
   const handleSelectProvider = (pid: ModelProviderId) => {
     if (!canCustomApi) {
-      emitTactileToast('自定义外部模型仅限 Plus 及以上套餐使用', 'info');
+      emitTactileToast(t.model.plusRequiredToast, 'info');
       navigate('/billing?plan=plus');
       return;
     }
-    const meta = PROVIDER_CATALOG.find((p) => p.id === pid) ?? PROVIDER_CATALOG[0];
+    const meta = providerCatalog.find((p) => p.id === pid) ?? providerCatalog[0];
     setDraftProviderId(pid);
     setDraftModelName(meta.models[0]);
     setDraftBaseUrl(meta.defaultUrl);
@@ -176,13 +196,13 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
       modelName: meta.models[0],
       baseUrl: meta.defaultUrl,
     });
-    flashSaved(`已切换至 ${meta.label}`);
+    flashSaved(formatMessage(t.model.switchedModelToast, { provider: meta.label, model: meta.models[0] }));
   };
 
   const handleSaveCredentials = (e: React.FormEvent) => {
     e.preventDefault();
     if (!canCustomApi) {
-      emitTactileToast('升级至 Plus 及以上套餐后可绑定自有 API 密钥', 'info');
+      emitTactileToast(t.model.plusRequiredToast, 'info');
       navigate('/billing?plan=plus');
       return;
     }
@@ -195,7 +215,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
     });
     setDraftRawKey('');
     setEditingCredentials(false);
-    flashSaved('模型凭证与端点配置已更新');
+    flashSaved(t.settings.savedToast);
   };
 
   const storageSizeKb = useMemo(() => {
@@ -278,7 +298,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
 
       <div className="grid grid-cols-1 md:grid-cols-[206px_1fr] gap-8">
         {/* 左侧分区导航 */}
-        <nav aria-label="设置分区" className="space-y-1">
+        <nav aria-label={t.settings.pageTitle} className="space-y-1">
           {navItems.map((sec) => (
             <button
               key={sec.id}
@@ -321,57 +341,114 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                 </div>
 
                 <div className="divide-y divide-[var(--gsc-border)]">
-                  {/* 界面语言切换 */}
+                  {/* 界面语言切换（含跟随浏览器） */}
                   <div className="flex flex-wrap items-center justify-between gap-4 py-3">
-                    <div className="space-y-0.5">
+                    <div className="space-y-0.5 min-w-0 max-w-[460px]">
                       <div className="text-[14px] font-medium text-[var(--gsc-ink-primary)]">
                         {t.settings.general.interfaceLanguage}
                       </div>
                       <div className="text-[12px] text-[var(--gsc-ink-muted)]">
                         {t.settings.general.interfaceLanguageHint}
+                        {(s.languageMode ?? 'auto') === 'auto' && (
+                          <span className="ml-1.5 text-[var(--gsc-ink-secondary)] font-medium">
+                            ·{' '}
+                            {formatMessage(t.lang.resolvedPrefix, {
+                              lang:
+                                s.language === 'en-US'
+                                  ? t.lang.enUS
+                                  : s.language === 'zh-TW'
+                                  ? t.lang.zhTW
+                                  : t.lang.zhCN,
+                            })}
+                          </span>
+                        )}
                       </div>
                     </div>
 
                     <div
-                      className="inline-flex rounded-[6px] border border-[var(--gsc-border)] bg-[var(--gsc-surface-muted)] p-0.5 shrink-0"
+                      className="inline-flex flex-wrap rounded-[6px] border border-[var(--gsc-border)] bg-[var(--gsc-surface-muted)] p-0.5 shrink-0"
                       style={{ boxShadow: 'var(--gsc-well-inset)' }}
                       role="radiogroup"
                       aria-label={t.settings.general.interfaceLanguage}
                     >
                       {(
                         [
-                          { id: 'zh-CN', label: '简体中文' },
-                          { id: 'zh-TW', label: '繁體中文' },
-                          { id: 'en-US', label: 'English' },
+                          { id: 'auto', label: t.lang.autoOption },
+                          { id: 'zh-CN', label: t.lang.zhCN },
+                          { id: 'zh-TW', label: t.lang.zhTW },
+                          { id: 'en-US', label: t.lang.enUS },
                         ] as const
-                      ).map((langOpt) => (
-                        <button
-                          key={langOpt.id}
-                          type="button"
-                          role="radio"
-                          aria-checked={s.language === langOpt.id}
-                          onClick={() => {
-                            gscActions.updateSettings({
-                              language: langOpt.id as AppLanguage,
-                            });
-                            flashSaved(
-                              langOpt.id === 'en-US'
-                                ? 'Language switched to English'
-                                : langOpt.id === 'zh-TW'
-                                ? '已切換為繁體中文'
-                                : '已切换为简体中文'
-                            );
-                          }}
-                          className={`px-3 h-7 rounded-[4px] text-[12px] whitespace-nowrap cursor-pointer transition-all duration-75 ${
-                            s.language === langOpt.id
-                              ? 'bg-[var(--cf-orange)] text-white font-medium shadow-[var(--shadow-btn-primary)]'
-                              : 'text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)]'
-                          }`}
-                        >
-                          {langOpt.label}
-                        </button>
-                      ))}
+                      ).map((langOpt) => {
+                        const active = (s.languageMode ?? s.language) === langOpt.id;
+                        return (
+                          <button
+                            key={langOpt.id}
+                            type="button"
+                            role="radio"
+                            aria-checked={active}
+                            onClick={() => {
+                              gscActions.updateSettings({
+                                languageMode: langOpt.id as AppLanguageMode,
+                              });
+                              flashSaved(
+                                langOpt.id === 'en-US'
+                                  ? 'Language switched to English'
+                                  : langOpt.id === 'zh-TW'
+                                  ? '已切換為繁體中文'
+                                  : langOpt.id === 'zh-CN'
+                                  ? '已切换为简体中文'
+                                  : t.settings.savedToast
+                              );
+                            }}
+                            className={`px-3 h-7 rounded-[4px] text-[12px] whitespace-nowrap shrink-0 cursor-pointer transition-all duration-75 ${
+                              active
+                                ? 'bg-[var(--cf-orange)] text-white font-medium shadow-[var(--shadow-btn-primary)]'
+                                : 'text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)]'
+                            }`}
+                          >
+                            {langOpt.label}
+                          </button>
+                        );
+                      })}
                     </div>
+                  </div>
+
+                  {/* 时区选择 */}
+                  <div className="flex flex-wrap items-center justify-between gap-4 py-3">
+                    <div className="space-y-0.5 min-w-0">
+                      <div className="text-[14px] font-medium text-[var(--gsc-ink-primary)]">
+                        {t.lang.timezoneLabel}
+                      </div>
+                      <div className="text-[12px] text-[var(--gsc-ink-muted)]">
+                        {t.lang.timezoneHint} · {resolveEffectiveTimezone(s.timezone)}
+                      </div>
+                    </div>
+
+                    <select
+                      aria-label={t.lang.timezoneLabel}
+                      value={s.timezone ?? 'auto'}
+                      onChange={(e) => {
+                        gscActions.updateSettings({
+                          timezone: e.target.value as TimezonePreference,
+                        });
+                        flashSaved();
+                      }}
+                      className="cf-input-well h-8 px-3 rounded-[6px] border border-[var(--gsc-border)] bg-[var(--gsc-surface-muted)] text-[12px] focus:outline-none focus:border-[var(--cf-orange)]"
+                    >
+                      {TIMEZONE_OPTIONS.map((tz) => {
+                        const tzLabel =
+                          s.language === 'en-US'
+                            ? tz.labelEnUS
+                            : s.language === 'zh-TW'
+                            ? tz.labelZhTW
+                            : tz.labelZhCN;
+                        return (
+                          <option key={tz.id} value={tz.id}>
+                            {tzLabel} ({tz.offsetTag})
+                          </option>
+                        );
+                      })}
+                    </select>
                   </div>
 
                   {/* 时间格式 */}
@@ -381,10 +458,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                         {t.settings.general.dateFormat}
                       </div>
                       <div className="text-[12px] text-[var(--gsc-ink-muted)]">
-                        {t.settings.general.dateFormatHint} · 示例：
-                        <span className="font-mono-tabular text-[var(--gsc-ink-secondary)] ml-1">
-                          {formatRelativeTime('2026-11-30T09:15:00.000Z')}
-                        </span>
+                        {t.settings.general.dateFormatHint}
                       </div>
                     </div>
 
@@ -402,6 +476,154 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                       <option value="relative">{t.settings.general.dateRelative}</option>
                       <option value="absolute">{t.settings.general.dateAbsolute}</option>
                     </select>
+                  </div>
+
+                  {/* 时钟制式 (24h / 12h) */}
+                  <div className="flex flex-wrap items-center justify-between gap-4 py-3">
+                    <div className="space-y-0.5">
+                      <div className="text-[14px] font-medium text-[var(--gsc-ink-primary)]">
+                        {t.lang.hourCycleLabel}
+                      </div>
+                      <div className="text-[12px] text-[var(--gsc-ink-muted)]">
+                        {t.lang.hourCycleHint}
+                      </div>
+                    </div>
+
+                    <div
+                      className="inline-flex rounded-[6px] border border-[var(--gsc-border)] bg-[var(--gsc-surface-muted)] p-0.5 shrink-0"
+                      style={{ boxShadow: 'var(--gsc-well-inset)' }}
+                      role="radiogroup"
+                      aria-label={t.lang.hourCycleLabel}
+                    >
+                      {(
+                        [
+                          { id: '24h', label: t.lang.hour24 },
+                          { id: '12h', label: t.lang.hour12 },
+                        ] as const
+                      ).map((opt) => (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          role="radio"
+                          aria-checked={(s.hourCycle ?? '24h') === opt.id}
+                          onClick={() => {
+                            gscActions.updateSettings({
+                              hourCycle: opt.id as HourCyclePreference,
+                            });
+                            flashSaved();
+                          }}
+                          className={`px-3 h-7 rounded-[4px] text-[12px] whitespace-nowrap shrink-0 cursor-pointer transition-all duration-75 ${
+                            (s.hourCycle ?? '24h') === opt.id
+                              ? 'bg-[var(--cf-orange)] text-white font-medium shadow-[var(--shadow-btn-primary)]'
+                              : 'text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)]'
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* 货币格式 */}
+                  <div className="flex flex-wrap items-center justify-between gap-4 py-3">
+                    <div className="space-y-0.5">
+                      <div className="text-[14px] font-medium text-[var(--gsc-ink-primary)]">
+                        {t.lang.currencyLabel}
+                      </div>
+                      <div className="text-[12px] text-[var(--gsc-ink-muted)]">
+                        {t.lang.currencyHint}
+                      </div>
+                    </div>
+
+                    <div
+                      className="inline-flex rounded-[6px] border border-[var(--gsc-border)] bg-[var(--gsc-surface-muted)] p-0.5 shrink-0"
+                      style={{ boxShadow: 'var(--gsc-well-inset)' }}
+                      role="radiogroup"
+                      aria-label={t.lang.currencyLabel}
+                    >
+                      {(
+                        [
+                          { id: 'auto', label: t.lang.currencyAuto },
+                          { id: 'CNY', label: t.lang.currencyCny },
+                          { id: 'USD', label: t.lang.currencyUsd },
+                        ] as const
+                      ).map((opt) => (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          role="radio"
+                          aria-checked={(s.currencyPreference ?? 'auto') === opt.id}
+                          onClick={() => {
+                            gscActions.updateSettings({
+                              currencyPreference: opt.id as CurrencyPreference,
+                            });
+                            flashSaved();
+                          }}
+                          className={`px-3 h-7 rounded-[4px] text-[12px] whitespace-nowrap shrink-0 cursor-pointer transition-all duration-75 ${
+                            (s.currencyPreference ?? 'auto') === opt.id
+                              ? 'bg-[var(--cf-orange)] text-white font-medium shadow-[var(--shadow-btn-primary)]'
+                              : 'text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)]'
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+
+                {/* 实时区域格式预览条（单层无边框嵌套） */}
+                <div className="rounded-[10px] bg-[var(--gsc-surface-muted)]/60 px-4 py-3 space-y-2">
+                  <div className="text-[11.5px] font-medium text-[var(--gsc-ink-muted)]">
+                    {t.lang.previewHeading}
+                  </div>
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-[12px]">
+                    <div className="space-y-0.5 min-w-0">
+                      <div className="text-[11px] text-[var(--gsc-ink-muted)]">
+                        {t.lang.previewRelative}
+                      </div>
+                      <div className="font-mono-tabular tabular-nums font-medium text-[var(--gsc-ink-primary)] truncate">
+                        {formatRelativeTime('2026-11-30T09:15:00.000Z', s.language)}
+                      </div>
+                    </div>
+                    <div className="space-y-0.5 min-w-0">
+                      <div className="text-[11px] text-[var(--gsc-ink-muted)]">
+                        {t.lang.previewAbsolute}
+                      </div>
+                      <div className="font-mono-tabular tabular-nums font-medium text-[var(--gsc-ink-primary)] truncate">
+                        {formatShortDate('2026-11-30T09:15:00.000Z', {
+                          language: s.language,
+                          timezone: s.timezone,
+                          hourCycle: s.hourCycle,
+                        })}
+                      </div>
+                    </div>
+                    <div className="space-y-0.5 min-w-0">
+                      <div className="text-[11px] text-[var(--gsc-ink-muted)]">
+                        {t.lang.previewNumber}
+                      </div>
+                      <div className="font-mono-tabular tabular-nums font-medium text-[var(--gsc-ink-primary)] truncate">
+                        {formatLocalizedNumber(12340, s.language)}
+                      </div>
+                    </div>
+                    <div className="space-y-0.5 min-w-0">
+                      <div className="text-[11px] text-[var(--gsc-ink-muted)]">
+                        {t.lang.previewCurrency}
+                      </div>
+                      <div className="font-mono-tabular tabular-nums font-medium text-[var(--gsc-ink-primary)] truncate">
+                        {(() => {
+                          const curr = resolveEffectiveCurrency(
+                            s.currencyPreference,
+                            s.language
+                          );
+                          return `${formatLocalizedCurrency(
+                            curr === 'CNY' ? 68 : 9.9,
+                            curr,
+                            s.language
+                          )} ${t.system.billingPerMonth}`;
+                        })()}
+                      </div>
+                    </div>
                   </div>
                 </div>
               </section>
@@ -564,8 +786,8 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                     <div className="space-y-0.5 min-w-0">
                       <div className="text-[12px] text-[var(--gsc-ink-muted)]">
                         {isCustomApiMode
-                          ? '当前使用自定义外部 API 路由'
-                          : '默认内置挡位（Default） · Fast / Heavy / MAX'}
+                          ? t.settings.model.customApiMode
+                          : t.settings.model.builtInTierMode}
                       </div>
                       <div className="text-[15px] font-semibold text-[var(--gsc-ink-primary)] truncate">
                         {isCustomApiMode
@@ -583,7 +805,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
 
                   <div className="flex items-center gap-2 shrink-0">
                     <span className="font-mono-tabular text-[12px] font-semibold text-[var(--gsc-ink-secondary)]">
-                      方案：{planSpec.name}
+                      {planSpec.name}
                     </span>
                     <ActionButton
                       size="sm"
@@ -591,7 +813,11 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                       onClick={() => navigate('/billing')}
                     >
                       <Crown className="h-3.5 w-3.5" />
-                      <span>{canCustomApi ? '管理额度与账单' : '升级 Plus 扩容与解锁 API'}</span>
+                      <span>
+                        {canCustomApi
+                          ? t.settings.model.billingShortcutBtn
+                          : t.model.upgradePlusBtn}
+                      </span>
                     </ActionButton>
                   </div>
                 </div>
@@ -605,13 +831,19 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                       100,
                       Math.round((usage.used / Math.max(1, usage.limit)) * 100)
                     );
+                    const tierDesc =
+                      tier.id === 'fast'
+                        ? t.model.tierFastDesc
+                        : tier.id === 'max'
+                        ? t.model.tierMaxDesc
+                        : t.model.tierHeavyDesc;
                     return (
                       <button
                         key={tier.id}
                         type="button"
                         onClick={() => {
                           gscActions.selectModelTier(tier.id);
-                          flashSaved(`已切换至 Default · ${tier.label} 挡位`);
+                          flashSaved(`Default · ${tier.label}`);
                         }}
                         className={`rounded-[10px] border p-3.5 text-left transition-all cursor-pointer ${
                           active
@@ -628,7 +860,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                           </span>
                         </div>
                         <div className="mt-1 text-[11.5px] text-[var(--gsc-ink-muted)] line-clamp-1">
-                          {tier.description}
+                          {tierDesc}
                         </div>
                         <div className="mt-2.5 h-1.5 w-full rounded-full bg-[var(--gsc-border)] overflow-hidden">
                           <div
@@ -638,11 +870,12 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                         </div>
                         <div className="mt-1.5 flex items-center justify-between text-[11px] font-mono-tabular text-[var(--gsc-ink-muted)]">
                           <span>
-                            {usage.used} / {usage.limit} 次
+                            {formatLocalizedNumber(usage.used, s.language)} /{' '}
+                            {formatLocalizedNumber(usage.limit, s.language)}
                           </span>
                           {active && (
                             <span className="font-sans font-semibold text-[var(--cf-orange)]">
-                              当前默认
+                              {t.common.enabled}
                             </span>
                           )}
                         </div>
@@ -656,17 +889,14 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
               <section className="space-y-4">
                 <div className="flex flex-wrap items-baseline justify-between gap-2">
                   <div className="flex items-center gap-2">
-                    <h2 className="text-[16px] font-semibold">自定义第三方 API 与端点</h2>
+                    <h2 className="text-[16px] font-semibold">{t.settings.model.heading}</h2>
                     {!canCustomApi && (
                       <span className="inline-flex items-center gap-1 text-[11.5px] font-semibold text-[var(--cf-orange)]">
                         <Lock className="h-3 w-3" />
-                        <span>仅 Plus 及以上可用</span>
+                        <span>{t.model.customProvidersLockedTitle}</span>
                       </span>
                     )}
                   </div>
-                  <span className="text-[12px] text-[var(--gsc-ink-muted)]">
-                    支持 {PROVIDER_CATALOG.length} 个主流模型与本地 Ollama
-                  </span>
                 </div>
 
                 {!canCustomApi ? (
@@ -675,10 +905,10 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                       <div className="space-y-1.5 max-w-[560px]">
                         <div className="flex items-center gap-2 text-[15px] font-bold text-[var(--gsc-ink-primary)]">
                           <Lock className="h-4 w-4 text-[var(--cf-orange)]" />
-                          <span>升级至 Plus 解锁自定义 API 密钥与多模型路由</span>
+                          <span>{t.model.customProvidersLockedTitle}</span>
                         </div>
                         <p className="text-[12.5px] text-[var(--gsc-ink-secondary)] leading-relaxed">
-                          当前为 Free 免费版，内置 DeepSeek Fast / Heavy / MAX 挡位可直接使用。如需接入个人 OpenAI、Anthropic Claude、Google Gemini、Kimi 或本地 Ollama 端点，请先升级至 Plus 或 Pro 套餐。
+                          {t.settings.model.desc}
                         </p>
                       </div>
                       <ActionButton
@@ -687,12 +917,12 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                         onClick={() => navigate('/billing?plan=plus')}
                       >
                         <Crown className="h-4 w-4" />
-                        <span>升级 Plus（¥68/月）</span>
+                        <span>{t.model.upgradePlusBtn}</span>
                       </ActionButton>
                     </div>
 
                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 opacity-60">
-                      {PROVIDER_CATALOG.slice(0, 8).map((p) => (
+                      {providerCatalog.slice(0, 8).map((p) => (
                         <button
                           key={p.id}
                           type="button"
@@ -712,11 +942,17 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                     <div className="cf-card px-4 py-3 flex flex-wrap items-center justify-between gap-3">
                       <div className="flex items-center gap-3 text-[12px]">
                         <span className="text-[var(--gsc-ink-secondary)]">
-                          自有密钥：{s.keyConfigured ? '已配置' : '未配置'}
+                          {L({
+                            'zh-CN': `自有密钥：${s.keyConfigured ? '已配置' : '未配置'}`,
+                            'zh-TW': `自有金鑰：${s.keyConfigured ? '已配置' : '未配置'}`,
+                            'en-US': `BYOK Key: ${s.keyConfigured ? 'Configured' : 'Not Configured'}`,
+                          })}
                         </span>
                         <span className="text-[var(--gsc-border)]" aria-hidden="true">|</span>
                         {s.probeStatus === 'probing' ? (
-                          <span className="font-medium text-[var(--gsc-tau)]">探测中</span>
+                          <span className="font-medium text-[var(--gsc-tau)]">
+                            {L({ 'zh-CN': '探测中', 'zh-TW': '探測中', 'en-US': 'Probing' })}
+                          </span>
                         ) : s.keyVerified ? (
                           <span
                             className="inline-flex items-center gap-1.5 font-medium"
@@ -727,7 +963,9 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                               style={{ backgroundColor: 'var(--gsc-emerald)' }}
                               aria-hidden="true"
                             />
-                            <span>已验证</span>
+                            <span>
+                              {L({ 'zh-CN': '已验证', 'zh-TW': '已驗證', 'en-US': 'Verified' })}
+                            </span>
                           </span>
                         ) : s.keyConfigured ? (
                           <span
@@ -739,7 +977,13 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                               style={{ backgroundColor: 'var(--gsc-amber)' }}
                               aria-hidden="true"
                             />
-                            <span>已配置，未验证</span>
+                            <span>
+                              {L({
+                                'zh-CN': '已配置，未验证',
+                                'zh-TW': '已配置，未驗證',
+                                'en-US': 'Configured, unverified',
+                              })}
+                            </span>
                           </span>
                         ) : (
                           <span
@@ -751,13 +995,20 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                               style={{ backgroundColor: 'var(--gsc-crimson)' }}
                               aria-hidden="true"
                             />
-                            <span>未连接</span>
+                            <span>
+                              {L({
+                                'zh-CN': '未连接',
+                                'zh-TW': '未連線',
+                                'en-US': 'Not connected',
+                              })}
+                            </span>
                           </span>
                         )}
                       </div>
                       <ActionButton
                         size="sm"
                         variant="cf-primary"
+                        className="whitespace-nowrap shrink-0"
                         disabled={s.probeStatus === 'probing'}
                         onClick={() => gscActions.probeModelConnection(true)}
                       >
@@ -765,16 +1016,26 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                           className={`h-3.5 w-3.5 ${s.probeStatus === 'probing' ? 'animate-spin' : ''}`}
                           strokeWidth={1.5}
                         />
-                        <span>探测连接</span>
+                        <span>
+                          {L({
+                            'zh-CN': '探测连接',
+                            'zh-TW': '探測連線',
+                            'en-US': 'Test Connection',
+                          })}
+                        </span>
                       </ActionButton>
                     </div>
 
                     <div
                       className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2.5"
                       role="radiogroup"
-                      aria-label="第三方模型服务商列表"
+                      aria-label={L({
+                        'zh-CN': '第三方模型服务商列表',
+                        'zh-TW': '第三方模型服務商列表',
+                        'en-US': 'Third-party model providers',
+                      })}
                     >
-                  {PROVIDER_CATALOG.map((p) => {
+                  {providerCatalog.map((p) => {
                     const active = savedProviderMeta.id === p.id;
                     return (
                       <button
@@ -792,12 +1053,14 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                         <div className="flex items-center justify-between gap-2 mb-2.5">
                           <ProviderLogo id={p.id} size={30} />
                           {active && (
-                            <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[var(--cf-orange)]">
+                            <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[var(--cf-orange)] whitespace-nowrap shrink-0">
                               <span
                                 className="h-1.5 w-1.5 rounded-full bg-[var(--cf-orange)]"
                                 aria-hidden="true"
                               />
-                              <span>当前</span>
+                              <span>
+                                {L({ 'zh-CN': '当前', 'zh-TW': '目前', 'en-US': 'Active' })}
+                              </span>
                             </span>
                           )}
                         </div>
@@ -816,10 +1079,23 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
 
                 {showEmptyModelState ? (
                   <EmptyState
-                    description="当前未配置任何外部模型密钥，对话操作流将停留在本地规则推演模式。"
-                    actionLabel="填入密钥"
+                    description={L({
+                      'zh-CN': '当前未配置任何外部模型密钥，对话操作流将停留在本地规则推演模式。',
+                      'zh-TW': '目前未配置任何外部模型金鑰，對話操作流將停留在本地規則推演模式。',
+                      'en-US':
+                        'No external API key configured. Conversations currently run on the local deterministic engine.',
+                    })}
+                    actionLabel={L({
+                      'zh-CN': '填入密钥',
+                      'zh-TW': '填入金鑰',
+                      'en-US': 'Enter API Key',
+                    })}
                     onAction={() => setEditingCredentials(true)}
-                    secondaryLabel="启用纯本地演示引擎"
+                    secondaryLabel={L({
+                      'zh-CN': '启用纯本地演示引擎',
+                      'zh-TW': '啟用純本地示範引擎',
+                      'en-US': 'Use Local Demo Engine',
+                    })}
                     onSecondaryAction={() => handleSelectProvider('local_demo')}
                   />
                 ) : (
@@ -831,7 +1107,11 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                             htmlFor="model-select"
                             className="block text-[12px] text-[var(--gsc-ink-muted)]"
                           >
-                            默认主模型
+                            {L({
+                              'zh-CN': '默认主模型',
+                              'zh-TW': '預設主模型',
+                              'en-US': 'Default Primary Model',
+                            })}
                           </label>
                           <select
                             id="model-select"
@@ -852,7 +1132,11 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                             htmlFor="model-baseurl"
                             className="block text-[12px] text-[var(--gsc-ink-muted)]"
                           >
-                            服务端点（Base URL）
+                            {L({
+                              'zh-CN': '服务端点（Base URL）',
+                              'zh-TW': '服務端點（Base URL）',
+                              'en-US': 'Service Endpoint (Base URL)',
+                            })}
                           </label>
                           <input
                             id="model-baseurl"
@@ -870,7 +1154,12 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                             htmlFor="model-apikey"
                             className="block text-[12px] text-[var(--gsc-ink-muted)]"
                           >
-                            访问密钥（仅存本地演示存储，修改后将重设为未验证）
+                            {L({
+                              'zh-CN': '访问密钥（仅存本地演示存储，修改后将重设为未验证）',
+                              'zh-TW': '存取金鑰（僅存本地示範儲存，修改後將重設為未驗證）',
+                              'en-US':
+                                'API Key (stored locally in browser; editing resets verification status)',
+                            })}
                           </label>
                           <div className="flex items-center gap-2">
                             <div className="relative flex-1">
@@ -881,8 +1170,16 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                                 onChange={(e) => setDraftRawKey(e.target.value)}
                                 placeholder={
                                   s.apiKeyMasked
-                                    ? `当前已保存：${s.apiKeyMasked}（留空保持不变）`
-                                    : '输入新的服务商密钥…'
+                                    ? L({
+                                        'zh-CN': `当前已保存：${s.apiKeyMasked}（留空保持不变）`,
+                                        'zh-TW': `目前已儲存：${s.apiKeyMasked}（留空保持不變）`,
+                                        'en-US': `Saved: ${s.apiKeyMasked} (leave blank to keep)`,
+                                      })
+                                    : L({
+                                        'zh-CN': '输入新的服务商密钥…',
+                                        'zh-TW': '輸入新的服務商金鑰…',
+                                        'en-US': 'Enter provider API key…',
+                                      })
                                 }
                                 className="cf-input-well w-full h-9 pl-3 pr-9 rounded-[6px] border border-[var(--gsc-border)] bg-[var(--gsc-surface-muted)] text-[13px] font-mono-tabular focus:outline-none focus:border-[var(--cf-orange)]"
                               />
@@ -890,7 +1187,19 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                                 type="button"
                                 onClick={() => setShowKeyText((v) => !v)}
                                 className="absolute right-2.5 top-2.5 text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)] cursor-pointer"
-                                aria-label={showKeyText ? '隐藏密钥' : '显示密钥'}
+                                aria-label={
+                                  showKeyText
+                                    ? L({
+                                        'zh-CN': '隐藏密钥',
+                                        'zh-TW': '隱藏金鑰',
+                                        'en-US': 'Hide key',
+                                      })
+                                    : L({
+                                        'zh-CN': '显示密钥',
+                                        'zh-TW': '顯示金鑰',
+                                        'en-US': 'Show key',
+                                      })
+                                }
                               >
                                 {showKeyText ? (
                                   <EyeOff className="h-4 w-4" strokeWidth={1.5} />
@@ -905,16 +1214,30 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
 
                       <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
                         <div className="flex flex-wrap items-center gap-2">
-                          <ActionButton type="submit" size="sm" variant="cf-primary">
-                            保存配置
+                          <ActionButton
+                            type="submit"
+                            size="sm"
+                            variant="cf-primary"
+                            className="whitespace-nowrap shrink-0"
+                          >
+                            {L({
+                              'zh-CN': '保存配置',
+                              'zh-TW': '儲存設定',
+                              'en-US': 'Save Config',
+                            })}
                           </ActionButton>
                           <ActionButton
                             size="sm"
                             variant="outline"
+                            className="whitespace-nowrap shrink-0"
                             disabled={s.probeStatus === 'probing'}
                             onClick={() => gscActions.probeModelConnection(false)}
                           >
-                            模拟探测失败
+                            {L({
+                              'zh-CN': '模拟探测失败',
+                              'zh-TW': '模擬探測失敗',
+                              'en-US': 'Simulate Failure',
+                            })}
                           </ActionButton>
                         </div>
 
@@ -922,10 +1245,17 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                           <ActionButton
                             size="sm"
                             variant="ghost"
+                            className="whitespace-nowrap shrink-0"
                             onClick={() => gscActions.removeModelKey()}
                           >
                             <Trash2 className="h-3.5 w-3.5" strokeWidth={1.5} />
-                            <span>移除密钥</span>
+                            <span>
+                              {L({
+                                'zh-CN': '移除密钥',
+                                'zh-TW': '移除金鑰',
+                                'en-US': 'Remove Key',
+                              })}
+                            </span>
                           </ActionButton>
                         )}
                       </div>
@@ -933,7 +1263,13 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
 
                     <div className="pt-3 border-t border-[var(--gsc-border)]">
                       {s.probeStatus === 'probing' ? (
-                        <ThinkingOrbs label="正在向模型端点发送健康探测…" />
+                        <ThinkingOrbs
+                          label={L({
+                            'zh-CN': '正在向模型端点发送健康探测…',
+                            'zh-TW': '正在向模型端點發送健康探測…',
+                            'en-US': 'Probing model endpoint health…',
+                          })}
+                        />
                       ) : (
                         <p
                           className="text-[12px]"
@@ -958,11 +1294,9 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
               {/* ③ GSC 任务路由矩阵 */}
               <section className="space-y-3">
                 <div className="flex items-baseline justify-between gap-4">
-                  <h2 className="text-[16px] font-semibold">任务路由矩阵</h2>
+                  <h2 className="text-[16px] font-semibold">{t.settings.model.routingHeading}</h2>
                   <span className="text-[12px] text-[var(--gsc-ink-muted)]">
-                    {canCustomApi
-                      ? '按工作台任务分工指定模型与严谨度'
-                      : '当前绑定 DeepSeek Fast / Heavy / MAX 默认路由'}
+                    {t.settings.model.routingDesc}
                   </span>
                 </div>
 
@@ -970,9 +1304,9 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                   <table className="w-full text-left border-collapse">
                     <thead>
                       <tr className="border-b border-[var(--gsc-border)] bg-[var(--gsc-surface-muted)] text-[12px] text-[var(--gsc-ink-muted)]">
-                        <th className="py-2.5 px-4 font-medium">工作台任务</th>
-                        <th className="py-2.5 px-3 font-medium">绑定模型</th>
-                        <th className="py-2.5 px-4 font-medium text-right">推演策略</th>
+                        <th className="py-2.5 px-4 font-medium">{t.settings.model.routingHeading}</th>
+                        <th className="py-2.5 px-3 font-medium">{t.settings.model.modelLabel}</th>
+                        <th className="py-2.5 px-4 font-medium text-right">{t.common.apply}</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-[var(--gsc-border)] text-[13px]">
@@ -980,18 +1314,18 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                         [
                           {
                             key: 'drafting',
-                            label: '材料梳理与起草',
-                            hint: '生成 Cluster 定义草案、归组与重命名建议',
+                            label: t.settings.model.routeDrafting,
+                            hint: t.model.tierFastDesc,
                           },
                           {
                             key: 'chat',
-                            label: '对话操作流',
-                            hint: '拆解 Plan 步骤、关联来源并起草提案',
+                            label: t.settings.model.routeChat,
+                            hint: t.model.tierHeavyDesc,
                           },
                           {
                             key: 'contrast',
-                            label: '跨视角对照（伴灵 Gamma）',
-                            hint: '识别多文档冲突观点，给出反方质询',
+                            label: t.settings.model.routeContrast,
+                            hint: t.model.tierMaxDesc,
                           },
                         ] as const
                       ).map((row) => {
@@ -1010,7 +1344,11 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                               <div className="inline-flex items-center gap-2">
                                 <ProviderLogo id={findProviderByModel(cfg.model)} size={22} />
                                 <select
-                                  aria-label={`${row.label}绑定模型`}
+                                  aria-label={L({
+                                    'zh-CN': `${row.label}绑定模型`,
+                                    'zh-TW': `${row.label}綁定模型`,
+                                    'en-US': `${row.label} bound model`,
+                                  })}
                                   disabled={!canCustomApi}
                                   value={cfg.model}
                                   onChange={(e) =>
@@ -1020,7 +1358,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                                   }
                                   className="cf-input-well h-8 px-2.5 rounded-[6px] border border-[var(--gsc-border)] bg-[var(--gsc-surface-muted)] text-[12px] font-mono-tabular focus:outline-none focus:border-[var(--cf-orange)] disabled:opacity-60 disabled:cursor-not-allowed"
                                 >
-                                  {PROVIDER_CATALOG.map((provider) => (
+                                  {providerCatalog.map((provider) => (
                                     <optgroup key={provider.id} label={provider.label}>
                                       {provider.models.map((model) => (
                                         <option key={model} value={model}>
@@ -1034,7 +1372,11 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                             </td>
                             <td className="py-2.5 pr-4 text-right">
                               <select
-                                aria-label={`${row.label}推演策略`}
+                                aria-label={L({
+                                  'zh-CN': `${row.label}推演策略`,
+                                  'zh-TW': `${row.label}推演策略`,
+                                  'en-US': `${row.label} stance`,
+                                })}
                                 value={cfg.stance}
                                 onChange={(e) =>
                                   gscActions.updateTaskRoute(row.key, {
@@ -1045,7 +1387,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                               >
                                 {STANCE_OPTIONS.map((st) => (
                                   <option key={st} value={st}>
-                                    {st}
+                                    {stanceLabel(st)}
                                   </option>
                                 ))}
                               </select>
@@ -1058,7 +1400,14 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                 </div>
 
                 <p className="text-[12px] text-[var(--gsc-ink-muted)]">
-                  边界约束：无论路由到哪一模型，所有产出均受提案状态锁约束，未经你裁决不会直接改写 Cluster 事实。
+                  {L({
+                    'zh-CN':
+                      '边界约束：无论路由到哪一模型，所有产出均受提案状态锁约束，未经你裁决不会直接改写 Cluster 事实。',
+                    'zh-TW':
+                      '邊界約束：無論路由到哪一模型，所有產出均受提案狀態鎖約束，未經你裁決不會直接改寫 Cluster 事實。',
+                    'en-US':
+                      'Guardrail: Regardless of routed model, all outputs respect the proposal lock and never overwrite Cluster facts without your verdict.',
+                  })}
                 </p>
               </section>
 
@@ -1067,7 +1416,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                 <section className="cf-card border-[var(--gsc-tau)]/55 p-4 space-y-2.5">
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-[12px] font-medium text-[var(--gsc-ink-muted)]">
-                      路由优化建议
+                      {t.auth.sandboxCandidateProposal}
                     </span>
                     <PendingMarker />
                   </div>
@@ -1084,7 +1433,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                       onClick={() => gscActions.adjudicateModelSuggestion('accepted')}
                     >
                       <Check className="h-3.5 w-3.5" strokeWidth={1.5} />
-                      <span>采用</span>
+                      <span>{t.common.accept}</span>
                     </ActionButton>
                     <ActionButton
                       size="sm"
@@ -1092,7 +1441,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                       onClick={() => gscActions.adjudicateModelSuggestion('rejected')}
                     >
                       <X className="h-3.5 w-3.5" strokeWidth={1.5} />
-                      <span>不用</span>
+                      <span>{t.common.reject}</span>
                     </ActionButton>
                   </div>
                 </section>
@@ -1350,9 +1699,9 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
             <div className="space-y-6">
               <section className="cf-card p-6 space-y-5">
                 <div className="space-y-1">
-                  <h2 className="text-[16px] font-semibold">标签体系（定义列表）</h2>
+                  <h2 className="text-[16px] font-semibold">{t.settings.tags.heading}</h2>
                   <p className="text-[12px] text-[var(--gsc-ink-muted)]">
-                    统一工作台内材料与结构化对象的标签词表，供人工归类与机器提案引用。
+                    {t.settings.tags.desc}
                   </p>
                 </div>
 
@@ -1375,7 +1724,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                                   type="button"
                                   onClick={() => gscActions.removeTagValue(group.key, val)}
                                   className="text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)] cursor-pointer"
-                                  aria-label={`移除标签 ${val}`}
+                                  aria-label={`${t.common.remove} ${val}`}
                                 >
                                   <X className="h-3 w-3" strokeWidth={1.5} />
                                 </button>
@@ -1405,7 +1754,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                                   setNewTagInputs((prev) => ({ ...prev, [group.key]: '' }));
                                 }
                               }}
-                              placeholder={`为「${group.key}」新增词条…`}
+                              placeholder={t.settings.tags.addValuePlaceholder}
                               className="cf-input-well flex-1 h-8 px-2.5 rounded-[6px] border border-[var(--gsc-border)] bg-[var(--gsc-surface-muted)] text-[12px] focus:outline-none focus:border-[var(--cf-orange)]"
                             />
                             <ActionButton
@@ -1420,7 +1769,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                               }}
                             >
                               <Plus className="h-3.5 w-3.5" strokeWidth={1.5} />
-                              <span>添加</span>
+                              <span>{t.settings.tags.addBtn}</span>
                             </ActionButton>
                           </div>
                         )}
@@ -1432,12 +1781,25 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
 
               <section className="cf-card px-6 py-4">
                 <ToggleRow
-                  title="导入材料时自动起草标签建议"
-                  description="开启后新导入的材料会生成“待确认”标签提案，依然需要你点击采用。"
-                  checked={s.autoTagProposals}
-                  onToggle={() =>
-                    gscActions.updateSettings({ autoTagProposals: !s.autoTagProposals })
+                  title={
+                    s.language === 'en-US'
+                      ? 'Auto-draft tag suggestions on material import'
+                      : s.language === 'zh-TW'
+                      ? '匯入材料時自動起草標籤建議'
+                      : '导入材料时自动起草标签建议'
                   }
+                  description={
+                    s.language === 'en-US'
+                      ? 'New imports generate pending tag proposals that still require your approval.'
+                      : s.language === 'zh-TW'
+                      ? '開啟後新匯入的材料會產生「待確認」標籤提案，依然需要你點擊採用。'
+                      : '开启后新导入的材料会生成“待确认”标签提案，依然需要你点击采用。'
+                  }
+                  checked={s.autoTagProposals}
+                  onToggle={() => {
+                    gscActions.updateSettings({ autoTagProposals: !s.autoTagProposals });
+                    flashSaved();
+                  }}
                 />
               </section>
             </div>
@@ -1458,10 +1820,10 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                   />
                   <div className="space-y-0.5 min-w-0">
                     <div className="text-[14.5px] font-bold text-[var(--gsc-ink-primary)]">
-                      当前订阅：{planSpec.name} 套餐
+                      {planSpec.name}
                     </div>
                     <div className="text-[12px] font-mono-tabular text-[var(--gsc-ink-muted)]">
-                      DeepSeek Fast {sub.tierUsage.fast.used}/{sub.tierUsage.fast.limit} · Heavy{' '}
+                      Fast {sub.tierUsage.fast.used}/{sub.tierUsage.fast.limit} · Heavy{' '}
                       {sub.tierUsage.heavy.used}/{sub.tierUsage.heavy.limit} · MAX{' '}
                       {sub.tierUsage.max.used}/{sub.tierUsage.max.limit}
                     </div>
@@ -1472,7 +1834,9 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                   variant={canCustomApi ? 'outline' : 'cf-primary'}
                   onClick={() => navigate('/billing')}
                 >
-                  <span>{canCustomApi ? '管理订阅与账单' : '升级 Plus 套餐'}</span>
+                  <span>
+                    {canCustomApi ? t.settings.model.billingShortcutBtn : t.model.upgradePlusBtn}
+                  </span>
                 </ActionButton>
               </section>
 
@@ -1507,7 +1871,13 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                           type="button"
                           onClick={() => {
                             gscActions.loginLocal(u.id);
-                            flashSaved(`已切换至 ${u.name}`);
+                            flashSaved(
+                              L({
+                                'zh-CN': `已切换至 ${u.name}`,
+                                'zh-TW': `已切換至 ${u.name}`,
+                                'en-US': `Switched to ${u.name}`,
+                              })
+                            );
                           }}
                           className={`cf-card-interactive flex items-center gap-2.5 p-3 text-left cursor-pointer ${
                             isCurrent
@@ -1723,7 +2093,17 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                         flashSaved();
                       }}
                     >
-                      {ext.connectionStatus === 'connected' ? '切换离线演示' : '恢复连接'}
+                      {ext.connectionStatus === 'connected'
+                        ? s.language === 'en-US'
+                          ? 'Simulate Offline'
+                          : s.language === 'zh-TW'
+                          ? '切換離線示範'
+                          : '切换离线演示'
+                        : s.language === 'en-US'
+                        ? 'Reconnect'
+                        : s.language === 'zh-TW'
+                        ? '恢復連線'
+                        : '恢复连接'}
                     </ActionButton>
                   </div>
 
@@ -1792,8 +2172,8 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                         </span>
                       </div>
                       <div className="flex items-center gap-3 text-[12px] font-mono-tabular text-[var(--gsc-ink-muted)] shrink-0">
-                        <span>{src.itemCount} 条</span>
-                        <span>{formatRelativeTime(src.lastSyncedAt)}</span>
+                        <span>{formatMessage(t.common.itemsCount, { count: src.itemCount })}</span>
+                        <span>{formatRelativeTime(src.lastSyncedAt, s.language)}</span>
                       </div>
                     </li>
                   ))}
@@ -1801,16 +2181,16 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
 
                 <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-[var(--gsc-border)]">
                   <span className="text-[12px] text-[var(--gsc-ink-muted)] mr-1">
-                    更多协议与开发接口：
+                    {t.system.syncSubtitle}:
                   </span>
                   <ActionButton size="sm" variant="outline" onClick={() => navigate('/sync/mcp')}>
-                    MCP 服务管理
+                    {t.system.tabMcp}
                   </ActionButton>
                   <ActionButton size="sm" variant="outline" onClick={() => navigate('/sync/cli')}>
-                    CLI 命令行
+                    {t.system.tabCli}
                   </ActionButton>
                   <ActionButton size="sm" variant="outline" onClick={() => navigate('/sync/apis')}>
-                    REST API 与 Webhook
+                    {t.system.tabApis}
                   </ActionButton>
                 </div>
               </section>
@@ -1823,15 +2203,37 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
           {activeSection === 'storage' && (
             <div className="space-y-6">
               <section className="cf-card p-6 space-y-4">
-                <h2 className="text-[16px] font-semibold">{t.settings.storage.shortcutsHeading}</h2>
+                <div className="space-y-1">
+                  <h2 className="text-[16px] font-semibold">{t.settings.storage.shortcutsHeading}</h2>
+                  <p className="text-[12px] text-[var(--gsc-ink-muted)]">
+                    {t.settings.storage.shortcutsDesc}
+                  </p>
+                </div>
                 <dl className="divide-y divide-[var(--gsc-border)] text-[13px]">
-                  {[
-                    { key: 'Esc', desc: '关闭当前打开的裁决浮层、新建 Cluster 弹层或引用面板' },
-                    { key: '← / →', desc: '在「概览」Cluster 视图或横滑区切换焦点 Cluster' },
-                    { key: '@', desc: '在对话输入框中呼出条目 / Cluster / 提案引用选择器' },
-                    { key: '⌘ K / ⌘ ⏎', desc: '在浏览器拓展 Side Panel 中快速搜索 Context 或执行捕获' },
-                    { key: '鼠标滚轮', desc: '在「用户画像」画布中平滑缩放 L0–L3 四个层级' },
-                  ].map((item) => (
+                  {(s.language === 'en-US'
+                    ? [
+                        { key: 'Esc', desc: 'Close active verdict modal, cluster dialog, or mention popover' },
+                        { key: '← / →', desc: 'Switch focus Cluster in Overview or horizontal cards' },
+                        { key: '@', desc: 'Open material, Cluster, or proposal reference picker in chat' },
+                        { key: '⌘ K / ⌘ ⏎', desc: 'Search Context or capture inside Extension Side Panel' },
+                        { key: 'Wheel', desc: 'Smooth zoom L0–L3 layers inside User Portrait canvas' },
+                      ]
+                    : s.language === 'zh-TW'
+                    ? [
+                        { key: 'Esc', desc: '關閉目前開啟的裁決浮層、新增 Cluster 彈層或引用面板' },
+                        { key: '← / →', desc: '於「概覽」Cluster 檢視或橫滑區切換焦點 Cluster' },
+                        { key: '@', desc: '於對話輸入框中呼出條目 / Cluster / 提案引用選擇器' },
+                        { key: '⌘ K / ⌘ ⏎', desc: '於瀏覽器擴充 Side Panel 中快速搜尋 Context 或執行擷取' },
+                        { key: '滾輪', desc: '於「使用者畫像」畫布中平滑縮放 L0–L3 四個層級' },
+                      ]
+                    : [
+                        { key: 'Esc', desc: '关闭当前打开的裁决浮层、新建 Cluster 弹层或引用面板' },
+                        { key: '← / →', desc: '在「概览」Cluster 视图或横滑区切换焦点 Cluster' },
+                        { key: '@', desc: '在对话输入框中呼出条目 / Cluster / 提案引用选择器' },
+                        { key: '⌘ K / ⌘ ⏎', desc: '在浏览器拓展 Side Panel 中快速搜索 Context 或执行捕获' },
+                        { key: '鼠标滚轮', desc: '在「用户画像」画布中平滑缩放 L0–L3 四个层级' },
+                      ]
+                  ).map((item) => (
                     <div key={item.key} className="flex items-center justify-between gap-4 py-2.5">
                       <dt className="font-mono-tabular text-[12px] font-medium px-2 py-0.5 rounded-[4px] border border-[var(--gsc-border)] bg-[var(--gsc-surface-muted)] shadow-[var(--shadow-btn-secondary)] shrink-0">
                         {item.key}
@@ -1849,9 +2251,11 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                   <div>
                     <h2 className="text-[16px] font-semibold">{t.settings.storage.backupHeading}</h2>
                     <p className="mt-0.5 text-[12px] text-[var(--gsc-ink-muted)] tabular-nums">
-                      localStorage 占用约 {storageSizeKb} KB · {store.items.length} 材料 ·{' '}
-                      {store.clusters.length} Cluster · {store.chats.length} 对话 ·{' '}
-                      {store.proposals.length} 提案
+                      localStorage · {formatLocalizedNumber(storageSizeKb, s.language)} KB ·{' '}
+                      {formatLocalizedNumber(store.items.length, s.language)} ·{' '}
+                      {formatLocalizedNumber(store.clusters.length, s.language)} Clusters ·{' '}
+                      {formatLocalizedNumber(store.chats.length, s.language)} ·{' '}
+                      {formatLocalizedNumber(store.proposals.length, s.language)}
                     </p>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
@@ -1910,14 +2314,29 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
               {confirmClearOpen && (
                 <div className="cf-card p-4 space-y-3 border-[var(--gsc-crimson)]/50">
                   <div className="text-[13px] font-medium">
-                    二次确认：请输入 <span className="font-mono-tabular font-semibold">GSC</span> 以清空全部本地数据
+                    {s.language === 'en-US' ? (
+                      <>
+                        Confirm by typing <span className="font-mono-tabular font-semibold">GSC</span>{' '}
+                        to clear all local data
+                      </>
+                    ) : s.language === 'zh-TW' ? (
+                      <>
+                        二次確認：請輸入 <span className="font-mono-tabular font-semibold">GSC</span>{' '}
+                        以清空全部本機資料
+                      </>
+                    ) : (
+                      <>
+                        二次确认：请输入 <span className="font-mono-tabular font-semibold">GSC</span>{' '}
+                        以清空全部本地数据
+                      </>
+                    )}
                   </div>
                   <div className="flex items-center gap-2">
                     <input
                       type="text"
                       value={confirmText}
                       onChange={(e) => setConfirmText(e.target.value)}
-                      placeholder="输入 GSC"
+                      placeholder="GSC"
                       className="cf-input-well h-9 px-3 rounded-[6px] border border-[var(--gsc-border)] bg-[var(--gsc-surface-muted)] text-[13px] focus:outline-none focus:border-[var(--gsc-crimson)]"
                     />
                     <ActionButton
@@ -1928,9 +2347,10 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                         gscActions.clearAllData();
                         setConfirmClearOpen(false);
                         setConfirmText('');
+                        emitTactileToast(t.settings.danger.clearConfirmToast, 'info');
                       }}
                     >
-                      立即清空
+                      {t.common.confirm}
                     </ActionButton>
                     <ActionButton
                       variant="ghost"
@@ -1940,7 +2360,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                         setConfirmText('');
                       }}
                     >
-                      放弃
+                      {t.common.cancel}
                     </ActionButton>
                   </div>
                 </div>

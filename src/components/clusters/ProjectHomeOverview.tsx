@@ -8,6 +8,7 @@ import {
   Plus,
   Sparkles,
 } from 'lucide-react';
+import { pickLang, useI18n } from '../../i18n/locale';
 import { gscActions } from '../../store/store';
 import type {
   Cluster,
@@ -17,10 +18,11 @@ import type {
   Proposal,
   TraceEvent,
 } from '../../types/gsc';
-import { ACCENT_META, PRESET_META } from '../../utils/projectHomeStyle';
+import { getAccentMeta, getPresetMeta } from '../../utils/projectHomeStyle';
 import { formatRelativeTime } from '../../utils/time';
 import { CoverageMeter } from '../brand/CloudflareArt';
 import { ActionButton, EmptyState, PendingMarker } from '../ui/Primitives';
+import { getAxisLabel } from '../ui/TypeIcon';
 
 interface ProjectHomeOverviewProps {
   cluster: Cluster;
@@ -75,6 +77,8 @@ export const ProjectHomeOverview: React.FC<ProjectHomeOverviewProps> = ({
   onDraftQuestionWithCompanion,
   onFilterDrafts,
 }) => {
+  const { language } = useI18n();
+  const L = (m: { 'zh-CN': string; 'zh-TW': string; 'en-US': string }) => pickLang(language, m);
   const [editingDef, setEditingDef] = useState(false);
   const [defDraft, setDefDraft] = useState(cluster.definition);
   const [editingNote, setEditingNote] = useState(false);
@@ -90,10 +94,10 @@ export const ProjectHomeOverview: React.FC<ProjectHomeOverviewProps> = ({
     setNoteDraft(homeStyle.heroNote ?? '');
   }, [cluster.id, homeStyle.heroNote]);
 
-  const accent = ACCENT_META[homeStyle.accent];
+  const accent = getAccentMeta(language)[homeStyle.accent];
   const accentColor = isDark ? accent.darkColor : accent.lightColor;
   const accentSoft = isDark ? accent.darkSoft : accent.lightSoft;
-  const presetInfo = PRESET_META[homeStyle.preset];
+  const presetInfo = getPresetMeta(language)[homeStyle.preset];
 
   const isCompact = homeStyle.density === 'compact';
   const isEditorial = homeStyle.preset === 'editorial';
@@ -184,13 +188,22 @@ export const ProjectHomeOverview: React.FC<ProjectHomeOverviewProps> = ({
                 0{idx}.
               </span>
             )}
-            <span>Cluster 项目简介</span>
+            <span>{L({ 'zh-CN': 'Cluster 项目简介', 'zh-TW': 'Cluster 專案簡介', 'en-US': 'Cluster Brief' })}</span>
             <span aria-hidden="true">·</span>
-            <span>风格：{presetInfo.label}</span>
+            <span>
+              {L({ 'zh-CN': '风格：', 'zh-TW': '風格：', 'en-US': 'Style: ' })}
+              {presetInfo.label}
+            </span>
             {homeStyle.styledBy && (
               <>
                 <span aria-hidden="true">·</span>
-                <span>由 {homeStyle.styledBy} 编排</span>
+                <span>
+                  {L({
+                    'zh-CN': `由 ${homeStyle.styledBy} 编排`,
+                    'zh-TW': `由 ${homeStyle.styledBy} 編排`,
+                    'en-US': `Curated by ${homeStyle.styledBy}`,
+                  })}
+                </span>
               </>
             )}
           </div>
@@ -213,14 +226,14 @@ export const ProjectHomeOverview: React.FC<ProjectHomeOverviewProps> = ({
                     setEditingDef(false);
                   }}
                 >
-                  保存定义
+                  {L({ 'zh-CN': '保存定义', 'zh-TW': '儲存定義', 'en-US': 'Save definition' })}
                 </ActionButton>
                 <ActionButton
                   size="sm"
                   variant="ghost"
                   onClick={() => setEditingDef(false)}
                 >
-                  取消
+                  {L({ 'zh-CN': '取消', 'zh-TW': '取消', 'en-US': 'Cancel' })}
                 </ActionButton>
               </div>
             </div>
@@ -231,7 +244,7 @@ export const ProjectHomeOverview: React.FC<ProjectHomeOverviewProps> = ({
                   setDefDraft(cluster.definition);
                   setEditingDef(true);
                 }}
-                title="点击可直接修订 Cluster 定义"
+                title={L({ 'zh-CN': '点击可直接修订 Cluster 定义', 'zh-TW': '點擊可直接修訂 Cluster 定義', 'en-US': 'Click to edit Cluster definition' })}
                 className={`text-[var(--gsc-ink-primary)] leading-relaxed cursor-text ${
                   isEditorial ? 'text-[16px]' : 'text-[15px]'
                 }`}
@@ -250,7 +263,7 @@ export const ProjectHomeOverview: React.FC<ProjectHomeOverviewProps> = ({
                   setEditingDef(true);
                 }}
                 className="mt-1 p-1 rounded-[6px] text-[var(--gsc-ink-muted)] opacity-0 group-hover:opacity-100 focus:opacity-100 hover:text-[var(--gsc-ink-primary)] cursor-pointer shrink-0"
-                aria-label="编辑 Cluster 定义"
+                aria-label={L({ 'zh-CN': '编辑 Cluster 定义', 'zh-TW': '編輯 Cluster 定義', 'en-US': 'Edit Cluster definition' })}
               >
                 <Pencil className="h-3.5 w-3.5" strokeWidth={1.5} />
               </button>
@@ -265,7 +278,7 @@ export const ProjectHomeOverview: React.FC<ProjectHomeOverviewProps> = ({
           style={{ color: accentColor }}
         >
           <Palette className="h-3.5 w-3.5" strokeWidth={1.5} />
-          <span>调整主页风格</span>
+          <span>{L({ 'zh-CN': '调整主页风格', 'zh-TW': '調整主頁風格', 'en-US': 'Customize home style' })}</span>
         </button>
       </div>
 
@@ -276,7 +289,11 @@ export const ProjectHomeOverview: React.FC<ProjectHomeOverviewProps> = ({
       >
         <div className="flex items-center justify-between gap-2 mb-1">
           <span className="text-[11px] font-medium" style={{ color: accentColor }}>
-            {companionName} 阶段导读
+            {L({
+              'zh-CN': `${companionName} 阶段导读`,
+              'zh-TW': `${companionName} 階段導讀`,
+              'en-US': `${companionName} stage brief`,
+            })}
           </span>
           {!editingNote && (
             <button
@@ -287,7 +304,7 @@ export const ProjectHomeOverview: React.FC<ProjectHomeOverviewProps> = ({
               }}
               className="text-[11px] text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)] cursor-pointer"
             >
-              修订导读
+              {L({ 'zh-CN': '修订导读', 'zh-TW': '修訂導讀', 'en-US': 'Edit brief' })}
             </button>
           )}
         </div>
@@ -298,7 +315,7 @@ export const ProjectHomeOverview: React.FC<ProjectHomeOverviewProps> = ({
               rows={2}
               value={noteDraft}
               onChange={(e) => setNoteDraft(e.target.value)}
-              placeholder="用一句话说明目前做到哪一步、进页优先看什么…"
+              placeholder={L({ 'zh-CN': '用一句话说明目前做到哪一步、进页优先看什么…', 'zh-TW': '用一句話說明目前做到哪一步、進頁優先看什麼…', 'en-US': 'Summarize current progress and what to focus on first…' })}
               className="cf-input-well w-full p-2 rounded-[6px] bg-[var(--gsc-surface)] text-[12px] border border-[var(--gsc-border)] focus:outline-none resize-none"
               autoFocus
             />
@@ -314,21 +331,25 @@ export const ProjectHomeOverview: React.FC<ProjectHomeOverviewProps> = ({
                   setEditingNote(false);
                 }}
               >
-                保存导读
+                {L({ 'zh-CN': '保存导读', 'zh-TW': '儲存導讀', 'en-US': 'Save brief' })}
               </ActionButton>
               <ActionButton
                 size="sm"
                 variant="ghost"
                 onClick={() => setEditingNote(false)}
               >
-                取消
+                {L({ 'zh-CN': '取消', 'zh-TW': '取消', 'en-US': 'Cancel' })}
               </ActionButton>
             </div>
           </div>
         ) : (
           <p className="text-[13px] text-[var(--gsc-ink-primary)] leading-relaxed">
             {homeStyle.heroNote ||
-              `当前收录 ${clusterItems.length} 份来源材料与 ${clusterObjects.length} 项结构化对象，可从下方行动清单继续推进。`}
+              L({
+                'zh-CN': `当前收录 ${clusterItems.length} 份来源材料与 ${clusterObjects.length} 项结构化对象，可从下方行动清单继续推进。`,
+                'zh-TW': `目前收錄 ${clusterItems.length} 份來源材料與 ${clusterObjects.length} 項結構化物件，可從下方行動清單繼續推進。`,
+                'en-US': `Currently includes ${clusterItems.length} source materials and ${clusterObjects.length} structured objects. Continue from the action checklist below.`,
+              })}
           </p>
         )}
       </div>
@@ -337,9 +358,13 @@ export const ProjectHomeOverview: React.FC<ProjectHomeOverviewProps> = ({
       {cluster.questions.length > 0 && (
         <div className="space-y-1.5 pt-0.5">
           <div className="flex items-center justify-between text-[11px] text-[var(--gsc-ink-muted)] tabular-nums">
-            <span>能力问题实证覆盖率</span>
+            <span>{L({ 'zh-CN': '能力问题实证覆盖率', 'zh-TW': '能力問題實證覆蓋率', 'en-US': 'Evidence coverage' })}</span>
             <span>
-              {answeredQuestions.length} / {cluster.questions.length} 已实证
+              {L({
+                'zh-CN': `${answeredQuestions.length} / ${cluster.questions.length} 已实证`,
+                'zh-TW': `${answeredQuestions.length} / ${cluster.questions.length} 已實證`,
+                'en-US': `${answeredQuestions.length} / ${cluster.questions.length} evidenced`,
+              })}
             </span>
           </div>
           <CoverageMeter
@@ -354,10 +379,22 @@ export const ProjectHomeOverview: React.FC<ProjectHomeOverviewProps> = ({
       {isExecutive && (
         <dl className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-1">
           {[
-            { label: '已选上下文边界', value: `${cluster.selectedSourceIds.length} / ${clusterItems.length}` },
-            { label: '已拍板决策', value: `${decisions.length} 项` },
-            { label: '待解决关键问题', value: `${openQuestions.length} 个` },
-            { label: '待人裁决提案', value: `${pendingProposals.length} 条` },
+            {
+              label: L({ 'zh-CN': '已选上下文边界', 'zh-TW': '已選上下文邊界', 'en-US': 'Selected scope' }),
+              value: `${cluster.selectedSourceIds.length} / ${clusterItems.length}`,
+            },
+            {
+              label: L({ 'zh-CN': '已拍板决策', 'zh-TW': '已拍板決策', 'en-US': 'Decisions' }),
+              value: L({ 'zh-CN': `${decisions.length} 项`, 'zh-TW': `${decisions.length} 項`, 'en-US': `${decisions.length}` }),
+            },
+            {
+              label: L({ 'zh-CN': '待解决关键问题', 'zh-TW': '待解決關鍵問題', 'en-US': 'Open questions' }),
+              value: L({ 'zh-CN': `${openQuestions.length} 个`, 'zh-TW': `${openQuestions.length} 個`, 'en-US': `${openQuestions.length}` }),
+            },
+            {
+              label: L({ 'zh-CN': '待确认提案', 'zh-TW': '待確認提案', 'en-US': 'Pending review' }),
+              value: L({ 'zh-CN': `${pendingProposals.length} 条`, 'zh-TW': `${pendingProposals.length} 條`, 'en-US': `${pendingProposals.length}` }),
+            },
           ].map((stat) => (
             <div
               key={stat.label}
@@ -376,10 +413,10 @@ export const ProjectHomeOverview: React.FC<ProjectHomeOverviewProps> = ({
         <div className="flex flex-wrap items-center gap-2 pt-1">
           <ActionButton size="sm" variant="cf-primary" onClick={onOpenAddMaterial}>
             <Plus className="h-3.5 w-3.5" strokeWidth={1.5} />
-            <span>导入第一份材料</span>
+            <span>{L({ 'zh-CN': '导入第一份材料', 'zh-TW': '匯入第一份材料', 'en-US': 'Import first material' })}</span>
           </ActionButton>
           <ActionButton size="sm" variant="outline" onClick={onOpenCreateQuestion}>
-            <span>先拆一条能力问题</span>
+            <span>{L({ 'zh-CN': '先拆一条能力问题', 'zh-TW': '先拆一條能力問題', 'en-US': 'Add a key question' })}</span>
           </ActionButton>
         </div>
       )}
@@ -394,17 +431,21 @@ export const ProjectHomeOverview: React.FC<ProjectHomeOverviewProps> = ({
       <section key="actions" className="space-y-3">
         {renderSectionHeader(
           idx,
-          '待你处理与当前卡点',
+          L({ 'zh-CN': '待你处理与当前卡点', 'zh-TW': '待你處理與目前卡點', 'en-US': 'Action items & blockers' }),
           totalPendingActions > 0
-            ? `共 ${totalPendingActions} 项需要推进`
-            : '当前已全部对齐',
+            ? L({
+                'zh-CN': `共 ${totalPendingActions} 项需要推进`,
+                'zh-TW': `共 ${totalPendingActions} 項需要推進`,
+                'en-US': `${totalPendingActions} items need attention`,
+              })
+            : L({ 'zh-CN': '当前已全部对齐', 'zh-TW': '目前已全部對齊', 'en-US': 'All aligned' }),
           <div className="flex items-center gap-2">
             <button
               type="button"
               onClick={onOpenCreateQuestion}
               className="text-[12px] text-[var(--gsc-ink-secondary)] hover:text-[var(--gsc-ink-primary)] cursor-pointer"
             >
-              + 补充问题
+              {L({ 'zh-CN': '+ 补充问题', 'zh-TW': '+ 補充問題', 'en-US': '+ Add question' })}
             </button>
           </div>
         )}
@@ -413,10 +454,16 @@ export const ProjectHomeOverview: React.FC<ProjectHomeOverviewProps> = ({
           <div
             className={`${cardRadius} bg-[var(--gsc-surface)] border border-[var(--gsc-border)] shadow-[var(--shadow-card)] px-4 py-3 text-[13px] text-[var(--gsc-ink-secondary)] flex flex-wrap items-center justify-between gap-3`}
           >
-            <span>目前没有阻塞卡点或待裁决提案，可以继续沉淀结构化决策或生成携带卡交接。</span>
+            <span>
+              {L({
+                'zh-CN': '目前没有阻塞卡点或待裁决提案，可以继续沉淀结构化决策或生成携带卡交接。',
+                'zh-TW': '目前沒有阻塞卡點或待裁決提案，可以繼續沉澱結構化決策或產生 Context Passport 交接。',
+                'en-US': 'No blockers or pending verdicts right now. Keep capturing structured decisions or export a Context Passport.',
+              })}
+            </span>
             <ActionButton size="sm" variant="outline" onClick={onOpenCreateObject}>
               <Plus className="h-3.5 w-3.5" strokeWidth={1.5} />
-              <span>沉淀新决策</span>
+              <span>{L({ 'zh-CN': '沉淀新决策', 'zh-TW': '沉澱新決策', 'en-US': 'Record decision' })}</span>
             </ActionButton>
           </div>
         ) : (
@@ -431,7 +478,7 @@ export const ProjectHomeOverview: React.FC<ProjectHomeOverviewProps> = ({
               >
                 <div className="space-y-1 min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    <PendingMarker label="待你拍板" />
+                    <PendingMarker label={L({ 'zh-CN': '待你拍板', 'zh-TW': '待你拍板', 'en-US': 'Needs verdict' })} />
                     <span className="text-[11px] text-[var(--gsc-ink-muted)]">
                       {p.typeLabel}
                     </span>
@@ -455,21 +502,21 @@ export const ProjectHomeOverview: React.FC<ProjectHomeOverviewProps> = ({
                     onClick={() => onAdjudicate(p.id, 'accepted')}
                   >
                     <Check className="h-3.5 w-3.5" strokeWidth={1.6} />
-                    <span>采用</span>
+                    <span>{L({ 'zh-CN': '采用', 'zh-TW': '採用', 'en-US': 'Accept' })}</span>
                   </ActionButton>
                   <ActionButton
                     size="sm"
                     variant="outline"
                     onClick={() => onAdjudicate(p.id, 'rejected')}
                   >
-                    <span>不用</span>
+                    <span>{L({ 'zh-CN': '不用', 'zh-TW': '不用', 'en-US': 'Dismiss' })}</span>
                   </ActionButton>
                   <ActionButton
                     size="sm"
                     variant="outline"
                     onClick={() => onInspectProposal(p)}
                   >
-                    <span>详情</span>
+                    <span>{L({ 'zh-CN': '详情', 'zh-TW': '詳情', 'en-US': 'Details' })}</span>
                   </ActionButton>
                 </div>
               </div>
@@ -485,9 +532,12 @@ export const ProjectHomeOverview: React.FC<ProjectHomeOverviewProps> = ({
               >
                 <div className="space-y-0.5 min-w-0 flex-1">
                   <div className="flex items-center gap-2 text-[11px] text-[var(--gsc-ink-muted)]">
-                    <span>未答卡点</span>
+                    <span>{L({ 'zh-CN': '未答卡点', 'zh-TW': '未答卡點', 'en-US': 'Open question' })}</span>
                     <span aria-hidden="true">·</span>
-                    <span>{q.axis}维度</span>
+                    <span>
+                      {getAxisLabel(q.axis, language)}
+                      {L({ 'zh-CN': '维度', 'zh-TW': '維度', 'en-US': ' axis' })}
+                    </span>
                   </div>
                   <div className="text-[14px] font-medium text-[var(--gsc-ink-primary)]">
                     {q.prompt}
@@ -499,7 +549,7 @@ export const ProjectHomeOverview: React.FC<ProjectHomeOverviewProps> = ({
                     variant="outline"
                     onClick={() => onOpenQuestion(q.id)}
                   >
-                    <span>挂载材料</span>
+                    <span>{L({ 'zh-CN': '挂载材料', 'zh-TW': '掛載材料', 'en-US': 'Attach source' })}</span>
                   </ActionButton>
                   <ActionButton
                     size="sm"
@@ -509,7 +559,13 @@ export const ProjectHomeOverview: React.FC<ProjectHomeOverviewProps> = ({
                     }
                   >
                     <Sparkles className="h-3.5 w-3.5 text-[var(--gsc-tau)]" strokeWidth={1.5} />
-                    <span>让{companionName}起草</span>
+                    <span>
+                      {L({
+                        'zh-CN': `让${companionName}起草`,
+                        'zh-TW': `讓${companionName}起草`,
+                        'en-US': `Draft with ${companionName}`,
+                      })}
+                    </span>
                   </ActionButton>
                 </div>
               </div>
@@ -521,7 +577,20 @@ export const ProjectHomeOverview: React.FC<ProjectHomeOverviewProps> = ({
                 className={`${cardRadius} bg-[var(--gsc-surface)] border border-[var(--gsc-border)] shadow-[var(--shadow-card)] px-4 py-3 flex flex-wrap items-center justify-between gap-3`}
               >
                 <div className="text-[13px] text-[var(--gsc-ink-secondary)]">
-                  有 <span className="font-semibold text-[var(--gsc-ink-primary)] tabular-nums">{draftItems.length}</span> 份随手投喂的草稿尚未转为正式材料
+                  {language === 'en-US' ? (
+                    <>
+                      <span className="font-semibold text-[var(--gsc-ink-primary)] tabular-nums">{draftItems.length}</span>{' '}
+                      quick drafts awaiting promotion to formal materials
+                    </>
+                  ) : language === 'zh-TW' ? (
+                    <>
+                      有 <span className="font-semibold text-[var(--gsc-ink-primary)] tabular-nums">{draftItems.length}</span> 份隨手投餵的草稿尚未轉為正式材料
+                    </>
+                  ) : (
+                    <>
+                      有 <span className="font-semibold text-[var(--gsc-ink-primary)] tabular-nums">{draftItems.length}</span> 份随手投喂的草稿尚未转为正式材料
+                    </>
+                  )}
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
                   <ActionButton
@@ -529,14 +598,14 @@ export const ProjectHomeOverview: React.FC<ProjectHomeOverviewProps> = ({
                     variant="outline"
                     onClick={onFilterDrafts}
                   >
-                    <span>在左栏查看</span>
+                    <span>{L({ 'zh-CN': '在左栏查看', 'zh-TW': '在左欄檢視', 'en-US': 'View in sidebar' })}</span>
                   </ActionButton>
                   <ActionButton
                     size="sm"
                     variant="cf-primary"
                     onClick={() => gscActions.confirmClusterDrafts(cluster.id)}
                   >
-                    <span>全部转正</span>
+                    <span>{L({ 'zh-CN': '全部转正', 'zh-TW': '全部轉正', 'en-US': 'Promote all' })}</span>
                   </ActionButton>
                 </div>
               </div>
@@ -557,23 +626,31 @@ export const ProjectHomeOverview: React.FC<ProjectHomeOverviewProps> = ({
       <section key="consensus" className="space-y-3">
         {renderSectionHeader(
           idx,
-          '已拍板共识与核心结论',
-          `${decisions.length} 项决策 · ${answeredQuestions.length} 条实证结论`,
+          L({ 'zh-CN': '已拍板共识与核心结论', 'zh-TW': '已拍板共識與核心結論', 'en-US': 'Confirmed consensus & takeaways' }),
+          L({
+            'zh-CN': `${decisions.length} 项决策 · ${answeredQuestions.length} 条实证结论`,
+            'zh-TW': `${decisions.length} 項決策 · ${answeredQuestions.length} 條實證結論`,
+            'en-US': `${decisions.length} decisions · ${answeredQuestions.length} evidenced answers`,
+          }),
           <div className="flex items-center gap-3 text-[12px]">
             <button
               type="button"
               onClick={onOpenCreateObject}
               className="text-[var(--gsc-ink-secondary)] hover:text-[var(--gsc-ink-primary)] cursor-pointer"
             >
-              + 新建决策/概念
+              {L({ 'zh-CN': '+ 新建决策/概念', 'zh-TW': '+ 新增決策/概念', 'en-US': '+ New decision/concept' })}
             </button>
           </div>
         )}
 
         {!hasContent ? (
           <EmptyState
-            description="目前还没有已确认的决策或有实证支撑的结论。挂载支撑材料到能力问题，或直接在 Cluster 内新建结构化决策。"
-            actionLabel="沉淀第一条决策"
+            description={L({
+              'zh-CN': '目前还没有已确认的决策或有实证支撑的结论。挂载支撑材料到能力问题，或直接在 Cluster 内新建结构化决策。',
+              'zh-TW': '目前還沒有已確認的決策或有實證支撐的結論。掛載支撐材料到能力問題，或直接在 Cluster 內新增結構化決策。',
+              'en-US': 'No confirmed decisions or evidenced conclusions yet. Attach sources to key questions or create a structured decision inside this Cluster.',
+            })}
+            actionLabel={L({ 'zh-CN': '沉淀第一条决策', 'zh-TW': '沉澱第一條決策', 'en-US': 'Record first decision' })}
             onAction={onOpenCreateObject}
           />
         ) : (
@@ -592,12 +669,15 @@ export const ProjectHomeOverview: React.FC<ProjectHomeOverviewProps> = ({
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-2 text-[11px] text-[var(--gsc-ink-muted)]">
                       <span className="font-semibold" style={{ color: accentColor }}>
-                        已拍板决策
+                        {L({ 'zh-CN': '已拍板决策', 'zh-TW': '已拍板決策', 'en-US': 'Confirmed decision' })}
                       </span>
                       {dec.axis && (
                         <>
                           <span aria-hidden="true">·</span>
-                          <span>{dec.axis}轴</span>
+                          <span>
+                            {getAxisLabel(dec.axis, language)}
+                            {L({ 'zh-CN': '轴', 'zh-TW': '軸', 'en-US': ' axis' })}
+                          </span>
                         </>
                       )}
                       <span aria-hidden="true">·</span>
@@ -608,7 +688,7 @@ export const ProjectHomeOverview: React.FC<ProjectHomeOverviewProps> = ({
                       onClick={() => onOpenObject(dec.id)}
                       className="inline-flex items-center gap-1 text-[12px] text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)] cursor-pointer"
                     >
-                      <span>查看对象</span>
+                      <span>{L({ 'zh-CN': '查看对象', 'zh-TW': '檢視物件', 'en-US': 'View object' })}</span>
                       <ArrowRight className="h-3 w-3" strokeWidth={1.5} />
                     </button>
                   </div>
@@ -629,7 +709,9 @@ export const ProjectHomeOverview: React.FC<ProjectHomeOverviewProps> = ({
 
                   {evIds.length > 0 && (
                     <div className="flex flex-wrap items-center gap-1.5 pt-1">
-                      <span className="text-[11px] text-[var(--gsc-ink-muted)]">依据出处：</span>
+                      <span className="text-[11px] text-[var(--gsc-ink-muted)]">
+                        {L({ 'zh-CN': '依据出处：', 'zh-TW': '依據出處：', 'en-US': 'Evidence:' })}
+                      </span>
                       {evIds.map((eid) => {
                         const mat = allItems.find((i) => i.id === eid);
                         if (!mat) return null;
@@ -663,11 +745,16 @@ export const ProjectHomeOverview: React.FC<ProjectHomeOverviewProps> = ({
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2 text-[11px] text-[var(--gsc-ink-muted)]">
                     <span className="font-medium text-[var(--gsc-ink-primary)]">
-                      {q.axis}结论
+                      {getAxisLabel(q.axis, language)}
+                      {L({ 'zh-CN': '结论', 'zh-TW': '結論', 'en-US': ' conclusion' })}
                     </span>
                     <span aria-hidden="true">·</span>
                     <span className="tabular-nums">
-                      {q.supportingItemIds.length} 份实证支撑
+                      {L({
+                        'zh-CN': `${q.supportingItemIds.length} 份实证支撑`,
+                        'zh-TW': `${q.supportingItemIds.length} 份實證支撐`,
+                        'en-US': `${q.supportingItemIds.length} supporting items`,
+                      })}
                     </span>
                   </div>
                   <button
@@ -675,7 +762,7 @@ export const ProjectHomeOverview: React.FC<ProjectHomeOverviewProps> = ({
                     onClick={() => onOpenQuestion(q.id)}
                     className="inline-flex items-center gap-1 text-[12px] text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)] cursor-pointer"
                   >
-                    <span>去修订</span>
+                    <span>{L({ 'zh-CN': '去修订', 'zh-TW': '去修訂', 'en-US': 'Revise' })}</span>
                     <ArrowRight className="h-3 w-3" strokeWidth={1.5} />
                   </button>
                 </div>
@@ -685,11 +772,18 @@ export const ProjectHomeOverview: React.FC<ProjectHomeOverviewProps> = ({
                 </h3>
 
                 <p className="text-[13px] text-[var(--gsc-ink-secondary)] leading-relaxed">
-                  {q.answerSummary || '已挂载支撑材料，可点击右侧「去修订」补充一句话结论摘要。'}
+                  {q.answerSummary ||
+                    L({
+                      'zh-CN': '已挂载支撑材料，可点击右侧「去修订」补充一句话结论摘要。',
+                      'zh-TW': '已掛載支撐材料，可點擊右側「去修訂」補充一句話結論摘要。',
+                      'en-US': 'Supporting materials attached. Click "Revise" on the right to add a concise takeaway.',
+                    })}
                 </p>
 
                 <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
-                  <span className="text-[11px] text-[var(--gsc-ink-muted)]">支撑材料：</span>
+                  <span className="text-[11px] text-[var(--gsc-ink-muted)]">
+                    {L({ 'zh-CN': '支撑材料：', 'zh-TW': '支撐材料：', 'en-US': 'Sources:' })}
+                  </span>
                   {q.supportingItemIds.map((sid) => {
                     const mat = allItems.find((i) => i.id === sid);
                     if (!mat) return null;
@@ -713,7 +807,11 @@ export const ProjectHomeOverview: React.FC<ProjectHomeOverviewProps> = ({
             {conceptsAndHypotheses.length > 0 && (
               <div className="pt-1 space-y-2">
                 <div className="text-[12px] font-medium text-[var(--gsc-ink-muted)]">
-                  关联概念与待验证假设（{conceptsAndHypotheses.length}）
+                  {L({
+                    'zh-CN': `关联概念与待验证假设（${conceptsAndHypotheses.length}）`,
+                    'zh-TW': `關聯概念與待驗證假設（${conceptsAndHypotheses.length}）`,
+                    'en-US': `Linked concepts & hypotheses (${conceptsAndHypotheses.length})`,
+                  })}
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
                   {conceptsAndHypotheses.map((obj) => (
@@ -725,7 +823,12 @@ export const ProjectHomeOverview: React.FC<ProjectHomeOverviewProps> = ({
                     >
                       <div className="flex items-center justify-between gap-2 text-[11px] text-[var(--gsc-ink-muted)]">
                         <span>{obj.sourceType}</span>
-                        {obj.axis && <span>{obj.axis}轴</span>}
+                        {obj.axis && (
+                          <span>
+                            {getAxisLabel(obj.axis, language)}
+                            {L({ 'zh-CN': '轴', 'zh-TW': '軸', 'en-US': ' axis' })}
+                          </span>
+                        )}
                       </div>
                       <div className="text-[13px] font-medium text-[var(--gsc-ink-primary)]">
                         {obj.title}
@@ -748,12 +851,18 @@ export const ProjectHomeOverview: React.FC<ProjectHomeOverviewProps> = ({
     <section key="pulse" className="space-y-3">
       {renderSectionHeader(
         idx,
-        '最近 Cluster 脉搏',
-        clusterEvents.length > 0 ? '接上上次离开时的上下文' : '暂无操作动态'
+        L({ 'zh-CN': '最近 Cluster 脉搏', 'zh-TW': '最近 Cluster 脈搏', 'en-US': 'Recent Cluster pulse' }),
+        clusterEvents.length > 0
+          ? L({ 'zh-CN': '接上上次离开时的上下文', 'zh-TW': '接上上次離開時的上下文', 'en-US': 'Pick up where you left off' })
+          : L({ 'zh-CN': '暂无操作动态', 'zh-TW': '暫無操作動態', 'en-US': 'No recent activity' })
       )}
       {clusterEvents.length === 0 ? (
         <p className="text-[12px] text-[var(--gsc-ink-muted)]">
-          暂无轨迹记录。你在工作台里的导入、修订、起草与裁决都会记录在这里。
+          {L({
+            'zh-CN': '暂无轨迹记录。你在工作台里的导入、修订、起草与裁决都会记录在这里。',
+            'zh-TW': '暫無軌跡記錄。你在工作台裡的匯入、修訂、起草與裁決都會記錄在這裡。',
+            'en-US': 'No trace events yet. Imports, edits, drafts, and verdicts inside the workbench will appear here.',
+          })}
         </p>
       ) : (
         <ul className="divide-y divide-[var(--gsc-border)]">
@@ -764,7 +873,7 @@ export const ProjectHomeOverview: React.FC<ProjectHomeOverviewProps> = ({
             >
               <span className="text-[var(--gsc-ink-primary)]">{evt.narrative}</span>
               <span className="text-[11px] text-[var(--gsc-ink-muted)] tabular-nums shrink-0">
-                {evt.actorName} · {formatRelativeTime(evt.createdAt)}
+                {evt.actorName} · {formatRelativeTime(evt.createdAt, language)}
               </span>
             </li>
           ))}
@@ -792,15 +901,27 @@ export const ProjectHomeOverview: React.FC<ProjectHomeOverviewProps> = ({
           }}
         >
           <div className="text-[12px] text-[var(--gsc-ink-primary)]">
-            正在实时预览「<span className="font-semibold">{presetInfo.label}</span>」主页风格，尚未写入保存。
+            {language === 'en-US' ? (
+              <>
+                Live previewing “<span className="font-semibold">{presetInfo.label}</span>” home style (unsaved).
+              </>
+            ) : language === 'zh-TW' ? (
+              <>
+                正在即時預覽「<span className="font-semibold">{presetInfo.label}</span>」主頁風格，尚未寫入儲存。
+              </>
+            ) : (
+              <>
+                正在实时预览「<span className="font-semibold">{presetInfo.label}</span>」主页风格，尚未写入保存。
+              </>
+            )}
           </div>
           <div className="flex items-center gap-2 shrink-0">
             <ActionButton size="sm" variant="ghost" onClick={onCancelPreviewStyle}>
-              取消预览
+              {L({ 'zh-CN': '取消预览', 'zh-TW': '取消預覽', 'en-US': 'Cancel preview' })}
             </ActionButton>
             <ActionButton size="sm" variant="cf-primary" onClick={onApplyPreviewStyle}>
               <Check className="h-3.5 w-3.5" strokeWidth={1.6} />
-              <span>应用到此 Cluster</span>
+              <span>{L({ 'zh-CN': '应用到此 Cluster', 'zh-TW': '套用到此 Cluster', 'en-US': 'Apply to Cluster' })}</span>
             </ActionButton>
           </div>
         </div>

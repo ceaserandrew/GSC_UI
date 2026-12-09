@@ -12,13 +12,14 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
+import { pickLang, useI18n } from '../../i18n/locale';
 import { navigate } from '../../router';
 import { gscActions } from '../../store/store';
 import type { AxisType, Cluster, Item } from '../../types/gsc';
 import { formatRelativeTime } from '../../utils/time';
 import { MaterialFormatLogo } from '../ui/MaterialFormatLogo';
 import { ActionButton, EmptyState } from '../ui/Primitives';
-import { TypeIcon } from '../ui/TypeIcon';
+import { getAxisLabel, TypeIcon } from '../ui/TypeIcon';
 
 export type SourcesSubTab = 'reader' | 'questions' | 'objects';
 type AxisFilter = 'all' | AxisType;
@@ -71,6 +72,8 @@ export const ClusterSourcesWorkbench: React.FC<ClusterSourcesWorkbenchProps> = (
   onDraftQuestionWithCompanion,
   onOpenLeftLibrary,
 }) => {
+  const { language } = useI18n();
+  const L = (m: { 'zh-CN': string; 'zh-TW': string; 'en-US': string }) => pickLang(language, m);
   const [axisFilter, setAxisFilter] = useState<AxisFilter>('all');
   const [unansweredOnly, setUnansweredOnly] = useState(false);
 
@@ -163,13 +166,34 @@ export const ClusterSourcesWorkbench: React.FC<ClusterSourcesWorkbenchProps> = (
         <div
           className="inline-flex items-center gap-1 rounded-[8px] bg-[var(--gsc-surface-muted)] border border-[var(--gsc-border)] p-0.5"
           role="tablist"
-          aria-label="来源与知识工作台"
+          aria-label={L({ 'zh-CN': '来源与知识工作台', 'zh-TW': '來源與知識工作台', 'en-US': 'Sources & knowledge workbench' })}
         >
           {(
             [
-              { id: 'reader', label: `来源深读 (${clusterItems.length})` },
-              { id: 'questions', label: `能力问题 (${cluster.questions.length})` },
-              { id: 'objects', label: `结构化对象 (${clusterObjects.length})` },
+              {
+                id: 'reader',
+                label: L({
+                  'zh-CN': `来源深读 (${clusterItems.length})`,
+                  'zh-TW': `來源深讀 (${clusterItems.length})`,
+                  'en-US': `Reader (${clusterItems.length})`,
+                }),
+              },
+              {
+                id: 'questions',
+                label: L({
+                  'zh-CN': `能力问题 (${cluster.questions.length})`,
+                  'zh-TW': `能力問題 (${cluster.questions.length})`,
+                  'en-US': `Questions (${cluster.questions.length})`,
+                }),
+              },
+              {
+                id: 'objects',
+                label: L({
+                  'zh-CN': `结构化对象 (${clusterObjects.length})`,
+                  'zh-TW': `結構化物件 (${clusterObjects.length})`,
+                  'en-US': `Objects (${clusterObjects.length})`,
+                }),
+              },
             ] as const
           ).map((t) => (
             <button
@@ -196,7 +220,7 @@ export const ClusterSourcesWorkbench: React.FC<ClusterSourcesWorkbenchProps> = (
               variant="ghost"
               onClick={() => navigate(`/raw/${resolvedFocusedSource.id}`)}
             >
-              <span>全局原始库打开</span>
+              <span>{L({ 'zh-CN': '全局原始库打开', 'zh-TW': '全域原始庫開啟', 'en-US': 'Open in Raw library' })}</span>
               <ArrowUpRight className="h-3.5 w-3.5" strokeWidth={2.2} />
             </ActionButton>
           )}
@@ -207,7 +231,7 @@ export const ClusterSourcesWorkbench: React.FC<ClusterSourcesWorkbenchProps> = (
               onClick={() => onSetShowAddCqForm(!showAddCqForm)}
             >
               <Plus className="h-3.5 w-3.5" strokeWidth={2.2} />
-              <span>新增能力问题</span>
+              <span>{L({ 'zh-CN': '新增能力问题', 'zh-TW': '新增能力問題', 'en-US': 'Add question' })}</span>
             </ActionButton>
           )}
           {subTab === 'objects' && (
@@ -217,7 +241,7 @@ export const ClusterSourcesWorkbench: React.FC<ClusterSourcesWorkbenchProps> = (
               onClick={() => onSetShowAddObjForm(!showAddObjForm)}
             >
               <Plus className="h-3.5 w-3.5" strokeWidth={2.2} />
-              <span>新建对象</span>
+              <span>{L({ 'zh-CN': '新建对象', 'zh-TW': '新增物件', 'en-US': 'New object' })}</span>
             </ActionButton>
           )}
         </div>
@@ -229,8 +253,12 @@ export const ClusterSourcesWorkbench: React.FC<ClusterSourcesWorkbenchProps> = (
           <>
             {clusterItems.length === 0 ? (
               <EmptyState
-                description="Cluster 内暂无来源材料，先在左侧资料库导入或拖入一份吧。"
-                actionLabel="去资料库导入"
+                description={L({
+                  'zh-CN': 'Cluster 内暂无来源材料，先在左侧资料库导入或拖入一份吧。',
+                  'zh-TW': 'Cluster 內暫無來源材料，先在左側資料庫匯入或拖入一份吧。',
+                  'en-US': 'No sources in this Cluster yet. Import or drag a file from the left library.',
+                })}
+                actionLabel={L({ 'zh-CN': '去资料库导入', 'zh-TW': '去資料庫匯入', 'en-US': 'Import from library' })}
                 onAction={onOpenLeftLibrary}
               />
             ) : (
@@ -251,7 +279,11 @@ export const ClusterSourcesWorkbench: React.FC<ClusterSourcesWorkbenchProps> = (
                       >
                         <MaterialFormatLogo item={it} size={16} />
                         <span className="max-w-[160px] truncate">{it.title}</span>
-                        {it.isDraft && <span className="text-[10px] opacity-80">草稿</span>}
+                        {it.isDraft && (
+                          <span className="text-[10px] opacity-80">
+                            {L({ 'zh-CN': '草稿', 'zh-TW': '草稿', 'en-US': 'Draft' })}
+                          </span>
+                        )}
                       </button>
                     );
                   })}
@@ -278,13 +310,14 @@ export const ClusterSourcesWorkbench: React.FC<ClusterSourcesWorkbenchProps> = (
                             <span>{resolvedFocusedSource.domain}</span>
                             <span aria-hidden="true">·</span>
                             <span>
-                              更新于 {formatRelativeTime(resolvedFocusedSource.lastTouchedAt)}
+                              {L({ 'zh-CN': '更新于 ', 'zh-TW': '更新於 ', 'en-US': 'Updated ' })}
+                              {formatRelativeTime(resolvedFocusedSource.lastTouchedAt, language)}
                             </span>
                             {resolvedFocusedSource.isDraft && (
                               <>
                                 <span aria-hidden="true">·</span>
                                 <span className="text-[var(--gsc-tau)] font-semibold">
-                                  待转正草稿
+                                  {L({ 'zh-CN': '待转正草稿', 'zh-TW': '待轉正草稿', 'en-US': 'Draft pending promotion' })}
                                 </span>
                               </>
                             )}
@@ -310,8 +343,8 @@ export const ClusterSourcesWorkbench: React.FC<ClusterSourcesWorkbenchProps> = (
                           <Check className="h-3.5 w-3.5" strokeWidth={2.2} />
                           <span>
                             {cluster.selectedSourceIds.includes(resolvedFocusedSource.id)
-                              ? '已纳入边界'
-                              : '纳入边界'}
+                              ? L({ 'zh-CN': '已纳入边界', 'zh-TW': '已納入邊界', 'en-US': 'In scope' })
+                              : L({ 'zh-CN': '纳入边界', 'zh-TW': '納入邊界', 'en-US': 'Add to scope' })}
                           </span>
                         </ActionButton>
 
@@ -324,7 +357,7 @@ export const ClusterSourcesWorkbench: React.FC<ClusterSourcesWorkbenchProps> = (
                                 gscActions.confirmDraftItem(resolvedFocusedSource.id)
                               }
                             >
-                              转为正式材料
+                              {L({ 'zh-CN': '转为正式材料', 'zh-TW': '轉為正式材料', 'en-US': 'Promote' })}
                             </ActionButton>
                             <ActionButton
                               size="sm"
@@ -333,7 +366,7 @@ export const ClusterSourcesWorkbench: React.FC<ClusterSourcesWorkbenchProps> = (
                                 gscActions.discardDraftItem(resolvedFocusedSource.id)
                               }
                             >
-                              丢弃草稿
+                              {L({ 'zh-CN': '丢弃草稿', 'zh-TW': '丟棄草稿', 'en-US': 'Discard draft' })}
                             </ActionButton>
                           </>
                         )}
@@ -349,7 +382,7 @@ export const ClusterSourcesWorkbench: React.FC<ClusterSourcesWorkbenchProps> = (
                           }
                         >
                           <FolderMinus className="h-3.5 w-3.5" strokeWidth={2.2} />
-                          <span>移出此 Cluster</span>
+                          <span>{L({ 'zh-CN': '移出此 Cluster', 'zh-TW': '移出此 Cluster', 'en-US': 'Remove from Cluster' })}</span>
                         </ActionButton>
                       </div>
                     </div>
@@ -361,7 +394,7 @@ export const ClusterSourcesWorkbench: React.FC<ClusterSourcesWorkbenchProps> = (
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
                       <div className="space-y-1.5">
                         <div className="text-[12px] font-bold text-[var(--gsc-ink-muted)]">
-                          支撑的能力问题
+                          {L({ 'zh-CN': '支撑的能力问题', 'zh-TW': '支撐的能力問題', 'en-US': 'Supported key questions' })}
                         </div>
                         {(() => {
                           const linkedCqs = cluster.questions.filter((q) =>
@@ -370,7 +403,7 @@ export const ClusterSourcesWorkbench: React.FC<ClusterSourcesWorkbenchProps> = (
                           if (linkedCqs.length === 0) {
                             return (
                               <p className="text-[12px] text-[var(--gsc-ink-muted)]">
-                                尚未挂载到任何能力问题
+                                {L({ 'zh-CN': '尚未挂载到任何能力问题', 'zh-TW': '尚未掛載到任何能力問題', 'en-US': 'Not attached to any key question yet' })}
                               </p>
                             );
                           }
@@ -388,7 +421,7 @@ export const ClusterSourcesWorkbench: React.FC<ClusterSourcesWorkbenchProps> = (
                                     }}
                                     className="text-left text-[12px] text-[var(--gsc-ink-primary)] hover:underline cursor-pointer"
                                   >
-                                    [{q.axis}] {q.prompt}
+                                    [{getAxisLabel(q.axis, language)}] {q.prompt}
                                   </button>
                                 </li>
                               ))}
@@ -399,7 +432,7 @@ export const ClusterSourcesWorkbench: React.FC<ClusterSourcesWorkbenchProps> = (
 
                       <div className="space-y-1.5">
                         <div className="text-[12px] font-bold text-[var(--gsc-ink-muted)]">
-                          关联的结构化对象
+                          {L({ 'zh-CN': '关联的结构化对象', 'zh-TW': '關聯的結構化物件', 'en-US': 'Linked structured objects' })}
                         </div>
                         {(() => {
                           const linkedObjs = clusterObjects.filter(
@@ -412,7 +445,7 @@ export const ClusterSourcesWorkbench: React.FC<ClusterSourcesWorkbenchProps> = (
                           if (linkedObjs.length === 0) {
                             return (
                               <p className="text-[12px] text-[var(--gsc-ink-muted)]">
-                                尚未关联任何 Cluster 对象
+                                {L({ 'zh-CN': '尚未关联任何 Cluster 对象', 'zh-TW': '尚未關聯任何 Cluster 物件', 'en-US': 'Not linked to any Cluster object yet' })}
                               </p>
                             );
                           }
@@ -459,7 +492,9 @@ export const ClusterSourcesWorkbench: React.FC<ClusterSourcesWorkbenchProps> = (
                         : 'border border-transparent text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)]'
                     }`}
                   >
-                    {axis === 'all' ? '全部维度' : axis}
+                    {axis === 'all'
+                      ? L({ 'zh-CN': '全部维度', 'zh-TW': '全部維度', 'en-US': 'All axes' })
+                      : getAxisLabel(axis, language)}
                   </button>
                 ))}
               </div>
@@ -472,7 +507,7 @@ export const ClusterSourcesWorkbench: React.FC<ClusterSourcesWorkbenchProps> = (
                     onChange={(e) => setUnansweredOnly(e.target.checked)}
                     className="h-3.5 w-3.5 accent-[var(--gsc-tau)] cursor-pointer"
                   />
-                  <span>仅看未答</span>
+                  <span>{L({ 'zh-CN': '仅看未答', 'zh-TW': '僅看未答', 'en-US': 'Unanswered only' })}</span>
                 </label>
                 {filteredQuestions.length > 0 && (
                   <button
@@ -480,7 +515,9 @@ export const ClusterSourcesWorkbench: React.FC<ClusterSourcesWorkbenchProps> = (
                     onClick={toggleExpandAllCqs}
                     className="text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)] cursor-pointer"
                   >
-                    {allExpanded ? '全部收起' : '全部展开'}
+                    {allExpanded
+                      ? L({ 'zh-CN': '全部收起', 'zh-TW': '全部收起', 'en-US': 'Collapse all' })
+                      : L({ 'zh-CN': '全部展开', 'zh-TW': '全部展開', 'en-US': 'Expand all' })}
                   </button>
                 )}
               </div>
@@ -489,19 +526,23 @@ export const ClusterSourcesWorkbench: React.FC<ClusterSourcesWorkbenchProps> = (
             {showAddCqForm && (
               <form onSubmit={handleCreateQuestion} className="cf-card p-4 space-y-3">
                 <div className="flex items-center justify-between">
-                  <span className="text-[13px] font-bold">手动新增能力问题</span>
+                  <span className="text-[13px] font-bold">
+                    {L({ 'zh-CN': '手动新增能力问题', 'zh-TW': '手動新增能力問題', 'en-US': 'Add key question manually' })}
+                  </span>
                   <button
                     type="button"
                     onClick={() => onSetShowAddCqForm(false)}
                     className="text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)] cursor-pointer"
-                    aria-label="取消新增问题"
+                    aria-label={L({ 'zh-CN': '取消新增问题', 'zh-TW': '取消新增問題', 'en-US': 'Cancel adding question' })}
                   >
                     <X className="h-4 w-4" strokeWidth={2.2} />
                   </button>
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-[12px] text-[var(--gsc-ink-muted)]">所属轴向：</span>
+                  <span className="text-[12px] text-[var(--gsc-ink-muted)]">
+                    {L({ 'zh-CN': '所属轴向：', 'zh-TW': '所屬軸向：', 'en-US': 'Axis:' })}
+                  </span>
                   {AXES.map((ax) => (
                     <button
                       key={ax}
@@ -513,7 +554,7 @@ export const ClusterSourcesWorkbench: React.FC<ClusterSourcesWorkbenchProps> = (
                           : 'bg-[var(--gsc-surface-muted)] border-[var(--gsc-border)] text-[var(--gsc-ink-secondary)] hover:border-[var(--gsc-border-strong)]'
                       }`}
                     >
-                      {ax}
+                      {getAxisLabel(ax, language)}
                     </button>
                   ))}
                 </div>
@@ -522,7 +563,7 @@ export const ClusterSourcesWorkbench: React.FC<ClusterSourcesWorkbenchProps> = (
                   type="text"
                   value={newCqPrompt}
                   onChange={(e) => setNewCqPrompt(e.target.value)}
-                  placeholder="输入必须被该 Cluster 回答的核心问题…"
+                  placeholder={L({ 'zh-CN': '输入必须被该 Cluster 回答的核心问题…', 'zh-TW': '輸入必須被該 Cluster 回答的核心問題…', 'en-US': 'Enter a core question this Cluster must answer…' })}
                   className="cf-input-well w-full h-9 px-3 rounded-[6px] bg-[var(--gsc-surface-muted)] text-[13px] border border-[var(--gsc-border)] focus:outline-none focus:border-[var(--cf-orange)]"
                   autoFocus
                 />
@@ -531,7 +572,7 @@ export const ClusterSourcesWorkbench: React.FC<ClusterSourcesWorkbenchProps> = (
                   rows={2}
                   value={newCqSummary}
                   onChange={(e) => setNewCqSummary(e.target.value)}
-                  placeholder="可选：先写下目前的初步判断或结论摘要…"
+                  placeholder={L({ 'zh-CN': '可选：先写下目前的初步判断或结论摘要…', 'zh-TW': '可選：先寫下目前的初步判斷或結論摘要…', 'en-US': 'Optional: add an initial hypothesis or takeaway summary…' })}
                   className="cf-input-well w-full p-2.5 rounded-[6px] bg-[var(--gsc-surface-muted)] text-[12px] border border-[var(--gsc-border)] focus:outline-none focus:border-[var(--cf-orange)] resize-none"
                 />
 
@@ -541,7 +582,7 @@ export const ClusterSourcesWorkbench: React.FC<ClusterSourcesWorkbenchProps> = (
                     variant="ghost"
                     onClick={() => onSetShowAddCqForm(false)}
                   >
-                    取消
+                    {L({ 'zh-CN': '取消', 'zh-TW': '取消', 'en-US': 'Cancel' })}
                   </ActionButton>
                   <ActionButton
                     type="submit"
@@ -549,7 +590,7 @@ export const ClusterSourcesWorkbench: React.FC<ClusterSourcesWorkbenchProps> = (
                     variant="cf-primary"
                     disabled={!newCqPrompt.trim()}
                   >
-                    添加到 Cluster
+                    {L({ 'zh-CN': '添加到 Cluster', 'zh-TW': '新增到 Cluster', 'en-US': 'Add to Cluster' })}
                   </ActionButton>
                 </div>
               </form>
@@ -559,11 +600,21 @@ export const ClusterSourcesWorkbench: React.FC<ClusterSourcesWorkbenchProps> = (
               <EmptyState
                 description={
                   cluster.questions.length === 0
-                    ? `这个 Cluster 还没有拆解能力问题。你可以手动新增问题，或由 ${companionName} 生成草案。`
-                    : '当前筛选条件下没有匹配的能力问题。'
+                    ? L({
+                        'zh-CN': `这个 Cluster 还没有拆解能力问题。你可以手动新增问题，或由 ${companionName} 生成草案。`,
+                        'zh-TW': `這個 Cluster 還沒有拆解能力問題。你可以手動新增問題，或由 ${companionName} 產生草案。`,
+                        'en-US': `No key questions in this Cluster yet. Add one manually or let ${companionName} generate a draft.`,
+                      })
+                    : L({
+                        'zh-CN': '当前筛选条件下没有匹配的能力问题。',
+                        'zh-TW': '目前篩選條件下沒有匹配的能力問題。',
+                        'en-US': 'No key questions match the current filters.',
+                      })
                 }
                 actionLabel={
-                  cluster.questions.length === 0 ? '新增第一条能力问题' : '查看全部问题'
+                  cluster.questions.length === 0
+                    ? L({ 'zh-CN': '新增第一条能力问题', 'zh-TW': '新增第一條能力問題', 'en-US': 'Add first question' })
+                    : L({ 'zh-CN': '查看全部问题', 'zh-TW': '檢視全部問題', 'en-US': 'Show all questions' })
                 }
                 onAction={() => {
                   if (cluster.questions.length === 0) {
@@ -592,8 +643,8 @@ export const ClusterSourcesWorkbench: React.FC<ClusterSourcesWorkbenchProps> = (
                         className="flex w-full items-center justify-between gap-4 text-left py-0.5 cursor-pointer group"
                       >
                         <div className="flex items-baseline gap-3 min-w-0">
-                          <span className="text-[12px] font-bold text-[var(--gsc-ink-muted)] shrink-0 w-8">
-                            {q.axis}
+                          <span className="text-[12px] font-bold text-[var(--gsc-ink-muted)] shrink-0 min-w-[2.5rem]">
+                            {getAxisLabel(q.axis, language)}
                           </span>
                           <span className="text-[14px] font-bold text-[var(--gsc-ink-primary)] group-hover:underline">
                             {q.prompt}
@@ -606,7 +657,13 @@ export const ClusterSourcesWorkbench: React.FC<ClusterSourcesWorkbenchProps> = (
                               : 'text-[var(--gsc-tau)]'
                           }`}
                         >
-                          {supCount > 0 ? `已答 · ${supCount} 证据` : '未答'}
+                          {supCount > 0
+                            ? L({
+                                'zh-CN': `已答 · ${supCount} 证据`,
+                                'zh-TW': `已答 · ${supCount} 證據`,
+                                'en-US': `Answered · ${supCount} evidence`,
+                              })
+                            : L({ 'zh-CN': '未答', 'zh-TW': '未答', 'en-US': 'Unanswered' })}
                         </span>
                       </button>
 
@@ -620,14 +677,14 @@ export const ClusterSourcesWorkbench: React.FC<ClusterSourcesWorkbenchProps> = (
                         <div className="cf-card mt-3 ml-0 sm:ml-11 p-4 space-y-3.5">
                           <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[var(--gsc-ink-muted)]">
                             <span>
-                              维度：
+                              {L({ 'zh-CN': '维度：', 'zh-TW': '維度：', 'en-US': 'Dimension: ' })}
                               {q.axis === '信息'
-                                ? '核心事实与约束边界'
+                                ? L({ 'zh-CN': '核心事实与约束边界', 'zh-TW': '核心事實與約束邊界', 'en-US': 'Core facts & constraints' })
                                 : q.axis === '轨迹'
-                                ? '历史尝试与踩坑依据'
+                                ? L({ 'zh-CN': '历史尝试与踩坑依据', 'zh-TW': '歷史嘗試與踩坑依據', 'en-US': 'Prior attempts & lessons' })
                                 : q.axis === '方向'
-                                ? '阶段目标与优先级'
-                                : '判断准则与取舍底线'}
+                                ? L({ 'zh-CN': '阶段目标与优先级', 'zh-TW': '階段目標與優先級', 'en-US': 'Stage goals & priorities' })
+                                : L({ 'zh-CN': '判断准则与取舍底线', 'zh-TW': '判斷準則與取捨底線', 'en-US': 'Decision criteria & boundaries' })}
                             </span>
 
                             <div className="flex items-center gap-2">
@@ -643,7 +700,7 @@ export const ClusterSourcesWorkbench: React.FC<ClusterSourcesWorkbenchProps> = (
                                   className="inline-flex items-center gap-1 text-[var(--gsc-ink-secondary)] hover:text-[var(--gsc-ink-primary)] cursor-pointer"
                                 >
                                   <Pencil className="h-3 w-3" strokeWidth={2.2} />
-                                  <span>编辑问题与摘要</span>
+                                  <span>{L({ 'zh-CN': '编辑问题与摘要', 'zh-TW': '編輯問題與摘要', 'en-US': 'Edit question & summary' })}</span>
                                 </button>
                               )}
                               <button
@@ -657,7 +714,13 @@ export const ClusterSourcesWorkbench: React.FC<ClusterSourcesWorkbenchProps> = (
                                 className="inline-flex items-center gap-1 text-[var(--gsc-tau)] hover:underline cursor-pointer"
                               >
                                 <Sparkles className="h-3 w-3" strokeWidth={2.2} />
-                                <span>让{companionName}起草</span>
+                                <span>
+                                  {L({
+                                    'zh-CN': `让${companionName}起草`,
+                                    'zh-TW': `讓${companionName}起草`,
+                                    'en-US': `Draft with ${companionName}`,
+                                  })}
+                                </span>
                               </button>
                               <button
                                 type="button"
@@ -667,7 +730,7 @@ export const ClusterSourcesWorkbench: React.FC<ClusterSourcesWorkbenchProps> = (
                                 className="inline-flex items-center gap-1 text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-crimson)] cursor-pointer"
                               >
                                 <Trash2 className="h-3 w-3" strokeWidth={2.2} />
-                                <span>删除</span>
+                                <span>{L({ 'zh-CN': '删除', 'zh-TW': '刪除', 'en-US': 'Delete' })}</span>
                               </button>
                             </div>
                           </div>
@@ -686,7 +749,7 @@ export const ClusterSourcesWorkbench: React.FC<ClusterSourcesWorkbenchProps> = (
                                         : 'bg-[var(--gsc-surface-muted)] border-[var(--gsc-border)] text-[var(--gsc-ink-secondary)]'
                                     }`}
                                   >
-                                    {ax}
+                                    {getAxisLabel(ax, language)}
                                   </button>
                                 ))}
                               </div>
@@ -700,7 +763,7 @@ export const ClusterSourcesWorkbench: React.FC<ClusterSourcesWorkbenchProps> = (
                                 rows={2}
                                 value={cqSummaryDraft}
                                 onChange={(e) => setCqSummaryDraft(e.target.value)}
-                                placeholder="用一两句话概括该能力问题当前的结论依据…"
+                                placeholder={L({ 'zh-CN': '用一两句话概括该能力问题当前的结论依据…', 'zh-TW': '用一兩句話概括該能力問題目前的結論依據…', 'en-US': 'Summarize the current evidence-backed answer in 1–2 sentences…' })}
                                 className="cf-input-well w-full p-2.5 rounded-[6px] bg-[var(--gsc-surface-muted)] text-[12px] border border-[var(--gsc-border)] focus:outline-none focus:border-[var(--cf-orange)] resize-none"
                                 autoFocus
                               />
@@ -721,31 +784,43 @@ export const ClusterSourcesWorkbench: React.FC<ClusterSourcesWorkbenchProps> = (
                                     setEditingCqId(null);
                                   }}
                                 >
-                                  保存修订
+                                  {L({ 'zh-CN': '保存修订', 'zh-TW': '儲存修訂', 'en-US': 'Save' })}
                                 </ActionButton>
                                 <ActionButton
                                   size="sm"
                                   variant="ghost"
                                   onClick={() => setEditingCqId(null)}
                                 >
-                                  放弃
+                                  {L({ 'zh-CN': '放弃', 'zh-TW': '放棄', 'en-US': 'Discard' })}
                                 </ActionButton>
                               </div>
                             </div>
                           ) : (
                             <p className="text-[12px] text-[var(--gsc-ink-secondary)]">
                               {q.answerSummary ||
-                                '尚未填写结论摘要，可点击右上角「编辑问题与摘要」补充。'}
+                                L({
+                                  'zh-CN': '尚未填写结论摘要，可点击右上角「编辑问题与摘要」补充。',
+                                  'zh-TW': '尚未填寫結論摘要，可點擊右上角「編輯問題與摘要」補充。',
+                                  'en-US': 'No summary yet. Click "Edit question & summary" above to add one.',
+                                })}
                             </p>
                           )}
 
                           <div className="space-y-1.5 pt-2 border-t border-[var(--gsc-border)]">
                             <div className="text-[12px] text-[var(--gsc-ink-muted)]">
-                              已挂载的支撑材料（{supCount}）
+                              {L({
+                                'zh-CN': `已挂载的支撑材料（${supCount}）`,
+                                'zh-TW': `已掛載的支撐材料（${supCount}）`,
+                                'en-US': `Attached supporting materials (${supCount})`,
+                              })}
                             </div>
                             {supCount === 0 ? (
                               <p className="text-[12px] text-[var(--gsc-ink-secondary)]">
-                                尚未挂载支撑材料，从下方选取一份即可使该问题有实证依托。
+                                {L({
+                                  'zh-CN': '尚未挂载支撑材料，从下方选取一份即可使该问题有实证依托。',
+                                  'zh-TW': '尚未掛載支撐材料，從下方選取一份即可使該問題有實證依託。',
+                                  'en-US': 'No supporting materials attached yet. Pick one below to back this question with evidence.',
+                                })}
                               </p>
                             ) : (
                               <ul className="space-y-1">
@@ -777,7 +852,7 @@ export const ClusterSourcesWorkbench: React.FC<ClusterSourcesWorkbenchProps> = (
                                           )
                                         }
                                       >
-                                        撤下
+                                        {L({ 'zh-CN': '撤下', 'zh-TW': '撤下', 'en-US': 'Detach' })}
                                       </ActionButton>
                                     </li>
                                   );
@@ -789,7 +864,7 @@ export const ClusterSourcesWorkbench: React.FC<ClusterSourcesWorkbenchProps> = (
                           {availableToAttach.length > 0 && (
                             <div className="space-y-1.5 pt-2 border-t border-[var(--gsc-border)]">
                               <div className="text-[12px] text-[var(--gsc-ink-muted)]">
-                                挂上 Cluster 内材料：
+                                {L({ 'zh-CN': '挂上 Cluster 内材料：', 'zh-TW': '掛上 Cluster 內材料：', 'en-US': 'Attach material from Cluster:' })}
                               </div>
                               <div className="flex flex-wrap gap-1.5">
                                 {availableToAttach.slice(0, 6).map((mat) => (
@@ -807,7 +882,8 @@ export const ClusterSourcesWorkbench: React.FC<ClusterSourcesWorkbenchProps> = (
                                   >
                                     <Link2 className="h-3 w-3" strokeWidth={2.2} />
                                     <span className="max-w-[200px] truncate">
-                                      挂材料：{mat.title}
+                                      {L({ 'zh-CN': '挂材料：', 'zh-TW': '掛材料：', 'en-US': 'Attach: ' })}
+                                      {mat.title}
                                     </span>
                                   </ActionButton>
                                 ))}
@@ -830,10 +906,10 @@ export const ClusterSourcesWorkbench: React.FC<ClusterSourcesWorkbenchProps> = (
               <div className="flex flex-wrap items-center gap-1">
                 {(
                   [
-                    { id: 'all', label: '全部对象' },
-                    { id: 'decision', label: '决策' },
-                    { id: 'concept', label: '概念' },
-                    { id: 'hypothesis', label: '假设' },
+                    { id: 'all', label: L({ 'zh-CN': '全部对象', 'zh-TW': '全部物件', 'en-US': 'All objects' }) },
+                    { id: 'decision', label: L({ 'zh-CN': '决策', 'zh-TW': '決策', 'en-US': 'Decision' }) },
+                    { id: 'concept', label: L({ 'zh-CN': '概念', 'zh-TW': '概念', 'en-US': 'Concept' }) },
+                    { id: 'hypothesis', label: L({ 'zh-CN': '假设', 'zh-TW': '假設', 'en-US': 'Hypothesis' }) },
                   ] as const
                 ).map((opt) => (
                   <button
@@ -856,7 +932,7 @@ export const ClusterSourcesWorkbench: React.FC<ClusterSourcesWorkbenchProps> = (
                 onClick={() => navigate('/knowledge/objects')}
                 className="inline-flex items-center gap-1 text-[12px] text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)] cursor-pointer"
               >
-                <span>在知识台查看全部对象</span>
+                <span>{L({ 'zh-CN': '在知识台查看全部对象', 'zh-TW': '在知識台檢視全部物件', 'en-US': 'View all objects in Knowledge' })}</span>
                 <ArrowUpRight className="h-3.5 w-3.5" strokeWidth={2.2} />
               </button>
             </div>
@@ -865,13 +941,17 @@ export const ClusterSourcesWorkbench: React.FC<ClusterSourcesWorkbenchProps> = (
               <form onSubmit={handleCreateObject} className="cf-card p-4 space-y-3">
                 <div className="flex items-center justify-between">
                   <span className="text-[13px] font-bold">
-                    在「{cluster.name}」内沉淀结构化对象
+                    {L({
+                      'zh-CN': `在「${cluster.name}」内沉淀结构化对象`,
+                      'zh-TW': `在「${cluster.name}」內沉澱結構化物件`,
+                      'en-US': `Create structured object in "${cluster.name}"`,
+                    })}
                   </span>
                   <button
                     type="button"
                     onClick={() => onSetShowAddObjForm(false)}
                     className="text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)] cursor-pointer"
-                    aria-label="取消新建对象"
+                    aria-label={L({ 'zh-CN': '取消新建对象', 'zh-TW': '取消新增物件', 'en-US': 'Cancel new object' })}
                   >
                     <X className="h-4 w-4" strokeWidth={2.2} />
                   </button>
@@ -879,12 +959,14 @@ export const ClusterSourcesWorkbench: React.FC<ClusterSourcesWorkbenchProps> = (
 
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div className="flex items-center gap-1.5">
-                    <span className="text-[12px] text-[var(--gsc-ink-muted)]">类型：</span>
+                    <span className="text-[12px] text-[var(--gsc-ink-muted)]">
+                      {L({ 'zh-CN': '类型：', 'zh-TW': '類型：', 'en-US': 'Type:' })}
+                    </span>
                     {(
                       [
-                        { id: 'decision', label: '决策' },
-                        { id: 'concept', label: '概念' },
-                        { id: 'hypothesis', label: '假设' },
+                        { id: 'decision', label: L({ 'zh-CN': '决策', 'zh-TW': '決策', 'en-US': 'Decision' }) },
+                        { id: 'concept', label: L({ 'zh-CN': '概念', 'zh-TW': '概念', 'en-US': 'Concept' }) },
+                        { id: 'hypothesis', label: L({ 'zh-CN': '假设', 'zh-TW': '假設', 'en-US': 'Hypothesis' }) },
                       ] as const
                     ).map((k) => (
                       <button
@@ -903,7 +985,9 @@ export const ClusterSourcesWorkbench: React.FC<ClusterSourcesWorkbenchProps> = (
                   </div>
 
                   <div className="flex items-center gap-1.5">
-                    <span className="text-[12px] text-[var(--gsc-ink-muted)]">轴向：</span>
+                    <span className="text-[12px] text-[var(--gsc-ink-muted)]">
+                      {L({ 'zh-CN': '轴向：', 'zh-TW': '軸向：', 'en-US': 'Axis:' })}
+                    </span>
                     {AXES.map((ax) => (
                       <button
                         key={ax}
@@ -915,7 +999,7 @@ export const ClusterSourcesWorkbench: React.FC<ClusterSourcesWorkbenchProps> = (
                             : 'bg-[var(--gsc-surface-muted)] border-[var(--gsc-border)] text-[var(--gsc-ink-secondary)]'
                         }`}
                       >
-                        {ax}
+                        {getAxisLabel(ax, language)}
                       </button>
                     ))}
                   </div>
@@ -925,7 +1009,7 @@ export const ClusterSourcesWorkbench: React.FC<ClusterSourcesWorkbenchProps> = (
                   type="text"
                   value={newObjTitle}
                   onChange={(e) => setNewObjTitle(e.target.value)}
-                  placeholder="对象标题…"
+                  placeholder={L({ 'zh-CN': '对象标题…', 'zh-TW': '物件標題…', 'en-US': 'Object title…' })}
                   className="cf-input-well w-full h-9 px-3 rounded-[6px] bg-[var(--gsc-surface-muted)] text-[13px] border border-[var(--gsc-border)] focus:outline-none focus:border-[var(--cf-orange)]"
                   autoFocus
                 />
@@ -934,14 +1018,14 @@ export const ClusterSourcesWorkbench: React.FC<ClusterSourcesWorkbenchProps> = (
                   rows={2}
                   value={newObjSummary}
                   onChange={(e) => setNewObjSummary(e.target.value)}
-                  placeholder="写下该对象确立的核心陈述或判断依据…"
+                  placeholder={L({ 'zh-CN': '写下该对象确立的核心陈述或判断依据…', 'zh-TW': '寫下該物件確立的核心陳述或判斷依據…', 'en-US': 'Describe the core statement or rationale for this object…' })}
                   className="cf-input-well w-full p-2.5 rounded-[6px] bg-[var(--gsc-surface-muted)] text-[12px] border border-[var(--gsc-border)] focus:outline-none focus:border-[var(--cf-orange)] resize-none"
                 />
 
                 {clusterItems.length > 0 && (
                   <div className="space-y-1.5">
                     <div className="text-[11px] text-[var(--gsc-ink-muted)]">
-                      关联依据材料（可选）：
+                      {L({ 'zh-CN': '关联依据材料（可选）：', 'zh-TW': '關聯依據材料（可選）：', 'en-US': 'Link supporting materials (optional):' })}
                     </div>
                     <div className="flex flex-wrap gap-1.5 max-h-24 overflow-y-auto">
                       {clusterItems.slice(0, 8).map((mat) => {
@@ -978,7 +1062,7 @@ export const ClusterSourcesWorkbench: React.FC<ClusterSourcesWorkbenchProps> = (
                     variant="ghost"
                     onClick={() => onSetShowAddObjForm(false)}
                   >
-                    取消
+                    {L({ 'zh-CN': '取消', 'zh-TW': '取消', 'en-US': 'Cancel' })}
                   </ActionButton>
                   <ActionButton
                     type="submit"
@@ -986,7 +1070,7 @@ export const ClusterSourcesWorkbench: React.FC<ClusterSourcesWorkbenchProps> = (
                     variant="cf-primary"
                     disabled={!newObjTitle.trim() || !newObjSummary.trim()}
                   >
-                    沉淀到 Cluster
+                    {L({ 'zh-CN': '沉淀到 Cluster', 'zh-TW': '沉澱到 Cluster', 'en-US': 'Save to Cluster' })}
                   </ActionButton>
                 </div>
               </form>
@@ -996,11 +1080,21 @@ export const ClusterSourcesWorkbench: React.FC<ClusterSourcesWorkbenchProps> = (
               <EmptyState
                 description={
                   clusterObjects.length === 0
-                    ? '该 Cluster 还没有沉淀出结构化对象。你可以手动新建概念、决策或假设，让结论长期可检索。'
-                    : '当前类型筛选下暂无结构化对象。'
+                    ? L({
+                        'zh-CN': '该 Cluster 还没有沉淀出结构化对象。你可以手动新建概念、决策或假设，让结论长期可检索。',
+                        'zh-TW': '該 Cluster 還沒有沉澱出結構化物件。你可以手動新增概念、決策或假設，讓結論長期可檢索。',
+                        'en-US': 'No structured objects captured in this Cluster yet. Create concepts, decisions, or hypotheses to keep conclusions searchable.',
+                      })
+                    : L({
+                        'zh-CN': '当前类型筛选下暂无结构化对象。',
+                        'zh-TW': '目前類型篩選下暫無結構化物件。',
+                        'en-US': 'No structured objects match this type filter.',
+                      })
                 }
                 actionLabel={
-                  clusterObjects.length === 0 ? '新建第一个对象' : '显示全部对象'
+                  clusterObjects.length === 0
+                    ? L({ 'zh-CN': '新建第一个对象', 'zh-TW': '新增第一個物件', 'en-US': 'Create first object' })
+                    : L({ 'zh-CN': '显示全部对象', 'zh-TW': '顯示全部物件', 'en-US': 'Show all objects' })
                 }
                 onAction={() => {
                   if (clusterObjects.length === 0) {
@@ -1045,7 +1139,10 @@ export const ClusterSourcesWorkbench: React.FC<ClusterSourcesWorkbenchProps> = (
                               {obj.axis && (
                                 <>
                                   <span aria-hidden="true">·</span>
-                                  <span>{obj.axis}轴</span>
+                                  <span>
+                                    {getAxisLabel(obj.axis, language)}
+                                    {L({ 'zh-CN': '轴', 'zh-TW': '軸', 'en-US': ' axis' })}
+                                  </span>
                                 </>
                               )}
                               <span aria-hidden="true">·</span>
@@ -1066,7 +1163,7 @@ export const ClusterSourcesWorkbench: React.FC<ClusterSourcesWorkbenchProps> = (
                               }}
                             >
                               <Pencil className="h-3 w-3" strokeWidth={2.2} />
-                              <span>编辑</span>
+                              <span>{L({ 'zh-CN': '编辑', 'zh-TW': '編輯', 'en-US': 'Edit' })}</span>
                             </ActionButton>
                           )}
                           <ActionButton
@@ -1074,7 +1171,7 @@ export const ClusterSourcesWorkbench: React.FC<ClusterSourcesWorkbenchProps> = (
                             variant="ghost"
                             onClick={() => navigate(`/knowledge/objects/${obj.id}`)}
                           >
-                            <span>详情</span>
+                            <span>{L({ 'zh-CN': '详情', 'zh-TW': '詳情', 'en-US': 'Details' })}</span>
                             <ArrowUpRight className="h-3 w-3" strokeWidth={2.2} />
                           </ActionButton>
                         </div>
@@ -1106,14 +1203,14 @@ export const ClusterSourcesWorkbench: React.FC<ClusterSourcesWorkbenchProps> = (
                                 setEditingObjId(null);
                               }}
                             >
-                              保存修改
+                              {L({ 'zh-CN': '保存修改', 'zh-TW': '儲存修改', 'en-US': 'Save changes' })}
                             </ActionButton>
                             <ActionButton
                               size="sm"
                               variant="ghost"
                               onClick={() => setEditingObjId(null)}
                             >
-                              取消
+                              {L({ 'zh-CN': '取消', 'zh-TW': '取消', 'en-US': 'Cancel' })}
                             </ActionButton>
                           </div>
                         </div>
@@ -1127,7 +1224,9 @@ export const ClusterSourcesWorkbench: React.FC<ClusterSourcesWorkbenchProps> = (
                         <dl className="cf-panel grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-1 px-3.5 py-2.5 text-[12px]">
                           {Object.entries(obj.fields).slice(0, 4).map(([k, v]) => (
                             <div key={k} className="flex items-baseline gap-2 min-w-0">
-                              <dt className="text-[var(--gsc-ink-muted)] shrink-0">{k}：</dt>
+                              <dt className="text-[var(--gsc-ink-muted)] shrink-0">
+                                {k}{L({ 'zh-CN': '：', 'zh-TW': '：', 'en-US': ': ' })}
+                              </dt>
                               <dd className="text-[var(--gsc-ink-primary)] truncate">{v}</dd>
                             </div>
                           ))}
@@ -1136,7 +1235,9 @@ export const ClusterSourcesWorkbench: React.FC<ClusterSourcesWorkbenchProps> = (
 
                       {evidenceIds.length > 0 && (
                         <div className="flex flex-wrap items-center gap-2 text-[11px]">
-                          <span className="text-[var(--gsc-ink-muted)]">依据关联：</span>
+                          <span className="text-[var(--gsc-ink-muted)]">
+                            {L({ 'zh-CN': '依据关联：', 'zh-TW': '依據關聯：', 'en-US': 'Evidence:' })}
+                          </span>
                           {evidenceIds.slice(0, 4).map((eid) => {
                             const linked = allItems.find((i) => i.id === eid);
                             if (!linked) return null;

@@ -1,4 +1,5 @@
 import React from 'react';
+import type { AppLanguage } from '../../i18n/locale';
 import type { Item } from '../../types/gsc';
 
 export type MaterialBrandFormat =
@@ -19,10 +20,13 @@ export type MaterialBrandFormat =
   | 'hypothesis'
   | 'doc';
 
-export function resolveMaterialFormat(item: Pick<
-  Item,
-  'title' | 'sourceName' | 'sourceType' | 'kind' | 'category' | 'tags' | 'cloudAsset' | 'pipelineMeta'
->): { format: MaterialBrandFormat; badgeLabel: string } {
+export function resolveMaterialFormat(
+  item: Pick<
+    Item,
+    'title' | 'sourceName' | 'sourceType' | 'kind' | 'category' | 'tags' | 'cloudAsset' | 'pipelineMeta'
+  >,
+  language: AppLanguage = 'zh-CN'
+): { format: MaterialBrandFormat; badgeLabel: string } {
   const fileName = (
     item.cloudAsset?.originalFileName ??
     item.pipelineMeta?.originalFileName ??
@@ -59,7 +63,7 @@ export function resolveMaterialFormat(item: Pick<
     return { format: 'json', badgeLabel: ext === 'yaml' || ext === 'yml' ? 'YAML' : 'JSON' };
   }
   if (/飞书|lark/.test(source)) {
-    return { format: 'feishu', badgeLabel: '飞书' };
+    return { format: 'feishu', badgeLabel: language === 'en-US' ? 'Lark' : language === 'zh-TW' ? '飛書' : '飞书' };
   }
   if (/notion/.test(source)) {
     return { format: 'notion', badgeLabel: 'Notion' };
@@ -71,7 +75,7 @@ export function resolveMaterialFormat(item: Pick<
     return { format: 'github', badgeLabel: 'GitHub' };
   }
   if (/邮件|gmail|mail/.test(`${title} ${source}`)) {
-    return { format: 'gmail', badgeLabel: '邮件' };
+    return { format: 'gmail', badgeLabel: language === 'en-US' ? 'Mail' : language === 'zh-TW' ? '郵件' : '邮件' };
   }
   if (
     ext === 'md' ||
@@ -83,10 +87,28 @@ export function resolveMaterialFormat(item: Pick<
   if (ext === 'doc' || ext === 'docx' || /word|周报|复盘|备忘/.test(`${title} ${source}`)) {
     return { format: 'word', badgeLabel: 'DOCX' };
   }
-  if (item.kind === 'concept') return { format: 'concept', badgeLabel: '概念' };
-  if (item.kind === 'decision') return { format: 'decision', badgeLabel: '决策' };
+  if (item.kind === 'concept') {
+    return { format: 'concept', badgeLabel: language === 'en-US' ? 'Concept' : '概念' };
+  }
+  if (item.kind === 'decision') {
+    return { format: 'decision', badgeLabel: language === 'en-US' ? 'Decision' : language === 'zh-TW' ? '決策' : '决策' };
+  }
   if (item.kind === 'hypothesis' || item.kind === 'cq') {
-    return { format: 'hypothesis', badgeLabel: item.kind === 'cq' ? '问题' : '假设' };
+    return {
+      format: 'hypothesis',
+      badgeLabel:
+        item.kind === 'cq'
+          ? language === 'en-US'
+            ? 'Question'
+            : language === 'zh-TW'
+            ? '問題'
+            : '问题'
+          : language === 'en-US'
+          ? 'Hypothesis'
+          : language === 'zh-TW'
+          ? '假設'
+          : '假设',
+    };
   }
   return { format: 'doc', badgeLabel: 'DOC' };
 }

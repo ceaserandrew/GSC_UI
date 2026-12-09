@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { AtSign, Hash, X } from 'lucide-react';
 import { GammaSpirit, TauSpirit } from '../brand/BrandAssets';
+import { pickLang, useI18n } from '../../i18n/locale';
 import { useGscStore } from '../../store/store';
 import type { ChatMentionRef, Cluster, MentionKind } from '../../types/gsc';
 import { ClusterSymbol, TypeIcon, getKindLabel } from '../ui/TypeIcon';
@@ -25,22 +26,6 @@ export interface ActiveHashMode {
   command: string;
   label: string;
 }
-
-const FILTER_TABS: Array<{ id: FilterTab; label: string }> = [
-  { id: 'all', label: '全部' },
-  { id: 'cluster', label: 'Cluster' },
-  { id: 'raw', label: '材料' },
-  { id: 'object', label: '对象' },
-  { id: 'proposal', label: '提案' },
-  { id: 'companion', label: '伴灵' },
-];
-
-const HASH_TABS: Array<{ id: HashFilterTab; label: string }> = [
-  { id: 'all', label: '全部' },
-  { id: 'workflow', label: '对话编排' },
-  { id: 'workspace', label: '工作台动作' },
-  { id: 'mode', label: '推理与视野' },
-];
 
 interface TriggerMatch {
   atIndex: number;
@@ -141,6 +126,7 @@ export const MentionChipBadge: React.FC<{
   onClick?: () => void;
   variant?: 'composer' | 'message';
 }> = ({ mention, clusters = [], onRemove, onClick, variant = 'composer' }) => {
+  const { language } = useI18n();
   const isSemanticTau = mention.kind === 'proposal' || mention.id === 'comp_tau';
   const baseClass = `inline-flex h-7 items-center gap-1.5 rounded-[6px] border border-[var(--gsc-border)] px-2 text-[12px] shadow-[var(--gsc-rim-top)] transition-all duration-75 ${
     variant === 'composer'
@@ -181,7 +167,11 @@ export const MentionChipBadge: React.FC<{
           type="button"
           onClick={onRemove}
           className="ml-0.5 text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)] cursor-pointer"
-          aria-label={`移除引用 ${mention.label}`}
+          aria-label={pickLang(language, {
+            'zh-CN': `移除引用 ${mention.label}`,
+            'zh-TW': `移除引用 ${mention.label}`,
+            'en-US': `Remove mention ${mention.label}`,
+          })}
         >
           <X className="h-3 w-3" strokeWidth={1.5} />
         </button>
@@ -238,7 +228,7 @@ export const MentionInputBar: React.FC<MentionInputBarProps> = ({
   textareaRef: externalTextareaRef,
   inputClassName = 'h-9 text-[13px]',
   formClassName,
-  ariaLabel = '指令输入框',
+  ariaLabel,
   multiline = false,
   variant = 'default',
   isGenerating = false,
@@ -251,6 +241,30 @@ export const MentionInputBar: React.FC<MentionInputBarProps> = ({
   onClearHashMode,
 }) => {
   const store = useGscStore();
+  const { language, t } = useI18n();
+  const resolvedAriaLabel =
+    ariaLabel ??
+    pickLang(language, {
+      'zh-CN': '指令输入框',
+      'zh-TW': '指令輸入框',
+      'en-US': 'Command input',
+    });
+
+  const filterTabs: Array<{ id: FilterTab; label: string }> = [
+    { id: 'all', label: t.common.all },
+    { id: 'cluster', label: 'Cluster' },
+    { id: 'raw', label: pickLang(language, { 'zh-CN': '材料', 'zh-TW': '材料', 'en-US': 'Materials' }) },
+    { id: 'object', label: pickLang(language, { 'zh-CN': '对象', 'zh-TW': '物件', 'en-US': 'Objects' }) },
+    { id: 'proposal', label: pickLang(language, { 'zh-CN': '提案', 'zh-TW': '提案', 'en-US': 'Proposals' }) },
+    { id: 'companion', label: pickLang(language, { 'zh-CN': '伴灵', 'zh-TW': '伴靈', 'en-US': 'Companions' }) },
+  ];
+
+  const hashTabs: Array<{ id: HashFilterTab; label: string }> = [
+    { id: 'all', label: t.common.all },
+    { id: 'workflow', label: pickLang(language, { 'zh-CN': '对话编排', 'zh-TW': '對話編排', 'en-US': 'Workflow' }) },
+    { id: 'workspace', label: pickLang(language, { 'zh-CN': '工作台动作', 'zh-TW': '工作台動作', 'en-US': 'Workspace' }) },
+    { id: 'mode', label: pickLang(language, { 'zh-CN': '推理与视野', 'zh-TW': '推理與視野', 'en-US': 'Reasoning' }) },
+  ];
   const internalInputRef = useRef<HTMLInputElement>(null);
   const internalTextareaRef = useRef<HTMLTextAreaElement>(null);
   const textInputRef = externalInputRef ?? internalInputRef;
@@ -351,13 +365,23 @@ export const MentionInputBar: React.FC<MentionInputBarProps> = ({
   }, [isOpen, isHashOpen, activeTrigger, activeHashTrigger]);
 
   // 聚合 5 类候选实体：项目、原始材料、结构化对象、待裁决提案、伴灵视角
+  const currentClusterTag = pickLang(language, {
+    'zh-CN': '当前 Cluster',
+    'zh-TW': '當前 Cluster',
+    'en-US': 'Current Cluster',
+  });
+
   const allCandidates = useMemo<ChatMentionRef[]>(() => {
     const clusterItems: ChatMentionRef[] = store.clusters.map((c) => ({
       id: c.id,
       label: c.name,
       kind: 'cluster',
-      subLabel: `${c.itemIds.length} 份材料`,
-      badgeText: c.id === preferredClusterId ? '当前 Cluster' : undefined,
+      subLabel: pickLang(language, {
+        'zh-CN': `${c.itemIds.length} 份材料`,
+        'zh-TW': `${c.itemIds.length} 份材料`,
+        'en-US': `${c.itemIds.length} items`,
+      }),
+      badgeText: c.id === preferredClusterId ? currentClusterTag : undefined,
       clusterId: c.id,
     }));
 
@@ -376,9 +400,9 @@ export const MentionInputBar: React.FC<MentionInputBarProps> = ({
           itemKind: i.kind,
           subLabel:
             i.storageMode === 'cloud_visual'
-              ? `云端视觉资产 · ${i.cloudAsset?.uri ?? i.domain}`
+              ? `${pickLang(language, { 'zh-CN': '云端视觉资产', 'zh-TW': '雲端視覺資產', 'en-US': 'Cloud visual' })} · ${i.cloudAsset?.uri ?? i.domain}`
               : `${i.sourceType} · ${i.domain}`,
-          badgeText: inPreferred ? '当前 Cluster' : undefined,
+          badgeText: inPreferred ? currentClusterTag : undefined,
           clusterId: i.clusterIds[0],
         };
       });
@@ -396,9 +420,9 @@ export const MentionInputBar: React.FC<MentionInputBarProps> = ({
           itemKind: i.kind,
           subLabel:
             i.storageMode === 'canonical_doc'
-              ? `口径化文档 · ${i.pipelineMeta?.pipelineName ?? i.domain}`
-              : `${getKindLabel(i.kind)} · ${i.domain}`,
-          badgeText: inPreferred ? '当前 Cluster' : undefined,
+              ? `${pickLang(language, { 'zh-CN': '口径化文档', 'zh-TW': '口徑化文件', 'en-US': 'Canonical doc' })} · ${i.pipelineMeta?.pipelineName ?? i.domain}`
+              : `${getKindLabel(i.kind, language)} · ${i.domain}`,
+          badgeText: inPreferred ? currentClusterTag : undefined,
           clusterId: i.clusterIds[0],
         };
       });
@@ -413,8 +437,8 @@ export const MentionInputBar: React.FC<MentionInputBarProps> = ({
           id: p.id,
           label: p.title,
           kind: 'proposal',
-          subLabel: `提案 · ${p.typeLabel}`,
-          badgeText: inPreferred ? '当前 Cluster · 待确认' : '待确认',
+          subLabel: `${pickLang(language, { 'zh-CN': '提案', 'zh-TW': '提案', 'en-US': 'Proposal' })} · ${p.typeLabel}`,
+          badgeText: inPreferred ? `${currentClusterTag} · ${t.common.pending}` : t.common.pending,
           clusterId: p.targetClusterId,
         };
       });
@@ -422,15 +446,31 @@ export const MentionInputBar: React.FC<MentionInputBarProps> = ({
     const companionItems: ChatMentionRef[] = [
       {
         id: 'comp_tau',
-        label: 'Tau（谨慎整理与提案）',
+        label: pickLang(language, {
+          'zh-CN': 'Tau（谨慎整理与提案）',
+          'zh-TW': 'Tau（謹慎整理與提案）',
+          'en-US': 'Tau (Synthesis & Proposals)',
+        }),
         kind: 'companion',
-        subLabel: '主伴灵 · 梳理事实并生成待裁决提案',
+        subLabel: pickLang(language, {
+          'zh-CN': '主伴灵 · 梳理事实并生成待裁决提案',
+          'zh-TW': '主伴靈 · 梳理事實並生成待裁決提案',
+          'en-US': 'Primary companion · Organize facts & draft pending proposals',
+        }),
       },
       {
         id: 'comp_gamma',
-        label: 'Gamma（跨视角对照质询）',
+        label: pickLang(language, {
+          'zh-CN': 'Gamma（跨视角对照质询）',
+          'zh-TW': 'Gamma（跨視角對照質詢）',
+          'en-US': 'Gamma (Cross-Perspective Audit)',
+        }),
         kind: 'companion',
-        subLabel: '对照伴灵 · 寻找冲突观点与反方论证',
+        subLabel: pickLang(language, {
+          'zh-CN': '对照伴灵 · 寻找冲突观点与反方论证',
+          'zh-TW': '對照伴靈 · 尋找衝突觀點與反方論證',
+          'en-US': 'Contrast companion · Surface counter-arguments & blind spots',
+        }),
       },
     ];
 
@@ -446,11 +486,11 @@ export const MentionInputBar: React.FC<MentionInputBarProps> = ({
 
     // 项目详情页下，把属于当前项目的实体置顶排序
     return [...combined].sort((a, b) => {
-      const aHit = a.badgeText?.startsWith('当前 Cluster') ? 1 : 0;
-      const bHit = b.badgeText?.startsWith('当前 Cluster') ? 1 : 0;
+      const aHit = a.badgeText?.startsWith(currentClusterTag) ? 1 : 0;
+      const bHit = b.badgeText?.startsWith(currentClusterTag) ? 1 : 0;
       return bHit - aHit;
     });
-  }, [store.clusters, store.items, store.proposals, preferredClusterId]);
+  }, [store.clusters, store.items, store.proposals, preferredClusterId, language, currentClusterTag, t.common.pending]);
 
   const filteredCandidates = useMemo(() => {
     const q = (activeTrigger?.query ?? '').trim().toLowerCase();
@@ -500,7 +540,13 @@ export const MentionInputBar: React.FC<MentionInputBarProps> = ({
 
     const alreadySelected = mentions.some((m) => m.id === candidate.id);
     if (alreadySelected) {
-      setDuplicateNotice(`已引用「${candidate.label}」`);
+      setDuplicateNotice(
+        pickLang(language, {
+          'zh-CN': `已引用「${candidate.label}」`,
+          'zh-TW': `已引用「${candidate.label}」`,
+          'en-US': `Already mentioned "${candidate.label}"`,
+        })
+      );
       window.setTimeout(() => setDuplicateNotice(null), 1600);
     } else {
       onMentionsChange([...mentions, candidate]);
@@ -702,15 +748,15 @@ export const MentionInputBar: React.FC<MentionInputBarProps> = ({
       case 'cluster':
         return 'Cluster';
       case 'raw':
-        return '材料';
+        return pickLang(language, { 'zh-CN': '材料', 'zh-TW': '材料', 'en-US': 'Material' });
       case 'object':
-        return '对象';
+        return pickLang(language, { 'zh-CN': '对象', 'zh-TW': '物件', 'en-US': 'Object' });
       case 'proposal':
-        return '提案';
+        return pickLang(language, { 'zh-CN': '提案', 'zh-TW': '提案', 'en-US': 'Proposal' });
       case 'companion':
-        return '伴灵';
+        return pickLang(language, { 'zh-CN': '伴灵', 'zh-TW': '伴靈', 'en-US': 'Companion' });
       default:
-        return '条目';
+        return pickLang(language, { 'zh-CN': '条目', 'zh-TW': '條目', 'en-US': 'Item' });
     }
   };
 
@@ -737,15 +783,23 @@ export const MentionInputBar: React.FC<MentionInputBarProps> = ({
           className="cf-card absolute bottom-full left-0 mb-2 w-full max-w-[560px] p-2 z-40 transition-opacity duration-150"
           style={{ boxShadow: 'var(--shadow-overlay)' }}
           role="dialog"
-          aria-label="快捷功能与工作流菜单"
+          aria-label={pickLang(language, {
+            'zh-CN': '快捷功能与工作流菜单',
+            'zh-TW': '快捷功能與工作流選單',
+            'en-US': 'Command and workflow menu',
+          })}
         >
           <div className="flex items-center justify-between gap-2 pb-2 mb-1.5 border-b border-[var(--gsc-border)]">
             <div
               className="flex flex-wrap items-center gap-1"
               role="tablist"
-              aria-label="功能分类筛选"
+              aria-label={pickLang(language, {
+                'zh-CN': '功能分类筛选',
+                'zh-TW': '功能分類篩選',
+                'en-US': 'Filter commands',
+              })}
             >
-              {HASH_TABS.map((tab) => {
+              {hashTabs.map((tab) => {
                 const active = hashTab === tab.id;
                 return (
                   <button
@@ -767,18 +821,30 @@ export const MentionInputBar: React.FC<MentionInputBarProps> = ({
               })}
             </div>
             <span className="text-[11px] font-mono-tabular text-[var(--gsc-ink-muted)] whitespace-nowrap hidden sm:inline">
-              ↑↓ 选择 · Enter 触发
+              {pickLang(language, {
+                'zh-CN': '↑↓ 选择 · Enter 触发',
+                'zh-TW': '↑↓ 選擇 · Enter 觸發',
+                'en-US': '↑↓ Navigate · Enter Select',
+              })}
             </span>
           </div>
 
           {filteredHashCommands.length === 0 ? (
             <div className="px-3 py-5 text-center text-[12px] text-[var(--gsc-ink-muted)]">
-              未找到匹配「#{activeHashTrigger?.query}」的功能命令。
+              {pickLang(language, {
+                'zh-CN': `未找到匹配「#${activeHashTrigger?.query}」的功能命令。`,
+                'zh-TW': `未找到匹配「#${activeHashTrigger?.query}」的功能指令。`,
+                'en-US': `No commands matching "#${activeHashTrigger?.query}".`,
+              })}
             </div>
           ) : (
             <ul
               role="listbox"
-              aria-label="可触发功能列表"
+              aria-label={pickLang(language, {
+                'zh-CN': '可触发功能列表',
+                'zh-TW': '可觸發功能列表',
+                'en-US': 'Available commands',
+              })}
               className="max-h-[264px] overflow-y-auto space-y-0.5"
             >
               {filteredHashCommands.map((cmd, idx) => {
@@ -838,12 +904,24 @@ export const MentionInputBar: React.FC<MentionInputBarProps> = ({
           className="cf-card absolute bottom-full left-0 mb-2 w-full max-w-[540px] p-2 z-40 transition-opacity duration-150"
           style={{ boxShadow: 'var(--shadow-overlay)' }}
           role="dialog"
-          aria-label="引用上下文菜单"
+          aria-label={pickLang(language, {
+            'zh-CN': '引用上下文菜单',
+            'zh-TW': '引用上下文選單',
+            'en-US': 'Mention context menu',
+          })}
         >
           {/* 顶部分类分段条 */}
           <div className="flex items-center justify-between gap-2 pb-2 mb-1.5 border-b border-[var(--gsc-border)]">
-            <div className="flex flex-wrap items-center gap-1" role="tablist" aria-label="引用分类筛选">
-              {FILTER_TABS.map((tab) => {
+            <div
+              className="flex flex-wrap items-center gap-1"
+              role="tablist"
+              aria-label={pickLang(language, {
+                'zh-CN': '引用分类筛选',
+                'zh-TW': '引用分類篩選',
+                'en-US': 'Filter mentions',
+              })}
+            >
+              {filterTabs.map((tab) => {
                 const active = activeTab === tab.id;
                 return (
                   <button
@@ -865,19 +943,31 @@ export const MentionInputBar: React.FC<MentionInputBarProps> = ({
               })}
             </div>
             <span className="text-[11px] font-mono-tabular text-[var(--gsc-ink-muted)] whitespace-nowrap hidden sm:inline">
-              ↑↓ 选择 · Enter 插入
+              {pickLang(language, {
+                'zh-CN': '↑↓ 选择 · Enter 插入',
+                'zh-TW': '↑↓ 選擇 · Enter 插入',
+                'en-US': '↑↓ Navigate · Enter Insert',
+              })}
             </span>
           </div>
 
           {/* 候选项列表（44px 紧凑行高，Zero-Pill 文本元信息） */}
           {filteredCandidates.length === 0 ? (
             <div className="px-3 py-5 text-center text-[12px] text-[var(--gsc-ink-muted)]">
-              未找到匹配「{activeTrigger?.query}」的 Cluster、材料、对象、提案或伴灵。
+              {pickLang(language, {
+                'zh-CN': `未找到匹配「${activeTrigger?.query}」的 Cluster、材料、对象、提案或伴灵。`,
+                'zh-TW': `未找到匹配「${activeTrigger?.query}」的 Cluster、材料、物件、提案或伴靈。`,
+                'en-US': `No clusters, materials, objects, proposals, or companions matching "${activeTrigger?.query}".`,
+              })}
             </div>
           ) : (
             <ul
               role="listbox"
-              aria-label="可引用对象列表"
+              aria-label={pickLang(language, {
+                'zh-CN': '可引用对象列表',
+                'zh-TW': '可引用物件列表',
+                'en-US': 'Mentionable entities',
+              })}
               className="max-h-[240px] overflow-y-auto space-y-0.5"
             >
               {filteredCandidates.map((item, idx) => {
@@ -918,7 +1008,15 @@ export const MentionInputBar: React.FC<MentionInputBarProps> = ({
                       </div>
 
                       <div className="flex items-center gap-1.5 text-[11px] text-[var(--gsc-ink-muted)] shrink-0 whitespace-nowrap">
-                        {alreadyAdded && <span>已引用 ·</span>}
+                        {alreadyAdded && (
+                          <span>
+                            {pickLang(language, {
+                              'zh-CN': '已引用 ·',
+                              'zh-TW': '已引用 ·',
+                              'en-US': 'Added ·',
+                            })}
+                          </span>
+                        )}
                         {item.badgeText && (
                           <span
                             className={
@@ -964,7 +1062,11 @@ export const MentionInputBar: React.FC<MentionInputBarProps> = ({
                     type="button"
                     onClick={onClearHashMode}
                     className="ml-0.5 text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)] cursor-pointer"
-                    aria-label={`移除功能模式 ${activeHashMode.label}`}
+                    aria-label={pickLang(language, {
+                      'zh-CN': `移除功能模式 ${activeHashMode.label}`,
+                      'zh-TW': `移除功能模式 ${activeHashMode.label}`,
+                      'en-US': `Remove mode ${activeHashMode.label}`,
+                    })}
                   >
                     <X className="h-3 w-3" strokeWidth={1.7} />
                   </button>
@@ -1001,7 +1103,7 @@ export const MentionInputBar: React.FC<MentionInputBarProps> = ({
                 aria-expanded={isOpen || isHashOpen}
                 aria-autocomplete="list"
                 aria-activedescendant={activeOptionId}
-                aria-label={ariaLabel}
+                aria-label={resolvedAriaLabel}
                 onCompositionStart={() => {
                   isComposingRef.current = true;
                 }}
@@ -1030,7 +1132,7 @@ export const MentionInputBar: React.FC<MentionInputBarProps> = ({
                 aria-expanded={isOpen || isHashOpen}
                 aria-autocomplete="list"
                 aria-activedescendant={activeOptionId}
-                aria-label={ariaLabel}
+                aria-label={resolvedAriaLabel}
                 onCompositionStart={() => {
                   isComposingRef.current = true;
                 }}
@@ -1092,8 +1194,16 @@ export const MentionInputBar: React.FC<MentionInputBarProps> = ({
                   ? 'bg-[var(--gsc-surface-muted)] text-[var(--gsc-tau)]'
                   : 'text-[var(--gsc-ink-muted)] hover:bg-[var(--gsc-surface-muted)] hover:text-[var(--gsc-ink-primary)]'
               }`}
-              title="键入 @ 引用 Cluster、材料、对象、提案或伴灵"
-              aria-label="插入 @ 引用"
+              title={pickLang(language, {
+                'zh-CN': '键入 @ 引用 Cluster、材料、对象、提案或伴灵',
+                'zh-TW': '鍵入 @ 引用 Cluster、材料、物件、提案或伴靈',
+                'en-US': 'Type @ to mention a Cluster, Material, Object, Proposal, or Companion',
+              })}
+              aria-label={pickLang(language, {
+                'zh-CN': '插入 @ 引用',
+                'zh-TW': '插入 @ 引用',
+                'en-US': 'Insert @ mention',
+              })}
             >
               <AtSign className="h-4 w-4" strokeWidth={1.5} />
             </button>
@@ -1107,7 +1217,7 @@ export const MentionInputBar: React.FC<MentionInputBarProps> = ({
                 aria-expanded={isOpen}
                 aria-autocomplete="list"
                 aria-activedescendant={activeOptionId}
-                aria-label={ariaLabel}
+                aria-label={resolvedAriaLabel}
                 onCompositionStart={() => {
                   isComposingRef.current = true;
                 }}
@@ -1136,7 +1246,7 @@ export const MentionInputBar: React.FC<MentionInputBarProps> = ({
                 aria-expanded={isOpen}
                 aria-autocomplete="list"
                 aria-activedescendant={activeOptionId}
-                aria-label={ariaLabel}
+                aria-label={resolvedAriaLabel}
                 onCompositionStart={() => {
                   isComposingRef.current = true;
                 }}

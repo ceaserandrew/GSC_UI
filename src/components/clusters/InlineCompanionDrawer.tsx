@@ -1,6 +1,7 @@
 import React from 'react';
 import { ArrowUpRight, Check, FileText, X } from 'lucide-react';
 import { ThinkingOrbs } from '../brand/BrandAssets';
+import { pickLang, useI18n } from '../../i18n/locale';
 import { navigate } from '../../router';
 import type { ChatSession, ProjectHomeStyle, Proposal } from '../../types/gsc';
 import { ActionButton, PendingMarker } from '../ui/Primitives';
@@ -26,6 +27,9 @@ export const InlineCompanionDrawer: React.FC<InlineCompanionDrawerProps> = ({
   onOpenSourceItem,
   onPreviewHomeStyle,
 }) => {
+  const { language } = useI18n();
+  const L = (m: { 'zh-CN': string; 'zh-TW': string; 'en-US': string }) => pickLang(language, m);
+
   if (!chat) return null;
 
   const userBlock = chat.blocks.find((b) => b.type === 'user');
@@ -40,14 +44,18 @@ export const InlineCompanionDrawer: React.FC<InlineCompanionDrawerProps> = ({
   return (
     <div
       role="region"
-      aria-label="伴灵即时回应抽屉"
+      aria-label={L({ 'zh-CN': '伴灵即时回应抽屉', 'zh-TW': '伴靈即時回應抽屜', 'en-US': 'Companion inline response drawer' })}
       className="shrink-0 border-t border-[var(--gsc-border)] bg-[var(--gsc-surface)] shadow-[0_-4px_16px_rgba(15,23,42,0.06)] px-5 lg:px-7 py-3.5 space-y-3 max-h-[300px] overflow-y-auto"
     >
       {/* 抽屉顶栏 */}
       <div className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-2 min-w-0">
           <span className="text-[12px] font-semibold text-[var(--gsc-ink-primary)] shrink-0">
-            {companionName} 即时回应
+            {L({
+              'zh-CN': `${companionName} 即时回应`,
+              'zh-TW': `${companionName} 即時回應`,
+              'en-US': `${companionName} Instant Reply`,
+            })}
           </span>
           {userBlock?.text && (
             <>
@@ -67,15 +75,15 @@ export const InlineCompanionDrawer: React.FC<InlineCompanionDrawerProps> = ({
             onClick={() => navigate(`/chat/${chat.id}`)}
             className="inline-flex items-center gap-1 rounded-[6px] px-2.5 h-7 text-[12px] font-medium text-[var(--cf-blue)] hover:bg-[var(--gsc-surface-muted)] transition-colors duration-75 cursor-pointer whitespace-nowrap"
           >
-            <span>转入完整对话页</span>
+            <span>{L({ 'zh-CN': '转入完整对话页', 'zh-TW': '轉入完整對話頁', 'en-US': 'Open Full Thread' })}</span>
             <ArrowUpRight className="h-3.5 w-3.5" strokeWidth={1.5} />
           </button>
           <button
             type="button"
             onClick={onClose}
             className="p-1.5 rounded-[6px] text-[var(--gsc-ink-muted)] hover:bg-[var(--gsc-surface-muted)] hover:text-[var(--gsc-ink-primary)] cursor-pointer transition-colors duration-75"
-            title="收起即时回应"
-            aria-label="收起即时回应"
+            title={L({ 'zh-CN': '收起即时回应', 'zh-TW': '收起即時回應', 'en-US': 'Collapse inline reply' })}
+            aria-label={L({ 'zh-CN': '收起即时回应', 'zh-TW': '收起即時回應', 'en-US': 'Collapse inline reply' })}
           >
             <X className="h-4 w-4" strokeWidth={1.5} />
           </button>
@@ -85,7 +93,13 @@ export const InlineCompanionDrawer: React.FC<InlineCompanionDrawerProps> = ({
       {/* 思考态 */}
       {chat.status === 'thinking' && (
         <div className="py-1 text-[12px] text-[var(--gsc-ink-secondary)]">
-          <ThinkingOrbs label={`${companionName} 正在沿已勾选材料边界检索依据并组织建议…`} />
+          <ThinkingOrbs
+            label={L({
+              'zh-CN': `${companionName} 正在沿已勾选材料边界检索依据并组织建议…`,
+              'zh-TW': `${companionName} 正在沿已勾選材料邊界檢索依據並組織建議…`,
+              'en-US': `${companionName} is retrieving evidence within selected boundaries…`,
+            })}
+          />
         </div>
       )}
 
@@ -120,7 +134,7 @@ export const InlineCompanionDrawer: React.FC<InlineCompanionDrawerProps> = ({
             {planBlock.sources && planBlock.sources.length > 0 && (
               <div className="pt-2 border-t border-[var(--gsc-border)] flex flex-wrap items-center gap-2">
                 <span className="text-[11px] text-[var(--gsc-ink-muted)]">
-                  引用依据：
+                  {L({ 'zh-CN': '引用依据：', 'zh-TW': '引用依據：', 'en-US': 'Citations:' })}
                 </span>
                 {planBlock.sources.map((src) => (
                   <button
@@ -146,10 +160,12 @@ export const InlineCompanionDrawer: React.FC<InlineCompanionDrawerProps> = ({
                     {linkedProposal.title}
                   </span>
                   {linkedProposal.status === 'pending' ? (
-                    <PendingMarker label="待确认" />
+                    <PendingMarker label={L({ 'zh-CN': '待确认', 'zh-TW': '待確認', 'en-US': 'Pending' })} />
                   ) : (
                     <span className="text-[11px] text-[var(--gsc-ink-muted)]">
-                      {linkedProposal.status === 'accepted' ? '已采纳' : '已不用'}
+                      {linkedProposal.status === 'accepted'
+                        ? L({ 'zh-CN': '已采纳', 'zh-TW': '已採納', 'en-US': 'Accepted' })
+                        : L({ 'zh-CN': '已不用', 'zh-TW': '已不用', 'en-US': 'Dismissed' })}
                     </span>
                   )}
                 </div>
@@ -167,7 +183,7 @@ export const InlineCompanionDrawer: React.FC<InlineCompanionDrawerProps> = ({
                         variant="outline"
                         onClick={() => onPreviewHomeStyle(linkedProposal.proposedHomeStyle!)}
                       >
-                        <span>先预览</span>
+                        <span>{L({ 'zh-CN': '先预览', 'zh-TW': '先預覽', 'en-US': 'Preview' })}</span>
                       </ActionButton>
                     )}
                     <ActionButton
@@ -176,21 +192,21 @@ export const InlineCompanionDrawer: React.FC<InlineCompanionDrawerProps> = ({
                       onClick={() => onQuickAdjudicate(linkedProposal.id, 'accepted')}
                     >
                       <Check className="h-3 w-3" strokeWidth={1.6} />
-                      <span>采用</span>
+                      <span>{L({ 'zh-CN': '采用', 'zh-TW': '採用', 'en-US': 'Accept' })}</span>
                     </ActionButton>
                     <ActionButton
                       size="sm"
                       variant="outline"
                       onClick={() => onQuickAdjudicate(linkedProposal.id, 'rejected')}
                     >
-                      <span>不用</span>
+                      <span>{L({ 'zh-CN': '不用', 'zh-TW': '不用', 'en-US': 'Dismiss' })}</span>
                     </ActionButton>
                     <ActionButton
                       size="sm"
                       variant="outline"
                       onClick={() => onInspectProposal(linkedProposal)}
                     >
-                      <span>详情</span>
+                      <span>{L({ 'zh-CN': '详情', 'zh-TW': '詳情', 'en-US': 'Details' })}</span>
                     </ActionButton>
                   </>
                 ) : (
@@ -199,7 +215,7 @@ export const InlineCompanionDrawer: React.FC<InlineCompanionDrawerProps> = ({
                     variant="outline"
                     onClick={() => navigate(`/chat/${chat.id}`)}
                   >
-                    <span>继续追问</span>
+                    <span>{L({ 'zh-CN': '继续追问', 'zh-TW': '繼續追問', 'en-US': 'Follow Up' })}</span>
                   </ActionButton>
                 )}
               </div>

@@ -1,4 +1,5 @@
 import type {
+  AppLanguage,
   Cluster,
   Item,
   ProjectHomeAccent,
@@ -52,12 +53,86 @@ export const PRESET_META: Record<
   },
 };
 
+export function getPresetMeta(language: AppLanguage = 'zh-CN') {
+  if (language === 'en-US') {
+    return {
+      workspace: {
+        id: 'workspace' as ProjectHomePreset,
+        label: 'Workspace Standard',
+        subtitle: 'Balanced whitespace for daily triage and steady progress',
+      },
+      editorial: {
+        id: 'editorial' as ProjectHomePreset,
+        label: 'Editorial Research',
+        subtitle: 'Warm serif hierarchy spotlighting key research insights',
+      },
+      blueprint: {
+        id: 'blueprint' as ProjectHomePreset,
+        label: 'Engineering Blueprint',
+        subtitle: 'Fine grid rulers & monospace badges for specs and protocols',
+      },
+      executive: {
+        id: 'executive' as ProjectHomePreset,
+        label: 'Executive Brief',
+        subtitle: 'High-contrast decision focus built for reviews & handoffs',
+      },
+    };
+  }
+  if (language === 'zh-TW') {
+    return {
+      workspace: {
+        id: 'workspace' as ProjectHomePreset,
+        label: '工作台標準',
+        subtitle: '克制中性留白，平衡閱讀與日常推進',
+      },
+      editorial: {
+        id: 'editorial' as ProjectHomePreset,
+        label: '研報刊物',
+        subtitle: '溫潤閱讀氣質，襯線標題突出核心洞察',
+      },
+      blueprint: {
+        id: 'blueprint' as ProjectHomePreset,
+        label: '工程藍圖',
+        subtitle: '細網格標尺與等寬編號，適合架構與協議',
+      },
+      executive: {
+        id: 'executive' as ProjectHomePreset,
+        label: '決策簡報',
+        subtitle: '高對比決策焦點，適合評審與交接匯報',
+      },
+    };
+  }
+  return PRESET_META;
+}
+
 export const SECTION_LABELS: Record<ProjectHomeSectionId, string> = {
   brief: 'Cluster 定位与导读',
   actions: '待你处理与卡点',
   consensus: '已拍板共识与证据',
   pulse: '最近 Cluster 脉搏',
 };
+
+export function getSectionLabels(
+  language: AppLanguage = 'zh-CN'
+): Record<ProjectHomeSectionId, string> {
+  if (language === 'en-US') {
+    return {
+      brief: 'Cluster Brief & Scope',
+      actions: 'Pending & Blockers',
+      consensus: 'Consensus & Evidence',
+      pulse: 'Recent Cluster Pulse',
+    };
+  }
+  if (language === 'zh-TW') {
+    return {
+      brief: 'Cluster 定位與導讀',
+      actions: '待你處理與卡點',
+      consensus: '已拍板共識與證據',
+      pulse: '最近 Cluster 脈搏',
+    };
+  }
+  return SECTION_LABELS;
+}
 
 export const ACCENT_META: Record<
   ProjectHomeAccent,
@@ -111,6 +186,40 @@ export const ACCENT_META: Record<
     darkSoft: '#18181B',
   },
 };
+
+export function getAccentMeta(language: AppLanguage = 'zh-CN') {
+  const labels: Record<ProjectHomeAccent, string> =
+    language === 'en-US'
+      ? {
+          tau: 'Companion Rose',
+          teal: 'Emerald',
+          indigo: 'Deep Ocean',
+          amber: 'Aurora Blue',
+          slate: 'Minimal Slate',
+        }
+      : language === 'zh-TW'
+      ? {
+          tau: '伴靈玫瑰',
+          teal: '松石綠',
+          indigo: '深海藍',
+          amber: '極光藍',
+          slate: '極簡石墨',
+        }
+      : {
+          tau: '伴灵玫瑰',
+          teal: '松石绿',
+          indigo: '深海蓝',
+          amber: '极光蓝',
+          slate: '极简石墨',
+        };
+  return {
+    tau: { ...ACCENT_META.tau, label: labels.tau },
+    teal: { ...ACCENT_META.teal, label: labels.teal },
+    indigo: { ...ACCENT_META.indigo, label: labels.indigo },
+    amber: { ...ACCENT_META.amber, label: labels.amber },
+    slate: { ...ACCENT_META.slate, label: labels.slate },
+  };
+}
 
 export function resolveHomeStyle(cluster: Cluster): ProjectHomeStyle {
   const s = cluster.homeStyle;

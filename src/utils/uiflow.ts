@@ -1,4 +1,5 @@
 import type {
+  AppLanguage,
   CatalogComponentId,
   CatalogConfirmAction,
   UiFlowChoiceOption,
@@ -8,6 +9,15 @@ import type {
   UiFlowReviewRow,
   UiFlowSpec,
 } from '../types/gsc';
+
+function pickL(
+  language: AppLanguage = 'zh-CN',
+  m: { 'zh-CN': string; 'zh-TW': string; 'en-US': string }
+): string {
+  if (language === 'en-US') return m['en-US'];
+  if (language === 'zh-TW') return m['zh-TW'];
+  return m['zh-CN'];
+}
 
 /**
  * V3.2 Catalog-Constrained UI Spec Validator, Line DSL Parser/Serializer,
@@ -146,22 +156,40 @@ export function validateAndNormalizeUiFlowSpec(
     }>;
     rawDsl?: string;
   },
-  visibleItemIds?: Set<string>
+  visibleItemIds?: Set<string>,
+  language: AppLanguage = 'zh-CN'
 ): UiFlowSpec {
   const degradeReasons: string[] = [];
   let degraded = false;
 
-  const rawTitle = typeof rawSpec.title === 'string' ? rawSpec.title.trim() : '结构化交互表单';
+  const defaultTitle = pickL(language, {
+    'zh-CN': '结构化交互表单',
+    'zh-TW': '結構化互動表單',
+    'en-US': 'Structured interactive form',
+  });
+  const rawTitle = typeof rawSpec.title === 'string' ? rawSpec.title.trim() : defaultTitle;
   const titleSanitized = sanitizeUiValue(rawTitle);
-  let title = titleSanitized.clean || '结构化交互表单';
+  let title = titleSanitized.clean || defaultTitle;
   if (titleSanitized.hadInjection) {
     degraded = true;
-    degradeReasons.push('标题检测到危险字符，已净化为纯文本');
+    degradeReasons.push(
+      pickL(language, {
+        'zh-CN': '标题检测到危险字符，已净化为纯文本',
+        'zh-TW': '標題偵測到危險字元，已淨化為純文字',
+        'en-US': 'Unsafe characters in title were sanitized to plain text',
+      })
+    );
   }
   if (title.length > UIFLOW_LIMITS.maxTitleLen) {
     title = title.slice(0, UIFLOW_LIMITS.maxTitleLen);
     degraded = true;
-    degradeReasons.push(`标题超过 ${UIFLOW_LIMITS.maxTitleLen} 字上限，已截断`);
+    degradeReasons.push(
+      pickL(language, {
+        'zh-CN': `标题超过 ${UIFLOW_LIMITS.maxTitleLen} 字上限，已截断`,
+        'zh-TW': `標題超過 ${UIFLOW_LIMITS.maxTitleLen} 字上限，已截斷`,
+        'en-US': `Title exceeded ${UIFLOW_LIMITS.maxTitleLen} chars and was truncated`,
+      })
+    );
   }
 
   const incomingNodes = Array.isArray(rawSpec.nodes) ? rawSpec.nodes : [];
@@ -170,7 +198,11 @@ export function validateAndNormalizeUiFlowSpec(
     boundedNodes = incomingNodes.slice(0, UIFLOW_LIMITS.maxNodes);
     degraded = true;
     degradeReasons.push(
-      `节点数量 (${incomingNodes.length}) 超过上限 ${UIFLOW_LIMITS.maxNodes}，已截断保留前 ${UIFLOW_LIMITS.maxNodes} 项`
+      pickL(language, {
+        'zh-CN': `节点数量 (${incomingNodes.length}) 超过上限 ${UIFLOW_LIMITS.maxNodes}，已截断保留前 ${UIFLOW_LIMITS.maxNodes} 项`,
+        'zh-TW': `節點數量 (${incomingNodes.length}) 超過上限 ${UIFLOW_LIMITS.maxNodes}，已截斷保留前 ${UIFLOW_LIMITS.maxNodes} 項`,
+        'en-US': `Node count (${incomingNodes.length}) exceeded limit ${UIFLOW_LIMITS.maxNodes}; kept first ${UIFLOW_LIMITS.maxNodes}`,
+      })
     );
   }
 
@@ -191,10 +223,14 @@ export function validateAndNormalizeUiFlowSpec(
     if (!isCatalogComponentAllowed(intent, component)) {
       hadUnknownComponent = true;
       degraded = true;
+      const catVer = rawSpec.catalogVersion ?? 'cat-2026-12';
       degradeReasons.push(
-        `组件「${component || 'unknown'}」未在目录 ${rawSpec.catalogVersion ?? 'cat-2026-12'} 中注册，已降级为安全纯表单`
+        pickL(language, {
+          'zh-CN': `组件「${component || 'unknown'}」未在目录 ${catVer} 中注册，已降级为安全纯表单`,
+          'zh-TW': `元件「${component || 'unknown'}」未在目錄 ${catVer} 中註冊，已降級為安全純表單`,
+          'en-US': `Component "${component || 'unknown'}" is not registered in catalog ${catVer}; degraded to safe plain form`,
+        })
       );
-      // Preserve any recoverable inputs as plain text fields so user input is never lost (§4.4)
       const fallbackVal = sanitizeUiValue(
         typeof props.value === 'string'
           ? props.value
@@ -219,7 +255,13 @@ export function validateAndNormalizeUiFlowSpec(
       for (const f of rawFields) {
         if (totalFieldCount >= UIFLOW_LIMITS.maxFields) {
           degraded = true;
-          degradeReasons.push(`表单字段总数超过 ${UIFLOW_LIMITS.maxFields} 上限，超出字段已截断`);
+          degradeReasons.push(
+            pickL(language, {
+              'zh-CN': `表单字段总数超过 ${UIFLOW_LIMITS.maxFields} 上限，超出字段已截断`,
+              'zh-TW': `表單欄位總數超過 ${UIFLOW_LIMITS.maxFields} 上限，超出欄位已截斷`,
+              'en-US': `Form field count exceeded limit ${UIFLOW_LIMITS.maxFields}; extra fields truncated`,
+            })
+          );
           break;
         }
         const nameRes = sanitizeUiValue(String(f.name ?? `field_${safeFields.length + 1}`));
@@ -231,11 +273,23 @@ export function validateAndNormalizeUiFlowSpec(
             : sanitizeUiValue(valRaw);
         if (nameRes.hadInjection || labelRes.hadInjection || valRes.hadInjection) {
           degraded = true;
-          degradeReasons.push(`字段「${labelRes.clean}」含非法脚本片段，已安全转义`);
+          degradeReasons.push(
+            pickL(language, {
+              'zh-CN': `字段「${labelRes.clean}」含非法脚本片段，已安全转义`,
+              'zh-TW': `欄位「${labelRes.clean}」含非法腳本片段，已安全轉義`,
+              'en-US': `Field "${labelRes.clean}" contained unsafe script content and was escaped`,
+            })
+          );
         }
         if (valRes.wasTruncated) {
           degraded = true;
-          degradeReasons.push(`字段「${labelRes.clean}」值超出长度限制，已截断`);
+          degradeReasons.push(
+            pickL(language, {
+              'zh-CN': `字段「${labelRes.clean}」值超出长度限制，已截断`,
+              'zh-TW': `欄位「${labelRes.clean}」值超出長度限制，已截斷`,
+              'en-US': `Field "${labelRes.clean}" value exceeded length limit and was truncated`,
+            })
+          );
         }
         const allowedType = ['text', 'textarea', 'number', 'select', 'toggle'].includes(
           String(f.type)
@@ -273,7 +327,13 @@ export function validateAndNormalizeUiFlowSpec(
       for (const r of rawRows) {
         if (totalFieldCount >= UIFLOW_LIMITS.maxFields) {
           degraded = true;
-          degradeReasons.push(`审阅字段总数超过 ${UIFLOW_LIMITS.maxFields} 上限，超出条目已截断`);
+          degradeReasons.push(
+            pickL(language, {
+              'zh-CN': `审阅字段总数超过 ${UIFLOW_LIMITS.maxFields} 上限，超出条目已截断`,
+              'zh-TW': `審閱欄位總數超過 ${UIFLOW_LIMITS.maxFields} 上限，超出條目已截斷`,
+              'en-US': `Review field count exceeded limit ${UIFLOW_LIMITS.maxFields}; extra rows truncated`,
+            })
+          );
           break;
         }
         const rKey = sanitizeUiValue(String(r.key ?? `row_${safeRows.length + 1}`));
@@ -282,11 +342,23 @@ export function validateAndNormalizeUiFlowSpec(
         const rPrev = r.previous !== undefined ? sanitizeUiValue(String(r.previous)) : undefined;
         if (rKey.hadInjection || rLabel.hadInjection || rVal.hadInjection || rPrev?.hadInjection) {
           degraded = true;
-          degradeReasons.push(`审阅项「${rLabel.clean}」检测到潜在脚本注入字符，已拒绝原样渲染并净化`);
+          degradeReasons.push(
+            pickL(language, {
+              'zh-CN': `审阅项「${rLabel.clean}」检测到潜在脚本注入字符，已拒绝原样渲染并净化`,
+              'zh-TW': `審閱項「${rLabel.clean}」偵測到潛在腳本注入字元，已拒絕原樣渲染並淨化`,
+              'en-US': `Review item "${rLabel.clean}" contained potential script injection and was sanitized`,
+            })
+          );
         }
         if (rVal.wasTruncated) {
           degraded = true;
-          degradeReasons.push(`审阅项「${rLabel.clean}」内容超过 ${UIFLOW_LIMITS.maxValueLen} 字，已截断`);
+          degradeReasons.push(
+            pickL(language, {
+              'zh-CN': `审阅项「${rLabel.clean}」内容超过 ${UIFLOW_LIMITS.maxValueLen} 字，已截断`,
+              'zh-TW': `審閱項「${rLabel.clean}」內容超過 ${UIFLOW_LIMITS.maxValueLen} 字，已截斷`,
+              'en-US': `Review item "${rLabel.clean}" exceeded ${UIFLOW_LIMITS.maxValueLen} chars and was truncated`,
+            })
+          );
         }
         safeRows.push({
           key: rKey.clean,
@@ -312,13 +384,16 @@ export function validateAndNormalizeUiFlowSpec(
         : [];
       let truncatedCount = 0;
       let slicedOpts = rawOpts;
-      // Fix D3: never silently truncate > 12 options; set degraded = true & explain count
       if (rawOpts.length > UIFLOW_LIMITS.maxChooseOptions) {
         truncatedCount = rawOpts.length - UIFLOW_LIMITS.maxChooseOptions;
         slicedOpts = rawOpts.slice(0, UIFLOW_LIMITS.maxChooseOptions);
         degraded = true;
         degradeReasons.push(
-          `候选项共有 ${rawOpts.length} 项，超出上限 ${UIFLOW_LIMITS.maxChooseOptions}，已截断最后 ${truncatedCount} 项（请细化筛选条件）`
+          pickL(language, {
+            'zh-CN': `候选项共有 ${rawOpts.length} 项，超出上限 ${UIFLOW_LIMITS.maxChooseOptions}，已截断最后 ${truncatedCount} 项（请细化筛选条件）`,
+            'zh-TW': `候選項共有 ${rawOpts.length} 項，超出上限 ${UIFLOW_LIMITS.maxChooseOptions}，已截斷最後 ${truncatedCount} 項（請細化篩選條件）`,
+            'en-US': `${rawOpts.length} options exceed limit ${UIFLOW_LIMITS.maxChooseOptions}; truncated last ${truncatedCount} (narrow filters)`,
+          })
         );
       }
       const safeOptions: UiFlowChoiceOption[] = slicedOpts.map((opt, oIdx) => {
@@ -326,7 +401,13 @@ export function validateAndNormalizeUiFlowSpec(
           const s = sanitizeUiValue(opt);
           if (s.hadInjection) {
             degraded = true;
-            degradeReasons.push(`选项 #${oIdx + 1} 含危险字符，已净化`);
+            degradeReasons.push(
+              pickL(language, {
+                'zh-CN': `选项 #${oIdx + 1} 含危险字符，已净化`,
+                'zh-TW': `選項 #${oIdx + 1} 含危險字元，已淨化`,
+                'en-US': `Option #${oIdx + 1} contained unsafe chars and was sanitized`,
+              })
+            );
           }
           return { id: `opt_${oIdx + 1}`, label: s.clean };
         }
@@ -335,7 +416,13 @@ export function validateAndNormalizeUiFlowSpec(
         const detailS = opt.detail ? sanitizeUiValue(String(opt.detail)) : undefined;
         if (idS.hadInjection || labelS.hadInjection || detailS?.hadInjection) {
           degraded = true;
-          degradeReasons.push(`选项「${labelS.clean}」含危险字符，已净化`);
+          degradeReasons.push(
+            pickL(language, {
+              'zh-CN': `选项「${labelS.clean}」含危险字符，已净化`,
+              'zh-TW': `選項「${labelS.clean}」含危險字元，已淨化`,
+              'en-US': `Option "${labelS.clean}" contained unsafe chars and was sanitized`,
+            })
+          );
         }
         return { id: idS.clean, label: labelS.clean, detail: detailS?.clean };
       });
@@ -381,19 +468,36 @@ export function validateAndNormalizeUiFlowSpec(
         if (!CONFIRM_ACTION_ALLOWLIST.includes(kind)) {
           hasInvalidConfirm = true;
           degraded = true;
-          degradeReasons.push(`确认动作「${kind || 'unknown'}」不在白名单内，已拦截`);
+          degradeReasons.push(
+            pickL(language, {
+              'zh-CN': `确认动作「${kind || 'unknown'}」不在白名单内，已拦截`,
+              'zh-TW': `確認動作「${kind || 'unknown'}」不在白名單內，已攔截`,
+              'en-US': `Confirm action "${kind || 'unknown'}" is not in allowlist and was blocked`,
+            })
+          );
           continue;
         }
-        // Fix D2: reject empty confirm args (e.g. confirm write: meta_tag())
         if (!argRes.clean) {
           hasInvalidConfirm = true;
           degraded = true;
-          degradeReasons.push(`确认动作「${kind}」缺少必填目标参数，已降级阻止无效写入`);
+          degradeReasons.push(
+            pickL(language, {
+              'zh-CN': `确认动作「${kind}」缺少必填目标参数，已降级阻止无效写入`,
+              'zh-TW': `確認動作「${kind}」缺少必填目標參數，已降級阻止無效寫入`,
+              'en-US': `Confirm action "${kind}" is missing required target arg; blocked invalid write`,
+            })
+          );
           continue;
         }
         if (argRes.hadInjection || labelRes.hadInjection || afterRes.hadInjection) {
           degraded = true;
-          degradeReasons.push(`确认参数「${kind}」检测到脚本注入片段，已净化`);
+          degradeReasons.push(
+            pickL(language, {
+              'zh-CN': `确认参数「${kind}」检测到脚本注入片段，已净化`,
+              'zh-TW': `確認參數「${kind}」偵測到腳本注入片段，已淨化`,
+              'en-US': `Confirm args for "${kind}" contained script injection and were sanitized`,
+            })
+          );
         }
         validProposals.push({
           kind,
@@ -412,7 +516,11 @@ export function validateAndNormalizeUiFlowSpec(
             intent: 'note',
             component: 'callout.note',
             props: {
-              text: '当前写前确认规格因缺少合法目标参数已被安全降级，未生成任何可执行写入提案。',
+              text: pickL(language, {
+                'zh-CN': '当前写前确认规格因缺少合法目标参数已被安全降级，未生成任何可执行写入提案。',
+                'zh-TW': '當前寫前確認規格因缺少合法目標參數已被安全降級，未生成任何可執行寫入提案。',
+                'en-US': 'This pre-write confirmation lacked valid target arguments and was safely degraded without generating executable write proposals.',
+              }),
               tone: 'error',
             },
           });
@@ -443,7 +551,13 @@ export function validateAndNormalizeUiFlowSpec(
       const textRes = sanitizeUiValue(String(props.text ?? ''));
       if (textRes.hadInjection) {
         degraded = true;
-        degradeReasons.push('播报文本检测到注入字符，已按纯文本安全转义');
+        degradeReasons.push(
+          pickL(language, {
+            'zh-CN': '播报文本检测到注入字符，已按纯文本安全转义',
+            'zh-TW': '播報文字偵測到注入字元，已按純文字安全轉義',
+            'en-US': 'Callout text contained unsafe characters and was escaped as plain text',
+          })
+        );
       }
       const tone = ['info', 'warn', 'error', 'checkin'].includes(String(props.tone))
         ? (String(props.tone) as 'info' | 'warn' | 'error' | 'checkin')
@@ -517,7 +631,11 @@ export function validateAndNormalizeUiFlowSpec(
       intent: 'note',
       component: 'callout.note',
       props: {
-        text: '部分界面组件不在白名单目录内，已安全降级为纯表单 + 说明卡（保留输入不丢失）。',
+        text: pickL(language, {
+          'zh-CN': '部分界面组件不在白名单目录内，已安全降级为纯表单 + 说明卡（保留输入不丢失）。',
+          'zh-TW': '部分介面元件不在白名單目錄內，已安全降級為純表單 + 說明卡（保留輸入不遺失）。',
+          'en-US': 'Some components are outside the allowlist catalog and were degraded to a plain form + note (inputs preserved).',
+        }),
         tone: 'warn',
       },
     });
@@ -555,25 +673,27 @@ export function validateAndNormalizeUiFlowSpec(
 
 /**
  * Legacy line DSL parser -> Catalog UiFlowSpec (fixes D1, D2, D3 during parsing too).
- * Supports lines like:
- *   title: 关键信息确认
- *   collect project_name | 项目名称 | text = Lemma
- *   review budget | 预算上限 | ¥2,380 (prev: 待定)
- *   choose route | 分体薄垫 | 一体旗舰 | 仅软件服务
- *   confirm write: meta_tag(核心实证)
- *   note: 请先核对核心信息后再写入
- *   reference: item_001, item_004
  */
 export function parseLineDslToSpec(
   dslText: string,
-  opts?: { id?: string; stageId?: string; visibleItemIds?: Set<string> }
+  opts?: {
+    id?: string;
+    stageId?: string;
+    visibleItemIds?: Set<string>;
+    language?: AppLanguage;
+  }
 ): UiFlowSpec {
+  const language = opts?.language ?? 'zh-CN';
   const lines = dslText
     .split(/\r?\n/)
     .map((l) => l.trim())
     .filter((l) => l.length > 0 && !l.startsWith('//'));
 
-  let title = '界面交互规格';
+  let title = pickL(language, {
+    'zh-CN': '界面交互规格',
+    'zh-TW': '介面互動規格',
+    'en-US': 'Interactive UI spec',
+  });
   const rawNodes: Array<{
     key?: string;
     intent?: string;
@@ -583,7 +703,7 @@ export function parseLineDslToSpec(
 
   const collectFields: UiFlowFormField[] = [];
   const reviewRows: UiFlowReviewRow[] = [];
-  let extraDegradeReasons: string[] = [];
+  const extraDegradeReasons: string[] = [];
   let forceDegraded = false;
 
   lines.forEach((line, idx) => {
@@ -601,7 +721,13 @@ export function parseLineDslToSpec(
       const type = (segments[2] as UiFlowFormField['type']) || 'text';
       if (valPart && !isSafeFullStringValue(valPart)) {
         forceDegraded = true;
-        extraDegradeReasons.push(`collect 行值含不安全字符，已安全转义`);
+        extraDegradeReasons.push(
+          pickL(language, {
+            'zh-CN': 'collect 行值含不安全字符，已安全转义',
+            'zh-TW': 'collect 行值含不安全字元，已安全轉義',
+            'en-US': 'collect line value contained unsafe characters and was escaped',
+          })
+        );
       }
       collectFields.push({
         name,
@@ -622,7 +748,13 @@ export function parseLineDslToSpec(
       const prev = segments[3];
       if (!isSafeFullStringValue(val)) {
         forceDegraded = true;
-        extraDegradeReasons.push(`review 字段「${label}」检测到危险值载荷，已净化为纯文本`);
+        extraDegradeReasons.push(
+          pickL(language, {
+            'zh-CN': `review 字段「${label}」检测到危险值载荷，已净化为纯文本`,
+            'zh-TW': `review 欄位「${label}」偵測到危險值載荷，已淨化為純文字`,
+            'en-US': `review field "${label}" contained unsafe payload and was sanitized`,
+          })
+        );
       }
       reviewRows.push({
         key,
@@ -658,13 +790,24 @@ export function parseLineDslToSpec(
       const match = /^([a-z_]+)\s*\(([^)]*)\)$/i.exec(rest);
       if (!match) {
         forceDegraded = true;
-        extraDegradeReasons.push(`confirm 语法异常「${sanitizeUiValue(rest).clean}」，已拦截`);
+        const cleanRest = sanitizeUiValue(rest).clean;
+        extraDegradeReasons.push(
+          pickL(language, {
+            'zh-CN': `confirm 语法异常「${cleanRest}」，已拦截`,
+            'zh-TW': `confirm 語法異常「${cleanRest}」，已攔截`,
+            'en-US': `Invalid confirm syntax "${cleanRest}" was blocked`,
+          })
+        );
         rawNodes.push({
           key: `note_err_${idx}`,
           intent: 'note',
           component: 'callout.note',
           props: {
-            text: `非法 confirm 指令已降级拦截：${sanitizeUiValue(rest).clean}`,
+            text: pickL(language, {
+              'zh-CN': `非法 confirm 指令已降级拦截：${cleanRest}`,
+              'zh-TW': `非法 confirm 指令已降級攔截：${cleanRest}`,
+              'en-US': `Invalid confirm directive degraded and blocked: ${cleanRest}`,
+            }),
             tone: 'error',
           },
         });
@@ -721,9 +864,14 @@ export function parseLineDslToSpec(
       return;
     }
 
-    // Any malformed or injected line degrades safely to a plain-text note (E2 8/8 interception)
     forceDegraded = true;
-    extraDegradeReasons.push(`未识别或含注入特征的行已安全降级为只读文本提示`);
+    extraDegradeReasons.push(
+      pickL(language, {
+        'zh-CN': '未识别或含注入特征的行已安全降级为只读文本提示',
+        'zh-TW': '未識別或含注入特徵的行已安全降級為唯讀文字提示',
+        'en-US': 'Unrecognized or unsafe line was degraded to a read-only note',
+      })
+    );
     rawNodes.push({
       key: `degraded_line_${idx}`,
       intent: 'note',
@@ -760,7 +908,8 @@ export function parseLineDslToSpec(
       nodes: rawNodes,
       rawDsl: dslText,
     },
-    opts?.visibleItemIds
+    opts?.visibleItemIds,
+    language
   );
 
   if (forceDegraded) {

@@ -6,6 +6,7 @@ import React, {
   useState,
 } from 'react';
 import { Check, Info, Sparkles } from 'lucide-react';
+import { useI18n } from '../../i18n/locale';
 import type { ClusterMember, User } from '../../types/gsc';
 import { CfCornerTicks, CfTechIllustration } from '../brand/CloudflareArt';
 
@@ -655,12 +656,15 @@ export const TactileToastHost: React.FC = () => {
 /**
  * “待确认”伴灵粉标牌（仅在机器待裁决处出现，严格遵循 Zero-Pill 无胶囊规范）
  */
-export const PendingMarker: React.FC<{ label?: string }> = ({ label = '待确认' }) => (
-  <span className="inline-flex items-center gap-1.5 text-[12px] font-medium text-[var(--gsc-tau)] whitespace-nowrap shrink-0">
-    <span className="h-1.5 w-1.5 rounded-full bg-[var(--gsc-tau)]" aria-hidden="true" />
-    <span>{label}</span>
-  </span>
-);
+export const PendingMarker: React.FC<{ label?: string }> = ({ label }) => {
+  const { t } = useI18n();
+  return (
+    <span className="inline-flex items-center gap-1.5 text-[12px] font-medium text-[var(--gsc-tau)] whitespace-nowrap shrink-0">
+      <span className="h-1.5 w-1.5 rounded-full bg-[var(--gsc-tau)]" aria-hidden="true" />
+      <span>{label ?? t.common.pending}</span>
+    </span>
+  );
+};
 
 /**
  * 220ms 阻尼数字计数动画
@@ -724,7 +728,7 @@ export const MemberDots: React.FC<{
         const u = users.find((user) => user.id === m.userId);
         const initial = u?.initial ?? m.userId.replace('user_', '').slice(0, 1).toUpperCase();
         const bg = u?.color ?? '#475569';
-        const title = u ? `${u.name}（${u.roleLabel}）` : m.userId;
+        const title = u ? `${u.name} (${u.roleLabel})` : m.userId;
         return (
           <span
             key={`${m.userId}-${idx}`}

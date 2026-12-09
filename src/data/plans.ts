@@ -1,4 +1,5 @@
 import type {
+  AppLanguage,
   BillingCycle,
   ModelTierId,
   PlanTierId,
@@ -48,8 +49,60 @@ export const MODEL_TIERS: ModelTierMeta[] = [
   },
 ];
 
-export function getModelTierMeta(tierId?: ModelTierId): ModelTierMeta {
-  return MODEL_TIERS.find((t) => t.id === tierId) ?? MODEL_TIERS[1];
+const MODEL_TIERS_BY_LANG: Record<AppLanguage, ModelTierMeta[]> = {
+  'zh-CN': MODEL_TIERS,
+  'zh-TW': [
+    {
+      ...MODEL_TIERS[0],
+      shortTag: '極速',
+      description: '毫秒級上下文召回、摘要提取與快速日常問答',
+      latencyHint: '~0.4s 首字',
+    },
+    {
+      ...MODEL_TIERS[1],
+      shortTag: '均衡深度',
+      description: '多文件綜合推演、自動化管線與結構化物件起草',
+      latencyHint: '~1.1s 首字',
+    },
+    {
+      ...MODEL_TIERS[2],
+      shortTag: '旗艦推理',
+      description: '長鏈條邏輯反思、@Gamma 跨視角反方對照與複雜決策核驗',
+      latencyHint: '深度思考鏈',
+    },
+  ],
+  'en-US': [
+    {
+      ...MODEL_TIERS[0],
+      shortTag: 'Rapid',
+      description: 'Sub-second context recall, summary extraction, and everyday Q&A',
+      latencyHint: '~0.4s TTFT',
+    },
+    {
+      ...MODEL_TIERS[1],
+      shortTag: 'Balanced',
+      description: 'Multi-document synthesis, automation runs, and structured drafting',
+      latencyHint: '~1.1s TTFT',
+    },
+    {
+      ...MODEL_TIERS[2],
+      shortTag: 'Flagship',
+      description: 'Long-chain reflection, @Gamma counter-perspective checks, and deep audits',
+      latencyHint: 'Deep Reasoning',
+    },
+  ],
+};
+
+export function getLocalizedModelTiers(language: AppLanguage = 'zh-CN'): ModelTierMeta[] {
+  return MODEL_TIERS_BY_LANG[language] ?? MODEL_TIERS;
+}
+
+export function getModelTierMeta(
+  tierId?: ModelTierId,
+  language: AppLanguage = 'zh-CN'
+): ModelTierMeta {
+  const list = getLocalizedModelTiers(language);
+  return list.find((t) => t.id === tierId) ?? list[1];
 }
 
 export function inferTierFromModelName(modelName: string): ModelTierId {
@@ -140,8 +193,90 @@ export const SUBSCRIPTION_PLANS: SubscriptionPlanSpec[] = [
   },
 ];
 
-export function getPlanSpec(planId: PlanTierId): SubscriptionPlanSpec {
-  return SUBSCRIPTION_PLANS.find((p) => p.id === planId) ?? SUBSCRIPTION_PLANS[0];
+const PLANS_BY_LANG: Record<AppLanguage, SubscriptionPlanSpec[]> = {
+  'zh-CN': SUBSCRIPTION_PLANS,
+  'zh-TW': [
+    {
+      ...SUBSCRIPTION_PLANS[0],
+      tagline: '適合個人輕度梳理與體驗 GSC 上下文協議',
+      features: [
+        '每月 300 次 Fast · DeepSeek 極速呼叫',
+        '每月 60 次 Heavy · 深度綜合推理',
+        '每月 12 次 MAX · 旗艦長鏈條思考',
+        '內建 3 個協作 Cluster 與提案鎖保護',
+      ],
+    },
+    {
+      ...SUBSCRIPTION_PLANS[1],
+      tagline: '為高頻研究者解鎖高配額 DeepSeek 檔位與自有 API',
+      badge: '最受歡迎',
+      features: [
+        '每月 3,000 次 Fast / 800 次 Heavy / 180 次 MAX',
+        '解鎖自訂第三方 API（OpenAI / Claude / Gemini / Ollama）',
+        '支援任務路由矩陣按任務獨立綁定外部模型',
+        '自動化常駐代理佇列擴容至 20 條並支援即時試跑',
+      ],
+    },
+    {
+      ...SUBSCRIPTION_PLANS[2],
+      tagline: '面向高密度團隊決策與多 Agent 協同工作流',
+      badge: '高階通道',
+      features: [
+        '每月 12,000 次 Fast / 3,600 次 Heavy / 900 次 MAX',
+        '全量開放自有 API 金鑰託管與自訂閘道端點',
+        '優先高並發 DeepSeek MAX 推理通道與低延遲佇列',
+        '無限量 Cluster、Webhook 與多成員上下文交接匯出',
+      ],
+    },
+  ],
+  'en-US': [
+    {
+      ...SUBSCRIPTION_PLANS[0],
+      tagline: 'For personal exploration and getting started with the GSC context protocol',
+      features: [
+        '300 Fast calls / month · Rapid context recall',
+        '60 Heavy calls / month · Multi-doc synthesis',
+        '12 MAX calls / month · Flagship deep reasoning',
+        'Up to 3 collaborative Clusters with proposal lock guardrails',
+      ],
+    },
+    {
+      ...SUBSCRIPTION_PLANS[1],
+      tagline: 'Higher built-in tier quotas plus your own API endpoints for active researchers',
+      badge: 'Most Popular',
+      features: [
+        '3,000 Fast / 800 Heavy / 180 MAX calls per month',
+        'Bring your own API keys (OpenAI / Claude / Gemini / Ollama)',
+        'Per-task model routing matrix across drafting, chat & contrast',
+        'Up to 20 background automation rules with instant test runs',
+      ],
+    },
+    {
+      ...SUBSCRIPTION_PLANS[2],
+      tagline: 'Built for high-density team decisions and multi-agent workflows',
+      badge: 'High Throughput',
+      features: [
+        '12,000 Fast / 3,600 Heavy / 900 MAX calls per month',
+        'Full custom gateway & BYOK endpoint management',
+        'Priority concurrency on MAX reasoning and low-latency queues',
+        'Unlimited Clusters, Webhooks, and multi-member Context Passports',
+      ],
+    },
+  ],
+};
+
+export function getLocalizedSubscriptionPlans(
+  language: AppLanguage = 'zh-CN'
+): SubscriptionPlanSpec[] {
+  return PLANS_BY_LANG[language] ?? SUBSCRIPTION_PLANS;
+}
+
+export function getPlanSpec(
+  planId: PlanTierId,
+  language: AppLanguage = 'zh-CN'
+): SubscriptionPlanSpec {
+  const list = getLocalizedSubscriptionPlans(language);
+  return list.find((p) => p.id === planId) ?? list[0];
 }
 
 export function getPlanCharge(

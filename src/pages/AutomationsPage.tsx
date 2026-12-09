@@ -18,10 +18,11 @@ import {
 import { AutomationBuilderModal } from '../components/automations/AutomationBuilderModal';
 import {
   AUTOMATION_ACCENT_BG_MAP,
-  AUTOMATION_CATEGORY_LABELS,
+  getAutomationCategoryLabels,
   renderAutomationGlyph,
 } from '../components/automations/automationVisuals';
-import { AUTOMATION_CATALOG } from '../data/automations';
+import { getLocalizedAutomationCatalog } from '../data/automations';
+import { pickLang, useI18n } from '../i18n/locale';
 import { navigate } from '../router';
 import { gscActions, useGscStore } from '../store/store';
 import type {
@@ -34,14 +35,6 @@ import { ActionButton, emitTactileToast } from '../components/ui/Primitives';
 
 type CatalogFilterTab = 'all' | AutomationCategory;
 
-const CATEGORY_TABS: Array<{ id: CatalogFilterTab; label: string }> = [
-  { id: 'all', label: '所有的' },
-  { id: 'gsc_pipeline', label: 'GSC 知识管线' },
-  { id: 'news', label: '新闻' },
-  { id: 'research', label: '研究' },
-  { id: 'productivity', label: '生产力' },
-];
-
 export interface AutomationsPageProps {
   initialOpenCreate?: boolean;
 }
@@ -50,6 +43,29 @@ export const AutomationsPage: React.FC<AutomationsPageProps> = ({
   initialOpenCreate = false,
 }) => {
   const store = useGscStore();
+  const { language } = useI18n();
+  const L = (map: { 'zh-CN': string; 'zh-TW': string; 'en-US': string }) =>
+    pickLang(language, map);
+
+  const categoryLabels = useMemo(
+    () => getAutomationCategoryLabels(language),
+    [language]
+  );
+  const localizedCatalog = useMemo(
+    () => getLocalizedAutomationCatalog(language),
+    [language]
+  );
+  const categoryTabs: Array<{ id: CatalogFilterTab; label: string }> = useMemo(
+    () => [
+      { id: 'all', label: L({ 'zh-CN': '所有的', 'zh-TW': '全部', 'en-US': 'All' }) },
+      { id: 'gsc_pipeline', label: categoryLabels.gsc_pipeline },
+      { id: 'news', label: categoryLabels.news },
+      { id: 'research', label: categoryLabels.research },
+      { id: 'productivity', label: categoryLabels.productivity },
+    ],
+    [categoryLabels, language]
+  );
+
   const [searchText, setSearchText] = useState('');
   const [activeCategory, setActiveCategory] = useState<CatalogFilterTab>('all');
   const [bannerCollapsed, setBannerCollapsed] = useState(false);
@@ -102,10 +118,10 @@ export const AutomationsPage: React.FC<AutomationsPageProps> = ({
 
   const featuredPresets = useMemo(
     () =>
-      AUTOMATION_CATALOG.filter(
+      localizedCatalog.filter(
         (item) => item.featured && matchesSearch(item.name, item.description)
       ),
-    [q]
+    [localizedCatalog, q]
   );
 
   const categorizedSections = useMemo(() => {
@@ -117,14 +133,14 @@ export const AutomationsPage: React.FC<AutomationsPageProps> = ({
     return order
       .map((cat) => ({
         category: cat,
-        label: AUTOMATION_CATEGORY_LABELS[cat],
-        items: AUTOMATION_CATALOG.filter(
+        label: categoryLabels[cat],
+        items: localizedCatalog.filter(
           (item) =>
             item.category === cat && matchesSearch(item.name, item.description)
         ),
       }))
       .filter((sec) => sec.items.length > 0);
-  }, [activeCategory, q]);
+  }, [activeCategory, categoryLabels, localizedCatalog, q]);
 
   const openCustomBuilder = (preset: AutomationCatalogPreset | null = null) => {
     setBuilderPreset(preset);
@@ -142,7 +158,14 @@ export const AutomationsPage: React.FC<AutomationsPageProps> = ({
       return;
     }
     const created = gscActions.addAutomationFromCatalog(preset);
-    emitTactileToast(`已添加并启用「${created.name}」`, 'success');
+    emitTactileToast(
+      L({
+        'zh-CN': `已添加并启用「${created.name}」`,
+        'zh-TW': `已新增並啟用「${created.name}」`,
+        'en-US': `Added and enabled "${created.name}"`,
+      }),
+      'success'
+    );
   };
 
   const handleRunNow = (rule: AutomationRule) => {
@@ -152,7 +175,11 @@ export const AutomationsPage: React.FC<AutomationsPageProps> = ({
       setRunningRuleId(null);
       if (result) {
         emitTactileToast(
-          `「${rule.name}」试跑完成，已写入 1 条待裁决提案`,
+          L({
+            'zh-CN': `「${rule.name}」试跑完成，已写入 1 条待裁决提案`,
+            'zh-TW': `「${rule.name}」試跑完成，已寫入 1 條待裁決提案`,
+            'en-US': `"${rule.name}" test run finished · 1 proposal queued for verdict`,
+          }),
           'success'
         );
         setManageTab('logs');
@@ -167,10 +194,24 @@ export const AutomationsPage: React.FC<AutomationsPageProps> = ({
   ) => {
     setFocusedRuleId(created.id);
     if (runImmediately) {
-      emitTactileToast(`已创建「${created.name}」，正在执行首次试跑…`, 'info');
+      emitTactileToast(
+        L({
+          'zh-CN': `已创建「${created.name}」，正在执行首次试跑…`,
+          'zh-TW': `已建立「${created.name}」，正在執行首次試跑…`,
+          'en-US': `Created "${created.name}", running first test…`,
+        }),
+        'info'
+      );
       handleRunNow(created);
     } else {
-      emitTactileToast(`已创建并启用「${created.name}」`, 'success');
+      emitTactileToast(
+        L({
+          'zh-CN': `已创建并启用「${created.name}」`,
+          'zh-TW': `已建立並啟用「${created.name}」`,
+          'en-US': `Created and enabled "${created.name}"`,
+        }),
+        'success'
+      );
     }
   };
 
@@ -186,7 +227,11 @@ export const AutomationsPage: React.FC<AutomationsPageProps> = ({
         <button
           type="button"
           onClick={() => openCustomBuilder(preset)}
-          title="基于此模板定制创建"
+          title={L({
+            'zh-CN': '基于此模板定制创建',
+            'zh-TW': '基於此模板客製建立',
+            'en-US': 'Customize from this template',
+          })}
           className="flex items-center gap-3.5 min-w-0 flex-1 text-left cursor-pointer"
         >
           <div
@@ -213,19 +258,29 @@ export const AutomationsPage: React.FC<AutomationsPageProps> = ({
               : 'border border-[var(--gsc-border)] bg-[var(--gsc-surface-muted)]/60 text-[var(--gsc-ink-primary)] hover:border-[var(--cf-orange)]/60 hover:bg-[var(--cf-orange-soft)]'
           }`}
         >
-          {installed ? (installed.enabled ? '已启用 · 管理' : '已暂停 · 管理') : '添加'}
+          {installed
+            ? installed.enabled
+              ? L({ 'zh-CN': '已启用 · 管理', 'zh-TW': '已啟用 · 管理', 'en-US': 'Active · Manage' })
+              : L({ 'zh-CN': '已暂停 · 管理', 'zh-TW': '已暫停 · 管理', 'en-US': 'Paused · Manage' })
+            : L({ 'zh-CN': '添加', 'zh-TW': '新增', 'en-US': 'Add' })}
         </button>
       </div>
     );
   };
 
   const combinedTitle = useMemo(() => {
-    if (store.automations.length === 0) return '尚未添加自动化任务';
+    if (store.automations.length === 0) {
+      return L({
+        'zh-CN': '尚未添加自动化任务',
+        'zh-TW': '尚未新增自動化任務',
+        'en-US': 'No automations configured yet',
+      });
+    }
     return store.automations
       .slice(0, 3)
       .map((a) => a.name)
       .join(' · ');
-  }, [store.automations]);
+  }, [store.automations, language]);
 
   return (
     <div className="gsc-page-enter max-w-[1040px] mx-auto space-y-6 pb-12">
@@ -233,10 +288,14 @@ export const AutomationsPage: React.FC<AutomationsPageProps> = ({
       <header className="flex flex-wrap items-center justify-between gap-4">
         <div className="space-y-1">
           <h1 className="text-[28px] font-bold tracking-tight text-[var(--gsc-ink-primary)]">
-            自动化
+            {L({ 'zh-CN': '自动化', 'zh-TW': '自動化', 'en-US': 'Automations' })}
           </h1>
           <p className="text-[13px] text-[var(--gsc-ink-muted)]">
-            利用常驻代理自动巡检多源上下文与研究动态，所有结果以待裁决提案回流工作台。
+            {L({
+              'zh-CN': '利用常驻代理自动巡检多源上下文与研究动态，所有结果以待裁决提案回流工作台。',
+              'zh-TW': '利用常駐代理自動巡檢多源上下文與研究動態，所有結果以待裁決提案回流工作台。',
+              'en-US': 'Background agents continuously scan sources and research streams, returning findings as proposals for your verdict.',
+            })}
           </p>
         </div>
 
@@ -249,8 +308,8 @@ export const AutomationsPage: React.FC<AutomationsPageProps> = ({
             type="text"
             value={searchText}
             onChange={(e) => setSearchText(e.target.value)}
-            placeholder="搜索自动化"
-            aria-label="搜索自动化"
+            placeholder={L({ 'zh-CN': '搜索自动化', 'zh-TW': '搜尋自動化', 'en-US': 'Search automations' })}
+            aria-label={L({ 'zh-CN': '搜索自动化', 'zh-TW': '搜尋自動化', 'en-US': 'Search automations' })}
             className="cf-input-well h-9 w-full rounded-full border border-[var(--gsc-border)] bg-[var(--gsc-surface)] pl-10 pr-8 text-[13px] text-[var(--gsc-ink-primary)] placeholder:text-[var(--gsc-ink-muted)] focus:outline-none focus:border-[var(--gsc-border-strong)]"
           />
           {searchText && (
@@ -258,7 +317,7 @@ export const AutomationsPage: React.FC<AutomationsPageProps> = ({
               type="button"
               onClick={() => setSearchText('')}
               className="absolute right-2.5 top-2 rounded-full p-1 text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)] cursor-pointer"
-              aria-label="清空搜索"
+              aria-label={L({ 'zh-CN': '清空搜索', 'zh-TW': '清空搜尋', 'en-US': 'Clear search' })}
             >
               <X className="h-3.5 w-3.5" />
             </button>
@@ -266,10 +325,14 @@ export const AutomationsPage: React.FC<AutomationsPageProps> = ({
         </div>
       </header>
 
-      {/* 2. Split Architectural Overview Banner (Inspired by Reference 1) */}
+      {/* 2. Split Architectural Overview Banner */}
       {!bannerCollapsed ? (
         <section
-          aria-label="常驻代理工作机制概览"
+          aria-label={L({
+            'zh-CN': '常驻代理工作机制概览',
+            'zh-TW': '常駐代理工作機制概覽',
+            'en-US': 'Background agent overview',
+          })}
           className="relative grid grid-cols-1 md:grid-cols-12 overflow-hidden rounded-[16px] border border-[var(--gsc-border)] bg-[var(--gsc-surface)] shadow-[var(--shadow-card)]"
         >
           {/* Left Schematic Visual Canvas */}
@@ -284,17 +347,29 @@ export const AutomationsPage: React.FC<AutomationsPageProps> = ({
               {[
                 {
                   icon: Zap,
-                  label: '常驻代理 · 持续监听上下文',
+                  label: L({
+                    'zh-CN': '常驻代理 · 持续监听上下文',
+                    'zh-TW': '常駐代理 · 持續監聽上下文',
+                    'en-US': 'Resident Agent · Continuous context watch',
+                  }),
                   width: 'w-[68%]',
                 },
                 {
                   icon: Clock,
-                  label: '定时调度 · 早报与周度复盘',
+                  label: L({
+                    'zh-CN': '定时调度 · 早报与周度复盘',
+                    'zh-TW': '定時排程 · 早報與週度複盤',
+                    'en-US': 'Scheduled · Briefs & weekly reviews',
+                  }),
                   width: 'w-[84%]',
                 },
                 {
                   icon: GitBranch,
-                  label: '事件钩子 · 冲突检测与 PR 同步',
+                  label: L({
+                    'zh-CN': '事件钩子 · 冲突检测与 PR 同步',
+                    'zh-TW': '事件鉤子 · 衝突檢測與 PR 同步',
+                    'en-US': 'Event Hooks · Conflict detection & PR sync',
+                  }),
                   width: 'w-[56%]',
                 },
               ].map((row, idx) => {
@@ -323,14 +398,18 @@ export const AutomationsPage: React.FC<AutomationsPageProps> = ({
           <div className="md:col-span-6 flex flex-col justify-center p-6 sm:p-8 space-y-4 bg-[var(--gsc-surface)]">
             <div className="flex items-start justify-between gap-2">
               <h2 className="text-[20px] font-bold tracking-tight text-[var(--gsc-ink-primary)] [text-wrap:balance]">
-                用常驻代理守护共享上下文
+                {L({
+                  'zh-CN': '用常驻代理守护共享上下文',
+                  'zh-TW': '用常駐代理守護共享上下文',
+                  'en-US': 'Guard shared context with resident agents',
+                })}
               </h2>
               <button
                 type="button"
                 onClick={() => setBannerCollapsed(true)}
                 className="rounded-[6px] p-1 text-[var(--gsc-ink-muted)] hover:bg-[var(--gsc-surface-muted)] hover:text-[var(--gsc-ink-primary)] cursor-pointer shrink-0"
-                title="收起概览横幅"
-                aria-label="收起概览横幅"
+                title={L({ 'zh-CN': '收起概览横幅', 'zh-TW': '收起概覽橫幅', 'en-US': 'Collapse banner' })}
+                aria-label={L({ 'zh-CN': '收起概览横幅', 'zh-TW': '收起概覽橫幅', 'en-US': 'Collapse banner' })}
               >
                 <ChevronUp className="h-4 w-4" />
               </button>
@@ -343,7 +422,11 @@ export const AutomationsPage: React.FC<AutomationsPageProps> = ({
                   strokeWidth={2.4}
                 />
                 <span>
-                  定时巡检新入库材料与对话矛盾，自动沉淀研究早报或跨项目偏好线索
+                  {L({
+                    'zh-CN': '定时巡检新入库材料与对话矛盾，自动沉淀研究早报或跨项目偏好线索',
+                    'zh-TW': '定時巡檢新入庫材料與對話矛盾，自動沉澱研究早報或跨項目偏好線索',
+                    'en-US': 'Periodically audit new materials and contradictions into concise briefs or model signals',
+                  })}
                 </span>
               </li>
               <li className="flex items-start gap-2.5">
@@ -352,7 +435,11 @@ export const AutomationsPage: React.FC<AutomationsPageProps> = ({
                   strokeWidth={2.4}
                 />
                 <span>
-                  所有产出统一生成「待裁决提案」，支持随时一键试跑与完整日志溯源
+                  {L({
+                    'zh-CN': '所有产出统一生成「待裁决提案」，支持随时一键试跑与完整日志溯源',
+                    'zh-TW': '所有產出統一生成「待裁決提案」，支援隨時一鍵試跑與完整日誌溯源',
+                    'en-US': 'Every output arrives as a verifiable proposal with one-click test runs and execution logs',
+                  })}
                 </span>
               </li>
             </ul>
@@ -364,7 +451,13 @@ export const AutomationsPage: React.FC<AutomationsPageProps> = ({
                 onClick={() => openCustomBuilder(null)}
               >
                 <Plus className="h-4 w-4" strokeWidth={2.2} />
-                <span>新建自定义自动化</span>
+                <span>
+                  {L({
+                    'zh-CN': '新建自定义自动化',
+                    'zh-TW': '新增自訂自動化',
+                    'en-US': 'New Custom Automation',
+                  })}
+                </span>
               </ActionButton>
               <ActionButton
                 variant="outline"
@@ -374,20 +467,32 @@ export const AutomationsPage: React.FC<AutomationsPageProps> = ({
                   setManageOpen(true);
                 }}
               >
-                <span>查看运行日志 ({store.automationRuns.length})</span>
+                <span>
+                  {L({
+                    'zh-CN': `查看运行日志 (${store.automationRuns.length})`,
+                    'zh-TW': `查看執行日誌 (${store.automationRuns.length})`,
+                    'en-US': `Run Logs (${store.automationRuns.length})`,
+                  })}
+                </span>
               </ActionButton>
             </div>
           </div>
         </section>
       ) : (
         <div className="flex items-center justify-between rounded-[12px] border border-[var(--gsc-border)] bg-[var(--gsc-surface)] px-4 py-2.5 text-[12.5px] text-[var(--gsc-ink-secondary)]">
-          <span>GSC 常驻自动化引擎 · 所有触发结果遵循「待裁决提案」写回护栏</span>
+          <span>
+            {L({
+              'zh-CN': 'GSC 常驻自动化引擎 · 所有触发结果遵循「待裁决提案」写回护栏',
+              'zh-TW': 'GSC 常駐自動化引擎 · 所有觸發結果遵循「待裁決提案」寫回護欄',
+              'en-US': 'GSC Resident Automation Engine · All triggers route through verdict guardrails',
+            })}
+          </span>
           <button
             type="button"
             onClick={() => setBannerCollapsed(false)}
             className="inline-flex items-center gap-1 font-semibold text-[var(--gsc-ink-primary)] hover:text-[var(--cf-orange)] cursor-pointer"
           >
-            <span>展开引擎说明</span>
+            <span>{L({ 'zh-CN': '展开引擎说明', 'zh-TW': '展開引擎說明', 'en-US': 'Show Overview' })}</span>
             <ChevronDown className="h-3.5 w-3.5" />
           </button>
         </div>
@@ -395,10 +500,10 @@ export const AutomationsPage: React.FC<AutomationsPageProps> = ({
 
       {/* 3. Category Filter Tabs */}
       <nav
-        aria-label="自动化分类筛选"
+        aria-label={L({ 'zh-CN': '自动化分类筛选', 'zh-TW': '自動化分類篩選', 'en-US': 'Automation categories' })}
         className="flex flex-wrap items-center gap-1.5"
       >
-        {CATEGORY_TABS.map((tab) => {
+        {categoryTabs.map((tab) => {
           const active = activeCategory === tab.id;
           return (
             <button
@@ -417,10 +522,10 @@ export const AutomationsPage: React.FC<AutomationsPageProps> = ({
         })}
       </nav>
 
-      {/* 4. 「您的自动化」Active Summary Bar (Inspired by Reference 2) */}
-      <section aria-label="您的自动化" className="space-y-2.5">
+      {/* 4. 「您的自动化」Active Summary Bar */}
+      <section aria-label={L({ 'zh-CN': '您的自动化', 'zh-TW': '您的自動化', 'en-US': 'Your Automations' })} className="space-y-2.5">
         <h2 className="text-[13.5px] font-semibold text-[var(--gsc-ink-muted)]">
-          您的自动化
+          {L({ 'zh-CN': '您的自动化', 'zh-TW': '您的自動化', 'en-US': 'Your Automations' })}
         </h2>
         <div className="flex flex-wrap items-center justify-between gap-4 rounded-[16px] border border-[var(--gsc-border)] bg-[var(--gsc-surface)] px-5 py-3.5 shadow-[var(--shadow-card)]">
           <div className="flex items-center gap-3.5 min-w-0 flex-1">
@@ -448,8 +553,11 @@ export const AutomationsPage: React.FC<AutomationsPageProps> = ({
                 {combinedTitle}
               </div>
               <div className="text-[12px] text-[var(--gsc-ink-muted)] tabular-nums font-mono-tabular mt-0.5">
-                {store.automations.length} 个自动化 · {activeCount} 已启用 ·{' '}
-                {pausedCount} 已暂停 · 累计执行 {store.automationRuns.length} 次
+                {L({
+                  'zh-CN': `${store.automations.length} 个自动化 · ${activeCount} 已启用 · ${pausedCount} 已暂停 · 累计执行 ${store.automationRuns.length} 次`,
+                  'zh-TW': `${store.automations.length} 個自動化 · ${activeCount} 已啟用 · ${pausedCount} 已暫停 · 累計執行 ${store.automationRuns.length} 次`,
+                  'en-US': `${store.automations.length} total · ${activeCount} active · ${pausedCount} paused · ${store.automationRuns.length} runs`,
+                })}
               </div>
             </div>
           </div>
@@ -465,8 +573,8 @@ export const AutomationsPage: React.FC<AutomationsPageProps> = ({
                 <Play className="h-3 w-3 text-[var(--cf-orange)]" strokeWidth={2.4} />
                 <span>
                   {runningRuleId === store.automations[0].id
-                    ? '试跑中…'
-                    : '试跑首条'}
+                    ? L({ 'zh-CN': '试跑中…', 'zh-TW': '試跑中…', 'en-US': 'Running…' })
+                    : L({ 'zh-CN': '试跑首条', 'zh-TW': '試跑首條', 'en-US': 'Run First' })}
                 </span>
               </button>
             )}
@@ -479,7 +587,7 @@ export const AutomationsPage: React.FC<AutomationsPageProps> = ({
               }}
               className="rounded-full border border-[var(--gsc-border)] bg-[var(--gsc-surface)] px-4 h-8 text-[12.5px] font-bold text-[var(--gsc-ink-primary)] hover:border-[var(--gsc-border-strong)] hover:bg-[var(--gsc-surface-muted)] transition-colors cursor-pointer whitespace-nowrap"
             >
-              管理
+              {L({ 'zh-CN': '管理', 'zh-TW': '管理', 'en-US': 'Manage' })}
             </button>
           </div>
         </div>
@@ -487,13 +595,20 @@ export const AutomationsPage: React.FC<AutomationsPageProps> = ({
 
       {/* 5. Featured Grid (when viewing 'all') */}
       {activeCategory === 'all' && (
-        <section aria-label="精选自动化" className="space-y-3 pt-1">
+        <section aria-label={L({ 'zh-CN': '精选自动化', 'zh-TW': '精選自動化', 'en-US': 'Featured Automations' })} className="space-y-3 pt-1">
           <h2 className="text-[13.5px] font-semibold text-[var(--gsc-ink-muted)]">
-            精选
+            {L({ 'zh-CN': '精选', 'zh-TW': '精選', 'en-US': 'Featured' })}
           </h2>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-x-10 gap-y-2">
             {/* Custom Creator Entry */}
-            {matchesSearch('自定义', '从头开始创建您自己的自动化') && (
+            {matchesSearch(
+              L({ 'zh-CN': '自定义', 'zh-TW': '自訂', 'en-US': 'Custom' }),
+              L({
+                'zh-CN': '从头开始创建您自己的自动化',
+                'zh-TW': '從頭開始建立您自己的自動化',
+                'en-US': 'Create your own automation from scratch',
+              })
+            ) && (
               <div className="group flex items-center justify-between gap-4 rounded-[12px] px-2 py-2.5 -mx-2 hover:bg-[var(--gsc-surface-muted)]/45 transition-colors">
                 <div className="flex items-center gap-3.5 min-w-0 flex-1">
                   <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px] border border-[var(--gsc-border-strong)] bg-[var(--gsc-surface-muted)] text-[var(--gsc-ink-primary)]">
@@ -501,10 +616,14 @@ export const AutomationsPage: React.FC<AutomationsPageProps> = ({
                   </div>
                   <div className="min-w-0">
                     <div className="text-[14px] font-bold text-[var(--gsc-ink-primary)] truncate">
-                      自定义
+                      {L({ 'zh-CN': '自定义', 'zh-TW': '自訂', 'en-US': 'Custom' })}
                     </div>
                     <div className="text-[12.5px] text-[var(--gsc-ink-muted)] truncate mt-0.5">
-                      从头开始创建您自己的自动化
+                      {L({
+                        'zh-CN': '从头开始创建您自己的自动化',
+                        'zh-TW': '從頭開始建立您自己的自動化',
+                        'en-US': 'Create your own automation from scratch',
+                      })}
                     </div>
                   </div>
                 </div>
@@ -513,7 +632,7 @@ export const AutomationsPage: React.FC<AutomationsPageProps> = ({
                   onClick={() => openCustomBuilder(null)}
                   className="shrink-0 h-8 rounded-full border border-[var(--gsc-border)] bg-[var(--gsc-surface-muted)]/60 px-4 text-[12.5px] font-bold text-[var(--gsc-ink-primary)] hover:border-[var(--cf-orange)]/60 hover:bg-[var(--cf-orange-soft)] transition-colors cursor-pointer whitespace-nowrap"
                 >
-                  创建
+                  {L({ 'zh-CN': '创建', 'zh-TW': '建立', 'en-US': 'Create' })}
                 </button>
               </div>
             )}
@@ -527,7 +646,11 @@ export const AutomationsPage: React.FC<AutomationsPageProps> = ({
       {categorizedSections.length === 0 ? (
         <div className="rounded-[14px] border border-[var(--gsc-border)] bg-[var(--gsc-surface)] p-8 text-center space-y-3">
           <p className="text-[13.5px] text-[var(--gsc-ink-muted)]">
-            没有找到匹配「{searchText}」的自动化模板。
+            {L({
+              'zh-CN': `没有找到匹配「${searchText}」的自动化模板。`,
+              'zh-TW': `沒有找到符合「${searchText}」的自動化範本。`,
+              'en-US': `No automation templates matching "${searchText}".`,
+            })}
           </p>
           <ActionButton
             size="sm"
@@ -537,7 +660,7 @@ export const AutomationsPage: React.FC<AutomationsPageProps> = ({
               setActiveCategory('all');
             }}
           >
-            重置筛选条件
+            {L({ 'zh-CN': '重置筛选条件', 'zh-TW': '重設篩選條件', 'en-US': 'Reset Filters' })}
           </ActionButton>
         </div>
       ) : (
@@ -560,7 +683,11 @@ export const AutomationsPage: React.FC<AutomationsPageProps> = ({
           onClick={() => setManageOpen(false)}
           role="dialog"
           aria-modal="true"
-          aria-label="管理自动化与运行日志"
+          aria-label={L({
+            'zh-CN': '管理自动化与运行日志',
+            'zh-TW': '管理自動化與執行日誌',
+            'en-US': 'Manage Automations & Run Logs',
+          })}
         >
           <aside
             onClick={(e) => e.stopPropagation()}
@@ -569,17 +696,25 @@ export const AutomationsPage: React.FC<AutomationsPageProps> = ({
             <header className="flex items-center justify-between gap-3 border-b border-[var(--gsc-border)] px-5 py-4">
               <div className="space-y-0.5">
                 <h2 className="text-[16px] font-bold text-[var(--gsc-ink-primary)]">
-                  自动化管理与试跑日志
+                  {L({
+                    'zh-CN': '自动化管理与试跑日志',
+                    'zh-TW': '自動化管理與試跑日誌',
+                    'en-US': 'Automations & Run Logs',
+                  })}
                 </h2>
                 <p className="text-[12px] text-[var(--gsc-ink-muted)]">
-                  配置触发频率与目标 Cluster，每次试跑均会生成可裁决提案。
+                  {L({
+                    'zh-CN': '配置触发频率与目标 Cluster，每次试跑均会生成可裁决提案。',
+                    'zh-TW': '設定觸發頻率與目標 Cluster，每次試跑均會產生可裁決提案。',
+                    'en-US': 'Configure cadence and target Cluster. Every test run generates a reviewable proposal.',
+                  })}
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setManageOpen(false)}
                 className="rounded-[8px] p-1.5 text-[var(--gsc-ink-muted)] hover:bg-[var(--gsc-surface-muted)] hover:text-[var(--gsc-ink-primary)] cursor-pointer"
-                aria-label="关闭管理抽屉"
+                aria-label={L({ 'zh-CN': '关闭管理抽屉', 'zh-TW': '關閉管理抽屜', 'en-US': 'Close drawer' })}
               >
                 <X className="h-4 w-4" strokeWidth={2.2} />
               </button>
@@ -590,24 +725,32 @@ export const AutomationsPage: React.FC<AutomationsPageProps> = ({
                 <button
                   type="button"
                   onClick={() => setManageTab('rules')}
-                  className={`rounded-[6px] px-3 h-7 text-[12px] font-semibold transition-colors cursor-pointer ${
+                  className={`rounded-[6px] px-3 h-7 text-[12px] font-semibold transition-colors cursor-pointer whitespace-nowrap ${
                     manageTab === 'rules'
                       ? 'bg-[var(--gsc-surface)] text-[var(--gsc-ink-primary)] shadow-[var(--shadow-btn-secondary)]'
                       : 'text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)]'
                   }`}
                 >
-                  我的自动化 ({store.automations.length})
+                  {L({
+                    'zh-CN': `我的自动化 (${store.automations.length})`,
+                    'zh-TW': `我的自動化 (${store.automations.length})`,
+                    'en-US': `Rules (${store.automations.length})`,
+                  })}
                 </button>
                 <button
                   type="button"
                   onClick={() => setManageTab('logs')}
-                  className={`rounded-[6px] px-3 h-7 text-[12px] font-semibold transition-colors cursor-pointer ${
+                  className={`rounded-[6px] px-3 h-7 text-[12px] font-semibold transition-colors cursor-pointer whitespace-nowrap ${
                     manageTab === 'logs'
                       ? 'bg-[var(--gsc-surface)] text-[var(--gsc-ink-primary)] shadow-[var(--shadow-btn-secondary)]'
                       : 'text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)]'
                   }`}
                 >
-                  运行日志 ({store.automationRuns.length})
+                  {L({
+                    'zh-CN': `运行日志 (${store.automationRuns.length})`,
+                    'zh-TW': `執行日誌 (${store.automationRuns.length})`,
+                    'en-US': `Run Logs (${store.automationRuns.length})`,
+                  })}
                 </button>
               </div>
 
@@ -617,7 +760,7 @@ export const AutomationsPage: React.FC<AutomationsPageProps> = ({
                 onClick={() => openCustomBuilder(null)}
               >
                 <Plus className="h-3.5 w-3.5" />
-                <span>新建</span>
+                <span>{L({ 'zh-CN': '新建', 'zh-TW': '新建', 'en-US': 'New' })}</span>
               </ActionButton>
             </div>
 
@@ -626,14 +769,22 @@ export const AutomationsPage: React.FC<AutomationsPageProps> = ({
                 store.automations.length === 0 ? (
                   <div className="py-12 text-center space-y-3">
                     <p className="text-[13px] text-[var(--gsc-ink-muted)]">
-                      还没有添加任何自动化任务。
+                      {L({
+                        'zh-CN': '还没有添加任何自动化任务。',
+                        'zh-TW': '還沒有新增任何自動化任務。',
+                        'en-US': 'No automation rules added yet.',
+                      })}
                     </p>
                     <ActionButton
                       size="sm"
                       variant="cf-primary"
                       onClick={() => openCustomBuilder(null)}
                     >
-                      立即新建一条
+                      {L({
+                        'zh-CN': '立即新建一条',
+                        'zh-TW': '立即建立一條',
+                        'en-US': 'Create First Rule',
+                      })}
                     </ActionButton>
                   </div>
                 ) : (
@@ -668,8 +819,15 @@ export const AutomationsPage: React.FC<AutomationsPageProps> = ({
                                 </h3>
                               </div>
                               <div className="text-[11.5px] text-[var(--gsc-ink-muted)] font-mono-tabular mt-0.5">
-                                {rule.enabled ? '已启用' : '已暂停'} ·{' '}
-                                {rule.scheduleLabel} · 执行 {rule.runCount} 次
+                                {rule.enabled
+                                  ? L({ 'zh-CN': '已启用', 'zh-TW': '已啟用', 'en-US': 'Active' })
+                                  : L({ 'zh-CN': '已暂停', 'zh-TW': '已暫停', 'en-US': 'Paused' })}{' '}
+                                · {rule.scheduleLabel} ·{' '}
+                                {L({
+                                  'zh-CN': `执行 ${rule.runCount} 次`,
+                                  'zh-TW': `執行 ${rule.runCount} 次`,
+                                  'en-US': `${rule.runCount} runs`,
+                                })}
                               </div>
                             </div>
                           </div>
@@ -681,12 +839,20 @@ export const AutomationsPage: React.FC<AutomationsPageProps> = ({
                                 gscActions.toggleAutomation(rule.id);
                                 emitTactileToast(
                                   rule.enabled
-                                    ? `已暂停「${rule.name}」`
-                                    : `已启用「${rule.name}」`,
+                                    ? L({
+                                        'zh-CN': `已暂停「${rule.name}」`,
+                                        'zh-TW': `已暫停「${rule.name}」`,
+                                        'en-US': `Paused "${rule.name}"`,
+                                      })
+                                    : L({
+                                        'zh-CN': `已启用「${rule.name}」`,
+                                        'zh-TW': `已啟用「${rule.name}」`,
+                                        'en-US': `Enabled "${rule.name}"`,
+                                      }),
                                   'info'
                                 );
                               }}
-                              className={`inline-flex items-center gap-1 rounded-[7px] border px-2.5 h-7 text-[11.5px] font-semibold cursor-pointer ${
+                              className={`inline-flex items-center gap-1 rounded-[7px] border px-2.5 h-7 text-[11.5px] font-semibold cursor-pointer whitespace-nowrap ${
                                 rule.enabled
                                   ? 'border-[var(--gsc-emerald)]/35 bg-[var(--gsc-emerald-soft)] text-[var(--gsc-emerald)]'
                                   : 'border-[var(--gsc-border)] bg-[var(--gsc-surface-muted)] text-[var(--gsc-ink-secondary)]'
@@ -695,12 +861,12 @@ export const AutomationsPage: React.FC<AutomationsPageProps> = ({
                               {rule.enabled ? (
                                 <>
                                   <Pause className="h-3 w-3" />
-                                  <span>暂停</span>
+                                  <span>{L({ 'zh-CN': '暂停', 'zh-TW': '暫停', 'en-US': 'Pause' })}</span>
                                 </>
                               ) : (
                                 <>
                                   <Play className="h-3 w-3" />
-                                  <span>启用</span>
+                                  <span>{L({ 'zh-CN': '启用', 'zh-TW': '啟用', 'en-US': 'Enable' })}</span>
                                 </>
                               )}
                             </button>
@@ -709,11 +875,22 @@ export const AutomationsPage: React.FC<AutomationsPageProps> = ({
                               type="button"
                               onClick={() => {
                                 gscActions.deleteAutomation(rule.id);
-                                emitTactileToast(`已移除「${rule.name}」`, 'info');
+                                emitTactileToast(
+                                  L({
+                                    'zh-CN': `已移除「${rule.name}」`,
+                                    'zh-TW': `已移除「${rule.name}」`,
+                                    'en-US': `Removed "${rule.name}"`,
+                                  }),
+                                  'info'
+                                );
                               }}
                               className="rounded-[7px] p-1.5 text-[var(--gsc-ink-muted)] hover:bg-[var(--gsc-crimson-soft)] hover:text-[var(--gsc-crimson)] cursor-pointer"
-                              aria-label={`删除自动化 ${rule.name}`}
-                              title="移除自动化"
+                              aria-label={L({
+                                'zh-CN': `删除自动化 ${rule.name}`,
+                                'zh-TW': `刪除自動化 ${rule.name}`,
+                                'en-US': `Delete automation ${rule.name}`,
+                              })}
+                              title={L({ 'zh-CN': '移除自动化', 'zh-TW': '移除自動化', 'en-US': 'Remove automation' })}
                             >
                               <Trash2 className="h-3.5 w-3.5" />
                             </button>
@@ -724,7 +901,11 @@ export const AutomationsPage: React.FC<AutomationsPageProps> = ({
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-[12px]">
                           <label className="space-y-1">
                             <span className="text-[11px] font-semibold text-[var(--gsc-ink-muted)]">
-                              作用 Cluster 边界
+                              {L({
+                                'zh-CN': '作用 Cluster 边界',
+                                'zh-TW': '作用 Cluster 邊界',
+                                'en-US': 'Target Cluster Scope',
+                              })}
                             </span>
                             <select
                               value={rule.targetClusterId ?? ''}
@@ -735,7 +916,13 @@ export const AutomationsPage: React.FC<AutomationsPageProps> = ({
                               }
                               className="w-full h-8 rounded-[8px] border border-[var(--gsc-border)] bg-[var(--gsc-canvas)] px-2.5 text-[12px] text-[var(--gsc-ink-primary)] focus:outline-none focus:border-[var(--cf-orange)]"
                             >
-                              <option value="">全局工作台上下文</option>
+                              <option value="">
+                                {L({
+                                  'zh-CN': '全局工作台上下文',
+                                  'zh-TW': '全域工作台上下文',
+                                  'en-US': 'Global Workspace Context',
+                                })}
+                              </option>
                               {store.clusters.map((c) => (
                                 <option key={c.id} value={c.id}>
                                   {c.name}
@@ -746,7 +933,7 @@ export const AutomationsPage: React.FC<AutomationsPageProps> = ({
 
                           <label className="space-y-1">
                             <span className="text-[11px] font-semibold text-[var(--gsc-ink-muted)]">
-                              触发节奏
+                              {L({ 'zh-CN': '触发节奏', 'zh-TW': '觸發節奏', 'en-US': 'Cadence' })}
                             </span>
                             <input
                               type="text"
@@ -779,24 +966,37 @@ export const AutomationsPage: React.FC<AutomationsPageProps> = ({
                                     promptInstruction: promptDraft.trim(),
                                   });
                                   setEditingPromptRuleId(null);
-                                  emitTactileToast('已更新代理指令', 'success');
+                                  emitTactileToast(
+                                    L({
+                                      'zh-CN': '已更新代理指令',
+                                      'zh-TW': '已更新代理指令',
+                                      'en-US': 'Agent instruction updated',
+                                    }),
+                                    'success'
+                                  );
                                 }}
                               >
-                                保存指令
+                                {L({ 'zh-CN': '保存指令', 'zh-TW': '儲存指令', 'en-US': 'Save Prompt' })}
                               </ActionButton>
                               <ActionButton
                                 size="sm"
                                 variant="ghost"
                                 onClick={() => setEditingPromptRuleId(null)}
                               >
-                                取消
+                                {L({ 'zh-CN': '取消', 'zh-TW': '取消', 'en-US': 'Cancel' })}
                               </ActionButton>
                             </div>
                           </div>
                         ) : (
                           <div className="rounded-[8px] bg-[var(--gsc-surface-muted)]/45 px-3 py-2.5 space-y-1.5">
                             <div className="flex items-center justify-between text-[11px] text-[var(--gsc-ink-muted)]">
-                              <span>代理执行指令</span>
+                              <span>
+                                {L({
+                                  'zh-CN': '代理执行指令',
+                                  'zh-TW': '代理執行指令',
+                                  'en-US': 'Agent Execution Prompt',
+                                })}
+                              </span>
                               <button
                                 type="button"
                                 onClick={() => {
@@ -806,7 +1006,7 @@ export const AutomationsPage: React.FC<AutomationsPageProps> = ({
                                 className="inline-flex items-center gap-1 font-semibold text-[var(--gsc-ink-secondary)] hover:text-[var(--gsc-ink-primary)] cursor-pointer"
                               >
                                 <SlidersHorizontal className="h-3 w-3" />
-                                <span>微调</span>
+                                <span>{L({ 'zh-CN': '微调', 'zh-TW': '微調', 'en-US': 'Edit' })}</span>
                               </button>
                             </div>
                             <p className="text-[12px] leading-relaxed text-[var(--gsc-ink-secondary)]">
@@ -818,8 +1018,16 @@ export const AutomationsPage: React.FC<AutomationsPageProps> = ({
                         <div className="flex items-center justify-between gap-2 pt-1">
                           <span className="text-[11.5px] text-[var(--gsc-ink-muted)] font-mono-tabular">
                             {rule.lastRunAt
-                              ? `最近执行 ${formatRelativeTime(rule.lastRunAt)}`
-                              : '尚未执行过'}
+                              ? L({
+                                  'zh-CN': `最近执行 ${formatRelativeTime(rule.lastRunAt, language)}`,
+                                  'zh-TW': `最近執行 ${formatRelativeTime(rule.lastRunAt, language)}`,
+                                  'en-US': `Last run ${formatRelativeTime(rule.lastRunAt, language)}`,
+                                })
+                              : L({
+                                  'zh-CN': '尚未执行过',
+                                  'zh-TW': '尚未執行過',
+                                  'en-US': 'Never run yet',
+                                })}
                           </span>
                           <ActionButton
                             size="sm"
@@ -828,7 +1036,11 @@ export const AutomationsPage: React.FC<AutomationsPageProps> = ({
                             onClick={() => handleRunNow(rule)}
                           >
                             <Play className="h-3.5 w-3.5" strokeWidth={2.2} />
-                            <span>{isRunning ? '执行中…' : '立即试跑'}</span>
+                            <span>
+                              {isRunning
+                                ? L({ 'zh-CN': '执行中…', 'zh-TW': '執行中…', 'en-US': 'Running…' })
+                                : L({ 'zh-CN': '立即试跑', 'zh-TW': '立即試跑', 'en-US': 'Run Now' })}
+                            </span>
                           </ActionButton>
                         </div>
                       </div>
@@ -837,7 +1049,11 @@ export const AutomationsPage: React.FC<AutomationsPageProps> = ({
                 )
               ) : store.automationRuns.length === 0 ? (
                 <div className="py-12 text-center text-[13px] text-[var(--gsc-ink-muted)]">
-                  暂无运行历史，点击任意自动化卡片上的「立即试跑」即可观测流水线输出。
+                  {L({
+                    'zh-CN': '暂无运行历史，点击任意自动化卡片上的「立即试跑」即可观测流水线输出。',
+                    'zh-TW': '暫無執行歷史，點擊任意自動化卡片上的「立即試跑」即可觀測流水線輸出。',
+                    'en-US': 'No run history yet. Click "Run Now" on any automation rule to observe its pipeline output.',
+                  })}
                 </div>
               ) : (
                 store.automationRuns.map((log) => {
@@ -855,12 +1071,12 @@ export const AutomationsPage: React.FC<AutomationsPageProps> = ({
                             {log.automationName}
                           </div>
                           <div className="text-[11.5px] font-mono-tabular text-[var(--gsc-ink-muted)] mt-0.5">
-                            {formatRelativeTime(log.startedAt)} ·{' '}
+                            {formatRelativeTime(log.startedAt, language)} ·{' '}
                             {log.triggerMode === 'manual'
-                              ? '手动试跑'
+                              ? L({ 'zh-CN': '手动试跑', 'zh-TW': '手動試跑', 'en-US': 'Manual Run' })
                               : log.triggerMode === 'event'
-                              ? '事件触发'
-                              : '定时巡检'}
+                              ? L({ 'zh-CN': '事件触发', 'zh-TW': '事件觸發', 'en-US': 'Event Trigger' })
+                              : L({ 'zh-CN': '定时巡检', 'zh-TW': '定時巡檢', 'en-US': 'Scheduled' })}
                             {log.durationMs
                               ? ` · ${(log.durationMs / 1000).toFixed(2)}s`
                               : ''}
@@ -868,7 +1084,7 @@ export const AutomationsPage: React.FC<AutomationsPageProps> = ({
                         </div>
                         <span className="inline-flex items-center gap-1 text-[11.5px] font-semibold text-[var(--gsc-emerald)]">
                           <Check className="h-3.5 w-3.5" strokeWidth={2.4} />
-                          <span>已完成</span>
+                          <span>{L({ 'zh-CN': '已完成', 'zh-TW': '已完成', 'en-US': 'Completed' })}</span>
                         </span>
                       </div>
 
@@ -892,15 +1108,35 @@ export const AutomationsPage: React.FC<AutomationsPageProps> = ({
                       {log.generatedProposalTitle && (
                         <div className="flex items-center justify-between gap-2 rounded-[8px] bg-[var(--gsc-tau-soft)]/50 px-3 py-2 text-[12px]">
                           <span className="truncate font-semibold text-[var(--gsc-ink-primary)]">
-                            产出提案：{log.generatedProposalTitle}
+                            {L({
+                              'zh-CN': `产出提案：${log.generatedProposalTitle}`,
+                              'zh-TW': `產出提案：${log.generatedProposalTitle}`,
+                              'en-US': `Proposal: ${log.generatedProposalTitle}`,
+                            })}
                             {targetProposal
-                              ? `（${
-                                  targetProposal.status === 'pending'
-                                    ? '待裁决'
-                                    : targetProposal.status === 'accepted'
-                                    ? '已采用'
-                                    : '已不用'
-                                }）`
+                              ? L({
+                                  'zh-CN': `（${
+                                    targetProposal.status === 'pending'
+                                      ? '待裁决'
+                                      : targetProposal.status === 'accepted'
+                                      ? '已采用'
+                                      : '已不用'
+                                  }）`,
+                                  'zh-TW': `（${
+                                    targetProposal.status === 'pending'
+                                      ? '待裁決'
+                                      : targetProposal.status === 'accepted'
+                                      ? '已採用'
+                                      : '已不用'
+                                  }）`,
+                                  'en-US': ` (${
+                                    targetProposal.status === 'pending'
+                                      ? 'Pending'
+                                      : targetProposal.status === 'accepted'
+                                      ? 'Accepted'
+                                      : 'Dismissed'
+                                  })`,
+                                })
                               : ''}
                           </span>
                           <button
@@ -915,7 +1151,7 @@ export const AutomationsPage: React.FC<AutomationsPageProps> = ({
                             }}
                             className="inline-flex items-center gap-1 font-bold text-[var(--gsc-tau)] hover:underline shrink-0 cursor-pointer"
                           >
-                            <span>去裁决</span>
+                            <span>{L({ 'zh-CN': '去裁决', 'zh-TW': '去裁決', 'en-US': 'Review' })}</span>
                             <ArrowUpRight className="h-3.5 w-3.5" />
                           </button>
                         </div>

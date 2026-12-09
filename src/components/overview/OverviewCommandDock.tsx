@@ -13,6 +13,7 @@ import {
   Upload,
   X,
 } from 'lucide-react';
+import { pickLang, useI18n } from '../../i18n/locale';
 import { navigate } from '../../router';
 import { gscActions, useGscStore } from '../../store/store';
 import type { ChatMentionRef, Proposal } from '../../types/gsc';
@@ -46,6 +47,10 @@ export const OverviewCommandDock: React.FC<OverviewCommandDockProps> = ({
   onOpenVerdict,
 }) => {
   const store = useGscStore();
+  const { language } = useI18n();
+  const L = (map: { 'zh-CN': string; 'zh-TW': string; 'en-US': string }) =>
+    pickLang(language, map);
+
   const [mode, setMode] = useState<DockMode>('ask_tau');
   const [tauInput, setTauInput] = useState('');
   const [tauMentions, setTauMentions] = useState<ChatMentionRef[]>([]);
@@ -73,7 +78,8 @@ export const OverviewCommandDock: React.FC<OverviewCommandDockProps> = ({
     const answer = answerOverviewQueryInline(
       store,
       externalTauPrompt.text,
-      nextMentions
+      nextMentions,
+      language
     );
     setInlineAnswer(answer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -132,14 +138,19 @@ export const OverviewCommandDock: React.FC<OverviewCommandDockProps> = ({
   const handleTauSubmit = () => {
     const clean = tauInput.trim();
     if (!clean && tauMentions.length === 0) return;
-    const answer = answerOverviewQueryInline(store, clean, tauMentions);
+    const answer = answerOverviewQueryInline(store, clean, tauMentions, language);
     setInlineAnswer(answer);
   };
 
   const handleContinueInFullChat = () => {
     if (!inlineAnswer) return;
     const chatId = gscActions.startChatFromPrompt(
-      inlineAnswer.query || '请基于以上上下文继续梳理',
+      inlineAnswer.query ||
+        L({
+          'zh-CN': '请基于以上上下文继续梳理',
+          'zh-TW': '請基於以上上下文繼續梳理',
+          'en-US': 'Continue synthesizing based on the context above',
+        }),
       inlineAnswer.matchedClusters[0]?.id,
       inlineAnswer.mentions
     );
@@ -153,8 +164,21 @@ export const OverviewCommandDock: React.FC<OverviewCommandDockProps> = ({
     const res = gscActions.quickFeedDrop(clean, draftClusterId || undefined);
     if (res) {
       setDraftText('');
-      setDraftToast(`已存入「${res.item.title}」，可在下方草稿收件箱查看或转正`);
-      emitTactileToast(`已存入草稿「${res.item.title}」`, 'success');
+      setDraftToast(
+        L({
+          'zh-CN': `已存入「${res.item.title}」，可在下方草稿收件箱查看或转正`,
+          'zh-TW': `已存入「${res.item.title}」，可在下方草稿收件匣查看或轉正`,
+          'en-US': `Saved "${res.item.title}" to Quick Drafts below`,
+        })
+      );
+      emitTactileToast(
+        L({
+          'zh-CN': `已存入草稿「${res.item.title}」`,
+          'zh-TW': `已存入草稿「${res.item.title}」`,
+          'en-US': `Saved draft "${res.item.title}"`,
+        }),
+        'success'
+      );
       window.setTimeout(() => setDraftToast(null), 3600);
     }
   };
@@ -171,7 +195,7 @@ export const OverviewCommandDock: React.FC<OverviewCommandDockProps> = ({
   const headerSlot = (
     <div className="flex flex-wrap items-center justify-between gap-2 pb-1">
       <SegmentedControl<DockMode>
-        ariaLabel="指令栏模式切换"
+        ariaLabel={L({ 'zh-CN': '指令栏模式切换', 'zh-TW': '指令列模式切換', 'en-US': 'Command dock mode' })}
         tone="orange"
         value={mode}
         onChange={(next) => {
@@ -185,31 +209,37 @@ export const OverviewCommandDock: React.FC<OverviewCommandDockProps> = ({
         options={[
           {
             id: 'ask_tau',
-            label: `快问 ${companionName}`,
+            label: L({ 'zh-CN': `快问 ${companionName}`, 'zh-TW': `快問 ${companionName}`, 'en-US': `Ask ${companionName}` }),
             icon: <Sparkles className="h-3 w-3 shrink-0" strokeWidth={1.7} />,
           },
           {
             id: 'search',
-            label: '搜工作台',
+            label: L({ 'zh-CN': '搜工作台', 'zh-TW': '搜工作台', 'en-US': 'Search' }),
             icon: <Search className="h-3 w-3 shrink-0" strokeWidth={1.7} />,
           },
           {
             id: 'quick_draft',
-            label: '随手记草稿',
+            label: L({ 'zh-CN': '随手记草稿', 'zh-TW': '隨手記草稿', 'en-US': 'Quick Draft' }),
             icon: <NotebookPen className="h-3 w-3 shrink-0" strokeWidth={1.7} />,
           },
         ]}
       />
 
       <div className="flex items-center gap-2 text-[11.5px] text-[var(--gsc-ink-muted)]">
-        <span className="hidden sm:inline">支持拖入文件直传 · 快捷键 ⌘K 检索</span>
+        <span className="hidden sm:inline">
+          {L({
+            'zh-CN': '支持拖入文件直传 · 快捷键 ⌘K 检索',
+            'zh-TW': '支援拖入檔案直傳 · 快捷鍵 ⌘K 檢索',
+            'en-US': 'Drop files to upload · ⌘K to search',
+          })}
+        </span>
         <button
           type="button"
           onClick={() => gscActions.openAddMaterialModal()}
           className="cf-keycap cf-keycap-secondary inline-flex items-center gap-1 rounded-[5px] border border-[var(--gsc-border)] bg-[var(--gsc-surface)] px-2.5 h-7 text-[11.5px] font-medium text-[var(--gsc-ink-primary)] hover:border-[var(--cf-orange)] hover:text-[var(--cf-orange)] whitespace-nowrap shrink-0 cursor-pointer"
         >
           <FilePlus2 className="h-3 w-3 text-[var(--cf-orange)]" strokeWidth={1.7} />
-          <span>传文件 / 视觉原件</span>
+          <span>{L({ 'zh-CN': '传文件 / 视觉原件', 'zh-TW': '傳檔案 / 視覺原件', 'en-US': 'Upload / Visuals' })}</span>
         </button>
       </div>
     </div>
@@ -217,7 +247,7 @@ export const OverviewCommandDock: React.FC<OverviewCommandDockProps> = ({
 
   return (
     <section
-      aria-label="工作台合一指令栏"
+      aria-label={L({ 'zh-CN': '工作台合一指令栏', 'zh-TW': '工作台合一指令列', 'en-US': 'Unified workspace command dock' })}
       onDragOver={(e) => {
         e.preventDefault();
         if (!dragActive) setDragActive(true);
@@ -234,7 +264,13 @@ export const OverviewCommandDock: React.FC<OverviewCommandDockProps> = ({
       {dragActive && (
         <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center gap-2.5 rounded-[8px] border-2 border-dashed border-[var(--cf-orange)] bg-[var(--cf-orange-soft)]/90 backdrop-blur-[2px] text-[13px] font-medium text-[var(--gsc-ink-primary)]">
           <Upload className="h-4 w-4 text-[var(--cf-orange)]" strokeWidth={1.8} />
-          <span>松开文件即可进入双轨上传（视觉原件保留 / 文档标准化）</span>
+          <span>
+            {L({
+              'zh-CN': '松开文件即可进入双轨上传（视觉原件保留 / 文档标准化）',
+              'zh-TW': '放開檔案即可進入雙軌上傳（視覺原件保留 / 文件標準化）',
+              'en-US': 'Drop files to start dual-track upload (Visual original / Canonical doc)',
+            })}
+          </span>
         </div>
       )}
 
@@ -252,17 +288,25 @@ export const OverviewCommandDock: React.FC<OverviewCommandDockProps> = ({
               inputRef={tauInputRef}
               formClassName="space-y-2"
               inputClassName="h-9 px-1 text-[13.5px]"
-              ariaLabel={`向 ${companionName} 提问并页内作答`}
-              placeholder={`直接问 ${companionName}（例如：智能床垫还缺什么证据？或输入 @ 引用 Cluster/资料）`}
+              ariaLabel={L({
+                'zh-CN': `向 ${companionName} 提问并页内作答`,
+                'zh-TW': `向 ${companionName} 提問並頁內作答`,
+                'en-US': `Ask ${companionName} inline`,
+              })}
+              placeholder={L({
+                'zh-CN': `直接问 ${companionName}（例如：智能床垫还缺什么证据？或输入 @ 引用 Cluster/资料）`,
+                'zh-TW': `直接問 ${companionName}（例如：智慧床墊還缺什麼證據？或輸入 @ 引用 Cluster/資料）`,
+                'en-US': `Ask ${companionName} directly (e.g. What evidence is missing? or type @ to cite Clusters/items)`,
+              })}
               submitSlot={
                 <ActionButton
                   type="submit"
                   variant="cf-primary"
                   disabled={!tauInput.trim() && tauMentions.length === 0}
-                  aria-label="页内提问"
+                  aria-label={L({ 'zh-CN': '页内提问', 'zh-TW': '頁內提問', 'en-US': 'Ask inline' })}
                 >
                   <ArrowUp className="h-3.5 w-3.5" strokeWidth={1.8} />
-                  <span className="hidden sm:inline">就地提问</span>
+                  <span className="hidden sm:inline">{L({ 'zh-CN': '就地提问', 'zh-TW': '就地提問', 'en-US': 'Ask' })}</span>
                 </ActionButton>
               }
             />
@@ -281,7 +325,11 @@ export const OverviewCommandDock: React.FC<OverviewCommandDockProps> = ({
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="输入关键词检索 Cluster、云端视觉资产、标准文档或原始材料（点击结果直接在右侧抽屉打开）…"
+                placeholder={L({
+                  'zh-CN': '输入关键词检索 Cluster、云端视觉资产、标准文档或原始材料（点击结果直接在右侧抽屉打开）…',
+                  'zh-TW': '輸入關鍵字檢索 Cluster、雲端視覺資產、標準文件或原始材料（點擊結果直接在右側抽屜開啟）…',
+                  'en-US': 'Search Clusters, cloud visuals, canonical docs, or raw materials…',
+                })}
                 className="w-full h-9 bg-transparent text-[13.5px] text-[var(--gsc-ink-primary)] placeholder:text-[var(--gsc-ink-muted)] focus:outline-none"
               />
               {searchQuery && (
@@ -289,7 +337,7 @@ export const OverviewCommandDock: React.FC<OverviewCommandDockProps> = ({
                   type="button"
                   onClick={() => setSearchQuery('')}
                   className="p-1 text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)] cursor-pointer"
-                  aria-label="清空检索词"
+                  aria-label={L({ 'zh-CN': '清空检索词', 'zh-TW': '清空檢索詞', 'en-US': 'Clear search' })}
                 >
                   <X className="h-3.5 w-3.5" strokeWidth={1.6} />
                 </button>
@@ -301,18 +349,28 @@ export const OverviewCommandDock: React.FC<OverviewCommandDockProps> = ({
                 {searchResults.matchedClusters.length === 0 &&
                 searchResults.matchedItems.length === 0 ? (
                   <div className="flex items-center justify-between py-2 px-1 text-[12px] text-[var(--gsc-ink-muted)]">
-                    <span>没有找到与「{searchQuery.trim()}」匹配的 Cluster 或资料。</span>
+                    <span>
+                      {L({
+                        'zh-CN': `没有找到与「${searchQuery.trim()}」匹配的 Cluster 或资料。`,
+                        'zh-TW': `沒有找到與「${searchQuery.trim()}」相符的 Cluster 或資料。`,
+                        'en-US': `No Clusters or materials matching "${searchQuery.trim()}".`,
+                      })}
+                    </span>
                     <button
                       type="button"
                       onClick={() => {
                         const q = searchQuery.trim();
                         setMode('ask_tau');
                         setTauInput(q);
-                        setInlineAnswer(answerOverviewQueryInline(store, q, []));
+                        setInlineAnswer(answerOverviewQueryInline(store, q, [], language));
                       }}
                       className="text-[var(--cf-blue)] hover:underline cursor-pointer whitespace-nowrap"
                     >
-                      改为问 {companionName} →
+                      {L({
+                        'zh-CN': `改为问 ${companionName} →`,
+                        'zh-TW': `改為問 ${companionName} →`,
+                        'en-US': `Ask ${companionName} instead →`,
+                      })}
                     </button>
                   </div>
                 ) : (
@@ -345,12 +403,12 @@ export const OverviewCommandDock: React.FC<OverviewCommandDockProps> = ({
                     {searchResults.matchedItems.map((item, idx) => {
                       const trackLabel =
                         item.storageMode === 'cloud_visual'
-                          ? '云端视觉'
+                          ? L({ 'zh-CN': '云端视觉', 'zh-TW': '雲端視覺', 'en-US': 'Cloud Visual' })
                           : item.storageMode === 'canonical_doc'
-                          ? '标准文档'
+                          ? L({ 'zh-CN': '标准文档', 'zh-TW': '標準文件', 'en-US': 'Canonical Doc' })
                           : item.category === 'object'
-                          ? '结构结论'
-                          : '原始材料';
+                          ? L({ 'zh-CN': '结构结论', 'zh-TW': '結構結論', 'en-US': 'Object' })
+                          : L({ 'zh-CN': '原始材料', 'zh-TW': '原始材料', 'en-US': 'Raw Source' });
                       return (
                         <button
                           key={item.id}
@@ -408,19 +466,25 @@ export const OverviewCommandDock: React.FC<OverviewCommandDockProps> = ({
                 type="text"
                 value={draftText}
                 onChange={(e) => setDraftText(e.target.value)}
-                placeholder="随手写一句会议纪要、灵感或粘贴一条 URL，直接存入草稿箱…"
+                placeholder={L({
+                  'zh-CN': '随手写一句会议纪要、灵感或粘贴一条 URL，直接存入草稿箱…',
+                  'zh-TW': '隨手寫一句會議紀要、靈感或貼上一條 URL，直接存入草稿匣…',
+                  'en-US': 'Jot down a meeting note, idea, or paste a URL to save as draft…',
+                })}
                 className="flex-1 min-w-[200px] h-9 px-1.5 bg-transparent text-[13.5px] text-[var(--gsc-ink-primary)] placeholder:text-[var(--gsc-ink-muted)] focus:outline-none"
               />
               <select
                 value={draftClusterId}
                 onChange={(e) => setDraftClusterId(e.target.value)}
-                aria-label="选择草稿关联 Cluster"
+                aria-label={L({ 'zh-CN': '选择草稿关联 Cluster', 'zh-TW': '選擇草稿關聯 Cluster', 'en-US': 'Assign draft to Cluster' })}
                 className="h-8 rounded-[6px] border border-[var(--gsc-border)] bg-[var(--gsc-surface-muted)] px-2 text-[12px] text-[var(--gsc-ink-secondary)] focus:outline-none"
               >
-                <option value="">暂不指定 Cluster</option>
+                <option value="">
+                  {L({ 'zh-CN': '暂不指定 Cluster', 'zh-TW': '暫不指定 Cluster', 'en-US': 'Unassigned' })}
+                </option>
                 {store.clusters.map((c) => (
                   <option key={c.id} value={c.id}>
-                    归入：{c.name}
+                    {L({ 'zh-CN': `归入：${c.name}`, 'zh-TW': `歸入：${c.name}`, 'en-US': `To: ${c.name}` })}
                   </option>
                 ))}
               </select>
@@ -430,7 +494,7 @@ export const OverviewCommandDock: React.FC<OverviewCommandDockProps> = ({
                 size="sm"
                 disabled={!draftText.trim()}
               >
-                <span>存入草稿</span>
+                <span>{L({ 'zh-CN': '存入草稿', 'zh-TW': '存入草稿', 'en-US': 'Save Draft' })}</span>
               </ActionButton>
             </div>
             {draftToast && (
@@ -455,7 +519,8 @@ export const OverviewCommandDock: React.FC<OverviewCommandDockProps> = ({
                 </div>
                 {inlineAnswer.query && (
                   <div className="text-[11.5px] text-[var(--gsc-ink-muted)] truncate">
-                    提问：「{inlineAnswer.query}」
+                    {L({ 'zh-CN': '提问：', 'zh-TW': '提問：', 'en-US': 'Query: ' })}
+                    {inlineAnswer.query}
                   </div>
                 )}
               </div>
@@ -464,7 +529,7 @@ export const OverviewCommandDock: React.FC<OverviewCommandDockProps> = ({
               type="button"
               onClick={() => setInlineAnswer(null)}
               className="p-1 rounded-[5px] text-[var(--gsc-ink-muted)] hover:bg-[var(--gsc-surface-muted)] hover:text-[var(--gsc-ink-primary)] cursor-pointer shrink-0"
-              aria-label="收起页内回答"
+              aria-label={L({ 'zh-CN': '收起页内回答', 'zh-TW': '收起頁內回答', 'en-US': 'Dismiss inline answer' })}
             >
               <X className="h-3.5 w-3.5" strokeWidth={1.6} />
             </button>
@@ -491,7 +556,7 @@ export const OverviewCommandDock: React.FC<OverviewCommandDockProps> = ({
             inlineAnswer.matchedProposals.length > 0) && (
             <div className="flex flex-wrap items-center gap-2 pt-1 border-t border-[var(--gsc-border)]">
               <span className="text-[11.5px] text-[var(--gsc-ink-muted)]">
-                点击来源就地查看：
+                {L({ 'zh-CN': '点击来源就地查看：', 'zh-TW': '點擊來源就地查看：', 'en-US': 'Inspect source:' })}
               </span>
               {inlineAnswer.matchedClusters.map((c) => (
                 <button
@@ -526,7 +591,7 @@ export const OverviewCommandDock: React.FC<OverviewCommandDockProps> = ({
                   onClick={() => onOpenVerdict(p)}
                   className="inline-flex items-center gap-1.5 rounded-[5px] border border-[var(--gsc-tau)]/40 bg-[var(--gsc-tau-soft)] px-2 py-1 text-[11.5px] text-[var(--gsc-tau)] hover:border-[var(--gsc-tau)] transition-colors duration-75 whitespace-nowrap shrink-0 cursor-pointer"
                 >
-                  <PendingMarker label="审阅提案" />
+                  <PendingMarker label={L({ 'zh-CN': '审阅提案', 'zh-TW': '審閱提案', 'en-US': 'Review' })} />
                   <span className="max-w-[160px] truncate">{p.title}</span>
                 </button>
               ))}
@@ -535,7 +600,11 @@ export const OverviewCommandDock: React.FC<OverviewCommandDockProps> = ({
 
           <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-[12px]">
             <span className="text-[var(--gsc-ink-muted)]">
-              以上结论仅基于已确认事实与公开材料整理，未自动改写任何 Cluster 边界。
+              {L({
+                'zh-CN': '以上结论仅基于已确认事实与公开材料整理，未自动改写任何 Cluster 边界。',
+                'zh-TW': '以上結論僅基於已確認事實與公開材料整理，未自動改寫任何 Cluster 邊界。',
+                'en-US': 'Derived from confirmed facts only; no Cluster boundaries were altered automatically.',
+              })}
             </span>
             <button
               type="button"
@@ -543,7 +612,7 @@ export const OverviewCommandDock: React.FC<OverviewCommandDockProps> = ({
               className="inline-flex items-center gap-1 font-medium text-[var(--cf-blue)] hover:underline whitespace-nowrap shrink-0 cursor-pointer"
             >
               <MessageSquarePlus className="h-3.5 w-3.5" strokeWidth={1.6} />
-              <span>进入完整对话深聊 →</span>
+              <span>{L({ 'zh-CN': '进入完整对话深聊 →', 'zh-TW': '進入完整對話深聊 →', 'en-US': 'Continue in full chat →' })}</span>
             </button>
           </div>
         </div>

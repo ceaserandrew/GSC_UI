@@ -1,5 +1,6 @@
 import React from 'react';
 import { RefreshCw } from 'lucide-react';
+import { pickLang, useI18n } from '../../i18n/locale';
 import { navigate } from '../../router';
 import { gscActions, useGscStore } from '../../store/store';
 import type { AxisType } from '../../types/gsc';
@@ -8,7 +9,7 @@ import type {
   MaterialTrackFilter,
   OverviewAnalytics,
 } from '../../utils/overviewAnalytics';
-import { formatRelativeTime } from '../../utils/time';
+import { formatLocalizedNumber, formatRelativeTime } from '../../utils/time';
 import { CoverageMeter } from '../brand/CloudflareArt';
 import { AnimatedNumber, emitTactileToast } from '../ui/Primitives';
 import { ClusterSymbol } from '../ui/TypeIcon';
@@ -33,6 +34,9 @@ export const OverviewAnalyticsDeck: React.FC<OverviewAnalyticsDeckProps> = ({
   onFocusZone,
 }) => {
   const store = useGscStore();
+  const { language } = useI18n();
+  const L = (map: { 'zh-CN': string; 'zh-TW': string; 'en-US': string }) =>
+    pickLang(language, map);
 
   const handleBridgeAction = (sig: BridgeSignal) => {
     switch (sig.action.kind) {
@@ -41,11 +45,17 @@ export const OverviewAnalyticsDeck: React.FC<OverviewAnalyticsDeckProps> = ({
         return;
       case 'sync_source':
         gscActions.syncSourceNow(sig.action.sourceId);
-        emitTactileToast('正在同步外部数据源…', 'info');
+        emitTactileToast(
+          L({ 'zh-CN': '正在同步外部数据源…', 'zh-TW': '正在同步外部資料來源…', 'en-US': 'Syncing external source…' }),
+          'info'
+        );
         return;
       case 'confirm_all_drafts':
         gscActions.confirmAllDraftItems();
-        emitTactileToast('已将全部草稿一键转正入库', 'success');
+        emitTactileToast(
+          L({ 'zh-CN': '已将全部草稿一键转正入库', 'zh-TW': '已將全部草稿一鍵轉正入庫', 'en-US': 'Promoted all drafts to confirmed facts' }),
+          'success'
+        );
         return;
       case 'focus_proposals':
         onFocusZone('proposals');
@@ -54,7 +64,10 @@ export const OverviewAnalyticsDeck: React.FC<OverviewAnalyticsDeckProps> = ({
   };
 
   return (
-    <section aria-label="全局数据看板区" className="space-y-4">
+    <section
+      aria-label={L({ 'zh-CN': '全局数据看板区', 'zh-TW': '全域資料看板區', 'en-US': 'Workspace analytics' })}
+      className="space-y-4"
+    >
       {/* 4 格结构化 KPI 标尺 */}
       <div className="cf-card grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 lg:divide-x divide-[var(--gsc-border)]">
         <button
@@ -62,13 +75,15 @@ export const OverviewAnalyticsDeck: React.FC<OverviewAnalyticsDeckProps> = ({
           onClick={() => onFocusZone('proposals')}
           className="p-4 space-y-1 text-left hover:bg-[var(--gsc-surface-muted)]/55 transition-colors duration-75 cursor-pointer"
         >
-          <div className="text-[12px] text-[var(--gsc-ink-muted)]">待我拍板建议</div>
+          <div className="text-[12px] text-[var(--gsc-ink-muted)]">
+            {L({ 'zh-CN': '待我拍板建议', 'zh-TW': '待我拍板建議', 'en-US': 'Pending Proposals' })}
+          </div>
           <div className="flex items-baseline justify-between gap-2">
             <span className="text-[22px] font-semibold font-mono-tabular text-[var(--gsc-tau)]">
               <AnimatedNumber value={analytics.pendingProposals.length} />
             </span>
             <span className="text-[11px] text-[var(--gsc-ink-muted)] whitespace-nowrap">
-              确认后才生效
+              {L({ 'zh-CN': '确认后才生效', 'zh-TW': '確認後才生效', 'en-US': 'Requires verdict' })}
             </span>
           </div>
         </button>
@@ -78,13 +93,16 @@ export const OverviewAnalyticsDeck: React.FC<OverviewAnalyticsDeckProps> = ({
           onClick={() => onFocusZone('projects')}
           className="p-4 space-y-1 text-left hover:bg-[var(--gsc-surface-muted)]/55 transition-colors duration-75 cursor-pointer"
         >
-          <div className="text-[12px] text-[var(--gsc-ink-muted)]">推进中 Cluster</div>
+          <div className="text-[12px] text-[var(--gsc-ink-muted)]">
+            {L({ 'zh-CN': '推进中 Cluster', 'zh-TW': '推進中 Cluster', 'en-US': 'Active Clusters' })}
+          </div>
           <div className="flex items-baseline justify-between gap-2">
             <span className="text-[22px] font-semibold font-mono-tabular text-[var(--gsc-ink-primary)]">
               <AnimatedNumber value={store.clusters.length} />
             </span>
             <span className="text-[11px] font-mono-tabular text-[var(--cf-orange)] font-medium whitespace-nowrap">
-              {analytics.answeredQuestions}/{analytics.totalQuestions} 问题已答
+              {analytics.answeredQuestions}/{analytics.totalQuestions}{' '}
+              {L({ 'zh-CN': '问题已答', 'zh-TW': '問題已答', 'en-US': 'answered' })}
             </span>
           </div>
         </button>
@@ -94,13 +112,19 @@ export const OverviewAnalyticsDeck: React.FC<OverviewAnalyticsDeckProps> = ({
           onClick={() => onFocusZone('materials')}
           className="p-4 space-y-1 text-left hover:bg-[var(--gsc-surface-muted)]/55 transition-colors duration-75 cursor-pointer"
         >
-          <div className="text-[12px] text-[var(--gsc-ink-muted)]">已沉淀事实与资产</div>
+          <div className="text-[12px] text-[var(--gsc-ink-muted)]">
+            {L({ 'zh-CN': '已沉淀事实与资产', 'zh-TW': '已沉澱事實與資產', 'en-US': 'Confirmed Assets' })}
+          </div>
           <div className="flex items-baseline justify-between gap-2">
             <span className="text-[22px] font-semibold font-mono-tabular text-[var(--gsc-ink-primary)]">
               <AnimatedNumber value={analytics.confirmedItemsCount} />
             </span>
             <span className="text-[11px] font-mono-tabular text-[var(--gsc-ink-muted)] whitespace-nowrap">
-              含云图 {analytics.cloudVisualCount} · 草稿 {analytics.draftItems.length}
+              {L({
+                'zh-CN': `含云图 ${analytics.cloudVisualCount} · 草稿 ${analytics.draftItems.length}`,
+                'zh-TW': `含雲圖 ${analytics.cloudVisualCount} · 草稿 ${analytics.draftItems.length}`,
+                'en-US': `${analytics.cloudVisualCount} visuals · ${analytics.draftItems.length} drafts`,
+              })}
             </span>
           </div>
         </button>
@@ -110,13 +134,19 @@ export const OverviewAnalyticsDeck: React.FC<OverviewAnalyticsDeckProps> = ({
           onClick={() => navigate('/sync')}
           className="p-4 space-y-1 text-left hover:bg-[var(--gsc-surface-muted)]/55 transition-colors duration-75 cursor-pointer"
         >
-          <div className="text-[12px] text-[var(--gsc-ink-muted)]">近 24h 新增与同步</div>
+          <div className="text-[12px] text-[var(--gsc-ink-muted)]">
+            {L({ 'zh-CN': '近 24h 新增与同步', 'zh-TW': '近 24h 新增與同步', 'en-US': '24h Activity & Sync' })}
+          </div>
           <div className="flex items-baseline justify-between gap-2">
             <span className="text-[22px] font-semibold font-mono-tabular text-[var(--cf-orange)]">
               +{analytics.todayCount}
             </span>
             <span className="text-[11px] font-mono-tabular text-[var(--gsc-ink-muted)] whitespace-nowrap">
-              在线 {analytics.connectedSyncCount}/{store.syncSources.length} 来源
+              {L({
+                'zh-CN': `在线 ${analytics.connectedSyncCount}/${store.syncSources.length} 来源`,
+                'zh-TW': `在線 ${analytics.connectedSyncCount}/${store.syncSources.length} 來源`,
+                'en-US': `${analytics.connectedSyncCount}/${store.syncSources.length} sources live`,
+              })}
             </span>
           </div>
         </button>
@@ -129,20 +159,28 @@ export const OverviewAnalyticsDeck: React.FC<OverviewAnalyticsDeckProps> = ({
           <div className="flex items-baseline justify-between gap-2 min-w-0">
             <div className="min-w-0">
               <h2 className="text-[14px] font-semibold text-[var(--gsc-ink-primary)] truncate">
-                近 7 日沉淀趋势
+                {L({ 'zh-CN': '近 7 日沉淀趋势', 'zh-TW': '近 7 日沉澱趨勢', 'en-US': '7-Day Capture Trend' })}
               </h2>
               <p className="text-[11.5px] text-[var(--gsc-ink-muted)] truncate">
-                近 7 天累计变更 {analytics.sevenDayTotal} 次
+                {L({
+                  'zh-CN': `近 7 天累计变更 ${formatLocalizedNumber(analytics.sevenDayTotal, language)} 次`,
+                  'zh-TW': `近 7 天累計變更 ${formatLocalizedNumber(analytics.sevenDayTotal, language)} 次`,
+                  'en-US': `${formatLocalizedNumber(analytics.sevenDayTotal, language)} updates in 7 days`,
+                })}
               </p>
             </div>
             <span className="text-[12px] font-mono-tabular text-[var(--cf-orange)] whitespace-nowrap shrink-0">
-              今日 +{analytics.todayCount}
+              {L({ 'zh-CN': '今日', 'zh-TW': '今日', 'en-US': 'Today' })} +{analytics.todayCount}
             </span>
           </div>
 
           {analytics.sevenDayTotal === 0 ? (
             <div className="flex h-32 items-center justify-center rounded-[6px] border border-dashed border-[var(--gsc-border)] bg-[var(--gsc-surface-muted)]/50 px-4 text-center text-[12px] text-[var(--gsc-ink-muted)]">
-              暂无沉淀记录，上传资料或随手记一条即可点亮趋势曲线。
+              {L({
+                'zh-CN': '暂无沉淀记录，上传资料或随手记一条即可点亮趋势曲线。',
+                'zh-TW': '暫無沉澱記錄，上傳資料或隨手記一條即可點亮趨勢曲線。',
+                'en-US': 'No captures yet. Upload material or save a quick note to light up the trend.',
+              })}
             </div>
           ) : (
             <div className="relative h-32 pt-2 border-b border-[var(--gsc-border)] pb-1 min-w-0">
@@ -203,10 +241,18 @@ export const OverviewAnalyticsDeck: React.FC<OverviewAnalyticsDeckProps> = ({
           <div className="flex items-baseline justify-between gap-2 min-w-0">
             <div className="min-w-0">
               <h2 className="text-[14px] font-semibold text-[var(--gsc-ink-primary)] truncate">
-                内容维度与资产分布
+                {L({
+                  'zh-CN': '内容维度与资产分布',
+                  'zh-TW': '內容維度與資產分佈',
+                  'en-US': 'Dimensions & Asset Tracks',
+                })}
               </h2>
               <p className="text-[11.5px] text-[var(--gsc-ink-muted)] truncate">
-                点击维度或资产类型，直接筛选下方列表
+                {L({
+                  'zh-CN': '点击维度或资产类型，直接筛选下方列表',
+                  'zh-TW': '點擊維度或資產類型，直接篩選下方列表',
+                  'en-US': 'Click a dimension or track to filter below',
+                })}
               </p>
             </div>
             {(activeAxisFilter !== 'all' || activeTrackFilter !== 'all') && (
@@ -218,7 +264,7 @@ export const OverviewAnalyticsDeck: React.FC<OverviewAnalyticsDeckProps> = ({
                 }}
                 className="text-[11.5px] text-[var(--cf-blue)] hover:underline whitespace-nowrap shrink-0 cursor-pointer"
               >
-                清除筛选
+                {L({ 'zh-CN': '清除筛选', 'zh-TW': '清除篩選', 'en-US': 'Clear' })}
               </button>
             )}
           </div>
@@ -243,7 +289,7 @@ export const OverviewAnalyticsDeck: React.FC<OverviewAnalyticsDeckProps> = ({
                   }`}
                 >
                   <span
-                    className={`w-16 text-[12px] shrink-0 ${
+                    className={`w-20 text-[12px] shrink-0 truncate ${
                       isSelected
                         ? 'font-semibold text-[var(--cf-orange)]'
                         : 'text-[var(--gsc-ink-secondary)]'
@@ -311,20 +357,33 @@ export const OverviewAnalyticsDeck: React.FC<OverviewAnalyticsDeckProps> = ({
           <div className="flex items-baseline justify-between gap-2 min-w-0">
             <div className="min-w-0">
               <h2 className="text-[14px] font-semibold text-[var(--gsc-ink-primary)] truncate">
-                Cluster 问题完整度 & 同步源
+                {L({
+                  'zh-CN': 'Cluster 问题完整度 & 同步源',
+                  'zh-TW': 'Cluster 問題完整度 & 同步源',
+                  'en-US': 'Cluster Readiness & Sources',
+                })}
               </h2>
               <p className="text-[11.5px] text-[var(--gsc-ink-muted)] truncate">
-                点击 Cluster 直接展开抽屉补齐证据
+                {L({
+                  'zh-CN': '点击 Cluster 直接展开抽屉补齐证据',
+                  'zh-TW': '點擊 Cluster 直接展開抽屜補齊證據',
+                  'en-US': 'Click a Cluster to inspect & attach evidence',
+                })}
               </p>
             </div>
             <span className="text-[11.5px] font-mono-tabular text-[var(--gsc-ink-muted)] whitespace-nowrap shrink-0">
-              {analytics.answeredQuestions}/{analytics.totalQuestions} 已答
+              {analytics.answeredQuestions}/{analytics.totalQuestions}{' '}
+              {L({ 'zh-CN': '已答', 'zh-TW': '已答', 'en-US': 'answered' })}
             </span>
           </div>
 
           {analytics.clusterReadiness.length === 0 ? (
             <div className="py-4 text-center text-[12px] text-[var(--gsc-ink-muted)]">
-              暂无推进中的 Cluster。
+              {L({
+                'zh-CN': '暂无推进中的 Cluster。',
+                'zh-TW': '暫無推進中的 Cluster。',
+                'en-US': 'No active Clusters yet.',
+              })}
             </div>
           ) : (
             <div className="space-y-2">
@@ -343,7 +402,11 @@ export const OverviewAnalyticsDeck: React.FC<OverviewAnalyticsDeckProps> = ({
                     <span className="text-[11px] font-mono-tabular text-[var(--gsc-ink-muted)] shrink-0">
                       {row.totalQuestions > 0
                         ? `${row.answeredCount}/${row.totalQuestions}`
-                        : `${row.itemCount} 份`}
+                        : L({
+                            'zh-CN': `${row.itemCount} 份`,
+                            'zh-TW': `${row.itemCount} 份`,
+                            'en-US': `${row.itemCount} items`,
+                          })}
                     </span>
                   </div>
                   <CoverageMeter
@@ -371,7 +434,7 @@ export const OverviewAnalyticsDeck: React.FC<OverviewAnalyticsDeckProps> = ({
                       {src.name}
                     </span>
                     <span className="text-[var(--gsc-ink-muted)] font-mono-tabular shrink-0">
-                      · {formatRelativeTime(src.lastSyncedAt)}
+                      · {formatRelativeTime(src.lastSyncedAt, language)}
                     </span>
                   </div>
                   {isStale ? (
@@ -379,12 +442,25 @@ export const OverviewAnalyticsDeck: React.FC<OverviewAnalyticsDeckProps> = ({
                       type="button"
                       onClick={() => {
                         gscActions.syncSourceNow(src.id);
-                        emitTactileToast(`已触发同步「${src.name}」`, 'info');
+                        emitTactileToast(
+                          L({
+                            'zh-CN': `已触发同步「${src.name}」`,
+                            'zh-TW': `已觸發同步「${src.name}」`,
+                            'en-US': `Triggered sync for "${src.name}"`,
+                          }),
+                          'info'
+                        );
                       }}
                       className="cf-keycap inline-flex items-center gap-1 font-medium text-[var(--cf-orange)] hover:underline whitespace-nowrap shrink-0 cursor-pointer"
                     >
                       <RefreshCw className="h-3 w-3" strokeWidth={1.7} />
-                      <span>立即同步</span>
+                      <span>
+                        {L({
+                          'zh-CN': '立即同步',
+                          'zh-TW': '立即同步',
+                          'en-US': 'Sync now',
+                        })}
+                      </span>
                     </button>
                   ) : (
                     <span
@@ -394,7 +470,9 @@ export const OverviewAnalyticsDeck: React.FC<OverviewAnalyticsDeckProps> = ({
                           : 'text-[var(--gsc-emerald)]'
                       }`}
                     >
-                      {isSyncing ? '同步中…' : '已同步'}
+                      {isSyncing
+                        ? L({ 'zh-CN': '同步中…', 'zh-TW': '同步中…', 'en-US': 'Syncing…' })
+                        : L({ 'zh-CN': '已同步', 'zh-TW': '已同步', 'en-US': 'Synced' })}
                     </span>
                   )}
                 </div>
@@ -408,11 +486,19 @@ export const OverviewAnalyticsDeck: React.FC<OverviewAnalyticsDeckProps> = ({
       <div className="cf-panel px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 text-[12px]">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
           <span className="font-medium text-[var(--gsc-ink-primary)]">
-            当前待关注信号：
+            {L({
+              'zh-CN': '当前待关注信号：',
+              'zh-TW': '目前待關注訊號：',
+              'en-US': 'Attention Signals:',
+            })}
           </span>
           {analytics.bridgeSignals.length === 0 ? (
             <span className="text-[var(--gsc-ink-muted)]">
-              工作台结构完整，暂无核心缺口或待刷新外部源。
+              {L({
+                'zh-CN': '工作台结构完整，暂无核心缺口或待刷新外部源。',
+                'zh-TW': '工作台結構完整，暫無核心缺口或待刷新外部源。',
+                'en-US': 'Workspace is well-aligned with no open gaps or stale sources.',
+              })}
             </span>
           ) : (
             analytics.bridgeSignals.map((sig, idx) => (

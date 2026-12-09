@@ -12,9 +12,11 @@ import {
   Scale,
   Terminal,
 } from 'lucide-react';
+import { pickLang, useI18n } from '../../i18n/locale';
 import { navigate } from '../../router';
 import { gscActions } from '../../store/store';
 import type {
+  AxisType,
   ChatChecklistCard,
   ChatCodeArtifact,
   ChatComparisonMatrix,
@@ -22,12 +24,13 @@ import type {
   ChatToolCall,
 } from '../../types/gsc';
 import { ActionButton, emitTactileToast } from '../ui/Primitives';
-import { TypeIcon, getKindLabel } from '../ui/TypeIcon';
+import { TypeIcon, getAxisLabel, getKindLabel } from '../ui/TypeIcon';
 
 /* 1. 工具与边界检索轨迹卡片 */
 export const ToolTraceBlock: React.FC<{
   calls: ChatToolCall[];
 }> = ({ calls }) => {
+  const { language } = useI18n();
   const [expanded, setExpanded] = useState(false);
   const totalMs = calls.reduce((acc, c) => acc + c.latencyMs, 0);
   const warnCount = calls.filter((c) => c.status === 'warn').length;
@@ -43,11 +46,19 @@ export const ToolTraceBlock: React.FC<{
         <div className="flex items-center gap-2.5 min-w-0">
           <Terminal className="h-3.5 w-3.5 shrink-0 text-[var(--cf-blue)]" strokeWidth={1.8} />
           <span className="text-[12px] font-medium text-[var(--gsc-ink-primary)] truncate">
-            上下文边界检索与校验 · 已调用 {calls.length} 项工具
+            {pickLang(language, {
+              'zh-CN': `上下文边界检索与校验 · 已调用 ${calls.length} 项工具`,
+              'zh-TW': `上下文邊界檢索與校驗 · 已呼叫 ${calls.length} 項工具`,
+              'en-US': `Boundary retrieval & validation · ${calls.length} tool calls`,
+            })}
           </span>
           {warnCount > 0 && (
             <span className="text-[11px] font-medium text-[var(--cf-orange)] shrink-0">
-              · {warnCount} 项发现冲突/提醒
+              {pickLang(language, {
+                'zh-CN': `· ${warnCount} 项发现冲突/提醒`,
+                'zh-TW': `· ${warnCount} 項發現衝突/提醒`,
+                'en-US': `· ${warnCount} warnings`,
+              })}
             </span>
           )}
         </div>
@@ -81,7 +92,11 @@ export const ToolTraceBlock: React.FC<{
                       {call.tool}()
                     </code>
                     <span className="text-[11px] text-[var(--gsc-ink-muted)]">
-                      边界：{call.scope}
+                      {pickLang(language, {
+                        'zh-CN': `边界：${call.scope}`,
+                        'zh-TW': `邊界：${call.scope}`,
+                        'en-US': `Scope: ${call.scope}`,
+                      })}
                     </span>
                   </div>
                   <p className="text-[12px] text-[var(--gsc-ink-secondary)]">
@@ -97,8 +112,16 @@ export const ToolTraceBlock: React.FC<{
                         : 'text-[var(--gsc-emerald)]'
                     }
                   >
-                    {call.status === 'warn' ? '需留意' : '通过'}
-                    {call.hitCount !== undefined ? ` · ${call.hitCount} 命中` : ''}
+                    {call.status === 'warn'
+                      ? pickLang(language, { 'zh-CN': '需留意', 'zh-TW': '需留意', 'en-US': 'Warn' })
+                      : pickLang(language, { 'zh-CN': '通过', 'zh-TW': '通過', 'en-US': 'Pass' })}
+                    {call.hitCount !== undefined
+                      ? pickLang(language, {
+                          'zh-CN': ` · ${call.hitCount} 命中`,
+                          'zh-TW': ` · ${call.hitCount} 命中`,
+                          'en-US': ` · ${call.hitCount} hits`,
+                        })
+                      : ''}
                   </span>
                   <span className="text-[var(--gsc-ink-muted)]">{call.latencyMs}ms</span>
                 </div>
@@ -115,6 +138,7 @@ export const ToolTraceBlock: React.FC<{
 export const ComparisonMatrixBlock: React.FC<{
   comparison: ChatComparisonMatrix;
 }> = ({ comparison }) => {
+  const { language } = useI18n();
   return (
     <div className="cf-card overflow-hidden">
       <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-[var(--gsc-border)] bg-[var(--gsc-surface-muted)]/55 px-4 py-3">
@@ -135,7 +159,13 @@ export const ComparisonMatrixBlock: React.FC<{
         <table className="w-full border-collapse text-left text-[12.5px]">
           <thead>
             <tr className="border-b border-[var(--gsc-border-subtle)] bg-[var(--gsc-surface-muted)]/30 text-[11.5px] text-[var(--gsc-ink-muted)]">
-              <th className="py-2 pl-4 pr-3 font-medium w-[24%]">对比维度</th>
+              <th className="py-2 pl-4 pr-3 font-medium w-[24%]">
+                {pickLang(language, {
+                  'zh-CN': '对比维度',
+                  'zh-TW': '對比維度',
+                  'en-US': 'Dimension',
+                })}
+              </th>
               <th className="py-2 px-3 font-semibold text-[var(--gsc-ink-primary)] w-[38%]">
                 {comparison.columns[0]}
               </th>
@@ -181,7 +211,13 @@ export const ComparisonMatrixBlock: React.FC<{
 
       {comparison.verdictSummary && (
         <div className="border-t border-[var(--gsc-border-subtle)] bg-[var(--gsc-surface-muted)]/40 px-4 py-2.5 text-[12px] text-[var(--gsc-ink-secondary)]">
-          <span className="font-semibold text-[var(--gsc-ink-primary)] mr-1.5">裁决参考：</span>
+          <span className="font-semibold text-[var(--gsc-ink-primary)] mr-1.5">
+            {pickLang(language, {
+              'zh-CN': '裁决参考：',
+              'zh-TW': '裁決參考：',
+              'en-US': 'Verdict note: ',
+            })}
+          </span>
           {comparison.verdictSummary}
         </div>
       )}
@@ -193,22 +229,37 @@ export const ComparisonMatrixBlock: React.FC<{
 export const ObjectPreviewBlock: React.FC<{
   preview: ChatObjectPreview;
 }> = ({ preview }) => {
+  const { language } = useI18n();
   return (
     <div className="cf-card p-4 space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2 text-[12px] text-[var(--gsc-ink-muted)]">
           <TypeIcon kind={preview.kind} size={14} />
-          <span>结构化对象映射 · {getKindLabel(preview.kind)}</span>
+          <span>
+            {pickLang(language, {
+              'zh-CN': `结构化对象映射 · ${getKindLabel(preview.kind, language)}`,
+              'zh-TW': `結構化對象映射 · ${getKindLabel(preview.kind, language)}`,
+              'en-US': `Structured object mapping · ${getKindLabel(preview.kind, language)}`,
+            })}
+          </span>
           {preview.axis && (
             <>
               <span aria-hidden="true">·</span>
-              <span>{preview.axis}轴</span>
+              <span>
+                {getAxisLabel(preview.axis as AxisType, language)}
+              </span>
             </>
           )}
           {preview.relationsCount !== undefined && preview.relationsCount > 0 && (
             <>
               <span aria-hidden="true">·</span>
-              <span className="font-mono-tabular">{preview.relationsCount} 条证据关联</span>
+              <span className="font-mono-tabular">
+                {pickLang(language, {
+                  'zh-CN': `${preview.relationsCount} 条证据关联`,
+                  'zh-TW': `${preview.relationsCount} 條證據關聯`,
+                  'en-US': `${preview.relationsCount} evidence links`,
+                })}
+              </span>
             </>
           )}
         </div>
@@ -219,7 +270,13 @@ export const ObjectPreviewBlock: React.FC<{
             onClick={() => navigate(`/knowledge/objects/${preview.itemId}`)}
             className="inline-flex items-center gap-1 text-[11.5px] font-medium text-[var(--cf-blue)] hover:underline cursor-pointer"
           >
-            <span>查看对象详情</span>
+            <span>
+              {pickLang(language, {
+                'zh-CN': '查看对象详情',
+                'zh-TW': '查看對象詳情',
+                'en-US': 'View object',
+              })}
+            </span>
             <ExternalLink className="h-3 w-3" />
           </button>
         )}
@@ -244,7 +301,14 @@ export const ObjectPreviewBlock: React.FC<{
               <div className="font-medium text-[var(--gsc-ink-muted)] flex items-center gap-1.5">
                 <span>{f.key}</span>
                 {f.changed && (
-                  <span className="h-1.5 w-1.5 rounded-full bg-[var(--cf-orange)]" title="拟更新字段" />
+                  <span
+                    className="h-1.5 w-1.5 rounded-full bg-[var(--cf-orange)]"
+                    title={pickLang(language, {
+                      'zh-CN': '拟更新字段',
+                      'zh-TW': '擬更新欄位',
+                      'en-US': 'Proposed field update',
+                    })}
+                  />
                 )}
               </div>
               <div className="min-w-0 space-y-0.5">
@@ -274,6 +338,7 @@ export const ChecklistBlock: React.FC<{
   blockId: string;
   checklist: ChatChecklistCard;
 }> = ({ chatId, blockId, checklist }) => {
+  const { language } = useI18n();
   const doneCount = checklist.items.filter((i) => i.checked).length;
   const totalCount = checklist.items.length;
   const pct = totalCount > 0 ? Math.round((doneCount / totalCount) * 100) : 0;
@@ -293,7 +358,11 @@ export const ChecklistBlock: React.FC<{
           </div>
         </div>
         <span className="font-mono-tabular text-[12px] font-medium text-[var(--gsc-ink-primary)] shrink-0">
-          {doneCount}/{totalCount} 已核验
+          {pickLang(language, {
+            'zh-CN': `${doneCount}/${totalCount} 已核验`,
+            'zh-TW': `${doneCount}/${totalCount} 已核驗`,
+            'en-US': `${doneCount}/${totalCount} verified`,
+          })}
         </span>
       </div>
 
@@ -342,7 +411,11 @@ export const ChecklistBlock: React.FC<{
                 </span>
                 {item.priority === 'required' && !item.checked && (
                   <span className="text-[11px] font-medium text-[var(--cf-orange)] shrink-0">
-                    · 必检项
+                    {pickLang(language, {
+                      'zh-CN': '· 必检项',
+                      'zh-TW': '· 必檢項',
+                      'en-US': '· Required',
+                    })}
                   </span>
                 )}
               </div>
@@ -366,13 +439,21 @@ export const ArtifactBlock: React.FC<{
   clusterId?: string;
   artifact: ChatCodeArtifact;
 }> = ({ chatId, blockId, clusterId, artifact }) => {
+  const { language, t } = useI18n();
   const [copied, setCopied] = useState(false);
   const [expanded, setExpanded] = useState(true);
 
   const handleCopy = () => {
     navigator.clipboard?.writeText(artifact.body).catch(() => {});
     setCopied(true);
-    emitTactileToast(`已复制「${artifact.title}」内容`, 'success');
+    emitTactileToast(
+      pickLang(language, {
+        'zh-CN': `已复制「${artifact.title}」内容`,
+        'zh-TW': `已複製「${artifact.title}」內容`,
+        'en-US': `Copied "${artifact.title}"`,
+      }),
+      'success'
+    );
     window.setTimeout(() => setCopied(false), 1500);
   };
 
@@ -389,7 +470,14 @@ export const ArtifactBlock: React.FC<{
       clusterId,
     });
     if (newItemId) {
-      emitTactileToast('已沉淀为原始材料，可在资料库随时查阅', 'success');
+      emitTactileToast(
+        pickLang(language, {
+          'zh-CN': '已沉淀为原始材料，可在资料库随时查阅',
+          'zh-TW': '已沉澱為原始材料，可在資料庫隨時查閱',
+          'en-US': 'Saved as raw material in your Library',
+        }),
+        'success'
+      );
     }
   };
 
@@ -423,7 +511,7 @@ export const ArtifactBlock: React.FC<{
             ) : (
               <Copy className="h-3 w-3" />
             )}
-            <span>{copied ? '已复制' : '复制'}</span>
+            <span>{copied ? t.common.copied : t.common.copy}</span>
           </button>
 
           <ActionButton
@@ -432,7 +520,19 @@ export const ArtifactBlock: React.FC<{
             onClick={handleSaveAsRaw}
           >
             <Database className="h-3 w-3 text-[var(--cf-blue)]" />
-            <span>{artifact.savedItemId ? '查看已存材料' : '沉淀为材料'}</span>
+            <span>
+              {artifact.savedItemId
+                ? pickLang(language, {
+                    'zh-CN': '查看已存材料',
+                    'zh-TW': '查看已存材料',
+                    'en-US': 'View saved material',
+                  })
+                : pickLang(language, {
+                    'zh-CN': '沉淀为材料',
+                    'zh-TW': '沉澱為材料',
+                    'en-US': 'Save as material',
+                  })}
+            </span>
           </ActionButton>
         </div>
       </div>

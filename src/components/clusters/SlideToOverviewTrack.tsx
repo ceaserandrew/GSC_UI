@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ArrowRight, BookOpen, ChevronsRight } from 'lucide-react';
+import { pickLang, useI18n } from '../../i18n/locale';
 
 interface SlideToOverviewTrackProps {
   isOpen: boolean;
@@ -14,8 +15,18 @@ const TRIGGER_RATIO = 0.82;
 export const SlideToOverviewTrack: React.FC<SlideToOverviewTrackProps> = ({
   isOpen,
   onUnlock,
-  label = '右滑打开详细 Overview 文档',
+  label,
 }) => {
+  const { language } = useI18n();
+  const L = (m: { 'zh-CN': string; 'zh-TW': string; 'en-US': string }) => pickLang(language, m);
+  const resolvedLabel =
+    label ??
+    L({
+      'zh-CN': '右滑打开详细 Overview 文档',
+      'zh-TW': '右滑打開詳細 Overview 文件',
+      'en-US': 'Slide right for Overview doc',
+    });
+
   const trackRef = useRef<HTMLDivElement>(null);
   const [dragging, setDragging] = useState(false);
   const [progress, setProgress] = useState(0); // 0..1
@@ -87,17 +98,21 @@ export const SlideToOverviewTrack: React.FC<SlideToOverviewTrackProps> = ({
   const isReady = progress >= TRIGGER_RATIO;
 
   const displayHint = unlockedFlash
-    ? '正在展开 Overview…'
+    ? L({ 'zh-CN': '正在展开 Overview…', 'zh-TW': '正在展開 Overview…', 'en-US': 'Opening Overview…' })
     : isReady
-    ? '松开进入完整 Overview'
-    : label;
+    ? L({ 'zh-CN': '松开进入完整 Overview', 'zh-TW': '鬆開進入完整 Overview', 'en-US': 'Release to open Overview' })
+    : resolvedLabel;
 
   return (
     <div
       ref={trackRef}
       className="gsc-slider-track relative flex h-[38px] w-full sm:w-[280px] items-center rounded-[12px] p-1 select-none overflow-hidden"
       role="group"
-      aria-label="滑动进入项目详细 Overview 文档"
+      aria-label={L({
+        'zh-CN': '滑动进入项目详细 Overview 文档',
+        'zh-TW': '滑動進入專案詳細 Overview 文件',
+        'en-US': 'Slide to open detailed project Overview document',
+      })}
     >
       {/* Dynamic progress fill */}
       <div
@@ -138,8 +153,16 @@ export const SlideToOverviewTrack: React.FC<SlideToOverviewTrackProps> = ({
         onPointerCancel={handlePointerUp}
         onDoubleClick={triggerOpen}
         onKeyDown={handleKeyDown}
-        title="按住向右拖动打开详细 Overview（支持双击或回车快捷打开）"
-        aria-label="向右拖动滑块进入 Overview 文档"
+        title={L({
+          'zh-CN': '按住向右拖动打开详细 Overview（支持双击或回车快捷打开）',
+          'zh-TW': '按住向右拖動打開詳細 Overview（支援雙擊或 Enter 快捷打開）',
+          'en-US': 'Drag right to open Overview (or double-click / press Enter)',
+        })}
+        aria-label={L({
+          'zh-CN': '向右拖动滑块进入 Overview 文档',
+          'zh-TW': '向右拖動滑塊進入 Overview 文件',
+          'en-US': 'Drag slider right to open Overview document',
+        })}
         className={`absolute left-1 top-1 z-20 flex h-[30px] w-[30px] items-center justify-center rounded-[8px] border cursor-grab active:cursor-grabbing touch-none ${
           dragging ? '' : 'transition-transform duration-200 [transition-timing-function:cubic-bezier(0.22,1,0.36,1)]'
         } ${

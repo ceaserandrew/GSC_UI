@@ -19,6 +19,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
+import { pickLang, useI18n, type AppLanguage } from '../../i18n/locale';
 import { navigate } from '../../router';
 import { gscActions, useGscStore } from '../../store/store';
 import type { Item, PipelinePresetId, Proposal } from '../../types/gsc';
@@ -26,7 +27,7 @@ import {
   classifyIntakeFile,
   formatBytes,
   getPipelinePreset,
-  PIPELINE_PRESETS,
+  getPipelinePresets,
   readBrowserFileForIntake,
   runCanonicalPipeline,
   type IntakeTrack,
@@ -100,31 +101,47 @@ const SAMPLE_RFC_MD = `# RFC-024: Agent 上下文交接协议瘦身方案
 ## 影响范围
 需要同步调整 Cursor MCP 读接口与浏览器扩展自动归档规则。`;
 
-const PASTE_TEMPLATES: Array<{
+function getPasteTemplates(language: AppLanguage): Array<{
   label: string;
   title: string;
   body: string;
   pipelineId: PipelinePresetId;
-}> = [
-  {
-    label: '访谈实证模板',
-    title: '线下体验店客户访谈实录',
-    pipelineId: 'interview_evidence',
-    body: `[00:03:12] 访谈对象：门店资深顾问\n核心观察：\n- 试睡超过 5 分钟的用户中，超过六成率先询问售后与搬运方案。\n- 仅展示硬件参数表会导致转化犹豫期拉长。\n待核验：是否需要在预约页置顶“免费旧床回收”权益。`,
-  },
-  {
-    label: '产品决策草稿',
-    title: 'V2 知识入库双轨策略评审',
-    pipelineId: 'product_decision',
-    body: `目标约束：既要保留品牌视觉资产的原文件清晰度，又要防止凌乱原稿污染语义检索。\n拟定决策：视觉资产走云端引用，纯文本与表格经标准口径流水线清洗后销毁临时原稿。\n风险边界：流水线输出结果必须经过人工裁决确认才可写入正式库。`,
-  },
-  {
-    label: '周会纪要模板',
-    title: '周五跨团队对齐会纪要',
-    pipelineId: 'fact_brief',
-    body: `参会方：产品、算法、硬件供应链\n已确认结论：\n1. 下周优先上线供应链交期预测口径。\n2. 浏览器扩展离线队列默认保留 7 天。\n遗留待查：华东仓 Q4 安全库存系数尚缺最新实盘数据。`,
-  },
-];
+}> {
+  const L = (map: { 'zh-CN': string; 'zh-TW': string; 'en-US': string }) =>
+    pickLang(language, map);
+  return [
+    {
+      label: L({ 'zh-CN': '访谈实证模板', 'zh-TW': '訪談實證範本', 'en-US': 'Interview template' }),
+      title: L({ 'zh-CN': '线下体验店客户访谈实录', 'zh-TW': '線下體驗店客戶訪談實錄', 'en-US': 'In-store Customer Interview Log' }),
+      pipelineId: 'interview_evidence',
+      body: L({
+        'zh-CN': `[00:03:12] 访谈对象：门店资深顾问\n核心观察：\n- 试睡超过 5 分钟的用户中，超过六成率先询问售后与搬运方案。\n- 仅展示硬件参数表会导致转化犹豫期拉长。\n待核验：是否需要在预约页置顶“免费旧床回收”权益。`,
+        'zh-TW': `[00:03:12] 訪談對象：門市資深顧問\n核心觀察：\n- 試睡超過 5 分鐘的用戶中，超過六成率先詢問售後與搬運方案。\n- 僅展示硬體參數表會導致轉化猶豫期拉長。\n待核驗：是否需要在預約頁置頂「免費舊床回收」權益。`,
+        'en-US': `[00:03:12] Participant: Senior Store Advisor\nKey Observations:\n- Over 60% of customers who tested >5 mins asked about removal & after-sales first.\n- Spec-sheet-only posters lengthen the decision cycle.\nTo Verify: Feature "Free Old Mattress Pickup" at the top of the booking page.`,
+      }),
+    },
+    {
+      label: L({ 'zh-CN': '产品决策草稿', 'zh-TW': '產品決策草稿', 'en-US': 'Product decision draft' }),
+      title: L({ 'zh-CN': 'V2 知识入库双轨策略评审', 'zh-TW': 'V2 知識入庫雙軌策略評審', 'en-US': 'V2 Dual-Track Ingestion Review' }),
+      pipelineId: 'product_decision',
+      body: L({
+        'zh-CN': `目标约束：既要保留品牌视觉资产的原文件清晰度，又要防止凌乱原稿污染语义检索。\n拟定决策：视觉资产走云端引用，纯文本与表格经标准口径流水线清洗后销毁临时原稿。\n风险边界：流水线输出结果必须经过你确认后才可写入正式库。`,
+        'zh-TW': `目標約束：既要保留品牌視覺資產的原檔案清晰度，又要防止凌亂原稿污染語意檢索。\n擬定決策：視覺資產走雲端引用，純文字與表格經標準口徑流水線清洗後銷毀臨時原稿。\n風險邊界：流水線輸出結果必須經過你確認後才可寫入正式庫。`,
+        'en-US': `Goal & Constraints: Preserve lossless fidelity for brand visual assets while keeping raw text clutter out of semantic search.\nProposed Decision: Route visuals to cloud storage and pass text/tables through the canonical pipeline before purging temporary raw files.\nGuardrail: Pipeline outputs require confirmation before entering the canonical store.`,
+      }),
+    },
+    {
+      label: L({ 'zh-CN': '周会纪要模板', 'zh-TW': '週會紀要範本', 'en-US': 'Weekly sync template' }),
+      title: L({ 'zh-CN': '周五跨团队对齐会纪要', 'zh-TW': '週五跨團隊對齊會紀要', 'en-US': 'Friday Cross-Team Alignment Minutes' }),
+      pipelineId: 'fact_brief',
+      body: L({
+        'zh-CN': `参会方：产品、算法、硬件供应链\n已确认结论：\n1. 下周优先上线供应链交期预测口径。\n2. 浏览器扩展离线队列默认保留 7 天。\n遗留待查：华东仓 Q4 安全库存系数尚缺最新实盘数据。`,
+        'zh-TW': `參會方：產品、演算法、硬體供應鏈\n已確認結論：\n1. 下週優先上線供應鏈交期預測口徑。\n2. 瀏覽器擴充功能離線佇列預設保留 7 天。\n遺留待查：華東倉 Q4 安全庫存係數尚缺最新實盤資料。`,
+        'en-US': `Attendees: Product, Algorithms, Hardware Supply Chain\nConfirmed:\n1. Ship lead-time forecasting canonical template next week.\n2. Keep browser extension offline queue for 7 days by default.\nOpen Check: Missing latest Q4 safety-stock figures for East China warehouse.`,
+      }),
+    },
+  ];
+}
 
 function stripExtension(name: string): string {
   return name.replace(/\.[^/.]+$/, '').trim() || name;
@@ -144,6 +161,13 @@ function getFileVisualIcon(fileName: string, isVisual: boolean) {
 
 export const GlobalAddMaterialModal: React.FC = () => {
   const store = useGscStore();
+  const { language } = useI18n();
+  const L = (map: { 'zh-CN': string; 'zh-TW': string; 'en-US': string }) =>
+    pickLang(language, map);
+
+  const pipelinePresets = useMemo(() => getPipelinePresets(language), [language]);
+  const pasteTemplates = useMemo(() => getPasteTemplates(language), [language]);
+
   const isOpen = store.addMaterialModalOpen;
 
   const [targetClusterId, setTargetClusterId] = useState<string>('');
@@ -232,13 +256,20 @@ export const GlobalAddMaterialModal: React.FC = () => {
       rawText: activeItem.textContent,
       pipelineId: activeItem.pipelineId,
       clusterName: targetCluster?.name,
+      language,
     });
     const editedTitle = activeItem.customTitle.trim();
     return {
       ...base,
-      title: editedTitle ? `${editedTitle}（标准口径）` : base.title,
+      title: editedTitle
+        ? L({
+            'zh-CN': `${editedTitle}（标准口径）`,
+            'zh-TW': `${editedTitle}（標準口徑）`,
+            'en-US': `${editedTitle} (Canonical)`,
+          })
+        : base.title,
     };
-  }, [activeItem, targetCluster?.name]);
+  }, [activeItem, targetCluster?.name, language]);
 
   if (!mounted) return null;
 
@@ -258,8 +289,8 @@ export const GlobalAddMaterialModal: React.FC = () => {
     const nextItems: QueuedIntakeFile[] = [];
     for (const file of files) {
       try {
-        const parsed = await readBrowserFileForIntake(file);
-        const cls = classifyIntakeFile(parsed.fileName, parsed.mimeType);
+        const parsed = await readBrowserFileForIntake(file, language);
+        const cls = classifyIntakeFile(parsed.fileName, parsed.mimeType, language);
         nextItems.push({
           localId: `q_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
           fileName: parsed.fileName,
@@ -276,7 +307,13 @@ export const GlobalAddMaterialModal: React.FC = () => {
           pipelineId: cls.suggestedPipelineId,
         });
       } catch {
-        setReadError(`文件「${file.name}」读取失败，请确认文件可读后重试。`);
+        setReadError(
+          L({
+            'zh-CN': `文件「${file.name}」读取失败，请确认文件可读后重试。`,
+            'zh-TW': `檔案「${file.name}」讀取失敗，請確認檔案可讀後重試。`,
+            'en-US': `Failed to read "${file.name}". Please ensure the file is readable and try again.`,
+          })
+        );
       }
     }
 
@@ -288,13 +325,13 @@ export const GlobalAddMaterialModal: React.FC = () => {
     const nowTag = Date.now().toString(36);
     if (pack === 'dual') {
       const svgUri = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(SAMPLE_LOGO_SVG)}`;
-      const logoCls = classifyIntakeFile('gsc-brand-logo.svg', 'image/svg+xml');
-      const mdCls = classifyIntakeFile('Q4-智能床垫门店访谈原稿.md', 'text/markdown');
+      const logoCls = classifyIntakeFile('gsc-brand-logo.svg', 'image/svg+xml', language);
+      const mdCls = classifyIntakeFile('Q4-智能床垫门店访谈原稿.md', 'text/markdown', language);
       appendQueuedItems([
         {
           localId: `q_demo_logo_${nowTag}`,
           fileName: 'gsc-brand-logo.svg',
-          customTitle: 'GSC 品牌主标识 SVG',
+          customTitle: L({ 'zh-CN': 'GSC 品牌主标识 SVG', 'zh-TW': 'GSC 品牌主識別 SVG', 'en-US': 'GSC Brand Logo SVG' }),
           mimeType: 'image/svg+xml',
           fileSizeBytes: SAMPLE_LOGO_SVG.length,
           previewDataUrl: svgUri,
@@ -309,7 +346,7 @@ export const GlobalAddMaterialModal: React.FC = () => {
         {
           localId: `q_demo_md_${nowTag}`,
           fileName: 'Q4-智能床垫门店访谈原稿.md',
-          customTitle: 'Q4 智能床垫门店访谈实录',
+          customTitle: L({ 'zh-CN': 'Q4 智能床垫门店访谈实录', 'zh-TW': 'Q4 智慧床墊門市訪談實錄', 'en-US': 'Q4 Smart Mattress Store Interview' }),
           mimeType: 'text/markdown',
           fileSizeBytes: new Blob([SAMPLE_INTERVIEW_MD]).size,
           textContent: SAMPLE_INTERVIEW_MD,
@@ -322,12 +359,12 @@ export const GlobalAddMaterialModal: React.FC = () => {
     }
 
     if (pack === 'csv') {
-      const csvCls = classifyIntakeFile('Q4_门店试睡转化指标.csv', 'text/csv');
+      const csvCls = classifyIntakeFile('Q4_门店试睡转化指标.csv', 'text/csv', language);
       appendQueuedItems([
         {
           localId: `q_demo_csv_${nowTag}`,
           fileName: 'Q4_门店试睡转化指标.csv',
-          customTitle: 'Q4 门店试睡与旧床询问转化指标',
+          customTitle: L({ 'zh-CN': 'Q4 门店试睡与旧床询问转化指标', 'zh-TW': 'Q4 門市試睡與舊床詢問轉化指標', 'en-US': 'Q4 Store Trial & Conversion Metrics' }),
           mimeType: 'text/csv',
           fileSizeBytes: new Blob([SAMPLE_METRICS_CSV]).size,
           textContent: SAMPLE_METRICS_CSV,
@@ -339,12 +376,12 @@ export const GlobalAddMaterialModal: React.FC = () => {
       return;
     }
 
-    const rfcCls = classifyIntakeFile('RFC-024-Agent交接协议瘦身.md', 'text/markdown');
+    const rfcCls = classifyIntakeFile('RFC-024-Agent交接协议瘦身.md', 'text/markdown', language);
     appendQueuedItems([
       {
         localId: `q_demo_rfc_${nowTag}`,
         fileName: 'RFC-024-Agent交接协议瘦身.md',
-        customTitle: 'RFC-024 Agent 交接协议瘦身方案',
+        customTitle: L({ 'zh-CN': 'RFC-024 Agent 交接协议瘦身方案', 'zh-TW': 'RFC-024 Agent 交接協議瘦身方案', 'en-US': 'RFC-024 Slim Agent Handoff Protocol' }),
         mimeType: 'text/markdown',
         fileSizeBytes: new Blob([SAMPLE_RFC_MD]).size,
         textContent: SAMPLE_RFC_MD,
@@ -358,7 +395,10 @@ export const GlobalAddMaterialModal: React.FC = () => {
   const handleAddPastedText = () => {
     const body = pasteBody.trim();
     if (!body) return;
-    const cleanName = (pasteTitle.trim() || '手写资料片段').replace(/\.md$/i, '');
+    const cleanName = (
+      pasteTitle.trim() ||
+      L({ 'zh-CN': '手写资料片段', 'zh-TW': '手寫資料片段', 'en-US': 'Pasted note snippet' })
+    ).replace(/\.md$/i, '');
     const fileName = `${cleanName}.md`;
     appendQueuedItems([
       {
@@ -369,7 +409,11 @@ export const GlobalAddMaterialModal: React.FC = () => {
         fileSizeBytes: new Blob([body]).size,
         textContent: body,
         track: 'pipeline_canonical',
-        autoReason: '手动速录文本 · 口径化流水线',
+        autoReason: L({
+          'zh-CN': '手动速录文本 · 口径化流水线',
+          'zh-TW': '手動速錄文字 · 口徑化流水線',
+          'en-US': 'Pasted note · Canonical pipeline',
+        }),
         pipelineId: pastePipeline,
       },
     ]);
@@ -385,14 +429,31 @@ export const GlobalAddMaterialModal: React.FC = () => {
     try {
       hostname = new URL(normalizedUrl).hostname.replace(/^www\./, '');
     } catch {
-      setReadError('请输入有效的网页 URL（如 https://example.com/article）。');
+      setReadError(
+        L({
+          'zh-CN': '请输入有效的网页 URL（如 https://example.com/article）。',
+          'zh-TW': '請輸入有效的網頁 URL（如 https://example.com/article）。',
+          'en-US': 'Please enter a valid web URL (e.g., https://example.com/article).',
+        })
+      );
       return;
     }
     setReadError(null);
-    const derivedTitle = urlTitle.trim() || `${hostname} 网页摘录`;
+    const derivedTitle =
+      urlTitle.trim() ||
+      L({
+        'zh-CN': `${hostname} 网页摘录`,
+        'zh-TW': `${hostname} 網頁摘錄`,
+        'en-US': `${hostname} Web Clip`,
+      });
+    const presetName = getPipelinePreset(urlPipeline, language).name;
     const body =
       urlExcerpt.trim() ||
-      `网页来源：${normalizedUrl}\n摘要说明：已通过 GSC 网页摘录器捕获该页面核心语义，交由「${getPipelinePreset(urlPipeline).name}」整理为标准化背景资料。`;
+      L({
+        'zh-CN': `网页来源：${normalizedUrl}\n摘要说明：已通过 GSC 网页摘录器捕获该页面核心语义，交由「${presetName}」整理为标准化背景资料。`,
+        'zh-TW': `網頁來源：${normalizedUrl}\n摘要說明：已透過 GSC 網頁摘錄器捕獲該頁面核心語意，交由「${presetName}」整理為標準化背景資料。`,
+        'en-US': `Source URL: ${normalizedUrl}\nNote: Captured via GSC Web Clipper and routed to "${presetName}" for canonical normalization.`,
+      });
 
     appendQueuedItems([
       {
@@ -404,7 +465,11 @@ export const GlobalAddMaterialModal: React.FC = () => {
         textContent: body,
         sourceUrl: normalizedUrl,
         track: 'pipeline_canonical',
-        autoReason: `网页来源 (${hostname}) · 口径化流水线`,
+        autoReason: L({
+          'zh-CN': `网页来源 (${hostname}) · 口径化流水线`,
+          'zh-TW': `網頁來源 (${hostname}) · 口徑化流水線`,
+          'en-US': `Web source (${hostname}) · Canonical pipeline`,
+        }),
         pipelineId: urlPipeline,
       },
     ]);
@@ -470,7 +535,7 @@ export const GlobalAddMaterialModal: React.FC = () => {
           });
           pipelineResults.push({
             ...res,
-            pipelineName: getPipelinePreset(entry.pipelineId).name,
+            pipelineName: getPipelinePreset(entry.pipelineId, language).name,
           });
         }
       });
@@ -506,7 +571,11 @@ export const GlobalAddMaterialModal: React.FC = () => {
       gscActions.adjudicateProposal(p.id, 'accepted');
     });
     emitTactileToast(
-      `已全部采用 ${pendingPipelineProposals.length} 份口径文档并清理临时原件`,
+      L({
+        'zh-CN': `已全部采用 ${pendingPipelineProposals.length} 份口径文档并清理临时原件`,
+        'zh-TW': `已全部採用 ${pendingPipelineProposals.length} 份口徑文件並清理臨時原件`,
+        'en-US': `Accepted all ${pendingPipelineProposals.length} canonical docs and purged temporary raw files`,
+      }),
       'success'
     );
   };
@@ -514,7 +583,14 @@ export const GlobalAddMaterialModal: React.FC = () => {
   const handleCopyUri = (uri: string) => {
     navigator.clipboard?.writeText(uri).catch(() => {});
     setCopiedUri(uri);
-    emitTactileToast('云端引用地址已复制到剪贴板', 'success');
+    emitTactileToast(
+      L({
+        'zh-CN': '云端引用地址已复制到剪贴板',
+        'zh-TW': '雲端引用位址已複製到剪貼簿',
+        'en-US': 'Cloud asset URI copied to clipboard',
+      }),
+      'success'
+    );
     window.setTimeout(() => setCopiedUri((c) => (c === uri ? null : c)), 1600);
   };
 
@@ -525,12 +601,28 @@ export const GlobalAddMaterialModal: React.FC = () => {
         <div
           className="inline-flex items-center gap-1 rounded-[8px] border border-[var(--gsc-border)] bg-[var(--gsc-surface-muted)] p-1"
           role="tablist"
-          aria-label="选择资料导入方式"
+          aria-label={L({
+            'zh-CN': '选择资料导入方式',
+            'zh-TW': '選擇資料匯入方式',
+            'en-US': 'Select material intake mode',
+          })}
         >
           {[
-            { id: 'file' as IntakeMode, label: '本地文件', icon: FileUp },
-            { id: 'paste' as IntakeMode, label: '粘贴文本', icon: FileText },
-            { id: 'url' as IntakeMode, label: '网页摘录', icon: Globe },
+            {
+              id: 'file' as IntakeMode,
+              label: L({ 'zh-CN': '本地文件', 'zh-TW': '本地檔案', 'en-US': 'Local files' }),
+              icon: FileUp,
+            },
+            {
+              id: 'paste' as IntakeMode,
+              label: L({ 'zh-CN': '粘贴文本', 'zh-TW': '貼上文字', 'en-US': 'Paste text' }),
+              icon: FileText,
+            },
+            {
+              id: 'url' as IntakeMode,
+              label: L({ 'zh-CN': '网页摘录', 'zh-TW': '網頁摘錄', 'en-US': 'Web clip' }),
+              icon: Globe,
+            },
           ].map((tab) => {
             const Icon = tab.icon;
             const active = intakeMode === tab.id;
@@ -550,7 +642,7 @@ export const GlobalAddMaterialModal: React.FC = () => {
                     : 'text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)]'
                 }`}
               >
-                <Icon className="h-3.5 w-3.5" strokeWidth={1.6} />
+                <Icon className="h-3.5 w-3.5 shrink-0" strokeWidth={1.6} />
                 <span>{tab.label}</span>
               </button>
             );
@@ -559,14 +651,16 @@ export const GlobalAddMaterialModal: React.FC = () => {
 
         {/* 快速演示样本入口 */}
         <div className="flex flex-wrap items-center gap-1.5">
-          <span className="text-[11.5px] text-[var(--gsc-ink-muted)] mr-1">快速试样：</span>
+          <span className="text-[11.5px] text-[var(--gsc-ink-muted)] mr-1 whitespace-nowrap">
+            {L({ 'zh-CN': '快速试样：', 'zh-TW': '快速試樣：', 'en-US': 'Samples:' })}
+          </span>
           <button
             type="button"
             onClick={() => handleLoadSamplePack('dual')}
             className="inline-flex items-center gap-1 rounded-[6px] border border-[var(--gsc-border)] bg-[var(--gsc-surface)] px-2.5 py-1 text-[11.5px] font-medium text-[var(--gsc-ink-secondary)] hover:border-[var(--gsc-tau)]/60 hover:text-[var(--gsc-ink-primary)] cursor-pointer transition-colors whitespace-nowrap"
           >
             <Sparkles className="h-3 w-3 text-[var(--gsc-tau)]" strokeWidth={1.6} />
-            <span>双轨混排示例</span>
+            <span>{L({ 'zh-CN': '双轨混排示例', 'zh-TW': '雙軌混排範例', 'en-US': 'Dual-track pack' })}</span>
           </button>
           <button
             type="button"
@@ -574,7 +668,7 @@ export const GlobalAddMaterialModal: React.FC = () => {
             className="inline-flex items-center gap-1 rounded-[6px] border border-[var(--gsc-border)] bg-[var(--gsc-surface)] px-2.5 py-1 text-[11.5px] font-medium text-[var(--gsc-ink-secondary)] hover:border-[var(--cf-orange)]/60 hover:text-[var(--gsc-ink-primary)] cursor-pointer transition-colors whitespace-nowrap"
           >
             <FileSpreadsheet className="h-3 w-3 text-[var(--cf-orange)]" strokeWidth={1.6} />
-            <span>CSV 转化表</span>
+            <span>{L({ 'zh-CN': 'CSV 转化表', 'zh-TW': 'CSV 轉化表', 'en-US': 'CSV metrics' })}</span>
           </button>
           <button
             type="button"
@@ -582,7 +676,7 @@ export const GlobalAddMaterialModal: React.FC = () => {
             className="inline-flex items-center gap-1 rounded-[6px] border border-[var(--gsc-border)] bg-[var(--gsc-surface)] px-2.5 py-1 text-[11.5px] font-medium text-[var(--gsc-ink-secondary)] hover:border-[var(--cf-blue)]/60 hover:text-[var(--gsc-ink-primary)] cursor-pointer transition-colors whitespace-nowrap"
           >
             <FileCode2 className="h-3 w-3 text-[var(--cf-blue)]" strokeWidth={1.6} />
-            <span>RFC 方案</span>
+            <span>{L({ 'zh-CN': 'RFC 方案', 'zh-TW': 'RFC 方案', 'en-US': 'RFC spec' })}</span>
           </button>
         </div>
       </div>
@@ -629,10 +723,18 @@ export const GlobalAddMaterialModal: React.FC = () => {
               </div>
               <div className="space-y-1">
                 <div className="text-[14.5px] font-semibold text-[var(--gsc-ink-primary)]">
-                  拖拽文件到此，或从本机批量选取
+                  {L({
+                    'zh-CN': '拖拽文件到此，或从本机批量选取',
+                    'zh-TW': '拖曳檔案到此，或從本機批次選取',
+                    'en-US': 'Drop files here or browse from your device',
+                  })}
                 </div>
                 <p className="text-[12.5px] text-[var(--gsc-ink-muted)]">
-                  支持一次拖入多类混合资料，系统将自动识别格式并分配处理轨道
+                  {L({
+                    'zh-CN': '支持一次拖入多类混合资料，系统将自动识别格式并分配处理轨道',
+                    'zh-TW': '支援一次拖入多類混合資料，系統將自動識別格式並分配處理軌道',
+                    'en-US': 'Drop mixed formats together; GSC detects file types and routes each to the right track.',
+                  })}
                 </p>
               </div>
               <ActionButton
@@ -641,32 +743,49 @@ export const GlobalAddMaterialModal: React.FC = () => {
                 onClick={() => fileInputRef.current?.click()}
               >
                 <Plus className="h-3.5 w-3.5" strokeWidth={1.6} />
-                <span>选取本机文件</span>
+                <span>{L({ 'zh-CN': '选取本机文件', 'zh-TW': '選取本機檔案', 'en-US': 'Choose files' })}</span>
               </ActionButton>
             </div>
           </div>
 
-          {/* 双轨能力说明条（仅非紧凑空白态展示） */}
           {!compact && (
             <div className="grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 md:divide-x divide-[var(--gsc-border)] rounded-[10px] border border-[var(--gsc-border)] bg-[var(--gsc-surface)]">
               <div className="p-4 space-y-1.5">
                 <div className="flex items-center gap-2 text-[12.5px] font-semibold text-[var(--gsc-ink-primary)]">
                   <Cloud className="h-4 w-4 text-[var(--cf-blue)]" strokeWidth={1.6} />
-                  <span>轨道 A · 云端视觉资产托管</span>
+                  <span>
+                    {L({
+                      'zh-CN': '轨道 A · 云端视觉资产托管',
+                      'zh-TW': '軌道 A · 雲端視覺資產託管',
+                      'en-US': 'Track A · Cloud Visual Hosting',
+                    })}
+                  </span>
                 </div>
                 <p className="text-[12px] leading-relaxed text-[var(--gsc-ink-secondary)]">
-                  针对 SVG / PNG / JPG / WebP 等视觉物料保留高保真云端原件，生成{' '}
-                  <span className="font-mono-tabular text-[var(--gsc-ink-primary)]">gsc://</span>{' '}
-                  引用地址并支持棋盘格/深浅底板校验。
+                  {L({
+                    'zh-CN': '针对 SVG / PNG / JPG / WebP 等视觉物料保留高保真云端原件，生成 gsc:// 引用地址并支持棋盘格/深浅底板校验。',
+                    'zh-TW': '針對 SVG / PNG / JPG / WebP 等視覺物料保留高保真雲端原件，生成 gsc:// 引用位址並支援棋盤格/深淺底板校驗。',
+                    'en-US': 'Keeps lossless originals for SVG/PNG/JPG/WebP, issues gsc:// URIs, and previews on checkerboard/light/dark backdrops.',
+                  })}
                 </p>
               </div>
               <div className="p-4 space-y-1.5">
                 <div className="flex items-center gap-2 text-[12.5px] font-semibold text-[var(--gsc-ink-primary)]">
                   <GitBranch className="h-4 w-4 text-[var(--gsc-tau)]" strokeWidth={1.6} />
-                  <span>轨道 B · 口径化流水线与原件清理</span>
+                  <span>
+                    {L({
+                      'zh-CN': '轨道 B · 口径化流水线与原件清理',
+                      'zh-TW': '軌道 B · 口徑化流水線與原件清理',
+                      'en-US': 'Track B · Canonical Pipeline & Purge',
+                    })}
+                  </span>
                 </div>
                 <p className="text-[12px] leading-relaxed text-[var(--gsc-ink-secondary)]">
-                  针对 Markdown / TXT / CSV / JSON 剥离时间轴与格式噪音，映射为统一口径文档，经人工裁决采纳后安全销毁临时原件。
+                  {L({
+                    'zh-CN': '针对 Markdown / TXT / CSV / JSON 剥离时间轴与格式噪音，映射为统一口径文档，经你采纳确认后安全销毁临时原件。',
+                    'zh-TW': '針對 Markdown / TXT / CSV / JSON 剝離時間軸與格式雜訊，映射為統一口徑文件，經你採納確認後安全銷毀臨時原件。',
+                    'en-US': 'Strips timestamps and noise from Markdown/TXT/CSV/JSON into canonical docs, then purges temp originals once confirmed.',
+                  })}
                 </p>
               </div>
             </div>
@@ -678,10 +797,10 @@ export const GlobalAddMaterialModal: React.FC = () => {
         <div className="rounded-[10px] border border-[var(--gsc-border)] bg-[var(--gsc-surface)] p-4 space-y-3.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-[12.5px] font-semibold text-[var(--gsc-ink-primary)]">
-              速录文本与会议纪要
+              {L({ 'zh-CN': '速录文本与会议纪要', 'zh-TW': '速錄文字與會議紀要', 'en-US': 'Notes & meeting transcripts' })}
             </span>
             <div className="flex flex-wrap items-center gap-1.5">
-              {PASTE_TEMPLATES.map((tpl) => (
+              {pasteTemplates.map((tpl) => (
                 <button
                   key={tpl.label}
                   type="button"
@@ -692,7 +811,11 @@ export const GlobalAddMaterialModal: React.FC = () => {
                   }}
                   className="rounded-[5px] border border-[var(--gsc-border)] bg-[var(--gsc-surface-muted)]/60 px-2 py-1 text-[11px] text-[var(--gsc-ink-secondary)] hover:border-[var(--gsc-border-strong)] hover:text-[var(--gsc-ink-primary)] cursor-pointer transition-colors"
                 >
-                  填入{tpl.label}
+                  {L({
+                    'zh-CN': `填入${tpl.label}`,
+                    'zh-TW': `填入${tpl.label}`,
+                    'en-US': `Use ${tpl.label}`,
+                  })}
                 </button>
               ))}
             </div>
@@ -703,16 +826,20 @@ export const GlobalAddMaterialModal: React.FC = () => {
               type="text"
               value={pasteTitle}
               onChange={(e) => setPasteTitle(e.target.value)}
-              placeholder="文档标题（如：Q4 供应链评审纪要）"
+              placeholder={L({
+                'zh-CN': '文档标题（如：Q4 供应链评审纪要）',
+                'zh-TW': '文件標題（如：Q4 供應鏈評審紀要）',
+                'en-US': 'Document title (e.g., Q4 Supply Chain Review)',
+              })}
               className="cf-input-well sm:col-span-7 h-9 rounded-[7px] border border-[var(--gsc-border)] bg-[var(--gsc-surface-muted)]/50 px-3 text-[13px] text-[var(--gsc-ink-primary)] focus:outline-none focus:border-[var(--cf-orange)]"
             />
             <select
               value={pastePipeline}
               onChange={(e) => setPastePipeline(e.target.value as PipelinePresetId)}
-              aria-label="选择目标口径模板"
+              aria-label={L({ 'zh-CN': '选择目标口径模板', 'zh-TW': '選擇目標口徑範本', 'en-US': 'Select canonical preset' })}
               className="cf-input-well sm:col-span-5 h-9 rounded-[7px] border border-[var(--gsc-border)] bg-[var(--gsc-surface-muted)]/50 px-2.5 text-[12.5px] text-[var(--gsc-ink-primary)] focus:outline-none focus:border-[var(--cf-orange)]"
             >
-              {PIPELINE_PRESETS.map((p) => (
+              {pipelinePresets.map((p) => (
                 <option key={p.id} value={p.id}>
                   {p.name}
                 </option>
@@ -724,13 +851,21 @@ export const GlobalAddMaterialModal: React.FC = () => {
             rows={compact ? 5 : 7}
             value={pasteBody}
             onChange={(e) => setPasteBody(e.target.value)}
-            placeholder="直接粘贴凌乱的会议原话、零散记录、客户反馈或 Markdown 草稿，稍后可在右侧预览台实时查看清洗效果…"
+            placeholder={L({
+              'zh-CN': '直接粘贴凌乱的会议原话、零散记录、客户反馈或 Markdown 草稿，稍后可在右侧预览台实时查看清洗效果…',
+              'zh-TW': '直接貼上凌亂的會議原話、零散記錄、客戶回饋或 Markdown 草稿，稍後可在右側預覽台即時查看清洗效果…',
+              'en-US': 'Paste raw meeting notes, interview transcripts, feedback, or Markdown drafts to preview canonical normalization on the right…',
+            })}
             className="cf-input-well w-full rounded-[8px] border border-[var(--gsc-border)] bg-[var(--gsc-surface-muted)]/40 px-3 py-2.5 text-[13px] leading-relaxed text-[var(--gsc-ink-primary)] resize-y focus:outline-none focus:border-[var(--cf-orange)]"
           />
 
           <div className="flex items-center justify-between gap-3">
             <span className="text-[11.5px] font-mono-tabular text-[var(--gsc-ink-muted)]">
-              {pasteBody.trim().length} 字符 · 将自动进入「{getPipelinePreset(pastePipeline).name}」
+              {L({
+                'zh-CN': `${pasteBody.trim().length} 字符 · 将自动进入「${getPipelinePreset(pastePipeline, language).name}」`,
+                'zh-TW': `${pasteBody.trim().length} 字元 · 將自動進入「${getPipelinePreset(pastePipeline, language).name}」`,
+                'en-US': `${pasteBody.trim().length} chars · Routes to "${getPipelinePreset(pastePipeline, language).name}"`,
+              })}
             </span>
             <ActionButton
               size="sm"
@@ -739,7 +874,7 @@ export const GlobalAddMaterialModal: React.FC = () => {
               onClick={handleAddPastedText}
             >
               <Plus className="h-3.5 w-3.5" strokeWidth={1.6} />
-              <span>加入分流队列</span>
+              <span>{L({ 'zh-CN': '加入分流队列', 'zh-TW': '加入分流佇列', 'en-US': 'Add to queue' })}</span>
             </ActionButton>
           </div>
         </div>
@@ -749,10 +884,14 @@ export const GlobalAddMaterialModal: React.FC = () => {
         <div className="rounded-[10px] border border-[var(--gsc-border)] bg-[var(--gsc-surface)] p-4 space-y-3.5">
           <div className="space-y-0.5">
             <div className="text-[12.5px] font-semibold text-[var(--gsc-ink-primary)]">
-              网页来源 URL 与摘录归档
+              {L({ 'zh-CN': '网页来源 URL 与摘录归档', 'zh-TW': '網頁來源 URL 與摘錄歸檔', 'en-US': 'Web source URL & clip archive' })}
             </div>
             <p className="text-[12px] text-[var(--gsc-ink-muted)]">
-              为文档保留完整来源链接，后续在对象预览台可直接溯源回原网页。
+              {L({
+                'zh-CN': '为文档保留完整来源链接，后续在对象预览台可直接溯源回原网页。',
+                'zh-TW': '為文件保留完整來源連結，後續在對象預覽台可直接溯源回原網頁。',
+                'en-US': 'Preserves the source URL so you can trace back to the original page from the inspector.',
+              })}
             </p>
           </div>
 
@@ -767,10 +906,10 @@ export const GlobalAddMaterialModal: React.FC = () => {
             <select
               value={urlPipeline}
               onChange={(e) => setUrlPipeline(e.target.value as PipelinePresetId)}
-              aria-label="网页口径流水线"
+              aria-label={L({ 'zh-CN': '网页口径流水线', 'zh-TW': '網頁口徑流水線', 'en-US': 'Web canonical preset' })}
               className="cf-input-well sm:col-span-5 h-9 rounded-[7px] border border-[var(--gsc-border)] bg-[var(--gsc-surface-muted)]/50 px-2.5 text-[12.5px] text-[var(--gsc-ink-primary)] focus:outline-none focus:border-[var(--cf-orange)]"
             >
-              {PIPELINE_PRESETS.map((p) => (
+              {pipelinePresets.map((p) => (
                 <option key={p.id} value={p.id}>
                   {p.name}
                 </option>
@@ -782,7 +921,11 @@ export const GlobalAddMaterialModal: React.FC = () => {
             type="text"
             value={urlTitle}
             onChange={(e) => setUrlTitle(e.target.value)}
-            placeholder="网页标题（可选，留空将自动从域名提取）"
+            placeholder={L({
+              'zh-CN': '网页标题（可选，留空将自动从域名提取）',
+              'zh-TW': '網頁標題（可選，留空將自動從網域提取）',
+              'en-US': 'Page title (optional; defaults to hostname)',
+            })}
             className="cf-input-well w-full h-9 rounded-[7px] border border-[var(--gsc-border)] bg-[var(--gsc-surface-muted)]/50 px-3 text-[13px] text-[var(--gsc-ink-primary)] focus:outline-none focus:border-[var(--cf-orange)]"
           />
 
@@ -790,7 +933,11 @@ export const GlobalAddMaterialModal: React.FC = () => {
             rows={compact ? 4 : 5}
             value={urlExcerpt}
             onChange={(e) => setUrlExcerpt(e.target.value)}
-            placeholder="粘贴页面关键段落、技术结论或阅读批注（可选）…"
+            placeholder={L({
+              'zh-CN': '粘贴页面关键段落、技术结论或阅读批注（可选）…',
+              'zh-TW': '貼上頁面關鍵段落、技術結論或閱讀批註（可選）…',
+              'en-US': 'Paste key excerpts, technical takeaways, or reading notes (optional)…',
+            })}
             className="cf-input-well w-full rounded-[8px] border border-[var(--gsc-border)] bg-[var(--gsc-surface-muted)]/40 px-3 py-2.5 text-[13px] leading-relaxed text-[var(--gsc-ink-primary)] resize-y focus:outline-none focus:border-[var(--cf-orange)]"
           />
 
@@ -802,7 +949,7 @@ export const GlobalAddMaterialModal: React.FC = () => {
               onClick={handleAddWebUrl}
             >
               <Plus className="h-3.5 w-3.5" strokeWidth={1.6} />
-              <span>加入分流队列</span>
+              <span>{L({ 'zh-CN': '加入分流队列', 'zh-TW': '加入分流佇列', 'en-US': 'Add to queue' })}</span>
             </ActionButton>
           </div>
         </div>
@@ -821,7 +968,7 @@ export const GlobalAddMaterialModal: React.FC = () => {
         }}
         role="dialog"
         aria-modal="true"
-        aria-label="全局添加与分流资料"
+        aria-label={L({ 'zh-CN': '全局添加与分流资料', 'zh-TW': '全域新增與分流資料', 'en-US': 'Add and route materials' })}
       >
         <div
           className={`cf-card flex max-h-[90vh] w-full max-w-[960px] flex-col overflow-hidden transition-all duration-[420ms] [transition-timing-function:var(--ease-glide-lag)] will-change-transform ${
@@ -836,10 +983,14 @@ export const GlobalAddMaterialModal: React.FC = () => {
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--gsc-border)] px-6 py-4">
             <div className="min-w-0 space-y-0.5">
               <h2 className="text-[17px] font-semibold tracking-tight text-[var(--gsc-ink-primary)]">
-                添加与分流资料
+                {L({ 'zh-CN': '添加与分流资料', 'zh-TW': '新增與分流資料', 'en-US': 'Add & Route Materials' })}
               </h2>
               <p className="text-[12px] text-[var(--gsc-ink-muted)] truncate">
-                视觉原件直入云端托管 · 文本与数据经流水线统一口径并安全清理原件
+                {L({
+                  'zh-CN': '视觉原件直入云端托管 · 文本与数据经流水线统一口径并安全清理原件',
+                  'zh-TW': '視覺原件直入雲端託管 · 文字與資料經流水線統一口徑並安全清理原件',
+                  'en-US': 'Visual originals go to cloud storage · Text & data pass through canonical pipelines before raw purge',
+                })}
               </p>
             </div>
 
@@ -850,7 +1001,7 @@ export const GlobalAddMaterialModal: React.FC = () => {
                     htmlFor="add-mat-cluster"
                     className="text-[12px] text-[var(--gsc-ink-muted)] whitespace-nowrap"
                   >
-                    写入目标
+                    {L({ 'zh-CN': '写入目标', 'zh-TW': '寫入目標', 'en-US': 'Destination' })}
                   </label>
                   <select
                     id="add-mat-cluster"
@@ -858,7 +1009,13 @@ export const GlobalAddMaterialModal: React.FC = () => {
                     onChange={(e) => setTargetClusterId(e.target.value)}
                     className="cf-input-well h-8 max-w-[210px] rounded-[7px] border border-[var(--gsc-border)] bg-[var(--gsc-surface-muted)] px-2.5 text-[12.5px] text-[var(--gsc-ink-primary)] focus:outline-none focus:border-[var(--cf-orange)]"
                   >
-                    <option value="">全局资料库（不绑定 Cluster）</option>
+                    <option value="">
+                      {L({
+                        'zh-CN': '全局资料库（不绑定 Cluster）',
+                        'zh-TW': '全域資料庫（不綁定 Cluster）',
+                        'en-US': 'Global library (unassigned)',
+                      })}
+                    </option>
                     {store.clusters.map((c) => (
                       <option key={c.id} value={c.id}>
                         {c.name}
@@ -873,7 +1030,7 @@ export const GlobalAddMaterialModal: React.FC = () => {
                 disabled={phase === 'processing'}
                 onClick={() => gscActions.closeAddMaterialModal()}
                 className="rounded-[6px] p-1.5 text-[var(--gsc-ink-muted)] hover:bg-[var(--gsc-surface-muted)] hover:text-[var(--gsc-ink-primary)] disabled:opacity-40 cursor-pointer shrink-0"
-                aria-label="关闭添加资料弹窗"
+                aria-label={L({ 'zh-CN': '关闭添加资料弹窗', 'zh-TW': '關閉新增資料彈窗', 'en-US': 'Close add material modal' })}
               >
                 <X className="h-4 w-4" strokeWidth={1.6} />
               </button>
@@ -888,12 +1045,21 @@ export const GlobalAddMaterialModal: React.FC = () => {
                   <div className="space-y-1">
                     <div className="flex items-center gap-2 text-[15px] font-semibold text-[var(--gsc-ink-primary)]">
                       <Check className="h-4 w-4 text-[var(--gsc-emerald)]" strokeWidth={2.2} />
-                      <span>分流处理已完成</span>
+                      <span>{L({ 'zh-CN': '分流处理已完成', 'zh-TW': '分流處理已完成', 'en-US': 'Routing Complete' })}</span>
                     </div>
                     <p className="text-[12.5px] text-[var(--gsc-ink-secondary)] tabular-nums">
-                      云端视觉资产 {completedBatch.cloudItems.length} 份 · 待裁决口径提案{' '}
-                      {completedBatch.pipelineResults.length} 份
-                      {targetCluster ? ` · 目标工作区：${targetCluster.name}` : ''}
+                      {L({
+                        'zh-CN': `云端视觉资产 ${completedBatch.cloudItems.length} 份 · 待裁决口径提案 ${completedBatch.pipelineResults.length} 份`,
+                        'zh-TW': `雲端視覺資產 ${completedBatch.cloudItems.length} 份 · 待裁決口徑提案 ${completedBatch.pipelineResults.length} 份`,
+                        'en-US': `${completedBatch.cloudItems.length} cloud visual asset(s) · ${completedBatch.pipelineResults.length} pending canonical proposal(s)`,
+                      })}
+                      {targetCluster
+                        ? L({
+                            'zh-CN': ` · 目标工作区：${targetCluster.name}`,
+                            'zh-TW': ` · 目標工作區：${targetCluster.name}`,
+                            'en-US': ` · Target: ${targetCluster.name}`,
+                          })
+                        : ''}
                     </p>
                   </div>
 
@@ -905,7 +1071,13 @@ export const GlobalAddMaterialModal: React.FC = () => {
                         onClick={handleAcceptAllProposals}
                       >
                         <CheckCheck className="h-3.5 w-3.5" strokeWidth={1.7} />
-                        <span>一键全部采用 ({pendingPipelineProposals.length})</span>
+                        <span>
+                          {L({
+                            'zh-CN': `一键全部采用 (${pendingPipelineProposals.length})`,
+                            'zh-TW': `一鍵全部採用 (${pendingPipelineProposals.length})`,
+                            'en-US': `Accept All (${pendingPipelineProposals.length})`,
+                          })}
+                        </span>
                       </ActionButton>
                     )}
                     <ActionButton
@@ -919,7 +1091,7 @@ export const GlobalAddMaterialModal: React.FC = () => {
                       }}
                     >
                       <Plus className="h-3.5 w-3.5" strokeWidth={1.5} />
-                      <span>继续添加</span>
+                      <span>{L({ 'zh-CN': '继续添加', 'zh-TW': '繼續新增', 'en-US': 'Add More' })}</span>
                     </ActionButton>
                     <ActionButton
                       size="sm"
@@ -929,7 +1101,11 @@ export const GlobalAddMaterialModal: React.FC = () => {
                         navigate(targetClusterId ? `/clusters/${targetClusterId}` : '/knowledge/objects');
                       }}
                     >
-                      <span>{targetClusterId ? '前往所属 Cluster' : '前往知识库查看'}</span>
+                      <span>
+                        {targetClusterId
+                          ? L({ 'zh-CN': '前往所属 Cluster', 'zh-TW': '前往所屬 Cluster', 'en-US': 'Open Target Cluster' })
+                          : L({ 'zh-CN': '前往知识库查看', 'zh-TW': '前往知識庫查看', 'en-US': 'View in Library' })}
+                      </span>
                       <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.5} />
                     </ActionButton>
                   </div>
@@ -939,7 +1115,13 @@ export const GlobalAddMaterialModal: React.FC = () => {
                   <div className="space-y-2.5">
                     <div className="flex items-center gap-2 text-[12px] font-medium text-[var(--gsc-ink-muted)]">
                       <Cloud className="h-3.5 w-3.5 text-[var(--cf-blue)]" strokeWidth={1.6} />
-                      <span>已写入云端视觉资产 ({completedBatch.cloudItems.length})</span>
+                      <span>
+                        {L({
+                          'zh-CN': `已写入云端视觉资产 (${completedBatch.cloudItems.length})`,
+                          'zh-TW': `已寫入雲端視覺資產 (${completedBatch.cloudItems.length})`,
+                          'en-US': `Saved Cloud Visual Assets (${completedBatch.cloudItems.length})`,
+                        })}
+                      </span>
                     </div>
                     <ul className="divide-y divide-[var(--gsc-border)] rounded-[10px] border border-[var(--gsc-border)] bg-[var(--gsc-surface)]">
                       {completedBatch.cloudItems.map((item) => (
@@ -989,7 +1171,9 @@ export const GlobalAddMaterialModal: React.FC = () => {
                                   <Copy className="h-3 w-3" />
                                 )}
                                 <span>
-                                  {copiedUri === item.cloudAsset.uri ? '已复制' : '复制 URI'}
+                                  {copiedUri === item.cloudAsset.uri
+                                    ? L({ 'zh-CN': '已复制', 'zh-TW': '已複製', 'en-US': 'Copied' })
+                                    : L({ 'zh-CN': '复制 URI', 'zh-TW': '複製 URI', 'en-US': 'Copy URI' })}
                                 </span>
                               </ActionButton>
                             )}
@@ -1002,7 +1186,7 @@ export const GlobalAddMaterialModal: React.FC = () => {
                               }}
                             >
                               <Eye className="h-3 w-3" strokeWidth={1.6} />
-                              <span>打开预览</span>
+                              <span>{L({ 'zh-CN': '打开预览', 'zh-TW': '打開預覽', 'en-US': 'Preview' })}</span>
                             </ActionButton>
                           </div>
                         </li>
@@ -1015,7 +1199,13 @@ export const GlobalAddMaterialModal: React.FC = () => {
                   <div className="space-y-2.5">
                     <div className="flex items-center gap-2 text-[12px] font-medium text-[var(--gsc-ink-muted)]">
                       <Sparkles className="h-3.5 w-3.5 text-[var(--gsc-tau)]" strokeWidth={1.6} />
-                      <span>口径化流水线提案 ({completedBatch.pipelineResults.length})</span>
+                      <span>
+                        {L({
+                          'zh-CN': `口径化流水线提案 (${completedBatch.pipelineResults.length})`,
+                          'zh-TW': `口徑化流水線提案 (${completedBatch.pipelineResults.length})`,
+                          'en-US': `Canonical Pipeline Proposals (${completedBatch.pipelineResults.length})`,
+                        })}
+                      </span>
                     </div>
                     <ul className="space-y-2.5">
                       {completedBatch.pipelineResults.map(({ proposal, pipelineName }) => {
@@ -1049,10 +1239,14 @@ export const GlobalAddMaterialModal: React.FC = () => {
                                   <PendingMarker />
                                 ) : liveProp.status === 'accepted' ? (
                                   <span className="text-[var(--gsc-emerald)] font-medium">
-                                    已采纳 · 临时原件已清理
+                                    {L({
+                                      'zh-CN': '已采纳 · 临时原件已清理',
+                                      'zh-TW': '已採納 · 臨時原件已清理',
+                                      'en-US': 'Accepted · Temp raw purged',
+                                    })}
                                   </span>
                                 ) : (
-                                  <span>已跳过</span>
+                                  <span>{L({ 'zh-CN': '已跳过', 'zh-TW': '已跳過', 'en-US': 'Skipped' })}</span>
                                 )}
                               </div>
 
@@ -1065,14 +1259,14 @@ export const GlobalAddMaterialModal: React.FC = () => {
                                       gscActions.adjudicateProposal(liveProp.id, 'rejected')
                                     }
                                   >
-                                    跳过
+                                    {L({ 'zh-CN': '跳过', 'zh-TW': '跳過', 'en-US': 'Skip' })}
                                   </ActionButton>
                                   <ActionButton
                                     size="sm"
                                     variant="outline"
                                     onClick={() => setVerdictTarget(liveProp)}
                                   >
-                                    详细对照裁决
+                                    {L({ 'zh-CN': '详细对照裁决', 'zh-TW': '詳細對照裁決', 'en-US': 'Compare & Decide' })}
                                   </ActionButton>
                                   <ActionButton
                                     size="sm"
@@ -1082,7 +1276,7 @@ export const GlobalAddMaterialModal: React.FC = () => {
                                     }
                                   >
                                     <Check className="h-3 w-3" strokeWidth={1.7} />
-                                    <span>直接采用</span>
+                                    <span>{L({ 'zh-CN': '直接采用', 'zh-TW': '直接採用', 'en-US': 'Accept' })}</span>
                                   </ActionButton>
                                 </div>
                               ) : acceptedDoc ? (
@@ -1095,7 +1289,7 @@ export const GlobalAddMaterialModal: React.FC = () => {
                                   }}
                                 >
                                   <Eye className="h-3 w-3" strokeWidth={1.6} />
-                                  <span>在对象库查看</span>
+                                  <span>{L({ 'zh-CN': '在对象库查看', 'zh-TW': '在對象庫查看', 'en-US': 'View in Objects' })}</span>
                                 </ActionButton>
                               ) : null}
                             </div>
@@ -1116,10 +1310,18 @@ export const GlobalAddMaterialModal: React.FC = () => {
               <div className="py-14 px-6 max-w-[540px] mx-auto space-y-6">
                 <div className="text-center space-y-1.5">
                   <div className="text-[16px] font-semibold text-[var(--gsc-ink-primary)]">
-                    正在分流并整理 {queue.length} 份资料…
+                    {L({
+                      'zh-CN': `正在分流并整理 ${queue.length} 份资料…`,
+                      'zh-TW': `正在分流並整理 ${queue.length} 份資料…`,
+                      'en-US': `Routing and structuring ${queue.length} item(s)…`,
+                    })}
                   </div>
                   <p className="text-[12.5px] text-[var(--gsc-ink-muted)] tabular-nums">
-                    云端视觉资产 {cloudCount} 份 · 口径化流水线 {pipelineCount} 份
+                    {L({
+                      'zh-CN': `云端视觉资产 ${cloudCount} 份 · 口径化流水线 ${pipelineCount} 份`,
+                      'zh-TW': `雲端視覺資產 ${cloudCount} 份 · 口徑化流水線 ${pipelineCount} 份`,
+                      'en-US': `${cloudCount} cloud visual · ${pipelineCount} canonical pipeline`,
+                    })}
                   </p>
                 </div>
 
@@ -1135,9 +1337,21 @@ export const GlobalAddMaterialModal: React.FC = () => {
 
                 <div className="rounded-[10px] border border-[var(--gsc-border)] bg-[var(--gsc-surface)] divide-y divide-[var(--gsc-border)]">
                   {[
-                    '文件格式识别与双轨分流核验',
-                    '时间轴/格式噪音剥离与口径结构映射',
-                    '封装结构化裁决提案与原件清理清单',
+                    L({
+                      'zh-CN': '文件格式识别与双轨分流核验',
+                      'zh-TW': '檔案格式識別與雙軌分流核驗',
+                      'en-US': 'Format detection & dual-track verification',
+                    }),
+                    L({
+                      'zh-CN': '时间轴/格式噪音剥离与口径结构映射',
+                      'zh-TW': '時間軸/格式噪音剝離與口徑結構映射',
+                      'en-US': 'Strip timestamps/formatting noise & map canonical schema',
+                    }),
+                    L({
+                      'zh-CN': '封装结构化裁决提案与原件清理清单',
+                      'zh-TW': '封裝結構化裁決提案與原件清理清單',
+                      'en-US': 'Package verdict proposals & raw purge manifest',
+                    }),
                   ].map((stepLabel, idx) => {
                     const done = idx < activeStageIdx;
                     const current = idx === activeStageIdx;
@@ -1171,7 +1385,11 @@ export const GlobalAddMaterialModal: React.FC = () => {
                           </span>
                         </div>
                         <span className="text-[11.5px] font-mono-tabular text-[var(--gsc-ink-muted)]">
-                          {done ? '完成' : current ? '处理中' : '排队'}
+                          {done
+                            ? L({ 'zh-CN': '完成', 'zh-TW': '完成', 'en-US': 'Done' })
+                            : current
+                            ? L({ 'zh-CN': '处理中', 'zh-TW': '處理中', 'en-US': 'Running' })
+                            : L({ 'zh-CN': '排队', 'zh-TW': '排隊', 'en-US': 'Queued' })}
                         </span>
                       </div>
                     );
@@ -1196,7 +1414,11 @@ export const GlobalAddMaterialModal: React.FC = () => {
                     <div className="flex items-center gap-2 text-[12.5px]">
                       <Layers className="h-3.5 w-3.5 text-[var(--gsc-ink-muted)]" strokeWidth={1.6} />
                       <span className="font-semibold text-[var(--gsc-ink-primary)] tabular-nums">
-                        待分流队列 ({queue.length})
+                        {L({
+                          'zh-CN': `待分流队列 (${queue.length})`,
+                          'zh-TW': `待分流佇列 (${queue.length})`,
+                          'en-US': `Intake Queue (${queue.length})`,
+                        })}
                       </span>
                     </div>
                     <div className="flex items-center gap-2">
@@ -1210,7 +1432,11 @@ export const GlobalAddMaterialModal: React.FC = () => {
                         }`}
                       >
                         <Plus className="h-3 w-3" strokeWidth={1.7} />
-                        <span>{addingMoreOpen ? '收起添加' : '继续添置'}</span>
+                        <span>
+                          {addingMoreOpen
+                            ? L({ 'zh-CN': '收起添加', 'zh-TW': '收起新增', 'en-US': 'Collapse' })
+                            : L({ 'zh-CN': '继续添置', 'zh-TW': '繼續新增', 'en-US': 'Add more' })}
+                        </span>
                       </button>
                       <button
                         type="button"
@@ -1221,7 +1447,7 @@ export const GlobalAddMaterialModal: React.FC = () => {
                         }}
                         className="text-[11.5px] text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-crimson)] cursor-pointer px-1.5 py-1"
                       >
-                        清空
+                        {L({ 'zh-CN': '清空', 'zh-TW': '清空', 'en-US': 'Clear' })}
                       </button>
                     </div>
                   </div>
@@ -1243,13 +1469,13 @@ export const GlobalAddMaterialModal: React.FC = () => {
                   <ul
                     className="flex-1 overflow-y-auto divide-y divide-[var(--gsc-border)]"
                     role="listbox"
-                    aria-label="待处理资料队列"
+                    aria-label={L({ 'zh-CN': '待处理资料队列', 'zh-TW': '待處理資料佇列', 'en-US': 'Pending intake queue' })}
                   >
                     {queue.map((item) => {
                       const selected = activeItem?.localId === item.localId;
                       const isCloud = item.track === 'cloud_visual';
                       const Icon = getFileVisualIcon(item.fileName, isCloud);
-                      const presetName = getPipelinePreset(item.pipelineId).name;
+                      const presetName = getPipelinePreset(item.pipelineId, language).name;
 
                       return (
                         <li
@@ -1310,7 +1536,9 @@ export const GlobalAddMaterialModal: React.FC = () => {
                                     isCloud ? 'text-[var(--cf-blue)]' : 'text-[var(--gsc-tau)]'
                                   }`}
                                 >
-                                  {isCloud ? '云端原件' : presetName}
+                                  {isCloud
+                                    ? L({ 'zh-CN': '云端原件', 'zh-TW': '雲端原件', 'en-US': 'Cloud Raw' })
+                                    : presetName}
                                 </span>
                                 <span aria-hidden="true">·</span>
                                 <span className="font-mono-tabular">
@@ -1319,7 +1547,7 @@ export const GlobalAddMaterialModal: React.FC = () => {
                                 {item.sourceUrl && (
                                   <>
                                     <span aria-hidden="true">·</span>
-                                    <span>网页摘录</span>
+                                    <span>{L({ 'zh-CN': '网页摘录', 'zh-TW': '網頁摘錄', 'en-US': 'Web clip' })}</span>
                                   </>
                                 )}
                               </div>
@@ -1330,7 +1558,11 @@ export const GlobalAddMaterialModal: React.FC = () => {
                             type="button"
                             onClick={() => removeQueuedItem(item.localId)}
                             className="absolute right-2.5 top-3 rounded-[5px] p-1 text-[var(--gsc-ink-muted)] opacity-70 hover:opacity-100 hover:bg-[var(--gsc-surface-muted)] hover:text-[var(--gsc-crimson)] cursor-pointer"
-                            aria-label={`移除 ${item.fileName}`}
+                            aria-label={L({
+                              'zh-CN': `移除 ${item.fileName}`,
+                              'zh-TW': `移除 ${item.fileName}`,
+                              'en-US': `Remove ${item.fileName}`,
+                            })}
                           >
                             <Trash2 className="h-3.5 w-3.5" strokeWidth={1.5} />
                           </button>
@@ -1347,7 +1579,8 @@ export const GlobalAddMaterialModal: React.FC = () => {
                     <div className="space-y-3 pb-3.5 border-b border-[var(--gsc-border)]">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div className="text-[11.5px] text-[var(--gsc-ink-muted)] truncate">
-                          原文件：{activeItem.fileName} ·{' '}
+                          {L({ 'zh-CN': '原文件：', 'zh-TW': '原檔案：', 'en-US': 'Original: ' })}
+                          {activeItem.fileName} ·{' '}
                           <span className="font-mono-tabular">
                             {formatBytes(activeItem.fileSizeBytes)}
                           </span>
@@ -1362,7 +1595,7 @@ export const GlobalAddMaterialModal: React.FC = () => {
                         <div
                           className="inline-flex items-center gap-0.5 rounded-[7px] border border-[var(--gsc-border)] bg-[var(--gsc-surface-muted)] p-0.5 text-[11.5px]"
                           role="group"
-                          aria-label="切换处理轨道"
+                          aria-label={L({ 'zh-CN': '切换处理轨道', 'zh-TW': '切換處理軌道', 'en-US': 'Switch processing track' })}
                         >
                           <button
                             type="button"
@@ -1379,7 +1612,7 @@ export const GlobalAddMaterialModal: React.FC = () => {
                             }`}
                           >
                             <Cloud className="h-3 w-3" strokeWidth={1.6} />
-                            <span>云端原件</span>
+                            <span>{L({ 'zh-CN': '云端原件', 'zh-TW': '雲端原件', 'en-US': 'Cloud Raw' })}</span>
                           </button>
                           <button
                             type="button"
@@ -1396,7 +1629,7 @@ export const GlobalAddMaterialModal: React.FC = () => {
                             }`}
                           >
                             <GitBranch className="h-3 w-3" strokeWidth={1.6} />
-                            <span>口径化流水线</span>
+                            <span>{L({ 'zh-CN': '口径化流水线', 'zh-TW': '口徑化流水線', 'en-US': 'Canonical Pipeline' })}</span>
                           </button>
                         </div>
                       </div>
@@ -1406,7 +1639,7 @@ export const GlobalAddMaterialModal: React.FC = () => {
                           htmlFor="active-item-custom-title"
                           className="text-[11.5px] font-medium text-[var(--gsc-ink-muted)]"
                         >
-                          入库标题（可随时微调）
+                          {L({ 'zh-CN': '入库标题（可随时微调）', 'zh-TW': '入庫標題（可隨時微調）', 'en-US': 'Library title (editable)' })}
                         </label>
                         <input
                           id="active-item-custom-title"
@@ -1429,13 +1662,13 @@ export const GlobalAddMaterialModal: React.FC = () => {
                       <div className="space-y-4">
                         <div className="flex items-center justify-between gap-2">
                           <span className="text-[12px] font-medium text-[var(--gsc-ink-secondary)]">
-                            视觉高保真底板校验
+                            {L({ 'zh-CN': '视觉高保真底板校验', 'zh-TW': '視覺高保真底板校驗', 'en-US': 'Visual backdrop inspection' })}
                           </span>
                           <div className="inline-flex items-center gap-0.5 rounded-[6px] border border-[var(--gsc-border)] bg-[var(--gsc-surface-muted)] p-0.5 text-[11px]">
                             {[
-                              { id: 'checker' as VisualBackdrop, label: '棋盘格' },
-                              { id: 'light' as VisualBackdrop, label: '浅色底' },
-                              { id: 'dark' as VisualBackdrop, label: '深色底' },
+                              { id: 'checker' as VisualBackdrop, label: L({ 'zh-CN': '棋盘格', 'zh-TW': '棋盤格', 'en-US': 'Grid' }) },
+                              { id: 'light' as VisualBackdrop, label: L({ 'zh-CN': '浅色底', 'zh-TW': '淺色底', 'en-US': 'Light' }) },
+                              { id: 'dark' as VisualBackdrop, label: L({ 'zh-CN': '深色底', 'zh-TW': '深色底', 'en-US': 'Dark' }) },
                             ].map((mode) => (
                               <button
                                 key={mode.id}
@@ -1480,22 +1713,36 @@ export const GlobalAddMaterialModal: React.FC = () => {
                           ) : (
                             <div className="text-center space-y-1.5 text-[var(--gsc-ink-muted)]">
                               <ImageIcon className="h-8 w-8 mx-auto" strokeWidth={1.4} />
-                              <div className="text-[12px]">非像素预览格式（将保留原始二进制文件）</div>
+                              <div className="text-[12px]">
+                                {L({
+                                  'zh-CN': '非像素预览格式（将保留原始二进制文件）',
+                                  'zh-TW': '非像素預覽格式（將保留原始二進位檔案）',
+                                  'en-US': 'Non-raster format (raw binary file preserved)',
+                                })}
+                              </div>
                             </div>
                           )}
                         </div>
 
                         <div className="rounded-[9px] border border-[var(--gsc-border)] bg-[var(--gsc-surface-muted)]/40 px-4 py-3 space-y-1.5 text-[12px]">
                           <div className="flex items-center justify-between gap-2">
-                            <span className="text-[var(--gsc-ink-muted)]">云端永久 URI 预览</span>
+                            <span className="text-[var(--gsc-ink-muted)]">
+                              {L({ 'zh-CN': '云端永久 URI 预览', 'zh-TW': '雲端永久 URI 預覽', 'en-US': 'Permanent Cloud URI' })}
+                            </span>
                             <span className="font-mono-tabular text-[var(--cf-blue)] truncate">
                               gsc://cloud/visual-assets/{(activeItem.customTitle || 'asset').slice(0, 20)}
                             </span>
                           </div>
                           <div className="flex items-center justify-between gap-2">
-                            <span className="text-[var(--gsc-ink-muted)]">原件保留策略</span>
+                            <span className="text-[var(--gsc-ink-muted)]">
+                              {L({ 'zh-CN': '原件保留策略', 'zh-TW': '原件保留策略', 'en-US': 'Retention policy' })}
+                            </span>
                             <span className="text-[var(--gsc-ink-secondary)]">
-                              不压缩 SVG / 高保真保留原件供跨 Agent 引用
+                              {L({
+                                'zh-CN': '不压缩 SVG / 高保真保留原件供跨 Agent 引用',
+                                'zh-TW': '不壓縮 SVG / 高保真保留原件供跨 Agent 引用',
+                                'en-US': 'Lossless SVG & high-fidelity original for cross-Agent reference',
+                              })}
                             </span>
                           </div>
                         </div>
@@ -1505,10 +1752,10 @@ export const GlobalAddMaterialModal: React.FC = () => {
                       <div className="space-y-4">
                         <div className="space-y-2">
                           <div className="text-[12px] font-medium text-[var(--gsc-ink-secondary)]">
-                            选择标准化流水线模板
+                            {L({ 'zh-CN': '选择标准化流水线模板', 'zh-TW': '選擇標準化流水線範本', 'en-US': 'Select canonical pipeline preset' })}
                           </div>
                           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                            {PIPELINE_PRESETS.map((preset) => {
+                            {pipelinePresets.map((preset) => {
                               const selected = activeItem.pipelineId === preset.id;
                               return (
                                 <button
@@ -1556,7 +1803,7 @@ export const GlobalAddMaterialModal: React.FC = () => {
                                     : 'text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)]'
                                 }`}
                               >
-                                标准化输出预览
+                                {L({ 'zh-CN': '标准化输出预览', 'zh-TW': '標準化輸出預覽', 'en-US': 'Canonical Output' })}
                               </button>
                               <button
                                 type="button"
@@ -1567,12 +1814,16 @@ export const GlobalAddMaterialModal: React.FC = () => {
                                     : 'text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)]'
                                 }`}
                               >
-                                原始输入对照
+                                {L({ 'zh-CN': '原始输入对照', 'zh-TW': '原始輸入對照', 'en-US': 'Raw Input' })}
                               </button>
                             </div>
 
                             <span className="text-[11px] text-[var(--gsc-ink-muted)]">
-                              裁决采纳后将安全销毁原始临时文档
+                              {L({
+                                'zh-CN': '裁决采纳后将安全销毁原始临时文档',
+                                'zh-TW': '裁決採納後將安全銷毀原始臨時文件',
+                                'en-US': 'Temporary raw file purged upon acceptance',
+                              })}
                             </span>
                           </div>
 
@@ -1612,15 +1863,23 @@ export const GlobalAddMaterialModal: React.FC = () => {
             <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--gsc-border)] bg-[var(--gsc-surface-muted)]/60 px-6 py-3.5">
               <div className="text-[12px] text-[var(--gsc-ink-muted)] tabular-nums">
                 {queue.length === 0
-                  ? '可上传文件、粘贴纪要或抓取网页链接，并支持一键载入演示样本'
-                  : `队列共 ${queue.length} 份：云端视觉 ${cloudCount} 份 · 口径化流水线 ${pipelineCount} 份`}
+                  ? L({
+                      'zh-CN': '可上传文件、粘贴纪要或抓取网页链接，并支持一键载入演示样本',
+                      'zh-TW': '可上傳檔案、貼上紀要或擷取網頁連結，並支援一鍵載入示範樣本',
+                      'en-US': 'Upload files, paste notes, clip web URLs, or load sample packs',
+                    })
+                  : L({
+                      'zh-CN': `队列共 ${queue.length} 份：云端视觉 ${cloudCount} 份 · 口径化流水线 ${pipelineCount} 份`,
+                      'zh-TW': `佇列共 ${queue.length} 份：雲端視覺 ${cloudCount} 份 · 口徑化流水線 ${pipelineCount} 份`,
+                      'en-US': `${queue.length} queued: ${cloudCount} cloud visual · ${pipelineCount} canonical pipeline`,
+                    })}
               </div>
               <div className="flex items-center gap-2">
                 <ActionButton
                   variant="outline"
                   onClick={() => gscActions.closeAddMaterialModal()}
                 >
-                  取消
+                  {L({ 'zh-CN': '取消', 'zh-TW': '取消', 'en-US': 'Cancel' })}
                 </ActionButton>
                 <ActionButton
                   variant="cf-primary"
@@ -1629,7 +1888,13 @@ export const GlobalAddMaterialModal: React.FC = () => {
                 >
                   <Plus className="h-3.5 w-3.5" strokeWidth={1.7} />
                   <span>
-                    {queue.length > 0 ? `开始分流处理 (${queue.length})` : '开始分流处理'}
+                    {queue.length > 0
+                      ? L({
+                          'zh-CN': `开始分流处理 (${queue.length})`,
+                          'zh-TW': `開始分流處理 (${queue.length})`,
+                          'en-US': `Start Routing (${queue.length})`,
+                        })
+                      : L({ 'zh-CN': '开始分流处理', 'zh-TW': '開始分流處理', 'en-US': 'Start Routing' })}
                   </span>
                 </ActionButton>
               </div>

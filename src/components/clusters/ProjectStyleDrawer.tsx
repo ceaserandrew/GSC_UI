@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { ArrowDown, ArrowUp, Check, RotateCcw, Sparkles, X } from 'lucide-react';
+import { pickLang, useI18n } from '../../i18n/locale';
 import type {
   Cluster,
   Item,
@@ -10,11 +11,11 @@ import type {
   ProjectHomeStyle,
 } from '../../types/gsc';
 import {
-  ACCENT_META,
   DEFAULT_HOME_STYLE,
   generateAgentHomeStyle,
-  PRESET_META,
-  SECTION_LABELS,
+  getAccentMeta,
+  getPresetMeta,
+  getSectionLabels,
 } from '../../utils/projectHomeStyle';
 import { ActionButton } from '../ui/Primitives';
 
@@ -49,9 +50,15 @@ export const ProjectStyleDrawer: React.FC<ProjectStyleDrawerProps> = ({
   onResetDefault,
   onClose,
 }) => {
+  const { language } = useI18n();
+  const L = (m: { 'zh-CN': string; 'zh-TW': string; 'en-US': string }) => pickLang(language, m);
   const [promptText, setPromptText] = useState('');
 
   if (!open) return null;
+
+  const presetMetaMap = getPresetMeta(language);
+  const accentMetaMap = getAccentMeta(language);
+  const sectionLabelsMap = getSectionLabels(language);
 
   const handleAgentGenerate = (e?: React.FormEvent) => {
     e?.preventDefault();
@@ -78,30 +85,42 @@ export const ProjectStyleDrawer: React.FC<ProjectStyleDrawerProps> = ({
   return (
     <div
       role="region"
-      aria-label="伴灵定制 Cluster 主页视觉风格"
+      aria-label={L({
+        'zh-CN': '伴灵定制 Cluster 主页视觉风格',
+        'zh-TW': '伴靈客製 Cluster 主頁視覺風格',
+        'en-US': 'Customize Cluster Home Visual Style',
+      })}
       className="shrink-0 border-b border-[var(--gsc-border)] bg-[var(--gsc-surface)] shadow-[var(--shadow-card)] px-5 lg:px-7 py-4 space-y-4"
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="space-y-0.5">
           <div className="flex items-center gap-2">
             <span className="text-[13px] font-semibold text-[var(--gsc-ink-primary)]">
-              定制「{cluster.name}」主页视觉风格
+              {L({
+                'zh-CN': `定制「${cluster.name}」主页视觉风格`,
+                'zh-TW': `客製「${cluster.name}」主頁視覺風格`,
+                'en-US': `Customize "${cluster.name}" Overview Style`,
+              })}
             </span>
             {isDirty && (
               <span className="text-[11px] font-medium text-[var(--cf-orange)]">
-                实时预览中
+                {L({ 'zh-CN': '实时预览中', 'zh-TW': '即時預覽中', 'en-US': 'Live preview' })}
               </span>
             )}
           </div>
           <p className="text-[12px] text-[var(--gsc-ink-muted)]">
-            你可以直接用自然语言让 {companionName} 重新编排主页，或在下方实时微调并确认应用。
+            {L({
+              'zh-CN': `你可以直接用自然语言让 ${companionName} 重新编排主页，或在下方实时微调并确认应用。`,
+              'zh-TW': `你可以直接用自然語言讓 ${companionName} 重新編排主頁，或在下方即時微調並確認套用。`,
+              'en-US': `Ask ${companionName} in natural language to rearrange the overview, or fine-tune below and apply.`,
+            })}
           </p>
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
           <ActionButton size="sm" variant="ghost" onClick={onResetDefault}>
             <RotateCcw className="h-3.5 w-3.5" strokeWidth={1.5} />
-            <span>恢复默认</span>
+            <span>{L({ 'zh-CN': '恢复默认', 'zh-TW': '恢復預設', 'en-US': 'Reset Default' })}</span>
           </ActionButton>
           <ActionButton
             size="sm"
@@ -110,13 +129,13 @@ export const ProjectStyleDrawer: React.FC<ProjectStyleDrawerProps> = ({
             onClick={onApply}
           >
             <Check className="h-3.5 w-3.5" strokeWidth={1.6} />
-            <span>应用到此 Cluster</span>
+            <span>{L({ 'zh-CN': '应用到此 Cluster', 'zh-TW': '套用至此 Cluster', 'en-US': 'Apply to Cluster' })}</span>
           </ActionButton>
           <button
             type="button"
             onClick={onClose}
             className="p-1.5 rounded-[6px] text-[var(--gsc-ink-muted)] hover:bg-[var(--gsc-surface-muted)] hover:text-[var(--gsc-ink-primary)] cursor-pointer transition-colors duration-75"
-            aria-label="关闭视觉风格面板"
+            aria-label={L({ 'zh-CN': '关闭视觉风格面板', 'zh-TW': '關閉視覺風格面板', 'en-US': 'Close style customizer' })}
           >
             <X className="h-4 w-4" strokeWidth={1.5} />
           </button>
@@ -129,7 +148,11 @@ export const ProjectStyleDrawer: React.FC<ProjectStyleDrawerProps> = ({
           type="text"
           value={promptText}
           onChange={(e) => setPromptText(e.target.value)}
-          placeholder={`告诉 ${companionName} 你想要的主页气质（如：改成工程蓝图风，把已拍板共识置顶，用深海蓝点缀）…`}
+          placeholder={L({
+            'zh-CN': `告诉 ${companionName} 你想要的主页气质（如：改成工程蓝图风，把已拍板共识置顶，用深海蓝点缀）…`,
+            'zh-TW': `告訴 ${companionName} 你想要的主頁氣質（如：改成工程藍圖風，把已拍板共識置頂，用深海藍點綴）…`,
+            'en-US': `Describe the style you want for ${companionName} (e.g. Blueprint style, pin decisions on top, Cobalt accent)…`,
+          })}
           className="cf-input-well flex-1 min-w-[240px] h-9 px-3 rounded-[6px] bg-[var(--gsc-surface-muted)] text-[12px] border border-[var(--gsc-border)] focus:outline-none"
         />
         <ActionButton
@@ -139,7 +162,7 @@ export const ProjectStyleDrawer: React.FC<ProjectStyleDrawerProps> = ({
           disabled={!promptText.trim()}
         >
           <Sparkles className="h-3.5 w-3.5" strokeWidth={1.5} />
-          <span>按指令生成</span>
+          <span>{L({ 'zh-CN': '按指令生成', 'zh-TW': '按指令生成', 'en-US': 'Generate' })}</span>
         </ActionButton>
         <ActionButton
           size="sm"
@@ -157,7 +180,13 @@ export const ProjectStyleDrawer: React.FC<ProjectStyleDrawerProps> = ({
             onDraftChange(auto);
           }}
         >
-          <span>由 {companionName} 自动推荐</span>
+          <span>
+            {L({
+              'zh-CN': `由 ${companionName} 自动推荐`,
+              'zh-TW': `由 ${companionName} 自動推薦`,
+              'en-US': `Auto-suggest by ${companionName}`,
+            })}
+          </span>
         </ActionButton>
       </form>
 
@@ -166,11 +195,11 @@ export const ProjectStyleDrawer: React.FC<ProjectStyleDrawerProps> = ({
         {/* 气质模板 */}
         <div className="md:col-span-5 space-y-1.5">
           <div className="text-[11px] font-medium text-[var(--gsc-ink-muted)]">
-            气质模板
+            {L({ 'zh-CN': '气质模板', 'zh-TW': '氣質範本', 'en-US': 'Aesthetic Preset' })}
           </div>
           <div className="grid grid-cols-2 gap-1.5">
-            {(Object.keys(PRESET_META) as ProjectHomePreset[]).map((pid) => {
-              const meta = PRESET_META[pid];
+            {(Object.keys(presetMetaMap) as ProjectHomePreset[]).map((pid) => {
+              const meta = presetMetaMap[pid];
               const active = draftStyle.preset === pid;
               return (
                 <button
@@ -199,7 +228,7 @@ export const ProjectStyleDrawer: React.FC<ProjectStyleDrawerProps> = ({
         <div className="md:col-span-3 space-y-3">
           <div className="space-y-1.5">
             <div className="text-[11px] font-medium text-[var(--gsc-ink-muted)]">
-              阅读密度
+              {L({ 'zh-CN': '阅读密度', 'zh-TW': '閱讀密度', 'en-US': 'Reading Density' })}
             </div>
             <div
               className="grid grid-cols-2 gap-1 rounded-[6px] bg-[var(--gsc-surface-muted)] p-1 border border-[var(--gsc-border)]"
@@ -207,8 +236,8 @@ export const ProjectStyleDrawer: React.FC<ProjectStyleDrawerProps> = ({
             >
               {(
                 [
-                  { id: 'airy', label: '舒展阅读' },
-                  { id: 'compact', label: '紧凑作业' },
+                  { id: 'airy', label: L({ 'zh-CN': '舒展阅读', 'zh-TW': '舒展閱讀', 'en-US': 'Airy' }) },
+                  { id: 'compact', label: L({ 'zh-CN': '紧凑作业', 'zh-TW': '緊湊作業', 'en-US': 'Compact' }) },
                 ] as Array<{ id: ProjectHomeDensity; label: string }>
               ).map((d) => (
                 <button
@@ -229,11 +258,11 @@ export const ProjectStyleDrawer: React.FC<ProjectStyleDrawerProps> = ({
 
           <div className="space-y-1.5">
             <div className="text-[11px] font-medium text-[var(--gsc-ink-muted)]">
-              克制强调色
+              {L({ 'zh-CN': '克制强调色', 'zh-TW': '克制強調色', 'en-US': 'Accent Tone' })}
             </div>
             <div className="flex flex-wrap items-center gap-1.5">
-              {(Object.keys(ACCENT_META) as ProjectHomeAccent[]).map((aid) => {
-                const a = ACCENT_META[aid];
+              {(Object.keys(accentMetaMap) as ProjectHomeAccent[]).map((aid) => {
+                const a = accentMetaMap[aid];
                 const hex = isDark ? a.darkColor : a.lightColor;
                 const active = draftStyle.accent === aid;
                 return (
@@ -242,7 +271,7 @@ export const ProjectStyleDrawer: React.FC<ProjectStyleDrawerProps> = ({
                     type="button"
                     onClick={() => onDraftChange({ ...draftStyle, accent: aid })}
                     title={a.label}
-                    aria-label={`强调色 ${a.label}`}
+                    aria-label={L({ 'zh-CN': `强调色 ${a.label}`, 'zh-TW': `強調色 ${a.label}`, 'en-US': `Accent ${a.label}` })}
                     className={`inline-flex items-center gap-1.5 px-2 h-7 rounded-[6px] border text-[11px] cursor-pointer transition-all duration-75 ${
                       active
                         ? 'bg-[var(--gsc-surface)] border-[var(--cf-orange)] shadow-[var(--shadow-btn-secondary)] font-medium text-[var(--gsc-ink-primary)]'
@@ -264,7 +293,7 @@ export const ProjectStyleDrawer: React.FC<ProjectStyleDrawerProps> = ({
         {/* 板块优先级顺序 */}
         <div className="md:col-span-4 space-y-1.5">
           <div className="text-[11px] font-medium text-[var(--gsc-ink-muted)]">
-            主页板块展示顺序
+            {L({ 'zh-CN': '主页板块展示顺序', 'zh-TW': '主頁板塊展示順序', 'en-US': 'Section Order' })}
           </div>
           <ul className="space-y-1">
             {(draftStyle.sectionOrder.length === 4
@@ -279,7 +308,7 @@ export const ProjectStyleDrawer: React.FC<ProjectStyleDrawerProps> = ({
                   <span className="text-[11px] font-mono-tabular text-[var(--gsc-ink-muted)] mr-1.5">
                     0{idx + 1}
                   </span>
-                  {SECTION_LABELS[secId]}
+                  {sectionLabelsMap[secId]}
                 </span>
                 <span className="flex items-center gap-0.5">
                   <button
@@ -287,7 +316,7 @@ export const ProjectStyleDrawer: React.FC<ProjectStyleDrawerProps> = ({
                     disabled={idx === 0}
                     onClick={() => moveSection(idx, -1)}
                     className="p-1 rounded-[4px] text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)] disabled:opacity-30 cursor-pointer"
-                    aria-label={`上移 ${SECTION_LABELS[secId]}`}
+                    aria-label={L({ 'zh-CN': `上移 ${sectionLabelsMap[secId]}`, 'zh-TW': `上移 ${sectionLabelsMap[secId]}`, 'en-US': `Move ${sectionLabelsMap[secId]} up` })}
                   >
                     <ArrowUp className="h-3 w-3" strokeWidth={1.5} />
                   </button>
@@ -296,7 +325,7 @@ export const ProjectStyleDrawer: React.FC<ProjectStyleDrawerProps> = ({
                     disabled={idx === 3}
                     onClick={() => moveSection(idx, 1)}
                     className="p-1 rounded-[4px] text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)] disabled:opacity-30 cursor-pointer"
-                    aria-label={`下移 ${SECTION_LABELS[secId]}`}
+                    aria-label={L({ 'zh-CN': `下移 ${sectionLabelsMap[secId]}`, 'zh-TW': `下移 ${sectionLabelsMap[secId]}`, 'en-US': `Move ${sectionLabelsMap[secId]} down` })}
                   >
                     <ArrowDown className="h-3 w-3" strokeWidth={1.5} />
                   </button>

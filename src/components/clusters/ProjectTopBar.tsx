@@ -7,10 +7,11 @@ import {
   RefreshCw,
   Sparkles,
 } from 'lucide-react';
+import { pickLang, useI18n } from '../../i18n/locale';
 import { navigate } from '../../router';
 import { gscActions } from '../../store/store';
 import type { Cluster, ProjectHomeStyle, User } from '../../types/gsc';
-import { ACCENT_META, PRESET_META } from '../../utils/projectHomeStyle';
+import { getAccentMeta, getPresetMeta } from '../../utils/projectHomeStyle';
 import { formatRelativeTime } from '../../utils/time';
 import { ActionButton, MemberDots } from '../ui/Primitives';
 import { ClusterSymbol } from '../ui/TypeIcon';
@@ -52,6 +53,8 @@ export const ProjectTopBar: React.FC<ProjectTopBarProps> = ({
   onFilterDrafts,
   onScrollToMembers,
 }) => {
+  const { language } = useI18n();
+  const L = (m: { 'zh-CN': string; 'zh-TW': string; 'en-US': string }) => pickLang(language, m);
   const [switcherOpen, setSwitcherOpen] = useState(false);
   const switcherRef = useRef<HTMLDivElement>(null);
 
@@ -74,13 +77,13 @@ export const ProjectTopBar: React.FC<ProjectTopBarProps> = ({
     (q) => q.supportingItemIds.length > 0
   ).length;
 
-  const accentMeta = ACCENT_META[activeHomeStyle.accent];
+  const accentMeta = getAccentMeta(language)[activeHomeStyle.accent];
   const accentHex = isDark ? accentMeta.darkColor : accentMeta.lightColor;
-  const presetLabel = PRESET_META[activeHomeStyle.preset].label;
+  const presetLabel = getPresetMeta(language)[activeHomeStyle.preset].label;
 
   return (
     <header
-      aria-label="Cluster 识别顶栏"
+      aria-label={L({ 'zh-CN': 'Cluster 识别顶栏', 'zh-TW': 'Cluster 識別頂欄', 'en-US': 'Cluster Identity Top Bar' })}
       className="cf-glass-bar shrink-0 flex flex-wrap items-center justify-between gap-4 border-b border-[var(--gsc-border)] px-5 lg:px-7 py-2.5"
     >
       {/* 左：徽标 + Cluster 切换 + 紧凑无胶囊元数据 */}
@@ -95,7 +98,7 @@ export const ProjectTopBar: React.FC<ProjectTopBarProps> = ({
             onClick={() => setSwitcherOpen((v) => !v)}
             className="inline-flex items-center gap-1.5 text-left group cursor-pointer max-w-full"
             aria-expanded={switcherOpen}
-            title="切换其他 Cluster"
+            title={L({ 'zh-CN': '切换其他 Cluster', 'zh-TW': '切換其他 Cluster', 'en-US': 'Switch Cluster' })}
           >
             <h1 className="text-[17px] font-semibold tracking-tight text-[var(--gsc-ink-primary)] truncate">
               {cluster.name}
@@ -112,7 +115,7 @@ export const ProjectTopBar: React.FC<ProjectTopBarProps> = ({
               style={{ boxShadow: 'var(--shadow-overlay)' }}
             >
               <div className="px-3 py-1 text-[11px] font-medium text-[var(--gsc-ink-muted)]">
-                切换 Cluster 工作台
+                {L({ 'zh-CN': '切换 Cluster 工作台', 'zh-TW': '切換 Cluster 工作台', 'en-US': 'Switch Cluster Workspace' })}
               </div>
               <div className="max-h-60 overflow-y-auto">
                 {allClusters.map((c) => {
@@ -153,24 +156,24 @@ export const ProjectTopBar: React.FC<ProjectTopBarProps> = ({
           type="button"
           onClick={onScrollToMembers}
           className="hidden sm:inline-flex items-center gap-1.5 cursor-pointer"
-          title="查看 Cluster 成员与权限"
+          title={L({ 'zh-CN': '查看 Cluster 成员与权限', 'zh-TW': '查看 Cluster 成員與權限', 'en-US': 'View Cluster members & permissions' })}
         >
           <MemberDots members={cluster.members} users={users} maxVisible={4} />
         </button>
 
         <div className="hidden xl:flex items-center gap-2 text-[12px] text-[var(--gsc-ink-muted)] tabular-nums">
-          <span>{itemCount} 材料</span>
+          <span>{L({ 'zh-CN': `${itemCount} 材料`, 'zh-TW': `${itemCount} 材料`, 'en-US': `${itemCount} files` })}</span>
           <span aria-hidden="true">·</span>
           <span>
-            {answeredCount}/{cluster.questions.length} 问题
+            {L({ 'zh-CN': `${answeredCount}/${cluster.questions.length} 问题`, 'zh-TW': `${answeredCount}/${cluster.questions.length} 問題`, 'en-US': `${answeredCount}/${cluster.questions.length} CQs` })}
           </span>
           <span aria-hidden="true">·</span>
-          <span>{objectCount} 对象</span>
+          <span>{L({ 'zh-CN': `${objectCount} 对象`, 'zh-TW': `${objectCount} 對象`, 'en-US': `${objectCount} objects` })}</span>
           {pendingCount > 0 && (
             <>
               <span aria-hidden="true">·</span>
               <span className="font-medium text-[var(--gsc-tau)]">
-                {pendingCount} 待裁决
+                {L({ 'zh-CN': `${pendingCount} 待裁决`, 'zh-TW': `${pendingCount} 待裁決`, 'en-US': `${pendingCount} pending` })}
               </span>
             </>
           )}
@@ -182,12 +185,12 @@ export const ProjectTopBar: React.FC<ProjectTopBarProps> = ({
                 onClick={onFilterDrafts}
                 className="font-medium text-[var(--gsc-tau)] hover:underline cursor-pointer"
               >
-                {draftCount} 草稿
+                {L({ 'zh-CN': `${draftCount} 草稿`, 'zh-TW': `${draftCount} 草稿`, 'en-US': `${draftCount} drafts` })}
               </button>
             </>
           )}
           <span aria-hidden="true">·</span>
-          <span>{formatRelativeTime(cluster.lastTouchedAt)}</span>
+          <span>{formatRelativeTime(cluster.lastTouchedAt, language)}</span>
         </div>
       </div>
 
@@ -207,7 +210,7 @@ export const ProjectTopBar: React.FC<ProjectTopBarProps> = ({
         </ActionButton>
         <ActionButton size="sm" variant="outline" onClick={onOpenPassport}>
           <IdCard className="h-3.5 w-3.5 text-[var(--cf-orange)]" strokeWidth={1.6} />
-          <span>携带卡</span>
+          <span>{L({ 'zh-CN': '携带卡', 'zh-TW': '攜帶卡', 'en-US': 'Passport' })}</span>
         </ActionButton>
         <ActionButton
           size="sm"
@@ -215,7 +218,7 @@ export const ProjectTopBar: React.FC<ProjectTopBarProps> = ({
           onClick={() => gscActions.draftClusterDefinition(cluster.id)}
         >
           <Sparkles className="h-3.5 w-3.5 text-[var(--gsc-tau)]" strokeWidth={1.5} />
-          <span>用材料起草</span>
+          <span>{L({ 'zh-CN': '用材料起草', 'zh-TW': '用材料起草', 'en-US': 'Draft Brief' })}</span>
         </ActionButton>
         <ActionButton
           size="sm"
@@ -227,7 +230,13 @@ export const ProjectTopBar: React.FC<ProjectTopBarProps> = ({
             className={`h-3.5 w-3.5 ${recomputing ? 'animate-spin' : ''}`}
             strokeWidth={1.5}
           />
-          <span>{recomputing ? '重算中…' : cluster.needsRecompute ? '需重算' : '重算'}</span>
+          <span>
+            {recomputing
+              ? L({ 'zh-CN': '重算中…', 'zh-TW': '重算中…', 'en-US': 'Recomputing…' })
+              : cluster.needsRecompute
+              ? L({ 'zh-CN': '需重算', 'zh-TW': '需重算', 'en-US': 'Needs recompute' })
+              : L({ 'zh-CN': '重算', 'zh-TW': '重算', 'en-US': 'Recompute' })}
+          </span>
         </ActionButton>
       </div>
     </header>

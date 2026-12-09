@@ -16,6 +16,7 @@ import {
   Search,
   X,
 } from 'lucide-react';
+import { pickLang, useI18n } from '../../i18n/locale';
 import { gscActions } from '../../store/store';
 import type { Cluster, Item } from '../../types/gsc';
 import {
@@ -45,9 +46,12 @@ export const ClusterFilesView: React.FC<ClusterFilesViewProps> = ({
   onOpenPreviewer,
   onOpenDeepSource,
 }) => {
+  const { language } = useI18n();
+  const L = (m: { 'zh-CN': string; 'zh-TW': string; 'en-US': string }) => pickLang(language, m);
+
   const folderGroups = useMemo(
-    () => projectClusterRepoTree(cluster, clusterItems, clusterObjects),
-    [cluster, clusterItems, clusterObjects]
+    () => projectClusterRepoTree(cluster, clusterItems, clusterObjects, language),
+    [cluster, clusterItems, clusterObjects, language]
   );
 
   const [collapsedFolders, setCollapsedFolders] = useState<Record<string, boolean>>({});
@@ -106,8 +110,12 @@ export const ClusterFilesView: React.FC<ClusterFilesViewProps> = ({
     return (
       <div className="flex h-full items-center justify-center p-8">
         <EmptyState
-          description="当前 Cluster 尚未映射任何目录文件。导入本地资料或扩展摘录后，系统会自动按研究、规范、数据与资产建立文件树。"
-          actionLabel="导入第一份材料"
+          description={L({
+            'zh-CN': '当前 Cluster 尚未映射任何目录文件。导入本地资料或扩展摘录后，系统会自动按研究、规范、数据与资产建立文件树。',
+            'zh-TW': '當前 Cluster 尚未映射任何目錄檔案。匯入本地資料或擴充摘錄後，系統會自動按研究、規範、資料與資產建立檔案樹。',
+            'en-US': 'No directory files mapped in this Cluster yet. Import local files or browser clips to auto-build the file tree by research, specs, data, and assets.',
+          })}
+          actionLabel={L({ 'zh-CN': '导入第一份材料', 'zh-TW': '匯入第一份材料', 'en-US': 'Import First Material' })}
           onAction={() => gscActions.openAddMaterialModal(cluster.id)}
         />
       </div>
@@ -129,7 +137,7 @@ export const ClusterFilesView: React.FC<ClusterFilesViewProps> = ({
                 <FolderTree className="h-3.5 w-3.5" strokeWidth={2.2} />
               </span>
               <span className="text-[12.5px] font-bold text-[var(--gsc-ink-primary)] truncate">
-                项目文件树
+                {L({ 'zh-CN': '项目文件树', 'zh-TW': '專案檔案樹', 'en-US': 'Project Files' })}
               </span>
               <span className="text-[10.5px] font-mono-tabular text-[var(--gsc-ink-muted)] shrink-0">
                 {folderGroups.length}d · {allFiles.length}f
@@ -141,8 +149,12 @@ export const ClusterFilesView: React.FC<ClusterFilesViewProps> = ({
                 type="button"
                 onClick={toggleAllFolders}
                 className="rounded-[6px] p-1.5 text-[var(--gsc-ink-muted)] hover:bg-[var(--gsc-surface-muted)] hover:text-[var(--gsc-ink-primary)] cursor-pointer transition-colors"
-                title={allFoldersClosed ? '全部展开目录' : '全部折叠目录'}
-                aria-label={allFoldersClosed ? '全部展开目录' : '全部折叠目录'}
+                title={allFoldersClosed
+                  ? L({ 'zh-CN': '全部展开目录', 'zh-TW': '全部展開目錄', 'en-US': 'Expand all folders' })
+                  : L({ 'zh-CN': '全部折叠目录', 'zh-TW': '全部摺疊目錄', 'en-US': 'Collapse all folders' })}
+                aria-label={allFoldersClosed
+                  ? L({ 'zh-CN': '全部展开目录', 'zh-TW': '全部展開目錄', 'en-US': 'Expand all folders' })
+                  : L({ 'zh-CN': '全部折叠目录', 'zh-TW': '全部摺疊目錄', 'en-US': 'Collapse all folders' })}
               >
                 {allFoldersClosed ? (
                   <ChevronsUpDown className="h-3.5 w-3.5" strokeWidth={2.2} />
@@ -156,7 +168,7 @@ export const ClusterFilesView: React.FC<ClusterFilesViewProps> = ({
                 className="inline-flex items-center gap-1 rounded-[6px] border border-[var(--gsc-border)] bg-[var(--gsc-surface)] px-2 h-6 text-[11px] font-bold text-[var(--gsc-ink-primary)] hover:border-[var(--cf-orange)] hover:text-[var(--cf-orange)] shadow-[var(--shadow-btn-secondary)] cursor-pointer transition-colors whitespace-nowrap"
               >
                 <Plus className="h-3 w-3" strokeWidth={2.2} />
-                <span>添加</span>
+                <span>{L({ 'zh-CN': '添加', 'zh-TW': '新增', 'en-US': 'Add' })}</span>
               </button>
             </div>
           </div>
@@ -171,7 +183,7 @@ export const ClusterFilesView: React.FC<ClusterFilesViewProps> = ({
               type="text"
               value={treeQuery}
               onChange={(e) => setTreeQuery(e.target.value)}
-              placeholder="过滤文件名或目录…"
+              placeholder={L({ 'zh-CN': '过滤文件名或目录…', 'zh-TW': '過濾檔名或目錄…', 'en-US': 'Filter filename or folder…' })}
               className="cf-input-well w-full h-7.5 pl-8 pr-7 rounded-[7px] bg-[var(--gsc-surface-muted)]/90 border border-[var(--gsc-border)] text-[11.5px] text-[var(--gsc-ink-primary)] placeholder:text-[var(--gsc-ink-muted)] focus:outline-none focus:border-[var(--cf-blue)]"
             />
             {treeQuery && (
@@ -179,7 +191,7 @@ export const ClusterFilesView: React.FC<ClusterFilesViewProps> = ({
                 type="button"
                 onClick={() => setTreeQuery('')}
                 className="absolute right-2 top-1.5 rounded p-0.5 text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)] cursor-pointer"
-                aria-label="清除文件树过滤"
+                aria-label={L({ 'zh-CN': '清除文件树过滤', 'zh-TW': '清除檔案樹過濾', 'en-US': 'Clear file filter' })}
               >
                 <X className="h-3 w-3" strokeWidth={2.2} />
               </button>
@@ -199,7 +211,10 @@ export const ClusterFilesView: React.FC<ClusterFilesViewProps> = ({
             <span className="flex items-center gap-1.5 shrink-0">
               <GitBranch className="h-3 w-3" strokeWidth={2.2} />
               <span>main</span>
-              <span className="text-[var(--cf-orange)] font-bold" title="已纳入边界文件数">
+              <span
+                className="text-[var(--cf-orange)] font-bold"
+                title={L({ 'zh-CN': '已纳入边界文件数', 'zh-TW': '已納入邊界檔案數', 'en-US': 'Files included in boundary' })}
+              >
                 +{selectedFileCount}
               </span>
             </span>
@@ -210,7 +225,11 @@ export const ClusterFilesView: React.FC<ClusterFilesViewProps> = ({
         <div className="gsc-no-scrollbar flex-1 overflow-y-auto p-2.5 space-y-1.5">
           {filteredFolderGroups.length === 0 ? (
             <div className="px-3 py-6 text-center text-[12px] text-[var(--gsc-ink-muted)]">
-              没有匹配「{treeQuery}」的目录或文件
+              {L({
+                'zh-CN': `没有匹配「${treeQuery}」的目录或文件`,
+                'zh-TW': `沒有符合「${treeQuery}」的目錄或檔案`,
+                'en-US': `No folders or files matching "${treeQuery}"`,
+              })}
             </div>
           ) : (
             filteredFolderGroups.map((folder) => {
@@ -286,7 +305,11 @@ export const ClusterFilesView: React.FC<ClusterFilesViewProps> = ({
                               type="button"
                               onClick={() => onSelectFile(file.id)}
                               onDoubleClick={() => onOpenPreviewer(file.id)}
-                              title="单击在右侧查看，双击打开文件预览器"
+                              title={L({
+                                'zh-CN': '单击在右侧查看，双击打开文件预览器',
+                                'zh-TW': '單擊在右側查看，雙擊打開檔案預覽器',
+                                'en-US': 'Click to preview inline, double-click to open file viewer',
+                              })}
                               className={`relative flex w-full items-center justify-between gap-2 rounded-[8px] px-2.5 py-1.5 text-left cursor-pointer transition-all duration-100 ${
                                 isActive
                                   ? 'bg-[var(--gsc-surface-elevated)] border border-[var(--gsc-border-strong)] text-[var(--gsc-ink-primary)] shadow-[var(--shadow-btn-secondary)]'
@@ -309,13 +332,13 @@ export const ClusterFilesView: React.FC<ClusterFilesViewProps> = ({
                                 {file.selected && (
                                   <span
                                     className="h-1.5 w-1.5 rounded-full bg-[var(--cf-orange)]"
-                                    title="已纳入当前推理边界"
+                                    title={L({ 'zh-CN': '已纳入当前推理边界', 'zh-TW': '已納入當前推理邊界', 'en-US': 'Included in active boundary' })}
                                   />
                                 )}
                                 {file.isDraft && (
                                   <span
                                     className="h-1.5 w-1.5 rounded-full bg-[var(--gsc-tau)]"
-                                    title="随手草稿"
+                                    title={L({ 'zh-CN': '随手草稿', 'zh-TW': '隨手草稿', 'en-US': 'Quick draft' })}
                                   />
                                 )}
                                 <span className="text-[10.5px] font-mono-tabular text-[var(--gsc-ink-muted)]">
@@ -364,7 +387,13 @@ export const ClusterFilesView: React.FC<ClusterFilesViewProps> = ({
                     <span aria-hidden="true">·</span>
                     <span>{activeFile.item.domain}</span>
                     <span aria-hidden="true">·</span>
-                    <span>更新于 {formatRelativeTime(activeFile.item.lastTouchedAt)}</span>
+                    <span>
+                      {L({
+                        'zh-CN': `更新于 ${formatRelativeTime(activeFile.item.lastTouchedAt, language)}`,
+                        'zh-TW': `更新於 ${formatRelativeTime(activeFile.item.lastTouchedAt, language)}`,
+                        'en-US': `Updated ${formatRelativeTime(activeFile.item.lastTouchedAt, language)}`,
+                      })}
+                    </span>
                   </div>
                 </div>
               </div>
@@ -376,7 +405,7 @@ export const ClusterFilesView: React.FC<ClusterFilesViewProps> = ({
                   onClick={() => onOpenPreviewer(activeFile.item.id)}
                 >
                   <Maximize2 className="h-3.5 w-3.5" strokeWidth={2.2} />
-                  <span>打开预览器</span>
+                  <span>{L({ 'zh-CN': '打开预览器', 'zh-TW': '打開預覽器', 'en-US': 'Open Viewer' })}</span>
                 </ActionButton>
                 {activeFile.item.category === 'raw' && (
                   <ActionButton
@@ -387,7 +416,11 @@ export const ClusterFilesView: React.FC<ClusterFilesViewProps> = ({
                     }
                   >
                     <Check className="h-3.5 w-3.5" strokeWidth={2.2} />
-                    <span>{activeFile.selected ? '已纳入边界' : '纳入边界'}</span>
+                    <span>
+                      {activeFile.selected
+                        ? L({ 'zh-CN': '已纳入边界', 'zh-TW': '已納入邊界', 'en-US': 'In Boundary' })
+                        : L({ 'zh-CN': '纳入边界', 'zh-TW': '納入邊界', 'en-US': 'Include' })}
+                    </span>
                   </ActionButton>
                 )}
                 <ActionButton
@@ -395,7 +428,7 @@ export const ClusterFilesView: React.FC<ClusterFilesViewProps> = ({
                   variant="outline"
                   onClick={() => onOpenDeepSource(activeFile.item.id)}
                 >
-                  <span>在「来源」中深读</span>
+                  <span>{L({ 'zh-CN': '在「来源」中深读', 'zh-TW': '在「來源」中深讀', 'en-US': 'Read in Sources' })}</span>
                   <ArrowUpRight className="h-3.5 w-3.5" strokeWidth={2.2} />
                 </ActionButton>
               </div>
@@ -404,7 +437,7 @@ export const ClusterFilesView: React.FC<ClusterFilesViewProps> = ({
             {activeFile.item.cloudAsset?.previewDataUrl && (
               <div
                 onClick={() => onOpenPreviewer(activeFile.item.id)}
-                title="点击在文件预览器中查看大图"
+                title={L({ 'zh-CN': '点击在文件预览器中查看大图', 'zh-TW': '點擊在檔案預覽器中檢視大圖', 'en-US': 'Click to inspect image in file viewer' })}
                 className="rounded-[8px] p-4 flex items-center justify-center max-h-[240px] overflow-hidden cursor-pointer transition-opacity hover:opacity-90"
                 style={{
                   backgroundImage:
@@ -422,7 +455,7 @@ export const ClusterFilesView: React.FC<ClusterFilesViewProps> = ({
 
             <div className="rounded-[8px] bg-[var(--gsc-surface-muted)]/45 px-4 py-3 space-y-1">
               <div className="text-[11px] font-semibold tracking-wider text-[var(--cf-blue)] uppercase">
-                结构化摘要
+                {L({ 'zh-CN': '结构化摘要', 'zh-TW': '結構化摘要', 'en-US': 'Structured Summary' })}
               </div>
               <p className="text-[14px] font-medium text-[var(--gsc-ink-primary)] leading-[1.72]">
                 {activeFile.item.summary}

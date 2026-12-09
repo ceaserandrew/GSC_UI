@@ -14,6 +14,7 @@ import {
   ZoomIn,
   ZoomOut,
 } from 'lucide-react';
+import { pickLang, useI18n } from '../../i18n/locale';
 import { gscActions } from '../../store/store';
 import type { Cluster, Item, User } from '../../types/gsc';
 import { formatBytes } from '../../utils/materialPipeline';
@@ -24,6 +25,7 @@ import {
   resolveMaterialFormat,
 } from '../ui/MaterialFormatLogo';
 import { ActionButton, emitTactileToast } from '../ui/Primitives';
+import { getAxisLabel } from '../ui/TypeIcon';
 
 interface FilePreviewModalProps {
   item: Item | null;
@@ -44,6 +46,8 @@ export const FilePreviewModal: React.FC<FilePreviewModalProps> = ({
   onSelectItem,
   onOpenInWorkbench,
 }) => {
+  const { language } = useI18n();
+  const L = (m: { 'zh-CN': string; 'zh-TW': string; 'en-US': string }) => pickLang(language, m);
   const [previewSurfaceDark, setPreviewSurfaceDark] = useState(true);
   const [imageZoomed, setImageZoomed] = useState(false);
   const [copiedKey, setCopiedKey] = useState<'body' | 'uri' | 'url' | null>(null);
@@ -96,7 +100,7 @@ export const FilePreviewModal: React.FC<FilePreviewModalProps> = ({
 
   if (!item) return null;
 
-  const { badgeLabel } = resolveMaterialFormat(item);
+  const { badgeLabel } = resolveMaterialFormat(item, language);
   const isSelected = cluster.selectedSourceIds.includes(item.id);
   const author = users.find((u) => u.id === item.authorId);
 
@@ -118,7 +122,7 @@ export const FilePreviewModal: React.FC<FilePreviewModalProps> = ({
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 backdrop-blur-sm p-3 sm:p-6"
       role="dialog"
       aria-modal="true"
-      aria-label={`文件预览器：${item.title}`}
+      aria-label={`${L({ 'zh-CN': '文件预览器：', 'zh-TW': '檔案預覽器：', 'en-US': 'File previewer: ' })}${item.title}`}
       onClick={onClose}
     >
       <div
@@ -146,7 +150,10 @@ export const FilePreviewModal: React.FC<FilePreviewModalProps> = ({
                 <span aria-hidden="true">·</span>
                 <span>{item.domain}</span>
                 <span aria-hidden="true">·</span>
-                <span>更新于 {formatRelativeTime(item.lastTouchedAt)}</span>
+                <span>
+                  {L({ 'zh-CN': '更新于 ', 'zh-TW': '更新於 ', 'en-US': 'Updated ' })}
+                  {formatRelativeTime(item.lastTouchedAt, language)}
+                </span>
                 {canStep && (
                   <>
                     <span aria-hidden="true">·</span>
@@ -166,8 +173,8 @@ export const FilePreviewModal: React.FC<FilePreviewModalProps> = ({
                   type="button"
                   onClick={stepPrev}
                   className="flex h-6.5 w-6.5 items-center justify-center rounded-[6px] text-[var(--gsc-ink-secondary)] hover:bg-[var(--gsc-surface-muted)] hover:text-[var(--gsc-ink-primary)] cursor-pointer"
-                  title="上一份材料 (←)"
-                  aria-label="上一份材料"
+                  title={L({ 'zh-CN': '上一份材料 (←)', 'zh-TW': '上一份材料 (←)', 'en-US': 'Previous material (←)' })}
+                  aria-label={L({ 'zh-CN': '上一份材料', 'zh-TW': '上一份材料', 'en-US': 'Previous material' })}
                 >
                   <ChevronLeft className="h-3.5 w-3.5" strokeWidth={2.2} />
                 </button>
@@ -175,8 +182,8 @@ export const FilePreviewModal: React.FC<FilePreviewModalProps> = ({
                   type="button"
                   onClick={stepNext}
                   className="flex h-6.5 w-6.5 items-center justify-center rounded-[6px] text-[var(--gsc-ink-secondary)] hover:bg-[var(--gsc-surface-muted)] hover:text-[var(--gsc-ink-primary)] cursor-pointer"
-                  title="下一份材料 (→)"
-                  aria-label="下一份材料"
+                  title={L({ 'zh-CN': '下一份材料 (→)', 'zh-TW': '下一份材料 (→)', 'en-US': 'Next material (→)' })}
+                  aria-label={L({ 'zh-CN': '下一份材料', 'zh-TW': '下一份材料', 'en-US': 'Next material' })}
                 >
                   <ChevronRight className="h-3.5 w-3.5" strokeWidth={2.2} />
                 </button>
@@ -189,11 +196,14 @@ export const FilePreviewModal: React.FC<FilePreviewModalProps> = ({
                 variant="tau"
                 onClick={() => {
                   gscActions.confirmDraftItem(item.id);
-                  emitTactileToast('已转为正式材料', 'success');
+                  emitTactileToast(
+                    L({ 'zh-CN': '已转为正式材料', 'zh-TW': '已轉為正式材料', 'en-US': 'Promoted to formal material' }),
+                    'success'
+                  );
                 }}
               >
                 <Sparkles className="h-3.5 w-3.5" strokeWidth={2.2} />
-                <span>转为正式</span>
+                <span>{L({ 'zh-CN': '转为正式', 'zh-TW': '轉為正式', 'en-US': 'Promote' })}</span>
               </ActionButton>
             )}
 
@@ -204,7 +214,11 @@ export const FilePreviewModal: React.FC<FilePreviewModalProps> = ({
                 onClick={() => gscActions.toggleClusterSource(cluster.id, item.id)}
               >
                 <Check className="h-3.5 w-3.5" strokeWidth={2.2} />
-                <span>{isSelected ? '已纳入边界' : '纳入边界'}</span>
+                <span>
+                  {isSelected
+                    ? L({ 'zh-CN': '已纳入边界', 'zh-TW': '已納入邊界', 'en-US': 'In scope' })
+                    : L({ 'zh-CN': '纳入边界', 'zh-TW': '納入邊界', 'en-US': 'Add to scope' })}
+                </span>
               </ActionButton>
             )}
 
@@ -214,11 +228,11 @@ export const FilePreviewModal: React.FC<FilePreviewModalProps> = ({
                 copyWithFeedback(
                   `${item.title}\n\n${item.content}`,
                   'body',
-                  '已复制完整材料内容'
+                  L({ 'zh-CN': '已复制完整材料内容', 'zh-TW': '已複製完整材料內容', 'en-US': 'Copied full material content' })
                 )
               }
               className="inline-flex h-8 items-center gap-1.5 rounded-[8px] border border-[var(--gsc-border)] bg-[var(--gsc-surface)] px-2.5 text-[12px] font-bold text-[var(--gsc-ink-secondary)] hover:text-[var(--gsc-ink-primary)] hover:border-[var(--gsc-border-strong)] cursor-pointer whitespace-nowrap"
-              title="复制全文"
+              title={L({ 'zh-CN': '复制全文', 'zh-TW': '複製全文', 'en-US': 'Copy full text' })}
             >
               {copiedKey === 'body' ? (
                 <Check className="h-3.5 w-3.5 text-[var(--gsc-emerald)]" strokeWidth={2.2} />
@@ -226,7 +240,9 @@ export const FilePreviewModal: React.FC<FilePreviewModalProps> = ({
                 <Copy className="h-3.5 w-3.5" strokeWidth={2.2} />
               )}
               <span className="hidden sm:inline">
-                {copiedKey === 'body' ? '已复制' : '复制'}
+                {copiedKey === 'body'
+                  ? L({ 'zh-CN': '已复制', 'zh-TW': '已複製', 'en-US': 'Copied' })
+                  : L({ 'zh-CN': '复制', 'zh-TW': '複製', 'en-US': 'Copy' })}
               </span>
             </button>
 
@@ -238,7 +254,7 @@ export const FilePreviewModal: React.FC<FilePreviewModalProps> = ({
                 onOpenInWorkbench(item.id);
               }}
             >
-              <span>在工作台深读</span>
+              <span>{L({ 'zh-CN': '在工作台深读', 'zh-TW': '在工作台深讀', 'en-US': 'Open in workbench' })}</span>
               <ArrowUpRight className="h-3.5 w-3.5" strokeWidth={2.2} />
             </ActionButton>
 
@@ -246,8 +262,8 @@ export const FilePreviewModal: React.FC<FilePreviewModalProps> = ({
               type="button"
               onClick={onClose}
               className="flex h-8 w-8 items-center justify-center rounded-[8px] border border-[var(--gsc-border)] bg-[var(--gsc-surface)] text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)] hover:border-[var(--gsc-border-strong)] cursor-pointer"
-              title="关闭预览器 (Esc)"
-              aria-label="关闭文件预览器"
+              title={L({ 'zh-CN': '关闭预览器 (Esc)', 'zh-TW': '關閉預覽器 (Esc)', 'en-US': 'Close previewer (Esc)' })}
+              aria-label={L({ 'zh-CN': '关闭文件预览器', 'zh-TW': '關閉檔案預覽器', 'en-US': 'Close file previewer' })}
             >
               <X className="h-4 w-4" strokeWidth={2.2} />
             </button>
@@ -259,10 +275,10 @@ export const FilePreviewModal: React.FC<FilePreviewModalProps> = ({
           <div className="mx-auto max-w-[740px] space-y-6">
             {/* High-Resolution Cloud Visual Asset Canvas */}
             {item.cloudAsset && (
-              <section aria-label="视觉预览" className="space-y-3">
+              <section aria-label={L({ 'zh-CN': '视觉预览', 'zh-TW': '視覺預覽', 'en-US': 'Visual preview' })} className="space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2 text-[11.5px] text-[var(--gsc-ink-muted)]">
                   <span className="font-bold text-[var(--gsc-ink-primary)]">
-                    视觉原件预览
+                    {L({ 'zh-CN': '视觉原件预览', 'zh-TW': '視覺原件預覽', 'en-US': 'Original visual preview' })}
                     {item.cloudAsset.width && item.cloudAsset.height
                       ? ` · ${item.cloudAsset.width}×${item.cloudAsset.height}`
                       : ''}
@@ -277,12 +293,12 @@ export const FilePreviewModal: React.FC<FilePreviewModalProps> = ({
                       {imageZoomed ? (
                         <>
                           <ZoomOut className="h-3 w-3" strokeWidth={2.2} />
-                          <span>适应</span>
+                          <span>{L({ 'zh-CN': '适应', 'zh-TW': '適應', 'en-US': 'Fit' })}</span>
                         </>
                       ) : (
                         <>
                           <ZoomIn className="h-3 w-3" strokeWidth={2.2} />
-                          <span>放大</span>
+                          <span>{L({ 'zh-CN': '放大', 'zh-TW': '放大', 'en-US': 'Zoom in' })}</span>
                         </>
                       )}
                     </button>
@@ -291,7 +307,9 @@ export const FilePreviewModal: React.FC<FilePreviewModalProps> = ({
                       onClick={() => setPreviewSurfaceDark((v) => !v)}
                       className="rounded-[6px] border border-[var(--gsc-border)] bg-[var(--gsc-surface-muted)] px-2.5 py-1 text-[11px] font-bold text-[var(--gsc-ink-secondary)] hover:text-[var(--gsc-ink-primary)] cursor-pointer"
                     >
-                      {previewSurfaceDark ? '浅色底板' : '深色底板'}
+                      {previewSurfaceDark
+                        ? L({ 'zh-CN': '浅色底板', 'zh-TW': '淺色底板', 'en-US': 'Light canvas' })
+                        : L({ 'zh-CN': '深色底板', 'zh-TW': '深色底板', 'en-US': 'Dark canvas' })}
                     </button>
                   </div>
                 </div>
@@ -328,7 +346,7 @@ export const FilePreviewModal: React.FC<FilePreviewModalProps> = ({
                       copyWithFeedback(
                         item.cloudAsset!.uri,
                         'uri',
-                        '已复制云端资产 URI'
+                        L({ 'zh-CN': '已复制云端资产 URI', 'zh-TW': '已複製雲端資產 URI', 'en-US': 'Copied cloud asset URI' })
                       )
                     }
                     className="inline-flex items-center gap-1 rounded-[6px] px-2 py-0.5 text-[11px] font-semibold text-[var(--gsc-ink-secondary)] hover:bg-[var(--gsc-surface-muted)] hover:text-[var(--gsc-ink-primary)] shrink-0 cursor-pointer"
@@ -338,7 +356,11 @@ export const FilePreviewModal: React.FC<FilePreviewModalProps> = ({
                     ) : (
                       <Copy className="h-3 w-3" />
                     )}
-                    <span>{copiedKey === 'uri' ? '已复制' : '复制 URI'}</span>
+                    <span>
+                      {copiedKey === 'uri'
+                        ? L({ 'zh-CN': '已复制', 'zh-TW': '已複製', 'en-US': 'Copied' })
+                        : L({ 'zh-CN': '复制 URI', 'zh-TW': '複製 URI', 'en-US': 'Copy URI' })}
+                    </span>
                   </button>
                 </div>
               </section>
@@ -372,12 +394,14 @@ export const FilePreviewModal: React.FC<FilePreviewModalProps> = ({
                       copyWithFeedback(
                         parsed.extractedSourceUrl!,
                         'url',
-                        '已复制来源链接'
+                        L({ 'zh-CN': '已复制来源链接', 'zh-TW': '已複製來源連結', 'en-US': 'Copied source URL' })
                       )
                     }
                     className="text-[11.5px] font-semibold text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)] cursor-pointer"
                   >
-                    {copiedKey === 'url' ? '已复制链接' : '复制链接'}
+                    {copiedKey === 'url'
+                      ? L({ 'zh-CN': '已复制链接', 'zh-TW': '已複製連結', 'en-US': 'URL copied' })
+                      : L({ 'zh-CN': '复制链接', 'zh-TW': '複製連結', 'en-US': 'Copy URL' })}
                   </button>
                 )}
               </div>
@@ -387,7 +411,7 @@ export const FilePreviewModal: React.FC<FilePreviewModalProps> = ({
             {item.summary && (
               <div className="rounded-[8px] bg-[var(--gsc-surface-muted)]/45 px-4 py-3.5 space-y-1">
                 <div className="text-[11px] font-semibold tracking-wider text-[var(--cf-blue)] uppercase">
-                  结构化摘要
+                  {L({ 'zh-CN': '结构化摘要', 'zh-TW': '結構化摘要', 'en-US': 'Structured summary' })}
                 </div>
                 <p className="text-[14.5px] font-medium text-[var(--gsc-ink-primary)] leading-[1.72]">
                   {item.summary}
@@ -399,7 +423,7 @@ export const FilePreviewModal: React.FC<FilePreviewModalProps> = ({
             <article className="gsc-doc-sheet space-y-4">
               {parsed.blocks.length === 0 ? (
                 <p className="text-[14px] text-[var(--gsc-ink-muted)]">
-                  当前文件暂无可展示文本正文。
+                  {L({ 'zh-CN': '当前文件暂无可展示文本正文。', 'zh-TW': '目前檔案暫無可展示文字正文。', 'en-US': 'No displayable text content in this file.' })}
                 </p>
               ) : (
                 parsed.blocks.map((block, bIdx) => {
@@ -421,7 +445,7 @@ export const FilePreviewModal: React.FC<FilePreviewModalProps> = ({
                       >
                         <div className="flex items-center gap-1.5 text-[11px] font-bold text-[var(--cf-blue)]">
                           <Quote className="h-3.5 w-3.5" strokeWidth={2.2} />
-                          <span>划选核心摘录</span>
+                          <span>{L({ 'zh-CN': '划选核心摘录', 'zh-TW': '劃選核心摘錄', 'en-US': 'Selected excerpt' })}</span>
                         </div>
                         <p className="text-[14.5px] leading-[1.75] text-[var(--gsc-ink-primary)]">
                           “{block.text}”
@@ -437,7 +461,7 @@ export const FilePreviewModal: React.FC<FilePreviewModalProps> = ({
                       >
                         <div className="flex items-center gap-1.5 text-[11px] font-bold text-[var(--cf-orange)]">
                           <StickyNote className="h-3.5 w-3.5" strokeWidth={2.2} />
-                          <span>采集附言备忘</span>
+                          <span>{L({ 'zh-CN': '采集附言备忘', 'zh-TW': '擷取附言備忘', 'en-US': 'Capture note' })}</span>
                         </div>
                         <p className="text-[14px] leading-[1.7] text-[var(--gsc-ink-primary)]">
                           {block.text}
@@ -552,7 +576,10 @@ export const FilePreviewModal: React.FC<FilePreviewModalProps> = ({
                 {item.axis && (
                   <>
                     <span aria-hidden="true">·</span>
-                    <span>{item.axis}轴</span>
+                    <span>
+                      {getAxisLabel(item.axis, language)}
+                      {language === 'en-US' ? ' axis' : language === 'zh-TW' ? '軸' : '轴'}
+                    </span>
                   </>
                 )}
               </div>

@@ -15,7 +15,8 @@ import {
 } from 'lucide-react';
 import { parseStructuredContent } from '../components/materials/RawDocumentInspector';
 import { ActionButton, EmptyState } from '../components/ui/Primitives';
-import { ClusterSymbol, TypeIcon, getKindLabel } from '../components/ui/TypeIcon';
+import { ClusterSymbol, TypeIcon, getAxisLabel, getKindLabel } from '../components/ui/TypeIcon';
+import { pickLang, useI18n } from '../i18n/locale';
 import { navigate } from '../router';
 import { gscActions, useGscStore } from '../store/store';
 import type { AxisType, ChatMentionRef } from '../types/gsc';
@@ -47,6 +48,8 @@ export const ContextsPage: React.FC<ContextsPageProps> = ({
   embedded = false,
 }) => {
   const store = useGscStore();
+  const { language } = useI18n();
+  const L = (m: { 'zh-CN': string; 'zh-TW': string; 'en-US': string }) => pickLang(language, m);
   const [queryText, setQueryText] = useState(initialQuery);
   const [axisFilter, setAxisFilter] = useState<'all' | AxisType>('all');
   const [categoryFilter, setCategoryFilter] = useState<'all' | 'raw' | 'object'>('all');
@@ -108,13 +111,29 @@ export const ContextsPage: React.FC<ContextsPageProps> = ({
       kind: item.category === 'raw' ? 'raw' : 'object',
       itemKind: item.kind,
       label: item.title,
-      subLabel: `${getKindLabel(item.kind)}${item.axis ? ` · ${item.axis}轴` : ''}`,
+      subLabel: `${getKindLabel(item.kind, language)}${
+        item.axis
+          ? ` · ${L({
+              'zh-CN': `${getAxisLabel(item.axis, language)}轴`,
+              'zh-TW': `${getAxisLabel(item.axis, language)}軸`,
+              'en-US': `${getAxisLabel(item.axis, language)} axis`,
+            })}`
+          : ''
+      }`,
       clusterId: item.clusterIds[0],
     }));
     const chatId = gscActions.startChatFromPrompt(
       queryText.trim()
-        ? `围绕“${queryText.trim()}”检索出的 ${topItems.length} 条上下文，梳理核心结论与分歧点`
-        : `围绕当前筛选出的 ${topItems.length} 条上下文材料，梳理关联结论与待补齐缺口`,
+        ? L({
+            'zh-CN': `围绕“${queryText.trim()}”检索出的 ${topItems.length} 条上下文，梳理核心结论与分歧点`,
+            'zh-TW': `圍繞「${queryText.trim()}」檢索出的 ${topItems.length} 條上下文，梳理核心結論與分歧點`,
+            'en-US': `Synthesize key takeaways and conflicts across the ${topItems.length} contexts matched for "${queryText.trim()}"`,
+          })
+        : L({
+            'zh-CN': `围绕当前筛选出的 ${topItems.length} 条上下文材料，梳理关联结论与待补齐缺口`,
+            'zh-TW': `圍繞當前篩選出的 ${topItems.length} 條上下文材料，梳理關聯結論與待補齊缺口`,
+            'en-US': `Synthesize linked takeaways and open gaps across these ${topItems.length} filtered contexts`,
+          }),
       clusterFilter !== 'all' ? clusterFilter : undefined,
       mentions
     );
@@ -124,7 +143,11 @@ export const ContextsPage: React.FC<ContextsPageProps> = ({
   const handleCiteSingleItem = () => {
     if (!activeItem) return;
     const chatId = gscActions.startChatFromPrompt(
-      `基于「${activeItem.title}」延伸提炼结构化对象或关联 Cluster`,
+      L({
+        'zh-CN': `基于「${activeItem.title}」延伸提炼结构化对象或关联 Cluster`,
+        'zh-TW': `基於「${activeItem.title}」延伸提煉結構化對象或關聯 Cluster`,
+        'en-US': `Extract structured objects or link Clusters based on "${activeItem.title}"`,
+      }),
       activeItem.clusterIds[0],
       [
         {
@@ -132,7 +155,15 @@ export const ContextsPage: React.FC<ContextsPageProps> = ({
           kind: activeItem.category === 'raw' ? 'raw' : 'object',
           itemKind: activeItem.kind,
           label: activeItem.title,
-          subLabel: `${getKindLabel(activeItem.kind)}${activeItem.axis ? ` · ${activeItem.axis}轴` : ''}`,
+          subLabel: `${getKindLabel(activeItem.kind, language)}${
+            activeItem.axis
+              ? ` · ${L({
+                  'zh-CN': `${getAxisLabel(activeItem.axis, language)}轴`,
+                  'zh-TW': `${getAxisLabel(activeItem.axis, language)}軸`,
+                  'en-US': `${getAxisLabel(activeItem.axis, language)} axis`,
+                })}`
+              : ''
+          }`,
           clusterId: activeItem.clusterIds[0],
         },
       ]
@@ -151,9 +182,13 @@ export const ContextsPage: React.FC<ContextsPageProps> = ({
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2 text-[13px]">
             {!embedded && (
-              <h1 className="text-[18px] font-semibold tracking-tight mr-2">上下文集合</h1>
+              <h1 className="text-[18px] font-semibold tracking-tight mr-2">
+                {L({ 'zh-CN': '上下文集合', 'zh-TW': '上下文集合', 'en-US': 'Contexts' })}
+              </h1>
             )}
-            <span className="text-[12px] text-[var(--gsc-ink-muted)]">四轴：</span>
+            <span className="text-[12px] text-[var(--gsc-ink-muted)]">
+              {L({ 'zh-CN': '四轴：', 'zh-TW': '四軸：', 'en-US': 'Axes:' })}
+            </span>
             <div
               className="inline-flex items-center gap-0.5 rounded-[6px] border border-[var(--gsc-border)] bg-[var(--gsc-surface-muted)] p-0.5"
               style={{ boxShadow: 'var(--gsc-well-inset)' }}
@@ -163,13 +198,15 @@ export const ContextsPage: React.FC<ContextsPageProps> = ({
                   key={ax}
                   type="button"
                   onClick={() => setAxisFilter(ax)}
-                  className={`px-2.5 h-6 rounded-[4px] border text-[12px] transition-all duration-75 cursor-pointer ${
+                  className={`px-2.5 h-6 rounded-[4px] border text-[12px] transition-all duration-75 cursor-pointer whitespace-nowrap ${
                     axisFilter === ax
                       ? 'bg-[var(--gsc-surface)] border-[var(--gsc-border)] font-medium text-[var(--gsc-ink-primary)] shadow-[var(--shadow-btn-secondary)]'
                       : 'border-transparent text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)]'
                   }`}
                 >
-                  {ax === 'all' ? '全部' : ax}
+                  {ax === 'all'
+                    ? L({ 'zh-CN': '全部', 'zh-TW': '全部', 'en-US': 'All' })
+                    : getAxisLabel(ax, language)}
                 </button>
               ))}
             </div>
@@ -178,23 +215,25 @@ export const ContextsPage: React.FC<ContextsPageProps> = ({
               |
             </span>
 
-            <span className="text-[12px] text-[var(--gsc-ink-muted)]">类别：</span>
+            <span className="text-[12px] text-[var(--gsc-ink-muted)]">
+              {L({ 'zh-CN': '类别：', 'zh-TW': '類別：', 'en-US': 'Category:' })}
+            </span>
             <div
               className="inline-flex items-center gap-0.5 rounded-[6px] border border-[var(--gsc-border)] bg-[var(--gsc-surface-muted)] p-0.5"
               style={{ boxShadow: 'var(--gsc-well-inset)' }}
             >
               {(
                 [
-                  { id: 'all', label: '全部' },
-                  { id: 'raw', label: '原始材料' },
-                  { id: 'object', label: '结构化对象' },
+                  { id: 'all', label: L({ 'zh-CN': '全部', 'zh-TW': '全部', 'en-US': 'All' }) },
+                  { id: 'raw', label: L({ 'zh-CN': '原始材料', 'zh-TW': '原始材料', 'en-US': 'Raw materials' }) },
+                  { id: 'object', label: L({ 'zh-CN': '结构化对象', 'zh-TW': '結構化對象', 'en-US': 'Objects' }) },
                 ] as const
               ).map((cat) => (
                 <button
                   key={cat.id}
                   type="button"
                   onClick={() => setCategoryFilter(cat.id)}
-                  className={`px-2.5 h-6 rounded-[4px] border text-[12px] transition-all duration-75 cursor-pointer ${
+                  className={`px-2.5 h-6 rounded-[4px] border text-[12px] transition-all duration-75 cursor-pointer whitespace-nowrap ${
                     categoryFilter === cat.id
                       ? 'bg-[var(--gsc-surface)] border-[var(--gsc-border)] font-medium text-[var(--gsc-ink-primary)] shadow-[var(--shadow-btn-secondary)]'
                       : 'border-transparent text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)]'
@@ -208,12 +247,14 @@ export const ContextsPage: React.FC<ContextsPageProps> = ({
 
           <div className="flex flex-wrap items-center gap-2">
             <select
-              aria-label="按所属 Cluster 筛选"
+              aria-label={L({ 'zh-CN': '按所属 Cluster 筛选', 'zh-TW': '按所屬 Cluster 篩選', 'en-US': 'Filter by Cluster' })}
               value={clusterFilter}
               onChange={(e) => setClusterFilter(e.target.value)}
               className="cf-input-well h-8 px-2.5 rounded-[6px] border border-[var(--gsc-border)] bg-[var(--gsc-surface)] text-[12px] focus:outline-none focus:border-[var(--cf-orange)]"
             >
-              <option value="all">全部 Cluster 范围</option>
+              <option value="all">
+                {L({ 'zh-CN': '全部 Cluster 范围', 'zh-TW': '全部 Cluster 範圍', 'en-US': 'All Clusters' })}
+              </option>
               {store.clusters.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.name}
@@ -230,7 +271,11 @@ export const ContextsPage: React.FC<ContextsPageProps> = ({
                 type="text"
                 value={queryText}
                 onChange={(e) => setQueryText(e.target.value)}
-                placeholder="输入关键词收窄上下文…"
+                placeholder={L({
+                  'zh-CN': '输入关键词收窄上下文…',
+                  'zh-TW': '輸入關鍵詞收窄上下文…',
+                  'en-US': 'Filter contexts by keyword…',
+                })}
                 className="cf-input-well h-8 w-48 sm:w-52 rounded-[6px] border border-[var(--gsc-border)] bg-[var(--gsc-surface)] pl-8 pr-7 text-[12px] focus:outline-none focus:border-[var(--cf-orange)]"
               />
               {queryText && (
@@ -238,7 +283,7 @@ export const ContextsPage: React.FC<ContextsPageProps> = ({
                   type="button"
                   onClick={() => setQueryText('')}
                   className="absolute right-2 top-2 text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)] cursor-pointer"
-                  aria-label="清空关键词"
+                  aria-label={L({ 'zh-CN': '清空关键词', 'zh-TW': '清空關鍵詞', 'en-US': 'Clear keyword' })}
                 >
                   <X className="h-3.5 w-3.5" strokeWidth={1.5} />
                 </button>
@@ -248,7 +293,13 @@ export const ContextsPage: React.FC<ContextsPageProps> = ({
             {matched.length > 0 && (
               <ActionButton variant="cf-primary" size="sm" onClick={handleStartChatFromResults}>
                 <MessageSquarePlus className="h-3.5 w-3.5" strokeWidth={1.5} />
-                <span>带前 {Math.min(5, matched.length)} 项起对话</span>
+                <span>
+                  {L({
+                    'zh-CN': `带前 ${Math.min(5, matched.length)} 项起对话`,
+                    'zh-TW': `帶前 ${Math.min(5, matched.length)} 項起對話`,
+                    'en-US': `Chat with top ${Math.min(5, matched.length)}`,
+                  })}
+                </span>
               </ActionButton>
             )}
           </div>
@@ -259,8 +310,12 @@ export const ContextsPage: React.FC<ContextsPageProps> = ({
       {matched.length === 0 ? (
         <div className="flex-1 p-8 max-w-[720px] mx-auto">
           <EmptyState
-            description={`没有符合“${queryText || axisFilter}”的上下文条目。`}
-            actionLabel="清空条件查看全部"
+            description={L({
+              'zh-CN': `没有符合“${queryText || (axisFilter === 'all' ? '当前条件' : getAxisLabel(axisFilter, language))}”的上下文条目。`,
+              'zh-TW': `沒有符合「${queryText || (axisFilter === 'all' ? '當前條件' : getAxisLabel(axisFilter, language))}」的上下文條目。`,
+              'en-US': `No context items match "${queryText || (axisFilter === 'all' ? 'current filters' : getAxisLabel(axisFilter, language))}".`,
+            })}
+            actionLabel={L({ 'zh-CN': '清空条件查看全部', 'zh-TW': '清空條件查看全部', 'en-US': 'Clear filters' })}
             onAction={handleResetFilters}
           />
         </div>
@@ -269,15 +324,15 @@ export const ContextsPage: React.FC<ContextsPageProps> = ({
           {/* 左侧：命中上下文列表（可收起为 44px 窄轨） */}
           {listCollapsed ? (
             <aside
-              aria-label="上下文目录已收起"
+              aria-label={L({ 'zh-CN': '上下文目录已收起', 'zh-TW': '上下文目錄已收起', 'en-US': 'Context list collapsed' })}
               className="flex md:w-[44px] shrink-0 items-center justify-between md:justify-start md:flex-col border-b md:border-b-0 md:border-r border-[var(--gsc-border)] bg-[var(--gsc-surface)]/75 px-3 py-2 md:px-0 md:py-3 gap-2.5"
             >
               <button
                 type="button"
                 onClick={() => setListCollapsed(false)}
                 className="cf-keycap rounded-[6px] p-1.5 text-[var(--gsc-ink-secondary)] hover:bg-[var(--gsc-surface-muted)] hover:text-[var(--cf-orange)] transition-colors cursor-pointer"
-                title="展开命中条目列表"
-                aria-label="展开命中条目列表"
+                title={L({ 'zh-CN': '展开命中条目列表', 'zh-TW': '展開命中條目列表', 'en-US': 'Expand matched items' })}
+                aria-label={L({ 'zh-CN': '展开命中条目列表', 'zh-TW': '展開命中條目列表', 'en-US': 'Expand matched items' })}
               >
                 <PanelLeftOpen className="h-4 w-4" strokeWidth={1.7} />
               </button>
@@ -288,7 +343,7 @@ export const ContextsPage: React.FC<ContextsPageProps> = ({
                     type="button"
                     onClick={() => stepActiveItem(-1)}
                     className="rounded-[5px] p-1 text-[var(--gsc-ink-muted)] hover:bg-[var(--gsc-surface-muted)] hover:text-[var(--gsc-ink-primary)] cursor-pointer"
-                    title="上一条"
+                    title={L({ 'zh-CN': '上一条', 'zh-TW': '上一條', 'en-US': 'Previous' })}
                   >
                     <ChevronUp className="h-3.5 w-3.5" />
                   </button>
@@ -296,7 +351,7 @@ export const ContextsPage: React.FC<ContextsPageProps> = ({
                     type="button"
                     onClick={() => stepActiveItem(1)}
                     className="rounded-[5px] p-1 text-[var(--gsc-ink-muted)] hover:bg-[var(--gsc-surface-muted)] hover:text-[var(--gsc-ink-primary)] cursor-pointer"
-                    title="下一条"
+                    title={L({ 'zh-CN': '下一条', 'zh-TW': '下一條', 'en-US': 'Next' })}
                   >
                     <ChevronDown className="h-3.5 w-3.5" />
                   </button>
@@ -308,12 +363,12 @@ export const ContextsPage: React.FC<ContextsPageProps> = ({
                 onClick={() => setListCollapsed(false)}
                 className="text-[11px] font-medium text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)] md:[writing-mode:vertical-rl] tracking-widest py-1 cursor-pointer"
               >
-                命中条目 · {matched.length}
+                {L({ 'zh-CN': '命中条目', 'zh-TW': '命中條目', 'en-US': 'Matches' })} · {matched.length}
               </button>
             </aside>
           ) : (
             <section
-              aria-label="命中上下文列表"
+              aria-label={L({ 'zh-CN': '命中上下文列表', 'zh-TW': '命中上下文列表', 'en-US': 'Matched context list' })}
               className={`flex flex-col border-b md:border-b-0 md:border-r border-[var(--gsc-border)] bg-[var(--gsc-surface)]/35 overflow-hidden ${
                 rightCollapsed
                   ? 'flex-1 min-w-0'
@@ -322,14 +377,18 @@ export const ContextsPage: React.FC<ContextsPageProps> = ({
             >
               <div className="flex h-11 shrink-0 items-center justify-between border-b border-[var(--gsc-border-subtle)] bg-[var(--gsc-surface)]/75 px-4">
                 <span className="font-mono-tabular text-[12px] font-medium text-[var(--gsc-ink-muted)]">
-                  命中 {matched.length} 条上下文
+                  {L({
+                    'zh-CN': `命中 ${matched.length} 条上下文`,
+                    'zh-TW': `命中 ${matched.length} 條上下文`,
+                    'en-US': `${matched.length} matched contexts`,
+                  })}
                 </span>
                 <button
                   type="button"
                   onClick={() => setListCollapsed(true)}
                   className="cf-keycap rounded-[6px] p-1 text-[var(--gsc-ink-muted)] hover:bg-[var(--gsc-surface-muted)] hover:text-[var(--gsc-ink-primary)] cursor-pointer"
-                  title="收起命中列表"
-                  aria-label="收起命中列表"
+                  title={L({ 'zh-CN': '收起命中列表', 'zh-TW': '收起命中列表', 'en-US': 'Collapse match list' })}
+                  aria-label={L({ 'zh-CN': '收起命中列表', 'zh-TW': '收起命中列表', 'en-US': 'Collapse match list' })}
                 >
                   <PanelLeftClose className="h-4 w-4" strokeWidth={1.7} />
                 </button>
@@ -359,13 +418,16 @@ export const ContextsPage: React.FC<ContextsPageProps> = ({
                               {renderHighlighted(item.title, queryText)}
                             </div>
                             <div className="text-[11.5px] text-[var(--gsc-ink-muted)] truncate">
-                              {getKindLabel(item.kind)} · {item.axis ?? '未标轴'} ·{' '}
-                              {item.sourceName}
+                              {getKindLabel(item.kind, language)} ·{' '}
+                              {item.axis
+                                ? getAxisLabel(item.axis, language)
+                                : L({ 'zh-CN': '未标轴', 'zh-TW': '未標軸', 'en-US': 'Unassigned axis' })}{' '}
+                              · {item.sourceName}
                             </div>
                           </div>
                         </div>
                         <span className="text-[11px] text-[var(--gsc-ink-muted)] shrink-0 font-mono-tabular pt-0.5">
-                          {formatRelativeTime(item.lastTouchedAt)}
+                          {formatRelativeTime(item.lastTouchedAt, language)}
                         </span>
                       </button>
                     </li>
@@ -378,15 +440,15 @@ export const ContextsPage: React.FC<ContextsPageProps> = ({
           {/* 右侧：精排阅读预览器 */}
           {rightCollapsed ? (
             <aside
-              aria-label="上下文正文已收起"
+              aria-label={L({ 'zh-CN': '上下文正文已收起', 'zh-TW': '上下文正文已收起', 'en-US': 'Context reader collapsed' })}
               className="flex md:w-[44px] shrink-0 items-center justify-between md:justify-start md:flex-col border-t md:border-t-0 md:border-l border-[var(--gsc-border)] bg-[var(--gsc-surface)]/75 px-3 py-2 md:px-0 md:py-3 gap-3"
             >
               <button
                 type="button"
                 onClick={() => setRightCollapsed(false)}
                 className="cf-keycap rounded-[6px] p-1.5 text-[var(--gsc-ink-secondary)] hover:bg-[var(--gsc-surface-muted)] hover:text-[var(--cf-orange)] transition-colors cursor-pointer"
-                title="展开上下文阅读器"
-                aria-label="展开上下文阅读器"
+                title={L({ 'zh-CN': '展开上下文阅读器', 'zh-TW': '展開上下文閱讀器', 'en-US': 'Expand context reader' })}
+                aria-label={L({ 'zh-CN': '展开上下文阅读器', 'zh-TW': '展開上下文閱讀器', 'en-US': 'Expand context reader' })}
               >
                 <PanelRightOpen className="h-4 w-4" strokeWidth={1.7} />
               </button>
@@ -395,20 +457,20 @@ export const ContextsPage: React.FC<ContextsPageProps> = ({
                 onClick={() => setRightCollapsed(false)}
                 className="text-[11px] font-medium text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)] md:[writing-mode:vertical-rl] tracking-widest py-1 cursor-pointer"
               >
-                条目阅读
+                {L({ 'zh-CN': '条目阅读', 'zh-TW': '條目閱讀', 'en-US': 'Reader' })}
               </button>
             </aside>
           ) : (
             activeItem && (
               <section
-                aria-label="上下文条目阅读区"
+                aria-label={L({ 'zh-CN': '上下文条目阅读区', 'zh-TW': '上下文條目閱讀區', 'en-US': 'Context item reader' })}
                 className="gsc-doc-stage flex-1 min-w-0 h-full flex flex-col overflow-hidden"
               >
                 <header className="cf-glass-bar flex h-11 shrink-0 items-center justify-between gap-3 border-b border-[var(--gsc-border)] px-5">
                   <div className="flex items-center gap-2 text-[12px] text-[var(--gsc-ink-secondary)] min-w-0">
                     <TypeIcon kind={activeItem.kind} size={14} />
                     <span className="font-medium text-[var(--gsc-ink-primary)] shrink-0">
-                      {getKindLabel(activeItem.kind)}
+                      {getKindLabel(activeItem.kind, language)}
                     </span>
                     <span aria-hidden="true">·</span>
                     <span className="truncate">{activeItem.domain}</span>
@@ -416,7 +478,11 @@ export const ContextsPage: React.FC<ContextsPageProps> = ({
                       <>
                         <span aria-hidden="true">·</span>
                         <span className="shrink-0 text-[var(--gsc-ink-muted)]">
-                          {activeItem.axis}轴
+                          {L({
+                            'zh-CN': `${getAxisLabel(activeItem.axis, language)}轴`,
+                            'zh-TW': `${getAxisLabel(activeItem.axis, language)}軸`,
+                            'en-US': `${getAxisLabel(activeItem.axis, language)} axis`,
+                          })}
                         </span>
                       </>
                     )}
@@ -427,7 +493,9 @@ export const ContextsPage: React.FC<ContextsPageProps> = ({
                       type="button"
                       onClick={() => setListCollapsed((v) => !v)}
                       className="cf-keycap inline-flex h-7 items-center gap-1 rounded-[6px] px-2 text-[11.5px] font-medium text-[var(--gsc-ink-secondary)] hover:bg-[var(--gsc-surface)] hover:text-[var(--gsc-ink-primary)] cursor-pointer"
-                      title={listCollapsed ? '展开列表' : '专注阅读'}
+                      title={listCollapsed
+                        ? L({ 'zh-CN': '展开列表', 'zh-TW': '展開列表', 'en-US': 'Expand list' })
+                        : L({ 'zh-CN': '专注阅读', 'zh-TW': '專注閱讀', 'en-US': 'Focus mode' })}
                     >
                       {listCollapsed ? (
                         <Minimize2 className="h-3.5 w-3.5 text-[var(--cf-orange)]" />
@@ -435,13 +503,17 @@ export const ContextsPage: React.FC<ContextsPageProps> = ({
                         <Maximize2 className="h-3.5 w-3.5" />
                       )}
                       <span className="hidden lg:inline">
-                        {listCollapsed ? '还原列表' : '专注阅读'}
+                        {listCollapsed
+                          ? L({ 'zh-CN': '还原列表', 'zh-TW': '還原列表', 'en-US': 'Restore list' })
+                          : L({ 'zh-CN': '专注阅读', 'zh-TW': '專注閱讀', 'en-US': 'Focus' })}
                       </span>
                     </button>
 
                     <ActionButton size="sm" variant="outline" onClick={handleCiteSingleItem}>
                       <MessageSquarePlus className="h-3.5 w-3.5 text-[var(--cf-orange)]" />
-                      <span className="hidden sm:inline">引用起对话</span>
+                      <span className="hidden sm:inline">
+                        {L({ 'zh-CN': '引用起对话', 'zh-TW': '引用起對話', 'en-US': 'Cite in chat' })}
+                      </span>
                     </ActionButton>
 
                     <ActionButton
@@ -455,7 +527,7 @@ export const ContextsPage: React.FC<ContextsPageProps> = ({
                         )
                       }
                     >
-                      <span>打开完整条目</span>
+                      <span>{L({ 'zh-CN': '打开完整条目', 'zh-TW': '打開完整條目', 'en-US': 'Open item' })}</span>
                       <ArrowUpRight className="h-3.5 w-3.5" />
                     </ActionButton>
 
@@ -463,8 +535,8 @@ export const ContextsPage: React.FC<ContextsPageProps> = ({
                       type="button"
                       onClick={() => setRightCollapsed(true)}
                       className="cf-keycap rounded-[6px] p-1 text-[var(--gsc-ink-muted)] hover:bg-[var(--gsc-surface)] hover:text-[var(--gsc-ink-primary)] cursor-pointer"
-                      title="收起阅读器"
-                      aria-label="收起阅读器"
+                      title={L({ 'zh-CN': '收起阅读器', 'zh-TW': '收起閱讀器', 'en-US': 'Collapse reader' })}
+                      aria-label={L({ 'zh-CN': '收起阅读器', 'zh-TW': '收起閱讀器', 'en-US': 'Collapse reader' })}
                     >
                       <PanelRightClose className="h-4 w-4" strokeWidth={1.7} />
                     </button>
@@ -490,7 +562,7 @@ export const ContextsPage: React.FC<ContextsPageProps> = ({
                         <span>{activeItem.sourceName}</span>
                         <span aria-hidden="true">·</span>
                         <span className="font-mono-tabular">
-                          {formatRelativeTime(activeItem.lastTouchedAt)}
+                          {formatRelativeTime(activeItem.lastTouchedAt, language)}
                         </span>
                       </div>
 
@@ -571,7 +643,7 @@ export const ContextsPage: React.FC<ContextsPageProps> = ({
                     {activeItem.clusterIds.length > 0 && (
                       <footer className="border-t border-[var(--gsc-border-subtle)] pt-4 flex flex-wrap items-center gap-2">
                         <span className="text-[12px] text-[var(--gsc-ink-muted)] mr-1">
-                          所属 Cluster
+                          {L({ 'zh-CN': '所属 Cluster', 'zh-TW': '所屬 Cluster', 'en-US': 'Linked Clusters' })}
                         </span>
                         {activeItem.clusterIds.map((cid) => {
                           const cl = store.clusters.find((c) => c.id === cid);
@@ -599,14 +671,18 @@ export const ContextsPage: React.FC<ContextsPageProps> = ({
           {listCollapsed && rightCollapsed && (
             <div className="flex flex-1 flex-col items-center justify-center gap-4 p-8 text-center">
               <p className="text-[14px] text-[var(--gsc-ink-secondary)]">
-                条目列表与阅读器均已收起，可随时按需展开。
+                {L({
+                  'zh-CN': '条目列表与阅读器均已收起，可随时按需展开。',
+                  'zh-TW': '條目列表與閱讀器均已收起，可隨時按需展開。',
+                  'en-US': 'Both the match list and reader are collapsed. Reopen either pane at any time.',
+                })}
               </p>
               <div className="flex flex-wrap items-center justify-center gap-2.5">
                 <ActionButton size="sm" variant="outline" onClick={() => setListCollapsed(false)}>
-                  展开命中列表
+                  {L({ 'zh-CN': '展开命中列表', 'zh-TW': '展開命中列表', 'en-US': 'Expand match list' })}
                 </ActionButton>
                 <ActionButton size="sm" variant="cf-primary" onClick={() => setRightCollapsed(false)}>
-                  展开条目阅读
+                  {L({ 'zh-CN': '展开条目阅读', 'zh-TW': '展開條目閱讀', 'en-US': 'Expand reader' })}
                 </ActionButton>
               </div>
             </div>

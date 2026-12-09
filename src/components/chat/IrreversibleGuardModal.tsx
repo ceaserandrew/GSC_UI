@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { AlertTriangle, ShieldAlert, X } from 'lucide-react';
+import { pickLang, useI18n } from '../../i18n/locale';
 import { ActionButton } from '../ui/Primitives';
 
 interface IrreversibleGuardModalProps {
@@ -17,13 +18,22 @@ export const IrreversibleGuardModal: React.FC<IrreversibleGuardModalProps> = ({
   title,
   targetLabel,
   impactDescription,
-  confirmButtonLabel = '确认执行不可逆操作',
+  confirmButtonLabel,
   onCancel,
   onConfirm,
 }) => {
+  const { language, t } = useI18n();
   const [checked, setChecked] = useState(false);
 
   if (!open) return null;
+
+  const resolvedConfirmLabel =
+    confirmButtonLabel ??
+    pickLang(language, {
+      'zh-CN': '确认执行不可逆操作',
+      'zh-TW': '確認執行不可逆操作',
+      'en-US': 'Confirm irreversible action',
+    });
 
   return (
     <div
@@ -49,7 +59,11 @@ export const IrreversibleGuardModal: React.FC<IrreversibleGuardModalProps> = ({
                 {title}
               </h3>
               <p className="text-[12px] text-[var(--gsc-ink-muted)]">
-                不可逆动作二次确认守卫 · V3.3 Task-State VM
+                {pickLang(language, {
+                  'zh-CN': '不可逆动作二次确认守卫 · V3.3 Task-State VM',
+                  'zh-TW': '不可逆動作二次確認守衛 · V3.3 Task-State VM',
+                  'en-US': 'Irreversible Action Guard · V3.3 Task-State VM',
+                })}
               </p>
             </div>
           </div>
@@ -60,7 +74,7 @@ export const IrreversibleGuardModal: React.FC<IrreversibleGuardModalProps> = ({
               onCancel();
             }}
             className="p-1 text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)] cursor-pointer"
-            aria-label="关闭确认窗口"
+            aria-label={t.common.close}
           >
             <X className="h-4 w-4" />
           </button>
@@ -69,7 +83,13 @@ export const IrreversibleGuardModal: React.FC<IrreversibleGuardModalProps> = ({
         <div className="rounded-[10px] border border-[var(--gsc-crimson)]/35 bg-[var(--gsc-crimson-soft)]/50 p-3.5 space-y-2 text-[12.5px]">
           <div className="flex items-center gap-1.5 font-semibold text-[var(--gsc-crimson)]">
             <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
-            <span>目标操作：{targetLabel}</span>
+            <span>
+              {pickLang(language, {
+                'zh-CN': `目标操作：${targetLabel}`,
+                'zh-TW': `目標操作：${targetLabel}`,
+                'en-US': `Target action: ${targetLabel}`,
+              })}
+            </span>
           </div>
           <p className="text-[var(--gsc-ink-secondary)] leading-relaxed">
             {impactDescription}
@@ -84,7 +104,12 @@ export const IrreversibleGuardModal: React.FC<IrreversibleGuardModalProps> = ({
             className="mt-0.5 h-4 w-4 accent-[var(--gsc-crimson)] cursor-pointer"
           />
           <span className="text-[var(--gsc-ink-primary)] leading-snug">
-            我已核对影响范围，理解该步骤执行后无法通过普通步骤撤销直接复原
+            {pickLang(language, {
+              'zh-CN': '我已核对影响范围，理解该步骤执行后无法通过普通步骤撤销直接复原',
+              'zh-TW': '我已核對影響範圍，理解該步驟執行後無法透過普通步驟撤銷直接復原',
+              'en-US':
+                'I have verified the impact scope and understand this step cannot be undone via a standard step rollback.',
+            })}
           </span>
         </label>
 
@@ -97,7 +122,7 @@ export const IrreversibleGuardModal: React.FC<IrreversibleGuardModalProps> = ({
               onCancel();
             }}
           >
-            取消
+            {t.common.cancel}
           </ActionButton>
           <ActionButton
             size="sm"
@@ -108,7 +133,7 @@ export const IrreversibleGuardModal: React.FC<IrreversibleGuardModalProps> = ({
               onConfirm();
             }}
           >
-            {confirmButtonLabel}
+            {resolvedConfirmLabel}
           </ActionButton>
         </div>
       </div>

@@ -1,5 +1,6 @@
+import { pickLang } from '../i18n/locale';
 import type { GscState } from '../store/store';
-import type { AxisType, ChatMentionRef, Cluster, Item, Proposal, SyncSource } from '../types/gsc';
+import type { AppLanguage, AxisType, ChatMentionRef, Cluster, Item, Proposal, SyncSource } from '../types/gsc';
 import { DEMO_BASE_NOW_MS } from './time';
 
 export type MaterialTrackFilter = 'all' | 'cloud_visual' | 'canonical_doc' | 'standard_raw';
@@ -66,14 +67,52 @@ export interface OverviewAnalytics {
   bridgeSignals: BridgeSignal[];
 }
 
-const AXIS_META: Array<{ axis: AxisType; label: string; description: string }> = [
-  { axis: '信息', label: '事实信息', description: '一手访谈、客观记录与视觉原件' },
-  { axis: '轨迹', label: '演进轨迹', description: '过程变更、实验复盘与排期脉络' },
-  { axis: '方向', label: '方向规划', description: '目标假设、路线选择与迭代边界' },
-  { axis: '立场', label: '观点立场', description: '已拍板原则、取舍红线与分歧结论' },
-];
+function getAxisMeta(language: AppLanguage): Array<{ axis: AxisType; label: string; description: string }> {
+  return [
+    {
+      axis: '信息',
+      label: pickLang(language, { 'zh-CN': '事实信息', 'zh-TW': '事實資訊', 'en-US': 'Facts & Info' }),
+      description: pickLang(language, {
+        'zh-CN': '一手访谈、客观记录与视觉原件',
+        'zh-TW': '一手訪談、客觀記錄與視覺原件',
+        'en-US': 'Primary interviews, objective logs, and visual originals',
+      }),
+    },
+    {
+      axis: '轨迹',
+      label: pickLang(language, { 'zh-CN': '演进轨迹', 'zh-TW': '演進軌跡', 'en-US': 'Trajectory' }),
+      description: pickLang(language, {
+        'zh-CN': '过程变更、实验复盘与排期脉络',
+        'zh-TW': '過程變更、實驗復盤與排期脈絡',
+        'en-US': 'Iteration logs, experiment retros, and timeline context',
+      }),
+    },
+    {
+      axis: '方向',
+      label: pickLang(language, { 'zh-CN': '方向规划', 'zh-TW': '方向規劃', 'en-US': 'Direction' }),
+      description: pickLang(language, {
+        'zh-CN': '目标假设、路线选择与迭代边界',
+        'zh-TW': '目標假設、路線選擇與迭代邊界',
+        'en-US': 'Target hypotheses, roadmap choices, and iteration scope',
+      }),
+    },
+    {
+      axis: '立场',
+      label: pickLang(language, { 'zh-CN': '观点立场', 'zh-TW': '觀點立場', 'en-US': 'Stance' }),
+      description: pickLang(language, {
+        'zh-CN': '已拍板原则、取舍红线与分歧结论',
+        'zh-TW': '已拍板原則、取捨紅線與分歧結論',
+        'en-US': 'Decided principles, non-negotiables, and divergence verdicts',
+      }),
+    },
+  ];
+}
 
-export function computeOverviewAnalytics(state: GscState): OverviewAnalytics {
+export function computeOverviewAnalytics(
+  state: GscState,
+  language: AppLanguage = state.settings.language ?? 'zh-CN'
+): OverviewAnalytics {
+  const axisMeta = getAxisMeta(language);
   const activeItems = state.items.filter(
     (i) => i.storageMode !== 'ephemeral_pending_purge'
   );
@@ -124,8 +163,9 @@ export function computeOverviewAnalytics(state: GscState): OverviewAnalytics {
     const winStart = todayStartMs - offsetDays * dayMs;
     const winEnd = winStart + dayMs;
     const d = new Date(winStart);
+    const todayLabel = pickLang(language, { 'zh-CN': '今天', 'zh-TW': '今天', 'en-US': 'Today' });
     const label =
-      offsetDays === 0 ? '今天' : `${d.getUTCMonth() + 1}/${d.getUTCDate()}`;
+      offsetDays === 0 ? todayLabel : `${d.getUTCMonth() + 1}/${d.getUTCDate()}`;
 
     const realHits = state.events.filter((e) => {
       const ts = new Date(e.createdAt).getTime();
@@ -146,11 +186,11 @@ export function computeOverviewAnalytics(state: GscState): OverviewAnalytics {
   // 4-dimension distribution
   const maxAxisCount = Math.max(
     1,
-    ...AXIS_META.map(
+    ...axisMeta.map(
       (meta) => activeItems.filter((i) => (i.axis ?? '信息') === meta.axis).length
     )
   );
-  const axisRows: AxisDistributionRow[] = AXIS_META.map((meta) => {
+  const axisRows: AxisDistributionRow[] = axisMeta.map((meta) => {
     const count = activeItems.filter((i) => (i.axis ?? '信息') === meta.axis).length;
     return {
       axis: meta.axis,
@@ -165,28 +205,28 @@ export function computeOverviewAnalytics(state: GscState): OverviewAnalytics {
   const trackRows: TrackDistributionRow[] = [
     {
       id: 'standard_raw',
-      label: '原始材料',
+      label: pickLang(language, { 'zh-CN': '原始材料', 'zh-TW': '原始材料', 'en-US': 'Raw Sources' }),
       filterKey: 'standard_raw',
       count: standardRawCount,
       pct: activeItems.length === 0 ? 0 : Math.round((standardRawCount / totalAssetBase) * 100),
     },
     {
       id: 'cloud_visual',
-      label: '云端视觉',
+      label: pickLang(language, { 'zh-CN': '云端视觉', 'zh-TW': '雲端視覺', 'en-US': 'Cloud Visuals' }),
       filterKey: 'cloud_visual',
       count: cloudVisualCount,
       pct: activeItems.length === 0 ? 0 : Math.round((cloudVisualCount / totalAssetBase) * 100),
     },
     {
       id: 'canonical_doc',
-      label: '标准文档',
+      label: pickLang(language, { 'zh-CN': '标准文档', 'zh-TW': '標準文件', 'en-US': 'Canonical Docs' }),
       filterKey: 'canonical_doc',
       count: canonicalDocCount,
       pct: activeItems.length === 0 ? 0 : Math.round((canonicalDocCount / totalAssetBase) * 100),
     },
     {
       id: 'structured_object',
-      label: '结构结论',
+      label: pickLang(language, { 'zh-CN': '结构结论', 'zh-TW': '結構結論', 'en-US': 'Objects' }),
       count: structuredObjectCount,
       pct:
         activeItems.length === 0
@@ -224,8 +264,12 @@ export function computeOverviewAnalytics(state: GscState): OverviewAnalytics {
   if (gapCluster) {
     bridgeSignals.push({
       id: `sig_gap_${gapCluster.cluster.id}`,
-      text: `「${gapCluster.cluster.name}」还有 ${gapCluster.unansweredCount} 个核心问题缺少实证依据`,
-      actionLabel: '去补齐',
+      text: pickLang(language, {
+        'zh-CN': `「${gapCluster.cluster.name}」还有 ${gapCluster.unansweredCount} 个核心问题缺少实证依据`,
+        'zh-TW': `「${gapCluster.cluster.name}」還有 ${gapCluster.unansweredCount} 個核心問題缺少實證依據`,
+        'en-US': `"${gapCluster.cluster.name}" has ${gapCluster.unansweredCount} key questions needing evidence`,
+      }),
+      actionLabel: pickLang(language, { 'zh-CN': '去补齐', 'zh-TW': '去補齊', 'en-US': 'Fill gaps' }),
       action: { kind: 'open_cluster', clusterId: gapCluster.cluster.id },
     });
   }
@@ -234,8 +278,12 @@ export function computeOverviewAnalytics(state: GscState): OverviewAnalytics {
     const firstStale = staleSyncSources[0];
     bridgeSignals.push({
       id: `sig_sync_${firstStale.id}`,
-      text: `「${firstStale.name}」有待刷新变更`,
-      actionLabel: '立即同步',
+      text: pickLang(language, {
+        'zh-CN': `「${firstStale.name}」有待刷新变更`,
+        'zh-TW': `「${firstStale.name}」有待重新整理變更`,
+        'en-US': `"${firstStale.name}" has pending sync changes`,
+      }),
+      actionLabel: pickLang(language, { 'zh-CN': '立即同步', 'zh-TW': '立即同步', 'en-US': 'Sync now' }),
       action: { kind: 'sync_source', sourceId: firstStale.id },
     });
   }
@@ -243,15 +291,23 @@ export function computeOverviewAnalytics(state: GscState): OverviewAnalytics {
   if (draftItems.length > 0) {
     bridgeSignals.push({
       id: 'sig_drafts',
-      text: `${draftItems.length} 条随手记草稿等待转正`,
-      actionLabel: '全部转正',
+      text: pickLang(language, {
+        'zh-CN': `${draftItems.length} 条随手记草稿等待转正`,
+        'zh-TW': `${draftItems.length} 條隨手記草稿等待轉正`,
+        'en-US': `${draftItems.length} quick drafts awaiting promotion`,
+      }),
+      actionLabel: pickLang(language, { 'zh-CN': '全部转正', 'zh-TW': '全部轉正', 'en-US': 'Promote all' }),
       action: { kind: 'confirm_all_drafts' },
     });
   } else if (pendingProposals.length > 0) {
     bridgeSignals.push({
       id: 'sig_proposals',
-      text: `${pendingProposals.length} 条机器建议等待你拍板定稿`,
-      actionLabel: '去拍板',
+      text: pickLang(language, {
+        'zh-CN': `${pendingProposals.length} 条提案等待你确认定稿`,
+        'zh-TW': `${pendingProposals.length} 條提案等待你確認定稿`,
+        'en-US': `${pendingProposals.length} pending proposals awaiting review`,
+      }),
+      actionLabel: pickLang(language, { 'zh-CN': '去拍板', 'zh-TW': '去拍板', 'en-US': 'Review' }),
       action: { kind: 'focus_proposals' },
     });
   }
@@ -295,7 +351,8 @@ export interface InlineTauAnswer {
 export function answerOverviewQueryInline(
   state: GscState,
   rawQuery: string,
-  mentions: ChatMentionRef[]
+  mentions: ChatMentionRef[],
+  language: AppLanguage = state.settings.language ?? 'zh-CN'
 ): InlineTauAnswer {
   const q = rawQuery.trim();
   const qLower = q.toLowerCase();
@@ -375,44 +432,70 @@ export function answerOverviewQueryInline(
     const primaryCluster = matchedClusters[0];
     const answered = primaryCluster.questions.filter((cq) => cq.supportingItemIds.length > 0);
     const missing = primaryCluster.questions.filter((cq) => cq.supportingItemIds.length === 0);
-    bullets.push(`Cluster「${primaryCluster.name}」边界：${primaryCluster.definition}`);
+    bullets.push(
+      pickLang(language, {
+        'zh-CN': `Cluster「${primaryCluster.name}」边界：${primaryCluster.definition}`,
+        'zh-TW': `Cluster「${primaryCluster.name}」邊界：${primaryCluster.definition}`,
+        'en-US': `Cluster "${primaryCluster.name}" scope: ${primaryCluster.definition}`,
+      })
+    );
     if (answered.length > 0) {
       bullets.push(
-        `已确认依据（${answered.length}/${primaryCluster.questions.length}）：${
-          answered[0].answerSummary || answered[0].prompt
-        }`
+        pickLang(language, {
+          'zh-CN': `已确认依据（${answered.length}/${primaryCluster.questions.length}）：${answered[0].answerSummary || answered[0].prompt}`,
+          'zh-TW': `已確認依據（${answered.length}/${primaryCluster.questions.length}）：${answered[0].answerSummary || answered[0].prompt}`,
+          'en-US': `Grounded (${answered.length}/${primaryCluster.questions.length}): ${answered[0].answerSummary || answered[0].prompt}`,
+        })
       );
     }
     if (missing.length > 0) {
-      bullets.push(`当前缺口：还有 ${missing.length} 个核心问题待补充实证（如「${missing[0].prompt}」）。`);
+      bullets.push(
+        pickLang(language, {
+          'zh-CN': `当前缺口：还有 ${missing.length} 个核心问题待补充实证（如「${missing[0].prompt}」）。`,
+          'zh-TW': `目前缺口：還有 ${missing.length} 個核心問題待補充實證（如「${missing[0].prompt}」）。`,
+          'en-US': `Open gaps: ${missing.length} key questions still need evidence (e.g. "${missing[0].prompt}").`,
+        })
+      );
     }
   }
 
   for (const item of matchedItems.slice(0, 3)) {
     const tag =
       item.storageMode === 'cloud_visual'
-        ? '云端视觉原件'
+        ? pickLang(language, { 'zh-CN': '云端视觉原件', 'zh-TW': '雲端視覺原件', 'en-US': 'Cloud Visual' })
         : item.storageMode === 'canonical_doc'
-        ? '标准文档'
+        ? pickLang(language, { 'zh-CN': '标准文档', 'zh-TW': '標準文件', 'en-US': 'Canonical Doc' })
         : item.category === 'object'
-        ? '结构化结论'
+        ? pickLang(language, { 'zh-CN': '结构化结论', 'zh-TW': '結構化結論', 'en-US': 'Structured Object' })
         : item.isDraft
-        ? '草稿'
-        : '原始材料';
-    bullets.push(`【${tag}】${item.title}：${item.summary}`);
+        ? pickLang(language, { 'zh-CN': '草稿', 'zh-TW': '草稿', 'en-US': 'Draft' })
+        : pickLang(language, { 'zh-CN': '原始材料', 'zh-TW': '原始材料', 'en-US': 'Raw Source' });
+    bullets.push(`[${tag}] ${item.title}: ${item.summary}`);
   }
 
   if (matchedProposals.length > 0) {
     bullets.push(
-      `另有 ${matchedProposals.length} 条相关机器建议待你拍板（如「${matchedProposals[0].title}」），可直接点击下方按钮裁决。`
+      pickLang(language, {
+        'zh-CN': `另有 ${matchedProposals.length} 条相关待确认提案（如「${matchedProposals[0].title}」），可直接点击下方按钮查看。`,
+        'zh-TW': `另有 ${matchedProposals.length} 條相關待確認提案（如「${matchedProposals[0].title}」），可直接點擊下方按鈕查看。`,
+        'en-US': `${matchedProposals.length} related proposals await your confirmation (e.g. "${matchedProposals[0].title}"). Click below to review.`,
+      })
     );
   }
 
   const companionName = state.settings.companionName || 'Tau';
   const headline =
     bullets.length > 0
-      ? `${companionName} 已检索工作台内已确认材料与 Cluster 边界，整理出以下要点：`
-      : `${companionName} 在当前已确认工作台里暂未检索到直接命中「${q || '当前提问'}」的实证记录。`;
+      ? pickLang(language, {
+          'zh-CN': `${companionName} 已检索工作台内已确认材料与 Cluster 边界，整理出以下要点：`,
+          'zh-TW': `${companionName} 已檢索工作台內已確認材料與 Cluster 邊界，整理出以下要點：`,
+          'en-US': `${companionName} searched your confirmed workspace facts and Cluster boundaries:`,
+        })
+      : pickLang(language, {
+          'zh-CN': `${companionName} 在当前已确认工作台里暂未检索到直接命中「${q || '当前提问'}」的实证记录。`,
+          'zh-TW': `${companionName} 在目前已知工作台裡暫未檢索到直接命中「${q || '目前提問'}」的實證記錄。`,
+          'en-US': `${companionName} found no directly matching confirmed records for "${q || 'your query'}".`,
+        });
 
   return {
     query: q,
@@ -424,7 +507,11 @@ export function answerOverviewQueryInline(
     matchedProposals,
     unansweredHint:
       bullets.length === 0
-        ? '你可以直接在上方「添加资料」补充相关文档，或进入完整对话页让我基于跨 Cluster 材料深度推演。'
+        ? pickLang(language, {
+            'zh-CN': '你可以直接在上方「添加资料」补充相关文档，或进入完整对话页让我基于跨 Cluster 材料深度推演。',
+            'zh-TW': '你可以直接在上方「新增資料」補充相關文件，或進入完整對話頁讓我基於跨 Cluster 材料深度推演。',
+            'en-US': 'Upload relevant materials via "Add Material" above, or open a full chat for deeper cross-Cluster synthesis.',
+          })
         : undefined,
   };
 }

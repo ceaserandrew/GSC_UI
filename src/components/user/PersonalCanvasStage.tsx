@@ -12,6 +12,7 @@ import {
   Sparkles,
   X,
 } from 'lucide-react';
+import { pickLang, useI18n } from '../../i18n/locale';
 import { gscActions, useGscStore } from '../../store/store';
 import type {
   PersonalRelationType,
@@ -25,11 +26,11 @@ import {
   getFragmentEvidenceIds,
   getOriginLabel,
   getRelationLabel,
+  getSpatialClusterBoxes,
   resolveFragmentCategory,
   resolveFragmentOrigin,
   resolveFragmentStatus,
   resolveSpatialBucket,
-  SPATIAL_CLUSTER_BOXES,
 } from './personalModelHelpers';
 
 interface PersonalCanvasStageProps {
@@ -59,7 +60,15 @@ export const PersonalCanvasStage: React.FC<PersonalCanvasStageProps> = ({
   focusCategory,
 }) => {
   const store = useGscStore();
+  const { language } = useI18n();
+  const L = (m: { 'zh-CN': string; 'zh-TW': string; 'en-US': string }) =>
+    pickLang(language, m);
   const viewportRef = useRef<HTMLDivElement>(null);
+
+  const spatialClusterBoxes = useMemo(
+    () => getSpatialClusterBoxes(language),
+    [language]
+  );
 
   const [zoom, setZoom] = useState(0.92);
   const [pan, setPan] = useState({ x: 36, y: 24 });
@@ -139,24 +148,33 @@ export const PersonalCanvasStage: React.FC<PersonalCanvasStageProps> = ({
     setFocusedClusterId(null);
   }, []);
 
-  const focusSpatialCluster = useCallback((clusterId: string) => {
-    const box = SPATIAL_CLUSTER_BOXES.find((b) => b.id === clusterId);
-    const rect = viewportRef.current?.getBoundingClientRect();
-    if (!box || !rect) return;
-    const targetZoom = Math.min(
-      1.22,
-      Math.max(0.88, Math.min((rect.width - 80) / (box.w + 40), (rect.height - 80) / (box.h + 40)))
-    );
-    const nextZoom = Number(targetZoom.toFixed(2));
-    const centerX = box.x + box.w / 2;
-    const centerY = box.y + box.h / 2;
-    setZoom(nextZoom);
-    setPan({
-      x: Math.round(rect.width / 2 - centerX * nextZoom),
-      y: Math.round(rect.height / 2 - centerY * nextZoom),
-    });
-    setFocusedClusterId(clusterId);
-  }, []);
+  const focusSpatialCluster = useCallback(
+    (clusterId: string) => {
+      const box = spatialClusterBoxes.find((b) => b.id === clusterId);
+      const rect = viewportRef.current?.getBoundingClientRect();
+      if (!box || !rect) return;
+      const targetZoom = Math.min(
+        1.22,
+        Math.max(
+          0.88,
+          Math.min(
+            (rect.width - 80) / (box.w + 40),
+            (rect.height - 80) / (box.h + 40)
+          )
+        )
+      );
+      const nextZoom = Number(targetZoom.toFixed(2));
+      const centerX = box.x + box.w / 2;
+      const centerY = box.y + box.h / 2;
+      setZoom(nextZoom);
+      setPan({
+        x: Math.round(rect.width / 2 - centerX * nextZoom),
+        y: Math.round(rect.height / 2 - centerY * nextZoom),
+      });
+      setFocusedClusterId(clusterId);
+    },
+    [spatialClusterBoxes]
+  );
 
   // Preserve active topic when switching from Archive -> Canvas
   useEffect(() => {
@@ -380,9 +398,21 @@ export const PersonalCanvasStage: React.FC<PersonalCanvasStageProps> = ({
       >
         <div className="inline-flex items-center rounded-[6px] border border-[var(--gsc-border)] bg-[var(--gsc-surface-muted)] p-0.5 text-[11.5px]">
           {[
-            { id: 'L1', label: 'L1 全景', z: 0.62 },
-            { id: 'L2', label: 'L2 集群', z: 0.92 },
-            { id: 'L3', label: 'L3 实证', z: 1.24 },
+            {
+              id: 'L1',
+              label: L({ 'zh-CN': 'L1 全景', 'zh-TW': 'L1 全景', 'en-US': 'L1 Landscape' }),
+              z: 0.62,
+            },
+            {
+              id: 'L2',
+              label: L({ 'zh-CN': 'L2 集群', 'zh-TW': 'L2 集群', 'en-US': 'L2 Clusters' }),
+              z: 0.92,
+            },
+            {
+              id: 'L3',
+              label: L({ 'zh-CN': 'L3 实证', 'zh-TW': 'L3 實證', 'en-US': 'L3 Evidence' }),
+              z: 1.24,
+            },
           ].map((preset) => (
             <button
               key={preset.id}
@@ -391,7 +421,7 @@ export const PersonalCanvasStage: React.FC<PersonalCanvasStageProps> = ({
                 setZoom(preset.z);
                 if (preset.id === 'L1') setFocusedClusterId(null);
               }}
-              className={`px-2.5 h-6 rounded-[5px] transition-colors cursor-pointer ${
+              className={`px-2.5 h-6 rounded-[5px] transition-colors cursor-pointer whitespace-nowrap ${
                 level === preset.id
                   ? 'bg-[var(--gsc-surface)] text-[var(--gsc-ink-primary)] font-semibold border border-[var(--gsc-border)]'
                   : 'text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)]'
@@ -405,13 +435,23 @@ export const PersonalCanvasStage: React.FC<PersonalCanvasStageProps> = ({
         <button
           type="button"
           onClick={() => setShowEvidenceNodes((v) => !v)}
-          className={`h-7 px-2.5 rounded-[6px] border text-[11.5px] font-medium transition-colors cursor-pointer ${
+          className={`h-7 px-2.5 rounded-[6px] border text-[11.5px] font-medium transition-colors cursor-pointer whitespace-nowrap ${
             showEvidenceNodes
               ? 'border-[var(--gsc-border-strong)] bg-[var(--gsc-surface)] text-[var(--gsc-ink-primary)]'
               : 'border-[var(--gsc-border)] text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)]'
           }`}
         >
-          {showEvidenceNodes ? '实证节点：选中/近距显示' : '隐藏实证节点'}
+          {showEvidenceNodes
+            ? L({
+                'zh-CN': '实证节点：选中/近距显示',
+                'zh-TW': '實證節點：選中/近距顯示',
+                'en-US': 'Evidence nodes: Auto',
+              })
+            : L({
+                'zh-CN': '隐藏实证节点',
+                'zh-TW': '隱藏實證節點',
+                'en-US': 'Hide evidence nodes',
+              })}
         </button>
 
         <ActionButton
@@ -420,16 +460,35 @@ export const PersonalCanvasStage: React.FC<PersonalCanvasStageProps> = ({
           onClick={() => {
             gscActions.arrangeCanvasFragmentsGrid();
             fitLandscape();
-            emitTactileToast('已按空间集群网格重新整理节点排布', 'info');
+            emitTactileToast(
+              L({
+                'zh-CN': '已按空间集群网格重新整理节点排布',
+                'zh-TW': '已按空間集群網格重新整理節點排布',
+                'en-US': 'Re-arranged nodes along cluster grid',
+              }),
+              'info'
+            );
           }}
         >
           <LayoutGrid className="h-3.5 w-3.5" />
-          <span>整理集群</span>
+          <span className="whitespace-nowrap">
+            {L({
+              'zh-CN': '整理集群',
+              'zh-TW': '整理集群',
+              'en-US': 'Tidy grid',
+            })}
+          </span>
         </ActionButton>
 
         <ActionButton size="sm" variant="ghost" onClick={fitLandscape}>
           <RotateCcw className="h-3.5 w-3.5" />
-          <span>全景归位</span>
+          <span className="whitespace-nowrap">
+            {L({
+              'zh-CN': '全景归位',
+              'zh-TW': '全景歸位',
+              'en-US': 'Reset view',
+            })}
+          </span>
         </ActionButton>
       </div>
 
@@ -442,7 +501,11 @@ export const PersonalCanvasStage: React.FC<PersonalCanvasStageProps> = ({
         >
           <GitBranch className="h-3.5 w-3.5 text-[var(--cf-orange)]" />
           <span className="text-[var(--gsc-ink-primary)]">
-            请点击画布中的另一个理解节点建立显式关系
+            {L({
+              'zh-CN': '请点击画布中的另一个理解节点建立显式关系',
+              'zh-TW': '請點擊畫布中的另一個理解節點建立顯式關係',
+              'en-US': 'Click another insight node to create an explicit link',
+            })}
           </span>
           <button
             type="button"
@@ -463,7 +526,11 @@ export const PersonalCanvasStage: React.FC<PersonalCanvasStageProps> = ({
         >
           <div className="flex items-center justify-between">
             <span className="text-[12.5px] font-bold text-[var(--gsc-ink-primary)]">
-              选择语义连接类型
+              {L({
+                'zh-CN': '选择语义连接类型',
+                'zh-TW': '選擇語意連接類型',
+                'en-US': 'Choose relationship type',
+              })}
             </span>
             <button
               type="button"
@@ -474,25 +541,53 @@ export const PersonalCanvasStage: React.FC<PersonalCanvasStageProps> = ({
             </button>
           </div>
           <p className="text-[11.5px] text-[var(--gsc-ink-secondary)]">
-            拖动卡片仅改变布局；建立连接属于模型结构编辑，需明确语义关系：
+            {L({
+              'zh-CN': '拖动卡片仅改变布局；建立连接属于模型结构编辑，需明确语义关系：',
+              'zh-TW': '拖動卡片僅改變佈局；建立連接屬於模型結構編輯，需明確語意關係：',
+              'en-US': 'Dragging cards only changes layout; linking edits model structure and requires an explicit relation:',
+            })}
           </p>
           <div className="space-y-1.5">
             {(
               [
                 {
                   type: 'related_to',
-                  title: 'Related to · 语义关联',
-                  desc: '两个理解之间相互呼应或共同构成原则',
+                  title: L({
+                    'zh-CN': 'Related to · 语义关联',
+                    'zh-TW': 'Related to · 語意關聯',
+                    'en-US': 'Related to',
+                  }),
+                  desc: L({
+                    'zh-CN': '两个理解之间相互呼应或共同构成原则',
+                    'zh-TW': '兩個理解之間相互呼應或共同構成原則',
+                    'en-US': 'Two insights reinforce each other or form a joint principle',
+                  }),
                 },
                 {
                   type: 'supported_by',
-                  title: 'Supported by · 实证支撑',
-                  desc: '当前节点由目标节点或实证判断提供支撑',
+                  title: L({
+                    'zh-CN': 'Supported by · 实证支撑',
+                    'zh-TW': 'Supported by · 實證支撐',
+                    'en-US': 'Supported by',
+                  }),
+                  desc: L({
+                    'zh-CN': '当前节点由目标节点或实证判断提供支撑',
+                    'zh-TW': '當前節點由目標節點或實證判斷提供支撐',
+                    'en-US': 'Backed by evidence or judgment from the target node',
+                  }),
                 },
                 {
                   type: 'evolved_from',
-                  title: 'Evolved from · 演化承接',
-                  desc: '随时间与新证据从旧有判断迭代演化而来',
+                  title: L({
+                    'zh-CN': 'Evolved from · 演化承接',
+                    'zh-TW': 'Evolved from · 演化承接',
+                    'en-US': 'Evolved from',
+                  }),
+                  desc: L({
+                    'zh-CN': '随时间与新证据从旧有判断迭代演化而来',
+                    'zh-TW': '隨時間與新證據從舊有判斷迭代演化而來',
+                    'en-US': 'Iterated over time from an earlier hypothesis',
+                  }),
                 },
               ] as const
             ).map((opt) => (
@@ -506,7 +601,14 @@ export const PersonalCanvasStage: React.FC<PersonalCanvasStageProps> = ({
                     opt.type
                   );
                   setPendingRelationTarget(null);
-                  emitTactileToast(`已建立「${opt.title}」连接`, 'success');
+                  emitTactileToast(
+                    L({
+                      'zh-CN': `已建立「${opt.title}」连接`,
+                      'zh-TW': `已建立「${opt.title}」連接`,
+                      'en-US': `Linked with "${opt.title}"`,
+                    }),
+                    'success'
+                  );
                 }}
                 className="w-full text-left rounded-[8px] border border-[var(--gsc-border)] px-3 py-2 hover:border-[var(--cf-orange)] hover:bg-[var(--gsc-surface-muted)]/60 transition-colors cursor-pointer"
               >
@@ -532,7 +634,7 @@ export const PersonalCanvasStage: React.FC<PersonalCanvasStageProps> = ({
         }}
       >
         {/* 1. Spatial Cluster Regions (No central YOU hub — user is the implied center) */}
-        {SPATIAL_CLUSTER_BOXES.map((box) => {
+        {spatialClusterBoxes.map((box) => {
           const clusterItems = fragments.filter(
             (f) => resolveSpatialBucket(f) === box.id
           );
@@ -584,11 +686,27 @@ export const PersonalCanvasStage: React.FC<PersonalCanvasStageProps> = ({
                     onClick={() =>
                       isFocused ? fitLandscape() : focusSpatialCluster(box.id)
                     }
-                    title={isFocused ? '退出聚焦' : '聚焦此集群'}
+                    title={
+                      isFocused
+                        ? L({
+                            'zh-CN': '退出聚焦',
+                            'zh-TW': '退出聚焦',
+                            'en-US': 'Exit focus',
+                          })
+                        : L({
+                            'zh-CN': '聚焦此集群',
+                            'zh-TW': '聚焦此集群',
+                            'en-US': 'Focus cluster',
+                          })
+                    }
                     className="inline-flex items-center gap-1 rounded-[5px] px-1.5 py-0.5 hover:bg-[var(--gsc-surface-muted)] hover:text-[var(--gsc-ink-primary)] cursor-pointer transition-colors"
                   >
                     <Focus className="h-3 w-3" />
-                    <span>{isFocused ? '全览' : '聚焦'}</span>
+                    <span>
+                      {isFocused
+                        ? L({ 'zh-CN': '全览', 'zh-TW': '全覽', 'en-US': 'Fit all' })
+                        : L({ 'zh-CN': '聚焦', 'zh-TW': '聚焦', 'en-US': 'Focus' })}
+                    </span>
                   </button>
                 </div>
               </div>
@@ -716,7 +834,7 @@ export const PersonalCanvasStage: React.FC<PersonalCanvasStageProps> = ({
                       fontSize="10"
                       fontWeight="600"
                     >
-                      {getRelationLabel(edge.type).split('·')[0].trim()}
+                      {getRelationLabel(edge.type, language).split('·')[0].trim()}
                     </text>
                   )}
                 </g>
@@ -837,7 +955,11 @@ export const PersonalCanvasStage: React.FC<PersonalCanvasStageProps> = ({
                       e.stopPropagation();
                       setConnectSourceId((cur) => (cur === frag.id ? null : frag.id));
                     }}
-                    title="从该节点发起语义连线"
+                    title={L({
+                      'zh-CN': '从该节点发起语义连线',
+                      'zh-TW': '從該節點發起語意連線',
+                      'en-US': 'Create semantic link from this node',
+                    })}
                     className={`rounded p-0.5 transition-opacity cursor-pointer ${
                       isConnectSource
                         ? 'opacity-100 text-[var(--cf-orange)]'
@@ -868,10 +990,12 @@ export const PersonalCanvasStage: React.FC<PersonalCanvasStageProps> = ({
                 {/* Bottom subtle footer */}
                 <div className="mt-2 pt-1.5 border-t border-[var(--gsc-border)] flex items-center justify-between gap-2 text-[10.5px] text-[var(--gsc-ink-muted)] font-mono-tabular">
                   <span className="truncate">
-                    {evidenceCount} sources · {getOriginLabel(origin).slice(0, 4)}
+                    {evidenceCount} sources · {getOriginLabel(origin, language)}
                   </span>
                   <span>
-                    {frag.updatedAt ? formatRelativeTime(frag.updatedAt) : '刚刚'}
+                    {frag.updatedAt
+                      ? formatRelativeTime(frag.updatedAt, language)
+                      : L({ 'zh-CN': '刚刚', 'zh-TW': '剛剛', 'en-US': 'Just now' })}
                   </span>
                 </div>
 
@@ -888,12 +1012,25 @@ export const PersonalCanvasStage: React.FC<PersonalCanvasStageProps> = ({
                           'confirmed',
                           '用户在画布节点直接确认'
                         );
-                        emitTactileToast('已确认节点并转为实体卡片', 'tau');
+                        emitTactileToast(
+                          L({
+                            'zh-CN': '已确认节点并转为实体卡片',
+                            'zh-TW': '已確認節點並轉為實體卡片',
+                            'en-US': 'Confirmed insight node',
+                          }),
+                          'tau'
+                        );
                       }}
                       className="inline-flex items-center gap-1 rounded-[5px] bg-[var(--gsc-tau)]/15 px-2 py-0.5 text-[10.5px] font-semibold text-[var(--gsc-tau)] hover:bg-[var(--gsc-tau)]/25 cursor-pointer"
                     >
                       <Check className="h-3 w-3" />
-                      <span>确认纳入</span>
+                      <span>
+                        {L({
+                          'zh-CN': '确认纳入',
+                          'zh-TW': '確認納入',
+                          'en-US': 'Confirm',
+                        })}
+                      </span>
                     </button>
                   </div>
                 )}
@@ -930,7 +1067,11 @@ export const PersonalCanvasStage: React.FC<PersonalCanvasStageProps> = ({
               </div>
               {sat.extraCount > 0 && (
                 <div className="mt-0.5 text-[10px] font-mono-tabular text-[var(--gsc-ink-muted)]">
-                  +{sat.extraCount} 份关联来源
+                  {L({
+                    'zh-CN': `+${sat.extraCount} 份关联来源`,
+                    'zh-TW': `+${sat.extraCount} 份關聯來源`,
+                    'en-US': `+${sat.extraCount} linked sources`,
+                  })}
                 </div>
               )}
             </div>
@@ -944,12 +1085,20 @@ export const PersonalCanvasStage: React.FC<PersonalCanvasStageProps> = ({
         style={{ boxShadow: 'var(--shadow-card)' }}
       >
         <span className="text-[var(--gsc-ink-muted)] hidden sm:inline">
-          拖动画布探索 · 拖动节点调位 ·
+          {L({
+            'zh-CN': '拖动画布探索 · 拖动节点调位 ·',
+            'zh-TW': '拖動畫布探索 · 拖動節點調位 ·',
+            'en-US': 'Drag canvas to pan · Drag nodes to arrange ·',
+          })}
         </span>
         <button
           type="button"
           onClick={() => setZoom((z) => Math.max(0.45, Number((z - 0.1).toFixed(2))))}
-          aria-label="缩小画布"
+          aria-label={L({
+            'zh-CN': '缩小画布',
+            'zh-TW': '縮小畫布',
+            'en-US': 'Zoom out canvas',
+          })}
           className="rounded p-1 text-[var(--gsc-ink-secondary)] hover:bg-[var(--gsc-surface-muted)] hover:text-[var(--gsc-ink-primary)] cursor-pointer"
         >
           <Minus className="h-3.5 w-3.5" />
@@ -960,7 +1109,11 @@ export const PersonalCanvasStage: React.FC<PersonalCanvasStageProps> = ({
         <button
           type="button"
           onClick={() => setZoom((z) => Math.min(1.65, Number((z + 0.1).toFixed(2))))}
-          aria-label="放大画布"
+          aria-label={L({
+            'zh-CN': '放大画布',
+            'zh-TW': '放大畫布',
+            'en-US': 'Zoom in canvas',
+          })}
           className="rounded p-1 text-[var(--gsc-ink-secondary)] hover:bg-[var(--gsc-surface-muted)] hover:text-[var(--gsc-ink-primary)] cursor-pointer"
         >
           <Plus className="h-3.5 w-3.5" />

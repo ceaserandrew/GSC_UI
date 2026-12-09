@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { AppShell } from './components/shell/AppShell';
 import { ActionButton } from './components/ui/Primitives';
 import { AutomationsPage } from './pages/AutomationsPage';
@@ -23,12 +23,61 @@ import { SyncPage, type SyncTabId } from './pages/SyncPage';
 import { UserCanvasPage } from './pages/UserCanvasPage';
 import { navigate, useRouter } from './router';
 import { gscActions, useGscStore } from './store/store';
-import { getLocaleStrings } from './i18n/locale';
+import { getLocaleStrings, pickLang } from './i18n/locale';
 
 export default function App() {
   const { route } = useRouter();
   const store = useGscStore();
-  const t = getLocaleStrings(store.settings.language);
+  const lang = store.settings.language ?? 'zh-CN';
+  const t = getLocaleStrings(lang);
+
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    let title = t.common.appName;
+    if (route.base === '/login') {
+      title = `${t.auth.loginTitle} · ${t.common.appName}`;
+    } else if (route.base === '/register') {
+      title = `${t.auth.registerTitle} · ${t.common.appName}`;
+    } else if (route.base === '/onboarding') {
+      title = `${pickLang(lang, {
+        'zh-CN': '工作台校准引导',
+        'zh-TW': '工作台校準引導',
+        'en-US': 'Workspace Setup',
+      })} · ${t.common.appName}`;
+    } else if (route.base === '/extension') {
+      title = `${t.nav.extension} · ${t.common.appName}`;
+    } else if (route.base === '/overview') {
+      title = `${t.crumbs.overview} · ${t.common.appName}`;
+    } else if (route.base === '/automations') {
+      title = `${t.crumbs.automations} · ${t.common.appName}`;
+    } else if (route.base === '/chat' && route.paramId) {
+      title = `${t.crumbs.chat} · ${t.common.appName}`;
+    } else if (route.base === '/chat' || route.base === '/chats') {
+      title = `${t.crumbs.allChats} · ${t.common.appName}`;
+    } else if (route.base === '/billing' || route.base === '/pricing') {
+      title = `${t.crumbs.billing} · ${t.common.appName}`;
+    } else if (route.base === '/clusters') {
+      title = `${t.crumbs.clusters} · ${t.common.appName}`;
+    } else if (route.base === '/raw') {
+      title = `${t.crumbs.raw} · ${t.common.appName}`;
+    } else if (
+      route.base === '/knowledge' ||
+      route.base === '/objects' ||
+      route.base === '/contexts' ||
+      route.base === '/lightup'
+    ) {
+      title = `${t.crumbs.knowledge} · ${t.common.appName}`;
+    } else if (route.base === '/user') {
+      title = `${t.crumbs.profile} · ${t.common.appName}`;
+    } else if (route.base === '/sync') {
+      title = `${t.crumbs.sync} · ${t.common.appName}`;
+    } else if (route.base === '/settings' || route.base === '/models' || route.base === '/docs') {
+      title = `${t.crumbs.settings} · ${t.common.appName}`;
+    } else {
+      title = `${t.crumbs.start} · ${t.common.appName}`;
+    }
+    document.title = title;
+  }, [lang, route.base, route.paramId, t]);
 
   // Onboarding 与 Login / Register 使用独立舞台（无干扰）
   if (route.base === '/onboarding') {
@@ -89,21 +138,21 @@ export default function App() {
         fullBleed = true;
         content = <ChatPage chatId={route.paramId} />;
       } else {
-        breadcrumb = [t.crumbs.workspace, '全部对话'];
+        breadcrumb = [t.crumbs.workspace, t.crumbs.allChats];
         fullBleed = false;
         content = <ChatsDirectoryPage />;
       }
       break;
 
     case '/chats':
-      breadcrumb = [t.crumbs.workspace, '全部对话'];
+      breadcrumb = [t.crumbs.workspace, t.crumbs.allChats];
       fullBleed = false;
       content = <ChatsDirectoryPage />;
       break;
 
     case '/billing':
     case '/pricing':
-      breadcrumb = [t.crumbs.system, '订阅与支付'];
+      breadcrumb = [t.crumbs.system, t.crumbs.billing];
       fullBleed = false;
       content = <BillingPage initialPlan={route.query.get('plan')} />;
       break;

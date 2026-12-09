@@ -729,6 +729,18 @@ export interface SubscriptionState {
 }
 
 export type AppLanguage = 'zh-CN' | 'zh-TW' | 'en-US';
+export type AppLanguageMode = 'auto' | AppLanguage;
+export type TimezonePreference =
+  | 'auto'
+  | 'Asia/Shanghai'
+  | 'Asia/Taipei'
+  | 'America/Los_Angeles'
+  | 'America/New_York'
+  | 'Europe/London'
+  | 'Asia/Tokyo'
+  | 'UTC';
+export type HourCyclePreference = '24h' | '12h';
+export type CurrencyPreference = 'auto' | 'CNY' | 'USD';
 
 export interface AppSettings {
   providerId: ModelProviderId;
@@ -753,6 +765,10 @@ export interface AppSettings {
   companionName: string;
   localAccountName: string;
   language: AppLanguage;
+  languageMode?: AppLanguageMode;
+  timezone?: TimezonePreference;
+  hourCycle?: HourCyclePreference;
+  currencyPreference?: CurrencyPreference;
   theme: 'light' | 'dark';
   themeMode: 'light' | 'dark' | 'system';
   dateFormat: 'relative' | 'absolute';

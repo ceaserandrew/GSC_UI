@@ -14,6 +14,7 @@ import {
   ShieldCheck,
   SlidersHorizontal,
 } from 'lucide-react';
+import { pickLang, useI18n } from '../../i18n/locale';
 import { navigate } from '../../router';
 import { gscActions, useGscStore } from '../../store/store';
 import type {
@@ -22,6 +23,7 @@ import type {
   UiFlowNode,
   UiFlowSpec,
 } from '../../types/gsc';
+import { resolveEffectiveTimezone } from '../../utils/time';
 import { renderSpecToLineDsl, sanitizeUiValue } from '../../utils/uiflow';
 import { ActionButton } from '../ui/Primitives';
 import { IrreversibleGuardModal } from './IrreversibleGuardModal';
@@ -44,6 +46,7 @@ export const CatalogUiFlowBlock: React.FC<CatalogUiFlowBlockProps> = ({
   onFocusPlanCard,
 }) => {
   const store = useGscStore();
+  const { language, t } = useI18n();
   const [showDsl, setShowDsl] = useState(false);
   const [showEvents, setShowEvents] = useState(false);
   const [editingCellKey, setEditingCellKey] = useState<string | null>(null);
@@ -72,6 +75,24 @@ export const CatalogUiFlowBlock: React.FC<CatalogUiFlowBlockProps> = ({
     gscActions.submitUiFlowConfirm(chatId, blockId, nodeKey);
   };
 
+  const formatEventTime = (iso: string) => {
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return iso.slice(11, 19);
+    const intlLocale =
+      language === 'en-US' ? 'en-US' : language === 'zh-TW' ? 'zh-TW' : 'zh-CN';
+    try {
+      return new Intl.DateTimeFormat(intlLocale, {
+        timeZone: resolveEffectiveTimezone(store.settings.timezone),
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit',
+        hour12: (store.settings.hourCycle ?? '24h') === '12h',
+      }).format(d);
+    } catch {
+      return iso.slice(11, 19);
+    }
+  };
+
   // Compact dedicated styling when this block is a V3.3 mixed-initiative check-in note
   if (isCheckInNote) {
     const checkInNode = spec.nodes[0] as Extract<UiFlowNode, { component: 'callout.note' }>;
@@ -81,16 +102,20 @@ export const CatalogUiFlowBlock: React.FC<CatalogUiFlowBlockProps> = ({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2 text-[12px] text-[var(--gsc-tau)] font-medium">
             <Info className="h-3.5 w-3.5 shrink-0" />
-            <span>可选进度提醒 · 仅在长时间无操作时轻提示（绝不自动写入）</span>
+            <span>{t.chat.checkInBannerTitle}</span>
           </div>
           {resolved && (
             <span className="text-[11.5px] font-mono-tabular text-[var(--gsc-ink-muted)]">
-              已选择：
+              {pickLang(language, {
+                'zh-CN': '已选择：',
+                'zh-TW': '已選擇：',
+                'en-US': 'Selected: ',
+              })}
               {resolved === 'continue'
-                ? '继续执行'
+                ? pickLang(language, { 'zh-CN': '继续执行', 'zh-TW': '繼續執行', 'en-US': 'Continue' })
                 : resolved === 'review'
-                ? '先审阅计划'
-                : '停止本轮提醒'}
+                ? pickLang(language, { 'zh-CN': '先审阅计划', 'zh-TW': '先審閱計劃', 'en-US': 'Review plan first' })
+                : pickLang(language, { 'zh-CN': '停止本轮提醒', 'zh-TW': '停止本輪提醒', 'en-US': 'Stop reminders' })}
             </span>
           )}
         </div>
@@ -101,11 +126,19 @@ export const CatalogUiFlowBlock: React.FC<CatalogUiFlowBlockProps> = ({
 
         <div className="flex flex-wrap items-center gap-2 pt-0.5">
           {(checkInNode.props.actions ?? [
-            { id: 'continue', label: '继续' },
-            { id: 'review', label: '先审阅' },
-            { id: 'stop', label: '停止' },
+            { id: 'continue', label: t.chat.checkInContinue },
+            { id: 'review', label: t.chat.checkInReview },
+            { id: 'stop', label: t.chat.checkInStop },
           ]).map((act) => {
             const isSelected = resolved === act.id;
+            const localizedLabel =
+              act.id === 'continue'
+                ? t.chat.checkInContinue
+                : act.id === 'review'
+                ? t.chat.checkInReview
+                : act.id === 'stop'
+                ? t.chat.checkInStop
+                : act.label;
             return (
               <ActionButton
                 key={act.id}
@@ -125,7 +158,7 @@ export const CatalogUiFlowBlock: React.FC<CatalogUiFlowBlockProps> = ({
                   }
                 }}
               >
-                {act.label}
+                {localizedLabel}
               </ActionButton>
             );
           })}
@@ -154,10 +187,10 @@ export const CatalogUiFlowBlock: React.FC<CatalogUiFlowBlockProps> = ({
         <div className="flex items-center gap-2 shrink-0">
           <span className="text-[11.5px] font-mono-tabular text-[var(--gsc-ink-muted)] whitespace-nowrap">
             {spec.status === 'done'
-              ? '已确认'
+              ? pickLang(language, { 'zh-CN': '已确认', 'zh-TW': '已確認', 'en-US': 'Confirmed' })
               : spec.status === 'abandoned'
-              ? '已放弃'
-              : '等待操作'}
+              ? pickLang(language, { 'zh-CN': '已放弃', 'zh-TW': '已放棄', 'en-US': 'Discarded' })
+              : pickLang(language, { 'zh-CN': '等待操作', 'zh-TW': '等待操作', 'en-US': 'Awaiting input' })}
           </span>
 
           {events.length > 0 && (
@@ -165,10 +198,20 @@ export const CatalogUiFlowBlock: React.FC<CatalogUiFlowBlockProps> = ({
               type="button"
               onClick={() => setShowEvents((v) => !v)}
               className="inline-flex items-center gap-1 rounded-[6px] px-2 py-1 text-[11.5px] text-[var(--gsc-ink-secondary)] hover:bg-[var(--gsc-surface)] cursor-pointer whitespace-nowrap shrink-0"
-              title="查看操作回流记录"
+              title={pickLang(language, {
+                'zh-CN': '查看操作回流记录',
+                'zh-TW': '查看操作回流記錄',
+                'en-US': 'Inspect interaction stream',
+              })}
             >
               <History className="h-3 w-3" />
-              <span className="font-mono-tabular">{events.length} 次回流</span>
+              <span className="font-mono-tabular">
+                {pickLang(language, {
+                  'zh-CN': `${events.length} 次回流`,
+                  'zh-TW': `${events.length} 次回流`,
+                  'en-US': `${events.length} events`,
+                })}
+              </span>
             </button>
           )}
 
@@ -176,7 +219,11 @@ export const CatalogUiFlowBlock: React.FC<CatalogUiFlowBlockProps> = ({
             type="button"
             onClick={() => setShowDsl((v) => !v)}
             className="inline-flex items-center gap-1 rounded-[6px] px-2 py-1 text-[11.5px] text-[var(--gsc-ink-muted)] hover:bg-[var(--gsc-surface)] hover:text-[var(--gsc-ink-primary)] cursor-pointer whitespace-nowrap shrink-0"
-            title="切换行式 DSL 序列化快照"
+            title={pickLang(language, {
+              'zh-CN': '切换行式 DSL 序列化快照',
+              'zh-TW': '切換行式 DSL 序列化快照',
+              'en-US': 'Toggle line DSL snapshot',
+            })}
           >
             <Code2 className="h-3 w-3" />
             <span>DSL</span>
@@ -189,7 +236,13 @@ export const CatalogUiFlowBlock: React.FC<CatalogUiFlowBlockProps> = ({
         <div className="border-b border-[var(--gsc-amber)]/30 bg-[var(--gsc-amber-soft)]/50 px-4 py-2.5 space-y-1 text-[12px]">
           <div className="flex items-center gap-1.5 font-semibold text-[var(--gsc-amber)]">
             <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
-            <span>已触发安全降级与边界保护（拒绝静默截断与非法注入）</span>
+            <span>
+              {pickLang(language, {
+                'zh-CN': '已触发安全降级与边界保护（拒绝静默截断与非法注入）',
+                'zh-TW': '已觸發安全降級與邊界保護（拒絕靜默截斷與非法注入）',
+                'en-US': 'Safety fallback & boundary guard active (silent truncation & injection blocked)',
+              })}
+            </span>
           </div>
           <ul className="pl-5 list-disc space-y-0.5 text-[var(--gsc-ink-secondary)]">
             {spec.degradeReasons.map((r, i) => (
@@ -203,7 +256,13 @@ export const CatalogUiFlowBlock: React.FC<CatalogUiFlowBlockProps> = ({
       {showDsl && (
         <div className="border-b border-[var(--gsc-border)] bg-[var(--gsc-surface-muted)]/40 px-4 py-2.5">
           <div className="flex items-center justify-between text-[11px] text-[var(--gsc-ink-muted)] mb-1.5">
-            <span>行式 DSL 序列化快照（只读兼容层 · renderFlow）</span>
+            <span>
+              {pickLang(language, {
+                'zh-CN': '行式 DSL 序列化快照（只读兼容层 · renderFlow）',
+                'zh-TW': '行式 DSL 序列化快照（唯讀相容層 · renderFlow）',
+                'en-US': 'Line DSL snapshot (read-only compatibility · renderFlow)',
+              })}
+            </span>
             <span className="font-mono-tabular">{spec.specVersion}</span>
           </div>
           <pre className="overflow-x-auto text-[11.5px] leading-relaxed font-mono-tabular text-[var(--gsc-ink-secondary)]">
@@ -219,7 +278,11 @@ export const CatalogUiFlowBlock: React.FC<CatalogUiFlowBlockProps> = ({
             return (
               <div key={node.key} className="p-4 space-y-3">
                 <div className="text-[11.5px] font-medium text-[var(--gsc-ink-muted)]">
-                  信息收集 · form.fields
+                  {pickLang(language, {
+                    'zh-CN': '信息收集 · form.fields',
+                    'zh-TW': '資訊收集 · form.fields',
+                    'en-US': 'Input fields · form.fields',
+                  })}
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   {node.props.fields.map((field) => (
@@ -251,7 +314,7 @@ export const CatalogUiFlowBlock: React.FC<CatalogUiFlowBlockProps> = ({
                           className="flex h-9 w-full items-center justify-between rounded-[8px] border border-[var(--gsc-border)] bg-[var(--gsc-surface-muted)]/60 px-3 text-[12.5px] cursor-pointer"
                         >
                           <span className="text-[var(--gsc-ink-primary)]">
-                            {Boolean(field.value) ? '已开启' : '未开启'}
+                            {Boolean(field.value) ? t.common.enabled : t.common.disabled}
                           </span>
                           <span
                             className={`h-4 w-7 rounded-full p-0.5 transition-colors ${
@@ -291,7 +354,14 @@ export const CatalogUiFlowBlock: React.FC<CatalogUiFlowBlockProps> = ({
                         <textarea
                           rows={2}
                           value={String(field.value ?? '')}
-                          placeholder={field.placeholder ?? `输入 ${field.label}`}
+                          placeholder={
+                            field.placeholder ??
+                            pickLang(language, {
+                              'zh-CN': `输入 ${field.label}`,
+                              'zh-TW': `輸入 ${field.label}`,
+                              'en-US': `Enter ${field.label}`,
+                            })
+                          }
                           onChange={(e) =>
                             gscActions.updateUiFlowFormField(
                               chatId,
@@ -307,7 +377,14 @@ export const CatalogUiFlowBlock: React.FC<CatalogUiFlowBlockProps> = ({
                         <input
                           type={field.type === 'number' ? 'number' : 'text'}
                           value={String(field.value ?? '')}
-                          placeholder={field.placeholder ?? `输入 ${field.label}`}
+                          placeholder={
+                            field.placeholder ??
+                            pickLang(language, {
+                              'zh-CN': `输入 ${field.label}`,
+                              'zh-TW': `輸入 ${field.label}`,
+                              'en-US': `Enter ${field.label}`,
+                            })
+                          }
                           onChange={(e) =>
                             gscActions.updateUiFlowFormField(
                               chatId,
@@ -330,9 +407,21 @@ export const CatalogUiFlowBlock: React.FC<CatalogUiFlowBlockProps> = ({
           if (node.component === 'table.review') {
             return (
               <div key={node.key} className="p-4 space-y-2.5">
-                <div className="flex items-center justify-between text-[11.5px] text-[var(--gsc-ink-muted)]">
-                  <span className="font-medium">关键信息审阅与改写 · table.review</span>
-                  <span>点击「修改」即可原地改写并回流到当前计划</span>
+                <div className="flex flex-wrap items-center justify-between gap-2 text-[11.5px] text-[var(--gsc-ink-muted)]">
+                  <span className="font-medium">
+                    {pickLang(language, {
+                      'zh-CN': '关键信息审阅与改写 · table.review',
+                      'zh-TW': '關鍵資訊審閱與改寫 · table.review',
+                      'en-US': 'Key info review & inline edit · table.review',
+                    })}
+                  </span>
+                  <span>
+                    {pickLang(language, {
+                      'zh-CN': '点击「修改」即可原地改写并回流到当前计划',
+                      'zh-TW': '點擊「修改」即可原地改寫並回流到當前計劃',
+                      'en-US': 'Click Edit to revise inline and sync back to plan',
+                    })}
+                  </span>
                 </div>
                 <div className="gsc-inner-well rounded-[10px] divide-y divide-[var(--gsc-border-subtle)] overflow-hidden">
                   {node.props.rows.map((row) => {
@@ -349,7 +438,7 @@ export const CatalogUiFlowBlock: React.FC<CatalogUiFlowBlockProps> = ({
                           <span>{row.label}</span>
                           {changed && (
                             <span className="text-[11px] font-medium text-[var(--cf-orange)]">
-                              · 已改
+                              {pickLang(language, { 'zh-CN': '· 已改', 'zh-TW': '· 已改', 'en-US': '· Edited' })}
                             </span>
                           )}
                         </div>
@@ -377,14 +466,14 @@ export const CatalogUiFlowBlock: React.FC<CatalogUiFlowBlockProps> = ({
                                 variant="cf-primary"
                                 onClick={() => commitReviewRow(node.key, row.key, cellDraft)}
                               >
-                                保存
+                                {t.common.save}
                               </ActionButton>
                               <ActionButton
                                 size="sm"
                                 variant="ghost"
                                 onClick={() => setEditingCellKey(null)}
                               >
-                                取消
+                                {t.common.cancel}
                               </ActionButton>
                             </div>
                           ) : (
@@ -413,7 +502,7 @@ export const CatalogUiFlowBlock: React.FC<CatalogUiFlowBlockProps> = ({
                             }}
                             className="justify-self-start sm:justify-self-end rounded-[6px] border border-[var(--gsc-border)] bg-[var(--gsc-surface)] px-2.5 py-1 text-[11.5px] font-medium text-[var(--gsc-ink-secondary)] hover:border-[var(--cf-orange)] hover:text-[var(--gsc-ink-primary)] cursor-pointer whitespace-nowrap shrink-0"
                           >
-                            修改
+                            {t.common.edit}
                           </button>
                         )}
                       </div>
@@ -430,11 +519,19 @@ export const CatalogUiFlowBlock: React.FC<CatalogUiFlowBlockProps> = ({
               <div key={node.key} className="p-4 space-y-2.5">
                 <div className="flex flex-wrap items-center justify-between gap-2 text-[11.5px] text-[var(--gsc-ink-muted)]">
                   <span className="font-medium">
-                    候选路径选择 · {node.component}（{isMulti ? '多选' : '单选'}）
+                    {pickLang(language, {
+                      'zh-CN': `候选路径选择 · ${node.component}（${isMulti ? '多选' : '单选'}）`,
+                      'zh-TW': `候選路徑選擇 · ${node.component}（${isMulti ? '多選' : '單選'}）`,
+                      'en-US': `Option selection · ${node.component} (${isMulti ? 'Multi' : 'Single'})`,
+                    })}
                   </span>
                   {node.props.truncatedCount && node.props.truncatedCount > 0 && (
                     <span className="text-[var(--gsc-amber)] font-medium font-mono-tabular">
-                      · 超出 12 项上限，已截断 {node.props.truncatedCount} 项
+                      {pickLang(language, {
+                        'zh-CN': `· 超出 12 项上限，已截断 ${node.props.truncatedCount} 项`,
+                        'zh-TW': `· 超出 12 項上限，已截斷 ${node.props.truncatedCount} 項`,
+                        'en-US': `· Exceeded 12-item cap; truncated ${node.props.truncatedCount}`,
+                      })}
                     </span>
                   )}
                 </div>
@@ -498,11 +595,21 @@ export const CatalogUiFlowBlock: React.FC<CatalogUiFlowBlockProps> = ({
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2 text-[12px] font-semibold text-[var(--gsc-ink-primary)]">
                     <ShieldCheck className="h-4 w-4 text-[var(--gsc-tau)]" />
-                    <span>写前最终确认 · confirm.write</span>
+                    <span>
+                      {pickLang(language, {
+                        'zh-CN': '写前最终确认 · confirm.write',
+                        'zh-TW': '寫前最終確認 · confirm.write',
+                        'en-US': 'Final pre-write confirmation · confirm.write',
+                      })}
+                    </span>
                   </div>
                   {node.props.reversible === false && (
                     <span className="text-[11.5px] font-medium text-[var(--gsc-crimson)]">
-                      包含不可逆操作（需二次确认）
+                      {pickLang(language, {
+                        'zh-CN': '包含不可逆操作（需二次确认）',
+                        'zh-TW': '包含不可逆操作（需二次確認）',
+                        'en-US': 'Contains irreversible action (double confirmation required)',
+                      })}
                     </span>
                   )}
                 </div>
@@ -557,7 +664,13 @@ export const CatalogUiFlowBlock: React.FC<CatalogUiFlowBlockProps> = ({
                         }
                         className="h-4 w-4 accent-[var(--cf-orange)] cursor-pointer"
                       />
-                      <span>我已核对上方写入 Diff，确认提交提案或落库</span>
+                      <span>
+                        {pickLang(language, {
+                          'zh-CN': '我已核对上方写入 Diff，确认提交提案或落库',
+                          'zh-TW': '我已核對上方寫入 Diff，確認提交提案或落庫',
+                          'en-US': 'I have reviewed the write diff above and confirm submission',
+                        })}
+                      </span>
                     </label>
 
                     <div className="flex items-center gap-2">
@@ -566,7 +679,7 @@ export const CatalogUiFlowBlock: React.FC<CatalogUiFlowBlockProps> = ({
                         variant="outline"
                         onClick={() => gscActions.cancelUiFlow(chatId, blockId, node.key)}
                       >
-                        暂不写入
+                        {t.chat.writeGateCancel}
                       </ActionButton>
                       <ActionButton
                         size="sm"
@@ -575,22 +688,36 @@ export const CatalogUiFlowBlock: React.FC<CatalogUiFlowBlockProps> = ({
                         onClick={() => handleConfirmSubmit(node.key, node)}
                       >
                         <ListChecks className="h-3.5 w-3.5" />
-                        <span>确认并提交裁决</span>
+                        <span>{t.chat.writeGateConfirm}</span>
                       </ActionButton>
                     </div>
                   </div>
                 ) : (
                   <div className="flex items-center gap-1.5 text-[12px] font-medium text-[var(--gsc-emerald)]">
                     <Check className="h-3.5 w-3.5" />
-                    <span>已提交结构化提案并同步更新当前计划节点状态</span>
+                    <span>
+                      {pickLang(language, {
+                        'zh-CN': '已提交结构化提案并同步更新当前计划节点状态',
+                        'zh-TW': '已提交結構化提案並同步更新當前計劃節點狀態',
+                        'en-US': 'Structured proposal submitted and plan stage updated',
+                      })}
+                    </span>
                   </div>
                 )}
 
                 <IrreversibleGuardModal
                   open={guardPendingNodeKey === node.key}
-                  title="确认不可逆写入动作"
-                  targetLabel={node.props.proposals.map((p) => p.label).join('、')}
-                  impactDescription="该阶段包含不可逆写入或覆盖动作，提交后将按提案状态锁生成最终写入操作。"
+                  title={pickLang(language, {
+                    'zh-CN': '确认不可逆写入动作',
+                    'zh-TW': '確認不可逆寫入動作',
+                    'en-US': 'Confirm irreversible write',
+                  })}
+                  targetLabel={node.props.proposals.map((p) => p.label).join(', ')}
+                  impactDescription={pickLang(language, {
+                    'zh-CN': '该阶段包含不可逆写入或覆盖动作，提交后将按提案状态锁生成最终写入操作。',
+                    'zh-TW': '該階段包含不可逆寫入或覆蓋動作，提交後將按提案狀態鎖生成最終寫入操作。',
+                    'en-US': 'This step contains irreversible writes or overwrites and will emit final locked write operations.',
+                  })}
                   onCancel={() => setGuardPendingNodeKey(null)}
                   onConfirm={() => {
                     setGuardPendingNodeKey(null);
@@ -622,17 +749,31 @@ export const CatalogUiFlowBlock: React.FC<CatalogUiFlowBlockProps> = ({
             return (
               <div key={node.key} className="p-4 space-y-2">
                 <div className="flex flex-wrap items-center justify-between gap-2 text-[11.5px] text-[var(--gsc-ink-muted)]">
-                  <span className="font-medium">关联条目引用 · chips.refs（已按可见性过滤）</span>
+                  <span className="font-medium">
+                    {pickLang(language, {
+                      'zh-CN': '关联条目引用 · chips.refs（已按可见性过滤）',
+                      'zh-TW': '關聯條目引用 · chips.refs（已按可見性過濾）',
+                      'en-US': 'Linked references · chips.refs (visibility-filtered)',
+                    })}
+                  </span>
                   {node.props.filteredOutCount && node.props.filteredOutCount > 0 && (
                     <span className="font-mono-tabular">
-                      已拦截 {node.props.filteredOutCount} 项未授权引用
+                      {pickLang(language, {
+                        'zh-CN': `已拦截 ${node.props.filteredOutCount} 项未授权引用`,
+                        'zh-TW': `已攔截 ${node.props.filteredOutCount} 項未授權引用`,
+                        'en-US': `Blocked ${node.props.filteredOutCount} unauthorized refs`,
+                      })}
                     </span>
                   )}
                 </div>
 
                 {node.props.itemIds.length === 0 ? (
                   <div className="text-[12px] text-[var(--gsc-ink-muted)]">
-                    当前无可见关联材料引用。
+                    {pickLang(language, {
+                      'zh-CN': '当前无可见关联材料引用。',
+                      'zh-TW': '當前無可見關聯材料引用。',
+                      'en-US': 'No visible linked materials.',
+                    })}
                   </div>
                 ) : (
                   <div className="flex flex-wrap gap-2">
@@ -680,13 +821,19 @@ export const CatalogUiFlowBlock: React.FC<CatalogUiFlowBlockProps> = ({
       {showEvents && events.length > 0 && (
         <div className="border-t border-[var(--gsc-border)] bg-[var(--gsc-surface-muted)]/45 px-4 py-3 space-y-2">
           <div className="flex items-center justify-between text-[11.5px] font-medium text-[var(--gsc-ink-secondary)]">
-            <span>双向操作回流日志（uiflow_events · 已同步至当前计划上下文）</span>
+            <span>
+              {pickLang(language, {
+                'zh-CN': '双向操作回流日志（uiflow_events · 已同步至当前计划上下文）',
+                'zh-TW': '雙向操作回流日誌（uiflow_events · 已同步至當前計劃上下文）',
+                'en-US': 'Bidirectional event log (uiflow_events · synced to plan)',
+              })}
+            </span>
             <button
               type="button"
               onClick={() => setShowEvents(false)}
               className="text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)] cursor-pointer"
             >
-              收起
+              {pickLang(language, { 'zh-CN': '收起', 'zh-TW': '收起', 'en-US': 'Collapse' })}
             </button>
           </div>
           <ul className="space-y-1 max-h-36 overflow-y-auto text-[11.5px] font-mono-tabular">
@@ -699,11 +846,7 @@ export const CatalogUiFlowBlock: React.FC<CatalogUiFlowBlockProps> = ({
                   [{ev.eventKind}] {ev.nodeKey} → {ev.value}
                 </span>
                 <span className="text-[var(--gsc-ink-muted)] shrink-0">
-                  {new Date(ev.createdAt).toLocaleTimeString([], {
-                    hour: '2-digit',
-                    minute: '2-digit',
-                    second: '2-digit',
-                  })}
+                  {formatEventTime(ev.createdAt)}
                 </span>
               </li>
             ))}
@@ -718,9 +861,16 @@ export const CatalogUiFlowBlock: React.FC<CatalogUiFlowBlockProps> = ({
           onClick={() => setShowEvents(true)}
           className="flex w-full items-center justify-between border-t border-[var(--gsc-border-subtle)] bg-[var(--gsc-surface-muted)]/30 px-4 py-1.5 text-[11px] text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)] cursor-pointer"
         >
-          <span>已捕获 {events.length} 次直接操作并回流更新当前上下文</span>
+          <span>
+            {pickLang(language, {
+              'zh-CN': `已捕获 ${events.length} 次直接操作并回流更新当前上下文`,
+              'zh-TW': `已捕獲 ${events.length} 次直接操作並回流更新當前上下文`,
+              'en-US': `Captured ${events.length} direct UI events synced back into context`,
+            })}
+          </span>
           <span className="inline-flex items-center gap-0.5">
-            查看轨迹 {showEvents ? <ChevronDown className="h-3 w-3" /> : <ChevronRight className="h-3 w-3" />}
+            {pickLang(language, { 'zh-CN': '查看轨迹', 'zh-TW': '查看軌跡', 'en-US': 'View trace' })}{' '}
+            {showEvents ? <ChevronDown className="h-3 w-3" /> : <ChevronRight className="h-3 w-3" />}
           </span>
         </button>
       )}

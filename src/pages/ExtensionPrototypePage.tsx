@@ -33,12 +33,16 @@ import {
   SIMULATED_WEB_PAGES,
   type SimulatedWebPage,
 } from '../data/extensionPages';
+import { pickLang, useI18n } from '../i18n/locale';
 import { navigate } from '../router';
 import { gscActions, useGscStore } from '../store/store';
 import type { ExtensionCaptureMode } from '../types/gsc';
 
 export const ExtensionPrototypePage: React.FC = () => {
   const store = useGscStore();
+  const { language, t } = useI18n();
+  const L = (m: { 'zh-CN': string; 'zh-TW': string; 'en-US': string }) =>
+    pickLang(language, m);
   const ext = store.extensionGateway;
 
   const [tabs, setTabs] = useState<SimulatedWebPage[]>(() => SIMULATED_WEB_PAGES);
@@ -77,11 +81,15 @@ export const ExtensionPrototypePage: React.FC = () => {
 
   const activeContextLabel = useMemo(() => {
     if (ext.lastUncategorized || ext.lastContextIds.length === 0) {
-      return '未归档草稿';
+      return pickLang(language, {
+        'zh-CN': '未归档草稿',
+        'zh-TW': '未歸檔草稿',
+        'en-US': 'Uncategorized Drafts',
+      });
     }
     const first = store.clusters.find((c) => c.id === ext.lastContextIds[0]);
     return first ? first.name : 'GSC';
-  }, [ext.lastUncategorized, ext.lastContextIds, store.clusters]);
+  }, [ext.lastUncategorized, ext.lastContextIds, store.clusters, language]);
 
   const notifyCaptureSuccess = useCallback((feedback: SavedCaptureFeedback) => {
     setLastSavedFeedback(feedback);
@@ -153,7 +161,14 @@ export const ExtensionPrototypePage: React.FC = () => {
     setCaptureMode('selection');
     if (!ext.floatingPopoverEnabled) {
       setFloatingAnchor(null);
-      emitTactileToast('已将示范摘录送入右侧 Selection 捕获区', 'info');
+      emitTactileToast(
+        L({
+          'zh-CN': '已将示范摘录送入右侧 Selection 捕获区',
+          'zh-TW': '已將示範摘錄送入右側 Selection 捕獲區',
+          'en-US': 'Loaded sample excerpt into the Selection capture area',
+        }),
+        'info'
+      );
       return;
     }
     const articleRect = articleRef.current?.getBoundingClientRect();
@@ -190,8 +205,16 @@ export const ExtensionPrototypePage: React.FC = () => {
       url: activePage.url,
       label:
         res.status === 'queued_offline'
-          ? '选区已暂存离线队列'
-          : '划词摘录已写入 GSC',
+          ? L({
+              'zh-CN': '选区已暂存离线队列',
+              'zh-TW': '選區已暫存離線佇列',
+              'en-US': 'Selection queued offline',
+            })
+          : L({
+              'zh-CN': '划词摘录已写入 GSC',
+              'zh-TW': '劃詞摘錄已寫入 GSC',
+              'en-US': 'Excerpt clipped to GSC',
+            }),
       timestamp: Date.now(),
     });
 
@@ -267,13 +290,24 @@ export const ExtensionPrototypePage: React.FC = () => {
       });
 
       if (res.status === 'dedup_skipped') {
-        emitTactileToast('Auto Mode：主库已存在同源内容，已自动去重跳过', 'info');
+        emitTactileToast(
+          pickLang(language, {
+            'zh-CN': 'Auto Mode：主库已存在同源内容，已自动去重跳过',
+            'zh-TW': 'Auto Mode：主庫已存在同源內容，已自動去重跳過',
+            'en-US': 'Auto Mode: Duplicate source already in library, skipped',
+          }),
+          'info'
+        );
       } else if (res.status === 'saved') {
         notifyCaptureSuccess({
           recordId: res.record.id,
           itemId: res.item?.id,
           url: activePage.url,
-          label: `Auto Mode 已自动收录 ${activePage.domain}`,
+          label: pickLang(language, {
+            'zh-CN': `Auto Mode 已自动收录 ${activePage.domain}`,
+            'zh-TW': `Auto Mode 已自動收錄 ${activePage.domain}`,
+            'en-US': `Auto Mode captured ${activePage.domain}`,
+          }),
           timestamp: Date.now(),
         });
       }
@@ -289,6 +323,7 @@ export const ExtensionPrototypePage: React.FC = () => {
     ext.excludedDomains,
     ext.lastContextIds,
     ext.lastUncategorized,
+    language,
     notifyCaptureSuccess,
   ]);
 
@@ -404,7 +439,14 @@ export const ExtensionPrototypePage: React.FC = () => {
 
   const handleReloadSimulation = () => {
     lastAutoTriggeredKeyRef.current = '';
-    emitTactileToast('已刷新当前模拟网页视口', 'info');
+    emitTactileToast(
+      L({
+        'zh-CN': '已刷新当前模拟网页视口',
+        'zh-TW': '已重新整理當前模擬網頁視口',
+        'en-US': 'Reloaded simulated webpage viewport',
+      }),
+      'info'
+    );
   };
 
   const tabIndex = tabs.findIndex((t) => t.id === activePage.id);
@@ -423,13 +465,21 @@ export const ExtensionPrototypePage: React.FC = () => {
           type="button"
           onClick={() => navigate('/')}
           className="flex items-center text-[var(--gsc-ink-primary)] whitespace-nowrap shrink-0 cursor-pointer"
-          aria-label="GSC 首页"
+          aria-label={L({
+            'zh-CN': 'GSC 首页',
+            'zh-TW': 'GSC 首頁',
+            'en-US': 'GSC Home',
+          })}
         >
           <GSCLogo height={20} />
         </button>
 
         <nav
-          aria-label="主应用快捷切换"
+          aria-label={L({
+            'zh-CN': '主应用快捷切换',
+            'zh-TW': '主應用快捷切換',
+            'en-US': 'Main workspace shortcuts',
+          })}
           className="hidden md:flex items-center gap-6 text-[13px] font-medium text-[var(--gsc-ink-secondary)]"
         >
           <button
@@ -437,28 +487,28 @@ export const ExtensionPrototypePage: React.FC = () => {
             onClick={() => navigate('/overview')}
             className="hover:text-[var(--gsc-ink-primary)] hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
-            工作台概览
+            {t.nav.overview}
           </button>
           <button
             type="button"
             onClick={() => navigate('/raw')}
             className="hover:text-[var(--gsc-ink-primary)] hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
-            原始材料
+            {t.nav.raw}
           </button>
           <button
             type="button"
             onClick={() => navigate('/knowledge')}
             className="hover:text-[var(--gsc-ink-primary)] hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
-            知识台
+            {t.nav.knowledge}
           </button>
           <button
             type="button"
             onClick={() => navigate('/clusters')}
             className="hover:text-[var(--gsc-ink-primary)] hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
-            Cluster
+            {t.nav.clusters}
           </button>
         </nav>
 
@@ -468,7 +518,11 @@ export const ExtensionPrototypePage: React.FC = () => {
             size="sm"
             onClick={() => navigate('/overview')}
           >
-            返回 GSC 工作台
+            {L({
+              'zh-CN': '返回 GSC 工作台',
+              'zh-TW': '返回 GSC 工作台',
+              'en-US': 'Back to GSC Workspace',
+            })}
           </ActionButton>
         </div>
       </header>
@@ -517,7 +571,11 @@ export const ExtensionPrototypePage: React.FC = () => {
                           }
                         }}
                         className="rounded-[4px] p-0.5 text-[var(--gsc-ink-muted)] hover:bg-[var(--gsc-surface-muted)] hover:text-[var(--gsc-ink-primary)]"
-                        aria-label={`关闭标签 ${tab.tabLabel}`}
+                        aria-label={L({
+                          'zh-CN': `关闭标签 ${tab.tabLabel}`,
+                          'zh-TW': `關閉分頁 ${tab.tabLabel}`,
+                          'en-US': `Close tab ${tab.tabLabel}`,
+                        })}
                       >
                         <X className="h-3 w-3" />
                       </span>
@@ -531,12 +589,22 @@ export const ExtensionPrototypePage: React.FC = () => {
                   className="flex h-8 max-w-[200px] items-center gap-2 rounded-t-[8px] border-t border-x border-[var(--gsc-border)] bg-[var(--gsc-surface)]/95 px-3 text-[12px] font-medium text-[var(--gsc-ink-primary)] shadow-[0_-1px_4px_rgba(15,23,42,0.03)] shrink-0"
                 >
                   <Settings className="h-3.5 w-3.5 text-[var(--cf-blue)] shrink-0" />
-                  <span className="truncate">GSC 拓展设置</span>
+                  <span className="truncate">
+                    {L({
+                      'zh-CN': 'GSC 拓展设置',
+                      'zh-TW': 'GSC 擴充設定',
+                      'en-US': 'GSC Extension Settings',
+                    })}
+                  </span>
                   <button
                     type="button"
                     onClick={() => setSettingsOpen(false)}
                     className="rounded-[4px] p-0.5 text-[var(--gsc-ink-muted)] hover:bg-[var(--gsc-surface-muted)] hover:text-[var(--gsc-ink-primary)] cursor-pointer"
-                    aria-label="关闭拓展设置标签页"
+                    aria-label={L({
+                      'zh-CN': '关闭拓展设置标签页',
+                      'zh-TW': '關閉擴充設定分頁',
+                      'en-US': 'Close extension settings tab',
+                    })}
                   >
                     <X className="h-3 w-3" />
                   </button>
@@ -546,8 +614,16 @@ export const ExtensionPrototypePage: React.FC = () => {
               <button
                 type="button"
                 onClick={handleNewBlankTestTab}
-                title="新建 GitHub RFC 测试标签页"
-                aria-label="新建测试标签页"
+                title={L({
+                  'zh-CN': '新建 GitHub RFC 测试标签页',
+                  'zh-TW': '新增 GitHub RFC 測試分頁',
+                  'en-US': 'New GitHub RFC test tab',
+                })}
+                aria-label={L({
+                  'zh-CN': '新建测试标签页',
+                  'zh-TW': '新增測試分頁',
+                  'en-US': 'New test tab',
+                })}
                 className="mb-1 ml-1 inline-flex h-6 w-6 items-center justify-center rounded-[6px] text-[var(--gsc-ink-muted)] hover:bg-[var(--gsc-surface)]/70 hover:text-[var(--gsc-ink-primary)] cursor-pointer shrink-0"
               >
                 <Plus className="h-3.5 w-3.5" />
@@ -562,7 +638,11 @@ export const ExtensionPrototypePage: React.FC = () => {
                 type="button"
                 disabled={tabIndex <= 0}
                 onClick={() => tabIndex > 0 && handleSelectTab(tabs[tabIndex - 1])}
-                aria-label="上一个示例网页"
+                aria-label={L({
+                  'zh-CN': '上一个示例网页',
+                  'zh-TW': '上一個示例網頁',
+                  'en-US': 'Previous sample page',
+                })}
                 className="rounded-[6px] p-1.5 text-[var(--gsc-ink-secondary)] hover:bg-[var(--gsc-surface-muted)] disabled:opacity-30 cursor-pointer"
               >
                 <ArrowLeft className="h-3.5 w-3.5" />
@@ -573,7 +653,11 @@ export const ExtensionPrototypePage: React.FC = () => {
                 onClick={() =>
                   tabIndex < tabs.length - 1 && handleSelectTab(tabs[tabIndex + 1])
                 }
-                aria-label="下一个示例网页"
+                aria-label={L({
+                  'zh-CN': '下一个示例网页',
+                  'zh-TW': '下一個示例網頁',
+                  'en-US': 'Next sample page',
+                })}
                 className="rounded-[6px] p-1.5 text-[var(--gsc-ink-secondary)] hover:bg-[var(--gsc-surface-muted)] disabled:opacity-30 cursor-pointer"
               >
                 <ArrowRight className="h-3.5 w-3.5" />
@@ -581,7 +665,11 @@ export const ExtensionPrototypePage: React.FC = () => {
               <button
                 type="button"
                 onClick={handleReloadSimulation}
-                aria-label="刷新网页"
+                aria-label={L({
+                  'zh-CN': '刷新网页',
+                  'zh-TW': '重新整理網頁',
+                  'en-US': 'Reload page',
+                })}
                 className="rounded-[6px] p-1.5 text-[var(--gsc-ink-secondary)] hover:bg-[var(--gsc-surface-muted)] cursor-pointer"
               >
                 <RotateCw className="h-3.5 w-3.5" />
@@ -600,7 +688,11 @@ export const ExtensionPrototypePage: React.FC = () => {
                   }
                   readOnly={settingsOpen}
                   onChange={(e) => setAddressInput(e.target.value)}
-                  aria-label="模拟浏览器地址栏"
+                  aria-label={L({
+                    'zh-CN': '模拟浏览器地址栏',
+                    'zh-TW': '模擬瀏覽器網址列',
+                    'en-US': 'Simulated browser address bar',
+                  })}
                   className="w-full min-w-0 bg-transparent font-mono-tabular text-[12px] text-[var(--gsc-ink-primary)] focus:outline-none"
                 />
               </div>
@@ -611,7 +703,19 @@ export const ExtensionPrototypePage: React.FC = () => {
               type="button"
               onClick={() => setPanelOpen((prev) => !prev)}
               aria-pressed={panelOpen}
-              title={panelOpen ? '收起 GSC Side Panel (⌘.)' : '打开 GSC Side Panel (⌘.)'}
+              title={
+                panelOpen
+                  ? L({
+                      'zh-CN': '收起 GSC Side Panel (⌘.)',
+                      'zh-TW': '收起 GSC Side Panel (⌘.)',
+                      'en-US': 'Collapse GSC Side Panel (⌘.)',
+                    })
+                  : L({
+                      'zh-CN': '打开 GSC Side Panel (⌘.)',
+                      'zh-TW': '打開 GSC Side Panel (⌘.)',
+                      'en-US': 'Open GSC Side Panel (⌘.)',
+                    })
+              }
               className={`cf-keycap relative inline-flex h-8 items-center gap-2 rounded-[8px] border px-2.5 text-[12px] font-medium transition-all duration-200 cursor-pointer shrink-0 ${
                 panelOpen
                   ? 'border-[var(--cf-orange)]/45 bg-[var(--cf-orange-soft)] text-[var(--gsc-ink-primary)]'
@@ -627,7 +731,11 @@ export const ExtensionPrototypePage: React.FC = () => {
               {isCurrentPageInGsc && (
                 <span
                   className="h-1.5 w-1.5 rounded-full bg-[var(--gsc-emerald)]"
-                  title="当前页面已存在于 GSC"
+                  title={L({
+                    'zh-CN': '当前页面已存在于 GSC',
+                    'zh-TW': '當前頁面已存在於 GSC',
+                    'en-US': 'Current page is already in GSC',
+                  })}
                 />
               )}
             </button>
@@ -667,13 +775,23 @@ export const ExtensionPrototypePage: React.FC = () => {
                   </h1>
 
                   <div className="flex flex-wrap items-center justify-between gap-3 text-[12.5px] text-[var(--gsc-ink-secondary)]">
-                    <span>作者：{activePage.author}</span>
+                    <span>
+                      {L({
+                        'zh-CN': `作者：${activePage.author}`,
+                        'zh-TW': `作者：${activePage.author}`,
+                        'en-US': `Author: ${activePage.author}`,
+                      })}
+                    </span>
                     <button
                       type="button"
                       onClick={handleRequestSampleExcerpt}
                       className="text-[12px] font-medium text-[var(--cf-blue)] hover:underline cursor-pointer opacity-0 group-hover/article-head:opacity-100 group-focus-within/article-head:opacity-100 transition-opacity duration-200"
                     >
-                      拖选任意正文，或点此预览划词浮窗 →
+                      {L({
+                        'zh-CN': '拖选任意正文，或点此预览划词浮窗 →',
+                        'zh-TW': '拖選任意正文，或點此預覽劃詞浮窗 →',
+                        'en-US': 'Select any text, or click to preview highlight bar →',
+                      })}
                     </button>
                   </div>
                 </div>

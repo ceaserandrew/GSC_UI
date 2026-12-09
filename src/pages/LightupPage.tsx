@@ -2,7 +2,8 @@ import React, { useMemo, useState } from 'react';
 import { Check, Plus, Search, X } from 'lucide-react';
 import { CfCornerTicks } from '../components/brand/CloudflareArt';
 import { ActionButton, EmptyState } from '../components/ui/Primitives';
-import { TypeIcon, getKindLabel } from '../components/ui/TypeIcon';
+import { TypeIcon, getAxisLabel, getKindLabel } from '../components/ui/TypeIcon';
+import { pickLang, useI18n } from '../i18n/locale';
 import { navigate } from '../router';
 import { gscActions, useGscStore } from '../store/store';
 import type { AxisType } from '../types/gsc';
@@ -15,6 +16,8 @@ interface LightupPageProps {
 
 export const LightupPage: React.FC<LightupPageProps> = ({ embedded = false }) => {
   const store = useGscStore();
+  const { language } = useI18n();
+  const L = (m: { 'zh-CN': string; 'zh-TW': string; 'en-US': string }) => pickLang(language, m);
   const currentUser = store.users.find((u) => u.id === store.loggedInUserId) ?? store.users[0];
 
   const [search, setSearch] = useState('');
@@ -66,11 +69,17 @@ export const LightupPage: React.FC<LightupPageProps> = ({ embedded = false }) =>
     return (
       <div className={embedded ? 'max-w-[960px]' : 'gsc-page-enter max-w-[960px]'}>
         {!embedded && (
-          <h1 className="text-[28px] font-semibold tracking-tight mb-6">手动点亮</h1>
+          <h1 className="text-[28px] font-semibold tracking-tight mb-6">
+            {L({ 'zh-CN': '手动点亮', 'zh-TW': '手動點亮', 'en-US': 'Manual Lightup' })}
+          </h1>
         )}
         <EmptyState
-          description="需要至少一条材料与一个 Cluster 才能执行手动归类。"
-          actionLabel="前往 Cluster 列表"
+          description={L({
+            'zh-CN': '需要至少一条材料与一个 Cluster 才能执行手动归类。',
+            'zh-TW': '需要至少一條材料與一個 Cluster 才能執行手動歸類。',
+            'en-US': 'At least one material and one Cluster are required for manual assignment.',
+          })}
+          actionLabel={L({ 'zh-CN': '前往 Cluster 列表', 'zh-TW': '前往 Cluster 列表', 'en-US': 'Go to Clusters' })}
           onAction={() => navigate('/clusters')}
         />
       </div>
@@ -111,7 +120,9 @@ export const LightupPage: React.FC<LightupPageProps> = ({ embedded = false }) =>
     <div className={`${embedded ? '' : 'gsc-page-enter '}max-w-[1100px] space-y-6`}>
       {!embedded && (
         <div>
-          <h1 className="text-[28px] font-semibold tracking-tight">手动点亮</h1>
+          <h1 className="text-[28px] font-semibold tracking-tight">
+            {L({ 'zh-CN': '手动点亮', 'zh-TW': '手動點亮', 'en-US': 'Manual Lightup' })}
+          </h1>
         </div>
       )}
 
@@ -120,7 +131,11 @@ export const LightupPage: React.FC<LightupPageProps> = ({ embedded = false }) =>
           <div className="space-y-2.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="text-[13px] font-semibold">
-                1 · 选中条目（全部 {candidates.length} 条）
+                {L({
+                  'zh-CN': `1 · 选中条目（全部 ${candidates.length} 条）`,
+                  'zh-TW': `1 · 選中條目（全部 ${candidates.length} 條）`,
+                  'en-US': `1 · Select item (${candidates.length} total)`,
+                })}
               </div>
               <label className="inline-flex items-center gap-1.5 text-[12px] text-[var(--gsc-ink-secondary)] cursor-pointer select-none">
                 <input
@@ -129,7 +144,13 @@ export const LightupPage: React.FC<LightupPageProps> = ({ embedded = false }) =>
                   onChange={(e) => setUnclusteredFirst(e.target.checked)}
                   className="h-3.5 w-3.5 accent-[var(--cf-orange)] cursor-pointer"
                 />
-                <span>未归组材料优先</span>
+                <span>
+                  {L({
+                    'zh-CN': '未归组材料优先',
+                    'zh-TW': '未歸組材料優先',
+                    'en-US': 'Unassigned first',
+                  })}
+                </span>
               </label>
             </div>
 
@@ -142,7 +163,11 @@ export const LightupPage: React.FC<LightupPageProps> = ({ embedded = false }) =>
                 type="text"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="筛选待点亮的材料标题或来源…"
+                placeholder={L({
+                  'zh-CN': '筛选待点亮的材料标题或来源…',
+                  'zh-TW': '篩選待點亮的材料標題或來源…',
+                  'en-US': 'Filter candidate title or source…',
+                })}
                 className="cf-input-well w-full h-8 pl-8 pr-7 rounded-[6px] border border-[var(--gsc-border)] bg-[var(--gsc-surface)] text-[12px] focus:outline-none focus:border-[var(--cf-orange)]"
               />
               {search && (
@@ -150,7 +175,7 @@ export const LightupPage: React.FC<LightupPageProps> = ({ embedded = false }) =>
                   type="button"
                   onClick={() => setSearch('')}
                   className="absolute right-2.5 top-2 text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)] cursor-pointer"
-                  aria-label="清空材料搜索"
+                  aria-label={L({ 'zh-CN': '清空材料搜索', 'zh-TW': '清空材料搜尋', 'en-US': 'Clear material search' })}
                 >
                   <X className="h-3.5 w-3.5" strokeWidth={1.5} />
                 </button>
@@ -160,7 +185,11 @@ export const LightupPage: React.FC<LightupPageProps> = ({ embedded = false }) =>
             <div className="cf-card max-h-[260px] overflow-y-auto p-2 space-y-1">
               {candidates.length === 0 ? (
                 <div className="py-6 text-center text-[12px] text-[var(--gsc-ink-muted)]">
-                  没有匹配的材料，请调整搜索关键词。
+                  {L({
+                    'zh-CN': '没有匹配的材料，请调整搜索关键词。',
+                    'zh-TW': '沒有符合的材料，請調整搜尋關鍵詞。',
+                    'en-US': 'No matching materials. Try another search keyword.',
+                  })}
                 </div>
               ) : (
                 candidates.map((item) => (
@@ -180,8 +209,12 @@ export const LightupPage: React.FC<LightupPageProps> = ({ embedded = false }) =>
                     </span>
                     <span className="shrink-0 text-[11px] tabular-nums text-[var(--gsc-ink-muted)]">
                       {item.clusterIds.length === 0
-                        ? '未归组'
-                        : `已归 ${item.clusterIds.length} 项`}
+                        ? L({ 'zh-CN': '未归组', 'zh-TW': '未歸組', 'en-US': 'Unassigned' })
+                        : L({
+                            'zh-CN': `已归 ${item.clusterIds.length} 项`,
+                            'zh-TW': `已歸 ${item.clusterIds.length} 項`,
+                            'en-US': `In ${item.clusterIds.length}`,
+                          })}
                     </span>
                   </button>
                 ))
@@ -192,7 +225,11 @@ export const LightupPage: React.FC<LightupPageProps> = ({ embedded = false }) =>
           <div className="space-y-3">
             <div className="space-y-2">
               <label htmlFor="lightup-title" className="block text-[13px] font-semibold">
-                2 · 输入名称与标定四轴
+                {L({
+                  'zh-CN': '2 · 输入名称与标定四轴',
+                  'zh-TW': '2 · 輸入名稱與標定四軸',
+                  'en-US': '2 · Name & calibrate axis',
+                })}
               </label>
               <input
                 id="lightup-title"
@@ -207,7 +244,9 @@ export const LightupPage: React.FC<LightupPageProps> = ({ embedded = false }) =>
             </div>
 
             <div className="flex items-center gap-2">
-              <span className="text-[12px] text-[var(--gsc-ink-muted)]">四轴归属：</span>
+              <span className="text-[12px] text-[var(--gsc-ink-muted)]">
+                {L({ 'zh-CN': '四轴归属：', 'zh-TW': '四軸歸屬：', 'en-US': 'Axis:' })}
+              </span>
               <div className="flex flex-wrap gap-1.5">
                 {AXES.map((ax) => (
                   <button
@@ -223,7 +262,7 @@ export const LightupPage: React.FC<LightupPageProps> = ({ embedded = false }) =>
                         : 'bg-[var(--gsc-surface)] border-[var(--gsc-border)] text-[var(--gsc-ink-secondary)] shadow-[var(--shadow-btn-secondary)] hover:text-[var(--gsc-ink-primary)]'
                     }`}
                   >
-                    {ax}
+                    {getAxisLabel(ax, language)}
                   </button>
                 ))}
               </div>
@@ -232,14 +271,16 @@ export const LightupPage: React.FC<LightupPageProps> = ({ embedded = false }) =>
 
           <div className="space-y-2.5">
             <div className="flex items-center justify-between">
-              <div className="text-[13px] font-semibold">3 · 确认归类</div>
+              <div className="text-[13px] font-semibold">
+                {L({ 'zh-CN': '3 · 确认归类', 'zh-TW': '3 · 確認歸類', 'en-US': '3 · Confirm Cluster' })}
+              </div>
               <button
                 type="button"
                 onClick={() => setCreatingCluster((v) => !v)}
                 className="inline-flex items-center gap-1 text-[12px] text-[var(--cf-blue)] hover:underline cursor-pointer"
               >
                 <Plus className="h-3.5 w-3.5" strokeWidth={1.5} />
-                <span>新建 Cluster</span>
+                <span>{L({ 'zh-CN': '新建 Cluster', 'zh-TW': '新建 Cluster', 'en-US': 'New Cluster' })}</span>
               </button>
             </div>
 
@@ -255,7 +296,11 @@ export const LightupPage: React.FC<LightupPageProps> = ({ embedded = false }) =>
                       handleCreateInlineCluster();
                     }
                   }}
-                  placeholder="输入新 Cluster 名称…"
+                  placeholder={L({
+                    'zh-CN': '输入新 Cluster 名称…',
+                    'zh-TW': '輸入新 Cluster 名稱…',
+                    'en-US': 'Enter new Cluster name…',
+                  })}
                   className="cf-input-well flex-1 h-8 px-2.5 rounded-[6px] border border-[var(--gsc-border)] bg-[var(--gsc-surface-muted)] text-[13px] focus:outline-none focus:border-[var(--cf-orange)]"
                 />
                 <ActionButton
@@ -264,7 +309,7 @@ export const LightupPage: React.FC<LightupPageProps> = ({ embedded = false }) =>
                   disabled={!newClusterName.trim()}
                   onClick={handleCreateInlineCluster}
                 >
-                  创建并选中
+                  {L({ 'zh-CN': '创建并选中', 'zh-TW': '建立並選中', 'en-US': 'Create & select' })}
                 </ActionButton>
                 <ActionButton
                   size="sm"
@@ -274,7 +319,7 @@ export const LightupPage: React.FC<LightupPageProps> = ({ embedded = false }) =>
                     setNewClusterName('');
                   }}
                 >
-                  放弃
+                  {L({ 'zh-CN': '放弃', 'zh-TW': '放棄', 'en-US': 'Cancel' })}
                 </ActionButton>
               </div>
             )}
@@ -307,14 +352,18 @@ export const LightupPage: React.FC<LightupPageProps> = ({ embedded = false }) =>
               onClick={handleApply}
             >
               <Check className="h-4 w-4" strokeWidth={1.5} />
-              <span>完成点亮归类</span>
+              <span>{L({ 'zh-CN': '完成点亮归类', 'zh-TW': '完成點亮歸類', 'en-US': 'Complete Lightup' })}</span>
             </ActionButton>
             {completedBanner && targetCluster && (
               <ActionButton
                 variant="outline"
                 onClick={() => navigate(`/clusters/${targetCluster.id}`)}
               >
-                打开「{targetCluster.name}」查看
+                {L({
+                  'zh-CN': `打开「${targetCluster.name}」查看`,
+                  'zh-TW': `打開「${targetCluster.name}」查看`,
+                  'en-US': `Open "${targetCluster.name}"`,
+                })}
               </ActionButton>
             )}
           </div>
@@ -323,15 +372,30 @@ export const LightupPage: React.FC<LightupPageProps> = ({ embedded = false }) =>
         <aside className="cf-card relative p-6 space-y-5 h-fit lg:sticky lg:top-6">
           <CfCornerTicks />
           <div className="text-[12px] text-[var(--gsc-ink-muted)]">
-            实时预览 · 归类后将变成
+            {L({
+              'zh-CN': '实时预览 · 归类后将变成',
+              'zh-TW': '即時預覽 · 歸類後將變成',
+              'en-US': 'Live preview · After assignment',
+            })}
           </div>
 
           {selectedItem && targetCluster ? (
             <div className="cf-panel p-5 space-y-4">
               <div className="flex items-center justify-between text-[12px] text-[var(--gsc-ink-muted)]">
-                <span>目标 Cluster：{targetCluster.name}</span>
                 <span>
-                  {getKindLabel(selectedItem.kind)} · {selectedAxis}轴
+                  {L({
+                    'zh-CN': `目标 Cluster：${targetCluster.name}`,
+                    'zh-TW': `目標 Cluster：${targetCluster.name}`,
+                    'en-US': `Target Cluster: ${targetCluster.name}`,
+                  })}
+                </span>
+                <span>
+                  {getKindLabel(selectedItem.kind, language)} ·{' '}
+                  {L({
+                    'zh-CN': `${getAxisLabel(selectedAxis, language)}轴`,
+                    'zh-TW': `${getAxisLabel(selectedAxis, language)}軸`,
+                    'en-US': `${getAxisLabel(selectedAxis, language)} axis`,
+                  })}
                 </span>
               </div>
               <div className="text-[16px] font-semibold text-[var(--gsc-ink-primary)]">
@@ -343,33 +407,55 @@ export const LightupPage: React.FC<LightupPageProps> = ({ embedded = false }) =>
 
               <div className="rounded-[6px] border border-[var(--gsc-border)] bg-[var(--gsc-surface)] px-3 py-2 text-[12px] space-y-1 shadow-[var(--shadow-card)]">
                 <div className="text-[var(--gsc-ink-muted)]">
-                  归属变更前：
+                  {L({ 'zh-CN': '归属变更前：', 'zh-TW': '歸屬變更前：', 'en-US': 'Before: ' })}
                   <span className="text-[var(--gsc-ink-secondary)]">
-                    {previousClusters.length > 0 ? previousClusters.join('、') : '未归属任何 Cluster'}
+                    {previousClusters.length > 0
+                      ? previousClusters.join(language === 'en-US' ? ', ' : '、')
+                      : L({
+                          'zh-CN': '未归属任何 Cluster',
+                          'zh-TW': '未歸屬任何 Cluster',
+                          'en-US': 'Unassigned',
+                        })}
                   </span>
                 </div>
                 <div className="text-[var(--gsc-ink-primary)] font-medium">
-                  归属变更后：
-                  {previousClusters.includes(targetCluster.name)
-                    ? previousClusters.join('、')
-                    : [...previousClusters, targetCluster.name].join('、')}
+                  {L({ 'zh-CN': '归属变更后：', 'zh-TW': '歸屬變更後：', 'en-US': 'After: ' })}
+                  {(previousClusters.includes(targetCluster.name)
+                    ? previousClusters
+                    : [...previousClusters, targetCluster.name]
+                  ).join(language === 'en-US' ? ', ' : '、')}
                 </div>
               </div>
 
-              <div className="pt-3 border-t border-[var(--gsc-border)] flex items-center justify-between text-[12px] text-[var(--gsc-ink-muted)]">
-                <span>操作者：{currentUser?.name ?? 'Ceaser'}（人工确认，无待确认标记）</span>
-                <span className="tabular-nums">
-                  Cluster 材料将变为{' '}
-                  {targetCluster.itemIds.includes(selectedItem.id)
-                    ? targetCluster.itemIds.length
-                    : targetCluster.itemIds.length + 1}{' '}
-                  份
+              <div className="pt-3 border-t border-[var(--gsc-border)] flex items-center justify-between gap-2 text-[12px] text-[var(--gsc-ink-muted)]">
+                <span>
+                  {L({
+                    'zh-CN': `操作者：${currentUser?.name ?? 'Ceaser'}（人工确认，无待确认标记）`,
+                    'zh-TW': `操作者：${currentUser?.name ?? 'Ceaser'}（人工確認，無待確認標記）`,
+                    'en-US': `Operator: ${currentUser?.name ?? 'Ceaser'} (human-confirmed, no pending mark)`,
+                  })}
+                </span>
+                <span className="tabular-nums shrink-0">
+                  {(() => {
+                    const nextCount = targetCluster.itemIds.includes(selectedItem.id)
+                      ? targetCluster.itemIds.length
+                      : targetCluster.itemIds.length + 1;
+                    return L({
+                      'zh-CN': `Cluster 材料将变为 ${nextCount} 份`,
+                      'zh-TW': `Cluster 材料將變為 ${nextCount} 份`,
+                      'en-US': `Cluster will have ${nextCount} materials`,
+                    });
+                  })()}
                 </span>
               </div>
             </div>
           ) : (
             <div className="text-[13px] text-[var(--gsc-ink-muted)]">
-              请先从左侧选择一条待点亮的材料。
+              {L({
+                'zh-CN': '请先从左侧选择一条待点亮的材料。',
+                'zh-TW': '請先從左側選擇一條待點亮的材料。',
+                'en-US': 'Select a material from the left first.',
+              })}
             </div>
           )}
         </aside>

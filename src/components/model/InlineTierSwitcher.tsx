@@ -14,11 +14,17 @@ import {
   Lock,
   SlidersHorizontal,
 } from 'lucide-react';
-import { MODEL_TIERS, getModelTierMeta, getPlanSpec } from '../../data/plans';
+import {
+  getLocalizedModelTiers,
+  getModelTierMeta,
+  getPlanSpec,
+} from '../../data/plans';
+import { pickLang, useI18n } from '../../i18n/locale';
 import { navigate } from '../../router';
 import { gscActions, useGscStore } from '../../store/store';
 import type { ModelProviderId, ModelTierId } from '../../types/gsc';
-import { PROVIDER_CATALOG, ProviderLogo } from '../brand/ProviderLogos';
+import { formatLocalizedNumber } from '../../utils/time';
+import { getProviderCatalog, ProviderLogo } from '../brand/ProviderLogos';
 import { emitTactileToast } from '../ui/Primitives';
 
 interface InlineTierSwitcherProps {
@@ -29,13 +35,16 @@ export const InlineTierSwitcher: React.FC<InlineTierSwitcherProps> = ({
   compact = false,
 }) => {
   const store = useGscStore();
+  const { language, t, fmt } = useI18n();
   const s = store.settings;
   const sub = store.subscription;
-  const planSpec = getPlanSpec(sub.plan);
+  const planSpec = getPlanSpec(sub.plan, language);
   const canCustomApi = planSpec.allowCustomApi;
   const isCustomMode = s.modelSourceMode === 'custom_api' && canCustomApi;
   const activeTier: ModelTierId = s.modelTier ?? 'heavy';
-  const activeTierMeta = getModelTierMeta(activeTier);
+  const modelTiers = getLocalizedModelTiers(language);
+  const activeTierMeta = getModelTierMeta(activeTier, language);
+  const providerCatalog = useMemo(() => getProviderCatalog(language), [language]);
 
   const [popoverOpen, setPopoverOpen] = useState(false);
   const [inspectProviderId, setInspectProviderId] = useState<ModelProviderId>(
@@ -94,9 +103,9 @@ export const InlineTierSwitcher: React.FC<InlineTierSwitcherProps> = ({
 
   const inspectedProvider = useMemo(
     () =>
-      PROVIDER_CATALOG.find((p) => p.id === inspectProviderId) ??
-      PROVIDER_CATALOG[0],
-    [inspectProviderId]
+      providerCatalog.find((p) => p.id === inspectProviderId) ??
+      providerCatalog[0],
+    [inspectProviderId, providerCatalog]
   );
 
   const handleSelectTier = (tier: ModelTierId) => {
@@ -107,8 +116,8 @@ export const InlineTierSwitcher: React.FC<InlineTierSwitcherProps> = ({
     if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
     e.preventDefault();
     const delta = e.key === 'ArrowRight' ? 1 : -1;
-    const nextIdx = (idx + delta + MODEL_TIERS.length) % MODEL_TIERS.length;
-    const nextTier = MODEL_TIERS[nextIdx];
+    const nextIdx = (idx + delta + modelTiers.length) % modelTiers.length;
+    const nextTier = modelTiers[nextIdx];
     handleSelectTier(nextTier.id);
     tierBtnRefs.current[nextTier.id]?.focus();
   };
@@ -119,12 +128,12 @@ export const InlineTierSwitcher: React.FC<InlineTierSwitcherProps> = ({
   ) => {
     if (!canCustomApi) {
       setPopoverOpen(false);
-      emitTactileToast('自定义模型仅限 Plus 及以上套餐使用，请先升级', 'info');
+      emitTactileToast(t.model.plusRequiredToast, 'info');
       navigate('/billing?plan=plus');
       return;
     }
     const meta =
-      PROVIDER_CATALOG.find((p) => p.id === providerId) ?? PROVIDER_CATALOG[0];
+      providerCatalog.find((p) => p.id === providerId) ?? providerCatalog[0];
     const ok = gscActions.selectStartModel({
       providerId: meta.id,
       provider: meta.label,
@@ -132,7 +141,10 @@ export const InlineTierSwitcher: React.FC<InlineTierSwitcherProps> = ({
       baseUrl: meta.defaultUrl,
     });
     if (ok) {
-      emitTactileToast(`已切换模型为 ${meta.label} · ${modelName}`, 'info');
+      emitTactileToast(
+        fmt(t.model.switchedModelToast, { label: `${meta.label} · ${modelName}` }),
+        'info'
+      );
       setPopoverOpen(false);
     }
   };
@@ -156,8 +168,8 @@ export const InlineTierSwitcher: React.FC<InlineTierSwitcherProps> = ({
         aria-haspopup="dialog"
         title={
           isCustomMode
-            ? `当前模型：${s.provider} · ${s.modelName}`
-            : `当前模型：Default（${activeTierMeta.label} · ${activeTierMeta.shortTag}）`
+            ? `${s.provider} · ${s.modelName}`
+            : `Default (${activeTierMeta.label} · ${activeTierMeta.shortTag})`
         }
         className={`gsc-machined-keycap inline-flex items-center gap-2 rounded-[10px] font-semibold tracking-[-0.01em] text-[var(--gsc-ink-primary)] cursor-pointer whitespace-nowrap select-none ${
           compact ? 'h-8 px-2.5 text-[12px]' : 'h-[34px] px-3 text-[12.5px]'
@@ -178,7 +190,7 @@ export const InlineTierSwitcher: React.FC<InlineTierSwitcherProps> = ({
               className="h-[14px] w-[14px] text-[var(--cf-orange)] shrink-0"
               strokeWidth={2.2}
             />
-            <span>Default</span>
+            <span>{t.model.defaultLabel}</span>
           </>
         )}
         <ChevronDown
@@ -193,7 +205,11 @@ export const InlineTierSwitcher: React.FC<InlineTierSwitcherProps> = ({
       <div
         ref={trackRef}
         role="radiogroup"
-        aria-label="默认挡位快速切换"
+        aria-label={pickLang(language, {
+          'zh-CN': '默认挡位快速切换',
+          'zh-TW': '預設檔位快速切換',
+          'en-US': 'Default tier quick switch',
+        })}
         className={`gsc-tier-well relative inline-flex items-center rounded-[10px] p-[3px] select-none ${
           compact ? 'h-8' : 'h-[34px]'
         }`}
@@ -222,7 +238,7 @@ export const InlineTierSwitcher: React.FC<InlineTierSwitcherProps> = ({
           </>
         )}
 
-        {MODEL_TIERS.map((tier, idx) => {
+        {modelTiers.map((tier, idx) => {
           const active = !isCustomMode && activeTier === tier.id;
           return (
             <button
@@ -235,7 +251,7 @@ export const InlineTierSwitcher: React.FC<InlineTierSwitcherProps> = ({
               aria-checked={active}
               onClick={() => handleSelectTier(tier.id)}
               onKeyDown={(e) => handleTrackKeyDown(e, idx)}
-              title={`Default · ${tier.label}（${tier.shortTag} · ${tier.latencyHint}）`}
+              title={`Default · ${tier.label} (${tier.shortTag} · ${tier.latencyHint})`}
               className={`relative z-10 inline-flex items-center justify-center rounded-[7px] font-semibold tracking-[0.01em] whitespace-nowrap cursor-pointer transition-[color,transform] duration-150 active:scale-[0.96] active:translate-y-[0.5px] ${
                 compact
                   ? 'h-[24px] px-2.5 text-[11.5px]'
@@ -257,10 +273,14 @@ export const InlineTierSwitcher: React.FC<InlineTierSwitcherProps> = ({
       {/* Quota Readout (unclipped tabular numerals) */}
       {!compact && !isCustomMode && (
         <span
-          title={`本月 ${activeTierMeta.label} 挡位剩余 ${remainingQuota} 次（共 ${totalQuota} 次）`}
+          title={fmt(t.model.quotaRemainingTitle, {
+            tier: activeTierMeta.label,
+            remaining: formatLocalizedNumber(remainingQuota, language),
+            limit: formatLocalizedNumber(totalQuota, language),
+          })}
           className="hidden md:inline-flex items-center font-mono-tabular tabular-nums text-[11.5px] font-medium text-[var(--gsc-ink-muted)] pl-0.5 shrink-0 select-none"
         >
-          {remainingQuota}/{totalQuota}
+          {formatLocalizedNumber(remainingQuota, language)}/{formatLocalizedNumber(totalQuota, language)}
         </span>
       )}
 
@@ -268,7 +288,11 @@ export const InlineTierSwitcher: React.FC<InlineTierSwitcherProps> = ({
       {popoverOpen && (
         <div
           role="dialog"
-          aria-label="选择推理模型与挡位"
+          aria-label={pickLang(language, {
+            'zh-CN': '选择推理模型与挡位',
+            'zh-TW': '選擇推理模型與檔位',
+            'en-US': 'Select model tier or custom provider',
+          })}
           className="cf-card gsc-row-drop-in absolute left-0 bottom-full mb-2.5 z-50 w-[min(452px,calc(100vw-32px))] overflow-hidden"
           style={{ boxShadow: 'var(--shadow-overlay)' }}
         >
@@ -281,10 +305,10 @@ export const InlineTierSwitcher: React.FC<InlineTierSwitcherProps> = ({
                 </span>
                 <div className="min-w-0">
                   <div className="text-[12.5px] font-bold text-[var(--gsc-ink-primary)]">
-                    Default（内置标准档位）
+                    {t.model.defaultSubtitle}
                   </div>
                   <div className="text-[11px] text-[var(--gsc-ink-muted)]">
-                    无需配置密钥，按极速 / 均衡 / 旗舰自动调度
+                    {t.model.defaultDesc}
                   </div>
                 </div>
               </div>
@@ -297,12 +321,16 @@ export const InlineTierSwitcher: React.FC<InlineTierSwitcherProps> = ({
                 className="inline-flex items-center gap-1 text-[11.5px] font-semibold text-[var(--cf-orange)] hover:underline cursor-pointer shrink-0"
               >
                 <Crown className="h-3 w-3" />
-                <span>{canCustomApi ? `${planSpec.name} 额度` : '升级扩容'}</span>
+                <span>
+                  {canCustomApi
+                    ? fmt(t.model.upgradeOrQuota, { plan: planSpec.name })
+                    : t.model.upgradePlan}
+                </span>
               </button>
             </div>
 
             <div className="grid grid-cols-3 gap-2">
-              {MODEL_TIERS.map((tier) => {
+              {modelTiers.map((tier) => {
                 const active = !isCustomMode && activeTier === tier.id;
                 const usage = sub.tierUsage[tier.id];
                 const pct = Math.min(
@@ -344,7 +372,8 @@ export const InlineTierSwitcher: React.FC<InlineTierSwitcherProps> = ({
                       />
                     </div>
                     <div className="mt-1 font-mono-tabular tabular-nums text-[10px] text-[var(--gsc-ink-muted)]">
-                      {usage.used}/{usage.limit}
+                      {formatLocalizedNumber(usage.used, language)}/
+                      {formatLocalizedNumber(usage.limit, language)}
                     </div>
                   </button>
                 );
@@ -357,11 +386,11 @@ export const InlineTierSwitcher: React.FC<InlineTierSwitcherProps> = ({
             <div className="flex items-center justify-between px-0.5">
               <div className="flex items-center gap-1.5 text-[11.5px] font-semibold text-[var(--gsc-ink-secondary)]">
                 {canCustomApi ? (
-                  <span>第三方服务商与模型（自定义 API）</span>
+                  <span>{t.model.customProvidersTitle}</span>
                 ) : (
                   <>
                     <Lock className="h-3 w-3 text-[var(--gsc-ink-muted)]" />
-                    <span>第三方外部模型（升级 Plus 后可选）</span>
+                    <span>{t.model.customProvidersLockedTitle}</span>
                   </>
                 )}
               </div>
@@ -374,14 +403,14 @@ export const InlineTierSwitcher: React.FC<InlineTierSwitcherProps> = ({
                 className="inline-flex items-center gap-1 text-[11.5px] font-semibold text-[var(--cf-orange)] hover:underline cursor-pointer"
               >
                 <SlidersHorizontal className="h-3 w-3" />
-                <span>{canCustomApi ? 'API 设置' : '升级 Plus'}</span>
+                <span>{canCustomApi ? t.model.apiSettingsBtn : t.model.upgradePlusBtn}</span>
               </button>
             </div>
 
             <div className="grid grid-cols-12 gap-2.5">
               {/* Left Provider List */}
               <div className="col-span-5 max-h-[196px] overflow-y-auto space-y-0.5 pr-1.5 border-r border-[var(--gsc-border-subtle)]">
-                {PROVIDER_CATALOG.map((p) => {
+                {providerCatalog.map((p) => {
                   const inspecting = inspectProviderId === p.id;
                   const activeProvider = isCustomMode && s.providerId === p.id;
                   return (

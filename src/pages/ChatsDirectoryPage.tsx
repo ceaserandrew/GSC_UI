@@ -15,10 +15,11 @@ import {
   emitTactileToast,
 } from '../components/ui/Primitives';
 import { ClusterSymbol } from '../components/ui/TypeIcon';
+import { pickLang, useI18n } from '../i18n/locale';
 import { navigate } from '../router';
 import { gscActions, useGscStore } from '../store/store';
 import type { ChatSession } from '../types/gsc';
-import { formatRelativeTime } from '../utils/time';
+import { formatLocalizedNumber, formatRelativeTime } from '../utils/time';
 
 type ChatStatusFilter = 'all' | 'awaiting_verdict' | 'completed';
 type ChatSortMode = 'recent' | 'turns';
@@ -37,7 +38,7 @@ function extractSearchableSnippet(chat: ChatSession): string {
   return parts.join(' ');
 }
 
-function getPreviewLine(chat: ChatSession): string {
+function getPreviewLine(chat: ChatSession, emptyLabel: string): string {
   const reversed = [...chat.blocks].reverse();
   for (const blk of reversed) {
     if (blk.assistantText) {
@@ -50,7 +51,7 @@ function getPreviewLine(chat: ChatSession): string {
       return blk.text.trim();
     }
   }
-  return '新对话 · 尚未发送指令';
+  return emptyLabel;
 }
 
 function HighlightMatch({ text, query }: { text: string; query: string }) {
@@ -71,6 +72,7 @@ function HighlightMatch({ text, query }: { text: string; query: string }) {
 
 export const ChatsDirectoryPage: React.FC = () => {
   const store = useGscStore();
+  const { language, t } = useI18n();
   const [query, setQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<ChatStatusFilter>('all');
   const [clusterFilter, setClusterFilter] = useState<string>('all');
@@ -140,7 +142,14 @@ export const ChatsDirectoryPage: React.FC = () => {
   const handleDelete = (e: React.MouseEvent, chat: ChatSession) => {
     e.stopPropagation();
     gscActions.deleteChatSession(chat.id);
-    emitTactileToast(`已删除对话「${chat.title}」`, 'info');
+    emitTactileToast(
+      pickLang(language, {
+        'zh-CN': `已删除对话「${chat.title}」`,
+        'zh-TW': `已刪除對話「${chat.title}」`,
+        'en-US': `Deleted conversation "${chat.title}"`,
+      }),
+      'info'
+    );
   };
 
   return (
@@ -149,23 +158,34 @@ export const ChatsDirectoryPage: React.FC = () => {
       <header className="flex flex-wrap items-end justify-between gap-4 border-b border-[var(--gsc-border)] pb-5">
         <div className="space-y-1">
           <h1 className="text-[28px] font-bold tracking-tight text-[var(--gsc-ink-primary)]">
-            全部对话
+            {t.chat.allConversations}
           </h1>
           <p className="text-[13px] text-[var(--gsc-ink-secondary)]">
-            按标题、对话正⽂、引用来源或所属 Cluster 检索所有协作推演会话。
+            {pickLang(language, {
+              'zh-CN': '按标题、对话正文、引用来源或所属 Cluster 检索所有协作推演会话。',
+              'zh-TW': '按標題、對話正文、引用來源或所屬 Cluster 檢索所有協作推演會話。',
+              'en-US': 'Search collaborative sessions by title, transcript, cited sources, or linked Cluster.',
+            })}
           </p>
         </div>
 
         <div className="flex items-center gap-2">
           <ActionButton size="sm" variant="cf-primary" onClick={handleNewChat}>
             <Plus className="h-3.5 w-3.5" strokeWidth={2.2} />
-            <span>新建对话</span>
+            <span>{t.chat.newConversation}</span>
           </ActionButton>
         </div>
       </header>
 
       {/* Search & Filters Toolbar */}
-      <section aria-label="对话检索与筛选" className="space-y-3">
+      <section
+        aria-label={pickLang(language, {
+          'zh-CN': '对话检索与筛选',
+          'zh-TW': '對話檢索與篩選',
+          'en-US': 'Search and filter conversations',
+        })}
+        className="space-y-3"
+      >
         <div className="relative">
           <Search
             className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[var(--gsc-ink-muted)]"
@@ -176,8 +196,8 @@ export const ChatsDirectoryPage: React.FC = () => {
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="搜索对话标题、提问关键词、@引用资料、提案或 Cluster 名称…"
-            aria-label="搜索全部对话"
+            placeholder={t.chat.searchChatsPlaceholder}
+            aria-label={t.chat.searchChatsPlaceholder}
             className="cf-input-well h-11 w-full rounded-[11px] border border-[var(--gsc-border)] bg-[var(--gsc-surface)] pl-10 pr-10 text-[13.5px] text-[var(--gsc-ink-primary)] placeholder:text-[var(--gsc-ink-muted)] focus:outline-none focus:border-[var(--cf-orange)]"
           />
           {query && (
@@ -188,7 +208,11 @@ export const ChatsDirectoryPage: React.FC = () => {
                 searchRef.current?.focus();
               }}
               className="absolute right-3 top-1/2 -translate-y-1/2 rounded-[6px] p-1 text-[var(--gsc-ink-muted)] hover:bg-[var(--gsc-surface-muted)] hover:text-[var(--gsc-ink-primary)] cursor-pointer"
-              aria-label="清空搜索"
+              aria-label={pickLang(language, {
+                'zh-CN': '清空搜索',
+                'zh-TW': '清空搜尋',
+                'en-US': 'Clear search',
+              })}
             >
               <X className="h-3.5 w-3.5" />
             </button>
@@ -199,14 +223,34 @@ export const ChatsDirectoryPage: React.FC = () => {
           {/* Status Tabs */}
           <div
             role="tablist"
-            aria-label="对话状态筛选"
+            aria-label={pickLang(language, {
+              'zh-CN': '对话状态筛选',
+              'zh-TW': '對話狀態篩選',
+              'en-US': 'Filter by conversation status',
+            })}
             className="inline-flex items-center rounded-[9px] border border-[var(--gsc-border)] bg-[var(--gsc-surface-muted)] p-0.5"
           >
             {(
               [
-                { id: 'all', label: '全部', count: store.chats.length },
-                { id: 'awaiting_verdict', label: '待裁决', count: awaitingCount },
-                { id: 'completed', label: '已完结', count: completedCount },
+                { id: 'all', label: t.common.all, count: store.chats.length },
+                {
+                  id: 'awaiting_verdict',
+                  label: pickLang(language, {
+                    'zh-CN': '待裁决',
+                    'zh-TW': '待裁決',
+                    'en-US': 'Awaiting verdict',
+                  }),
+                  count: awaitingCount,
+                },
+                {
+                  id: 'completed',
+                  label: pickLang(language, {
+                    'zh-CN': '已完结',
+                    'zh-TW': '已完結',
+                    'en-US': 'Completed',
+                  }),
+                  count: completedCount,
+                },
               ] as const
             ).map((tab) => {
               const active = statusFilter === tab.id;
@@ -225,7 +269,7 @@ export const ChatsDirectoryPage: React.FC = () => {
                 >
                   <span>{tab.label}</span>
                   <span className="font-mono-tabular text-[11px] opacity-75">
-                    {tab.count}
+                    {formatLocalizedNumber(tab.count, language)}
                   </span>
                 </button>
               );
@@ -235,12 +279,16 @@ export const ChatsDirectoryPage: React.FC = () => {
           {/* Cluster & Sort Controls */}
           <div className="flex flex-wrap items-center gap-2">
             <select
-              aria-label="按 Cluster 筛选对话"
+              aria-label={pickLang(language, {
+                'zh-CN': '按 Cluster 筛选对话',
+                'zh-TW': '按 Cluster 篩選對話',
+                'en-US': 'Filter chats by Cluster',
+              })}
               value={clusterFilter}
               onChange={(e) => setClusterFilter(e.target.value)}
               className="cf-input-well h-8 rounded-[8px] border border-[var(--gsc-border)] bg-[var(--gsc-surface)] px-2.5 text-[12px] text-[var(--gsc-ink-secondary)] focus:outline-none focus:border-[var(--cf-orange)]"
             >
-              <option value="all">全部 Cluster</option>
+              <option value="all">{t.chat.allClustersScope}</option>
               {store.clusters.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.name}
@@ -251,8 +299,22 @@ export const ChatsDirectoryPage: React.FC = () => {
             <div className="inline-flex h-8 items-center rounded-[8px] border border-[var(--gsc-border)] bg-[var(--gsc-surface)] p-0.5 text-[12px]">
               {(
                 [
-                  { id: 'recent', label: '最近更新' },
-                  { id: 'turns', label: '内容最多' },
+                  {
+                    id: 'recent',
+                    label: pickLang(language, {
+                      'zh-CN': '最近更新',
+                      'zh-TW': '最近更新',
+                      'en-US': 'Recently updated',
+                    }),
+                  },
+                  {
+                    id: 'turns',
+                    label: pickLang(language, {
+                      'zh-CN': '内容最多',
+                      'zh-TW': '內容最多',
+                      'en-US': 'Most turns',
+                    }),
+                  },
                 ] as const
               ).map((sOpt) => (
                 <button
@@ -278,13 +340,25 @@ export const ChatsDirectoryPage: React.FC = () => {
         <EmptyState
           description={
             query || statusFilter !== 'all' || clusterFilter !== 'all'
-              ? '当前筛选条件或关键词下没有匹配的对话记录。'
-              : '还没有任何对话记录，可以从 Start 或右上角新建对话。'
+              ? pickLang(language, {
+                  'zh-CN': '当前筛选条件或关键词下没有匹配的对话记录。',
+                  'zh-TW': '當前篩選條件或關鍵詞下沒有匹配的對話記錄。',
+                  'en-US': 'No conversations match your current filters or query.',
+                })
+              : pickLang(language, {
+                  'zh-CN': '还没有任何对话记录，可以从 Start 或右上角新建对话。',
+                  'zh-TW': '還沒有任何對話記錄，可以從 Start 或右上角新建對話。',
+                  'en-US': 'No conversations yet. Create one from Start or the top-right button.',
+                })
           }
           actionLabel={
             query || statusFilter !== 'all' || clusterFilter !== 'all'
-              ? '清空筛选条件'
-              : '新建对话'
+              ? pickLang(language, {
+                  'zh-CN': '清空筛选条件',
+                  'zh-TW': '清空篩選條件',
+                  'en-US': 'Reset filters',
+                })
+              : t.chat.newConversation
           }
           onAction={() => {
             if (query || statusFilter !== 'all' || clusterFilter !== 'all') {
@@ -308,7 +382,14 @@ export const ChatsDirectoryPage: React.FC = () => {
               chat.status === 'awaiting_verdict' ||
               chat.status === 'thinking' ||
               chat.status === 'streaming';
-            const preview = getPreviewLine(chat);
+            const preview = getPreviewLine(
+              chat,
+              pickLang(language, {
+                'zh-CN': '新对话 · 尚未发送指令',
+                'zh-TW': '新對話 · 尚未發送指令',
+                'en-US': 'New conversation · No prompts yet',
+              })
+            );
 
             return (
               <div
@@ -345,12 +426,24 @@ export const ChatsDirectoryPage: React.FC = () => {
                           className="h-1.5 w-1.5 rounded-full bg-[var(--gsc-tau)]"
                           aria-hidden="true"
                         />
-                        <span>待裁决</span>
+                        <span>
+                          {pickLang(language, {
+                            'zh-CN': '待裁决',
+                            'zh-TW': '待裁決',
+                            'en-US': 'Awaiting verdict',
+                          })}
+                        </span>
                       </span>
                     ) : (
                       <span className="inline-flex items-center gap-1 text-[11px] text-[var(--gsc-ink-muted)] shrink-0">
                         <CheckCircle2 className="h-3 w-3 text-[var(--gsc-emerald)]" />
-                        <span>已完结</span>
+                        <span>
+                          {pickLang(language, {
+                            'zh-CN': '已完结',
+                            'zh-TW': '已完結',
+                            'en-US': 'Completed',
+                          })}
+                        </span>
                       </span>
                     )}
                   </div>
@@ -367,16 +460,24 @@ export const ChatsDirectoryPage: React.FC = () => {
                       </span>
                     )}
                     <span className="font-mono-tabular">
-                      {Math.max(1, userTurns)} 轮提问
+                      {pickLang(language, {
+                        'zh-CN': `${formatLocalizedNumber(Math.max(1, userTurns), language)} 轮提问`,
+                        'zh-TW': `${formatLocalizedNumber(Math.max(1, userTurns), language)} 輪提問`,
+                        'en-US': `${formatLocalizedNumber(Math.max(1, userTurns), language)} turns`,
+                      })}
                     </span>
                     {proposalCount > 0 && (
                       <span className="font-mono-tabular">
-                        {proposalCount} 条提案交互
+                        {pickLang(language, {
+                          'zh-CN': `${formatLocalizedNumber(proposalCount, language)} 条提案交互`,
+                          'zh-TW': `${formatLocalizedNumber(proposalCount, language)} 條提案互動`,
+                          'en-US': `${formatLocalizedNumber(proposalCount, language)} proposals`,
+                        })}
                       </span>
                     )}
                     <span className="inline-flex items-center gap-1 font-mono-tabular">
                       <Clock className="h-3 w-3" />
-                      <span>{formatRelativeTime(chat.updatedAt)}</span>
+                      <span>{formatRelativeTime(chat.updatedAt, language)}</span>
                     </span>
                   </div>
                 </div>
@@ -386,13 +487,19 @@ export const ChatsDirectoryPage: React.FC = () => {
                     type="button"
                     onClick={(e) => handleDelete(e, chat)}
                     className="rounded-[7px] p-1.5 text-[var(--gsc-ink-muted)] opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 hover:bg-[var(--gsc-surface)] hover:text-[var(--gsc-crimson)] transition-opacity cursor-pointer"
-                    aria-label={`删除对话 ${chat.title}`}
-                    title="删除对话"
+                    aria-label={`${t.chat.deleteChat} ${chat.title}`}
+                    title={t.chat.deleteChat}
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                   </button>
                   <span className="inline-flex items-center gap-1 text-[12px] font-medium text-[var(--gsc-ink-muted)] group-hover:text-[var(--gsc-ink-primary)] transition-colors">
-                    <span className="hidden sm:inline">打开</span>
+                    <span className="hidden sm:inline">
+                      {pickLang(language, {
+                        'zh-CN': '打开',
+                        'zh-TW': '打開',
+                        'en-US': 'Open',
+                      })}
+                    </span>
                     <ArrowRight className="h-3.5 w-3.5" />
                   </span>
                 </div>

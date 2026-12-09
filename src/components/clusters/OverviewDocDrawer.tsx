@@ -7,6 +7,7 @@ import {
   Palette,
   Sparkles,
 } from 'lucide-react';
+import { pickLang, useI18n } from '../../i18n/locale';
 import { gscActions } from '../../store/store';
 import type {
   Cluster,
@@ -15,7 +16,7 @@ import type {
   Proposal,
   TraceEvent,
 } from '../../types/gsc';
-import { ACCENT_META, PRESET_META } from '../../utils/projectHomeStyle';
+import { getAccentMeta, getPresetMeta } from '../../utils/projectHomeStyle';
 import { ActionButton } from '../ui/Primitives';
 import { ClusterSymbol } from '../ui/TypeIcon';
 import { ProjectHomeOverview } from './ProjectHomeOverview';
@@ -92,6 +93,9 @@ export const OverviewDocDrawer: React.FC<OverviewDocDrawerProps> = ({
   onCopyHandoff,
   onOpenPassport,
 }) => {
+  const { language } = useI18n();
+  const L = (m: { 'zh-CN': string; 'zh-TW': string; 'en-US': string }) => pickLang(language, m);
+
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
@@ -105,30 +109,38 @@ export const OverviewDocDrawer: React.FC<OverviewDocDrawerProps> = ({
 
   if (!open) return null;
 
-  const accentMeta = ACCENT_META[homeStyle.accent];
+  const accentMeta = getAccentMeta(language)[homeStyle.accent];
   const accentHex = isDark ? accentMeta.darkColor : accentMeta.lightColor;
-  const presetLabel = PRESET_META[homeStyle.preset].label;
+  const presetLabel = getPresetMeta(language)[homeStyle.preset].label;
 
   return (
     <div
       className="gsc-page-enter absolute inset-0 z-30 flex flex-col bg-[var(--gsc-canvas)] overflow-hidden"
       role="dialog"
       aria-modal="true"
-      aria-label={`${cluster.name} Overview 文档`}
+      aria-label={L({
+        'zh-CN': `${cluster.name} Overview 文档`,
+        'zh-TW': `${cluster.name} Overview 文件`,
+        'en-US': `${cluster.name} Overview Document`,
+      })}
     >
       {/* Top Sticky Return & Document Toolbar */}
       <header className="cf-glass-bar shrink-0 flex flex-wrap items-center justify-between gap-3 border-b border-[var(--gsc-border)] px-5 lg:px-7 py-3">
         <div className="flex items-center gap-3 min-w-0">
           <ActionButton size="sm" variant="outline" onClick={onClose}>
             <ArrowLeft className="h-3.5 w-3.5" strokeWidth={2.2} />
-            <span>返回工作台</span>
+            <span>{L({ 'zh-CN': '返回工作台', 'zh-TW': '返回工作台', 'en-US': 'Back to Workspace' })}</span>
           </ActionButton>
           <span style={{ color: accentHex }} className="shrink-0">
             <ClusterSymbol symbol={cluster.symbol} size={18} />
           </span>
           <div className="min-w-0">
             <div className="text-[14px] font-bold text-[var(--gsc-ink-primary)] truncate">
-              {cluster.name} · Overview 文档
+              {L({
+                'zh-CN': `${cluster.name} · Overview 文档`,
+                'zh-TW': `${cluster.name} · Overview 文件`,
+                'en-US': `${cluster.name} · Overview Doc`,
+              })}
             </div>
           </div>
         </div>
@@ -152,24 +164,24 @@ export const OverviewDocDrawer: React.FC<OverviewDocDrawerProps> = ({
             onClick={() => gscActions.draftClusterDefinition(cluster.id)}
           >
             <Sparkles className="h-3.5 w-3.5 text-[var(--gsc-tau)]" strokeWidth={2.2} />
-            <span>用材料起草</span>
+            <span>{L({ 'zh-CN': '用材料起草', 'zh-TW': '用材料起草', 'en-US': 'Draft from Materials' })}</span>
           </ActionButton>
           <ActionButton size="sm" variant="outline" onClick={onCopyHandoff}>
             {copiedHandoff ? (
               <>
                 <Check className="h-3.5 w-3.5" strokeWidth={2.2} />
-                <span>已复制</span>
+                <span>{L({ 'zh-CN': '已复制', 'zh-TW': '已複製', 'en-US': 'Copied' })}</span>
               </>
             ) : (
               <>
                 <Copy className="h-3.5 w-3.5" strokeWidth={2.2} />
-                <span>复制 Markdown</span>
+                <span>{L({ 'zh-CN': '复制 Markdown', 'zh-TW': '複製 Markdown', 'en-US': 'Copy Markdown' })}</span>
               </>
             )}
           </ActionButton>
           <ActionButton size="sm" variant="outline" onClick={onOpenPassport}>
             <IdCard className="h-3.5 w-3.5 text-[var(--cf-orange)]" strokeWidth={2.2} />
-            <span>携带卡</span>
+            <span>{L({ 'zh-CN': '携带卡', 'zh-TW': '攜帶卡', 'en-US': 'Passport' })}</span>
           </ActionButton>
         </div>
       </header>
