@@ -2170,6 +2170,14 @@ export const gscActions = {
     selectedMetaTags?: string[];
     providerId?: ModelProviderId;
     modelName?: string;
+    modelTier?: ModelTierId;
+    roleLabel?: string;
+    goalNote?: string;
+    guardrails?: {
+      proposalLock: boolean;
+      gammaContrast: boolean;
+      strictBoundary: boolean;
+    };
     bindExtension?: boolean;
   }) {
     const now = nowIsoString();
@@ -2196,7 +2204,7 @@ export const gscActions = {
           {
             id: makeId('hist'),
             timestamp: now,
-            event: `入驻快速绑定期间由用户确认写入初始模型`,
+            event: `入驻校准期间由用户确认写入初始模型`,
             status: 'confirmed',
           },
         ],
@@ -2204,6 +2212,35 @@ export const gscActions = {
         y: 130 + Math.floor(idx / 2) * 165,
       })
     );
+
+    const cleanGoal = payload.goalNote?.trim();
+    if (cleanGoal) {
+      extraFragments.push({
+        id: makeId('frag'),
+        clusterLabel: payload.roleLabel ? `${payload.roleLabel} · 初始目标` : '初始聚焦目标',
+        title: cleanGoal.slice(0, 22),
+        assertion: cleanGoal,
+        whyUnderstood: '来自入驻第 01 步用户亲手设定的当前核心聚焦目标。',
+        topicCategory: 'goals',
+        origin: 'explicit',
+        status: 'confirmed',
+        firstObservedAt: now,
+        kind: 'trait',
+        axis: '方向',
+        agentAccess: ['Tau 伴灵', 'Gamma 对照引擎'],
+        relations: [],
+        historyLog: [
+          {
+            id: makeId('hist'),
+            timestamp: now,
+            event: '入驻引导第 01 步设定聚焦目标',
+            status: 'confirmed',
+          },
+        ],
+        x: 160,
+        y: 130 + Math.ceil(extraFragments.length / 2) * 165,
+      });
+    }
 
     const normalizedBindings = payload.connectedPlatforms.map((entry) =>
       typeof entry === 'string'
@@ -2261,11 +2298,17 @@ export const gscActions = {
         }
       : state.extensionGateway;
 
+    const chosenTier = payload.modelTier ?? state.settings.modelTier ?? 'heavy';
+    const chosenTierMeta = getModelTierMeta(chosenTier);
+    const keepCustomApi = state.settings.modelSourceMode === 'custom_api';
+
     const evt: TraceEvent = {
       id: makeId('evt'),
       actorId: state.loggedInUserId,
       actorName: activeUser?.name ?? 'Ceaser',
-      narrative: `${activeUser?.name ?? 'Ceaser'} 快速绑定了 ${normalizedBindings.length} 个思考通道并激活伴灵「${cleanCompanion}」（采纳 ${payload.acceptedInferences.length} 条初始画像）`,
+      narrative: `${activeUser?.name ?? 'Ceaser'} 完成入驻校准（${
+        payload.roleLabel ? `${payload.roleLabel} · ` : ''
+      }绑定 ${normalizedBindings.length} 处来源 · 挡位 Default ${chosenTierMeta.label} · 激活伴灵「${cleanCompanion}」· 采纳 ${payload.acceptedInferences.length} 条初始画像）`,
       sourceIcon: 'concept',
       createdAt: now,
     };
@@ -2283,7 +2326,31 @@ export const gscActions = {
       settings: {
         ...state.settings,
         companionName: cleanCompanion,
-        ...(payload.providerId
+        ...(payload.guardrails
+          ? { lowConfidenceGuard: payload.guardrails.gammaContrast }
+          : {}),
+        ...(!keepCustomApi && payload.modelTier
+          ? {
+              providerId: 'deepseek',
+              provider: 'DeepSeek',
+              modelTier: chosenTier,
+              modelSourceMode: 'built_in_tier',
+              modelName: chosenTierMeta.modelName,
+              reasoningEffort: chosenTierMeta.effort,
+              baseUrl: 'https://api.deepseek.com',
+              keyConfigured: true,
+              keyVerified: true,
+              probeStatus: 'verified',
+              probeMessage: `Default · ${chosenTierMeta.label} 挡位（${chosenTierMeta.shortTag}）已就绪。`,
+              taskRoutes: {
+                ...state.settings.taskRoutes,
+                chat: {
+                  ...state.settings.taskRoutes.chat,
+                  model: chosenTierMeta.modelName,
+                },
+              },
+            }
+          : payload.providerId
           ? {
               providerId: payload.providerId,
               provider: payload.providerId,
