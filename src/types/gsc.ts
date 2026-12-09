@@ -138,7 +138,8 @@ export type ProposalType =
   | 'definition'
   | 'style'
   | 'pipeline_doc'
-  | 'portrait';
+  | 'portrait'
+  | 'plan_patch';
 export type ProposalStatus = 'pending' | 'accepted' | 'rejected';
 
 export type PortraitFragmentKind = 'rule' | 'trait';
@@ -203,6 +204,13 @@ export interface ProposedCanonicalDocPayload {
   sourceUrl?: string;
 }
 
+export interface ProposedPlanPatchPayload {
+  chatId: string;
+  planBlockId: string;
+  ops: PlanPatchOp[];
+  diffEntries: PlanDiffEntry[];
+}
+
 export interface Proposal {
   id: string;
   type: ProposalType;
@@ -221,6 +229,8 @@ export interface Proposal {
   proposedCanonicalDoc?: ProposedCanonicalDocPayload;
   /** Optional portrait rule/trait assertion proposal */
   proposedPortrait?: ProposedPortraitPayload;
+  /** Optional plan graph patch requiring user confirmation */
+  proposedPlanPatch?: ProposedPlanPatchPayload;
   /** Optional field-level suggestion details for Objects view */
   fieldKey?: string;
   status: ProposalStatus;
@@ -253,9 +263,235 @@ export interface PlanStep {
   canUndo?: boolean;
 }
 
+export type PlanStageKind = 'collect' | 'synthesize' | 'compose' | 'confirm';
+export type PlanStageStatus = 'pending' | 'running' | 'awaiting_user' | 'done' | 'failed';
+
+export interface StageComment {
+  id: string;
+  stageId: string;
+  authorName: string;
+  body: string;
+  createdAt: string;
+  patchId?: string;
+}
+
+export type PlanPatchOpKind = 'add_stage' | 'update_stage' | 'remove_stage' | 'move_stage';
+
+export interface PlanPatchOp {
+  id: string;
+  opHash: string;
+  op: PlanPatchOpKind;
+  targetStageId?: string;
+  phase?: string;
+  kind?: PlanStageKind;
+  name?: string;
+  assumption?: string;
+  acceptance?: string;
+  steps?: string[];
+  moveDirection?: 'up' | 'down';
+  sourceComment?: string;
+  summary: string;
+  requiresProposal?: boolean;
+}
+
+export interface PlanDiffFieldChange {
+  field: string;
+  before?: string;
+  after?: string;
+}
+
+export interface PlanDiffEntry {
+  opId: string;
+  op: PlanPatchOpKind;
+  stageId?: string;
+  stageName: string;
+  phase: string;
+  fieldChanges: PlanDiffFieldChange[];
+  requiresProposal: boolean;
+  applied: boolean;
+  proposalId?: string;
+}
+
+export interface PlanNode {
+  id: string;
+  phase: string;
+  kind: PlanStageKind;
+  name: string;
+  steps: string[];
+  assumption?: string;
+  acceptance?: string;
+  acceptanceChecked?: boolean;
+  status: PlanStageStatus;
+  reversible?: boolean;
+  checkpointId?: string;
+  comments?: StageComment[];
+  updatedBy?: string;
+  updatedAt?: string;
+}
+
+export type UiFlowIntent = 'collect' | 'review' | 'choose' | 'confirm' | 'note' | 'reference';
+
+export type CatalogComponentId =
+  | 'form.fields'
+  | 'table.review'
+  | 'choice.single'
+  | 'choice.multi'
+  | 'confirm.write'
+  | 'callout.note'
+  | 'chips.refs';
+
+export type CatalogConfirmAction =
+  | 'meta_tag'
+  | 'meta_rename'
+  | 'cluster_group'
+  | 'cluster_definition'
+  | 'cluster_style'
+  | 'portrait_assert'
+  | 'canonical_doc'
+  | 'pending_definition';
+
+export interface UiFlowFormField {
+  name: string;
+  label: string;
+  type: 'text' | 'textarea' | 'number' | 'select' | 'toggle';
+  value: string | boolean;
+  options?: string[];
+  required?: boolean;
+  placeholder?: string;
+}
+
+export interface UiFlowReviewRow {
+  key: string;
+  label: string;
+  value: string;
+  previous?: string;
+  editable: boolean;
+}
+
+export interface UiFlowChoiceOption {
+  id: string;
+  label: string;
+  detail?: string;
+}
+
+export interface UiFlowConfirmProposalItem {
+  kind: CatalogConfirmAction;
+  arg: string;
+  label: string;
+  before?: string;
+  after: string;
+}
+
+export type UiFlowNode =
+  | {
+      key: string;
+      intent: 'collect';
+      component: 'form.fields';
+      props: {
+        fields: UiFlowFormField[];
+      };
+    }
+  | {
+      key: string;
+      intent: 'review';
+      component: 'table.review';
+      props: {
+        rows: UiFlowReviewRow[];
+      };
+    }
+  | {
+      key: string;
+      intent: 'choose';
+      component: 'choice.single' | 'choice.multi';
+      props: {
+        options: UiFlowChoiceOption[];
+        selectedIds: string[];
+        min?: number;
+        max?: number;
+        truncatedCount?: number;
+      };
+    }
+  | {
+      key: string;
+      intent: 'confirm';
+      component: 'confirm.write';
+      props: {
+        proposals: UiFlowConfirmProposalItem[];
+        diffSummary?: string;
+        acknowledged: boolean;
+        reversible?: boolean;
+        submitted?: boolean;
+      };
+    }
+  | {
+      key: string;
+      intent: 'note';
+      component: 'callout.note';
+      props: {
+        text: string;
+        tone: 'info' | 'warn' | 'error' | 'checkin';
+        actions?: Array<{ id: 'continue' | 'review' | 'stop'; label: string }>;
+        resolvedAction?: 'continue' | 'review' | 'stop';
+      };
+    }
+  | {
+      key: string;
+      intent: 'reference';
+      component: 'chips.refs';
+      props: {
+        itemIds: string[];
+        filteredOutCount?: number;
+      };
+    };
+
+export interface UiFlowSpec {
+  id: string;
+  specVersion: 'ui-v1';
+  catalogVersion: 'cat-2026-12';
+  title: string;
+  stageId?: string;
+  status: 'draft' | 'active' | 'done' | 'abandoned';
+  degraded: boolean;
+  degradeReasons: string[];
+  nodes: UiFlowNode[];
+  rawDsl?: string;
+}
+
+export type UiFlowEventKind = 'change' | 'select' | 'confirm' | 'cancel';
+
+export interface UiFlowEvent {
+  id: string;
+  uiflowId: string;
+  nodeKey: string;
+  eventKind: UiFlowEventKind;
+  value: string;
+  createdAt: string;
+}
+
+export interface TaskCheckpoint {
+  id: string;
+  chatId: string;
+  planBlockId: string;
+  stageId: string;
+  stageName: string;
+  stateHash: string;
+  reversible: boolean;
+  label: string;
+  createdAt: string;
+  snapshot: {
+    planNodes: PlanNode[];
+    planVersion: number;
+    planTitle?: string;
+    uiSpecs: Record<string, UiFlowSpec>;
+    chatStatus: ChatSession['status'];
+  };
+}
+
 export type ChatBlockType =
   | 'user'
   | 'plan'
+  | 'uiflow'
+  | 'note'
   | 'tool_trace'
   | 'comparison'
   | 'object_preview'
@@ -358,9 +594,20 @@ export interface ChatBlock {
   /** Sources attached above Agent answers */
   sources?: ChatSourceRef[];
   noSourceReason?: boolean;
-  /** Plan block */
+  /** Plan block (v2 + v3.1 hierarchical plan graph) */
   planTitle?: string;
+  planVersion?: number;
+  goalType?: string;
   steps?: PlanStep[];
+  planNodes?: PlanNode[];
+  authorizedAt?: string;
+  authorizedBy?: string;
+  appliedPatchHashes?: string[];
+  checkpoints?: TaskCheckpoint[];
+  /** Catalog UI Flow & Mixed-initiative Check-in note block (v3.2 + v3.3) */
+  uiFlow?: UiFlowSpec;
+  uiEvents?: UiFlowEvent[];
+  noteCheckIn?: boolean;
   /** Rich collaborative demo artifacts */
   toolCalls?: ChatToolCall[];
   comparison?: ChatComparisonMatrix;
@@ -522,6 +769,9 @@ export interface AppSettings {
   rememberLeftCollapsed: boolean;
   autoTagProposals: boolean;
   governanceMode: 'tiered' | 'strict';
+  /** V3.3 Mixed-Initiative Check-in (Default OFF) */
+  checkInEnabled: boolean;
+  checkInIntervalMinutes: 15 | 30 | 60;
   tags: Array<{ key: string; values: string[] }>;
 }
 

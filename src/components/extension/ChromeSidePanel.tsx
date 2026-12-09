@@ -633,7 +633,7 @@ export const ChromeSidePanel: React.FC<ChromeSidePanelProps> = ({
         <section aria-label="捕获操作" className="group/capture gsc-color-block gsc-block-capture p-3.5 space-y-2.5">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-1.5 opacity-0 group-hover/capture:opacity-100 group-focus-within/capture:opacity-100 transition-opacity duration-200">
-              <span className="text-[11.5px] font-medium text-[#b45309] dark:text-[#fdba74]">
+              <span className="text-[11.5px] font-medium text-[#0285FF] dark:text-[#7CC0FF]">
                 Capture
               </span>
               <span className="gsc-kbd hidden sm:inline-block" title="数字键 1 / 2 / 3 快速切换模式">

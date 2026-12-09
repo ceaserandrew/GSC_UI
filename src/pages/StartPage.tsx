@@ -3,14 +3,12 @@ import {
   Archive,
   ArrowUp,
   ArrowUpRight,
-  AtSign,
   Check,
   Clock,
   Cloud,
   Crown,
   FolderPlus,
   Gauge,
-  Hash,
   Inbox,
   LayoutTemplate,
   ListChecks,
@@ -453,21 +451,24 @@ export const StartPage: React.FC<StartPageProps> = ({
       {
         id: 'cmd_model',
         command: 'tier',
-        label: '切换 DeepSeek 挡位',
-        description: `当前为 ${activeTierMeta.label}（${activeTierMeta.engineLabel}），点击在 Fast / Heavy / MAX 间切换`,
+        label: '切换默认挡位',
+        description: `当前为 Default · ${activeTierMeta.label}（${activeTierMeta.shortTag}），点击在 Fast / Heavy / MAX 间切换`,
         category: 'mode',
         icon: <SlidersHorizontal className="h-3.5 w-3.5" strokeWidth={2} />,
         kindLabel: activeTierMeta.label,
-        keywords: 'model 模型 fast heavy max deepseek 挡位',
+        keywords: 'default model 模型 fast heavy max 挡位',
       },
       {
         id: 'cmd_billing',
         command: 'upgrade',
         label: '套餐额度与订阅升级',
-        description: '查看 Fast / Heavy / MAX 配额并通过 PayPal / 微信 / 支付宝升级 Plus',
+        description: '查看 Fast / Heavy / MAX 配额并通过微信 / 支付宝 / PayPal 升级 Plus',
         category: 'workspace',
         icon: <Crown className="h-3.5 w-3.5" strokeWidth={2} />,
-        kindLabel: store.subscription.plan.toUpperCase(),
+        kindLabel:
+          store.subscription.plan === 'free'
+            ? '升级 Plus'
+            : store.subscription.plan.toUpperCase(),
         keywords: 'plus pro billing 支付 订阅 套餐 额度',
       },
     ],
@@ -524,7 +525,7 @@ export const StartPage: React.FC<StartPageProps> = ({
         const next = order[(order.indexOf(activeTier) + 1) % order.length];
         gscActions.selectModelTier(next);
         const meta = getModelTierMeta(next);
-        emitTactileToast(`已切至 DeepSeek ${meta.label}（${meta.engineLabel}）`, 'info');
+        emitTactileToast(`已切至 Default · ${meta.label}（${meta.shortTag}）`, 'info');
         requestAnimationFrame(() => inputRef.current?.focus());
         return;
       }
@@ -1044,70 +1045,33 @@ export const StartPage: React.FC<StartPageProps> = ({
             formClassName="rounded-[15px] border border-[var(--gsc-border)] bg-[var(--gsc-canvas)]/75 px-4 pt-3.5 pb-2.5 space-y-3 focus-within:border-[var(--gsc-border-strong)] transition-colors"
             inputClassName="h-9 text-[13.5px]"
             ariaLabel="GSC 上下文指令输入框"
-            placeholder="按 @ 调用任何素材与伴灵，按 # 或点击下方 # 触发各种功能"
+            placeholder="按 @ 调用任何素材与伴灵，按 # 触发快捷功能与工作流"
             hashCommands={startHashCommands}
             onSelectHashCommand={handleSelectHashCommand}
             activeHashMode={activeHashMode}
             onClearHashMode={() => setActiveHashMode(null)}
-            renderDockFooterLeft={({
-              toggleAt,
-              toggleHash,
-              isAtOpen,
-              isHashOpen,
-            }) => (
-              <div className="flex items-center gap-1.5">
+            dockFooterLeftSlot={
+              <div className="flex items-center gap-2">
                 <button
                   type="button"
                   onClick={() => gscActions.openAddMaterialModal(selectedClusterId)}
-                  className="flex h-7 w-7 items-center justify-center rounded-[8px] text-[var(--gsc-ink-secondary)] hover:bg-[var(--gsc-surface-muted)] hover:text-[var(--gsc-ink-primary)] cursor-pointer transition-colors"
+                  className="gsc-machined-keycap flex h-[34px] w-[34px] items-center justify-center rounded-[10px] text-[var(--gsc-ink-secondary)] hover:text-[var(--gsc-ink-primary)] cursor-pointer shrink-0"
                   title="导入材料到 GSC"
                   aria-label="导入材料"
                 >
                   <Plus className="h-4 w-4" strokeWidth={2.2} />
                 </button>
 
-                <button
-                  type="button"
-                  onClick={toggleAt}
-                  aria-expanded={isAtOpen}
-                  className={`inline-flex h-7 items-center gap-1 rounded-[8px] px-2 text-[12px] font-semibold cursor-pointer transition-colors whitespace-nowrap ${
-                    isAtOpen
-                      ? 'bg-[var(--gsc-surface-muted)] text-[var(--gsc-tau)]'
-                      : 'text-[var(--gsc-ink-secondary)] hover:bg-[var(--gsc-surface-muted)] hover:text-[var(--gsc-ink-primary)]'
-                  }`}
-                  title="引用 Cluster、材料、对象、提案或伴灵（@）"
-                  aria-label="插入 @ 引用"
-                >
-                  <AtSign className="h-3.5 w-3.5" strokeWidth={2} />
-                  <span className="hidden sm:inline">引用</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={toggleHash}
-                  aria-expanded={isHashOpen}
-                  className={`inline-flex h-7 items-center gap-1 rounded-[8px] px-2 text-[12px] font-semibold cursor-pointer transition-colors whitespace-nowrap border ${
-                    isHashOpen
-                      ? 'border-[var(--cf-orange)]/45 bg-[var(--cf-orange-soft)] text-[var(--cf-orange)]'
-                      : 'border-transparent text-[var(--gsc-ink-secondary)] hover:bg-[var(--gsc-surface-muted)] hover:text-[var(--gsc-ink-primary)]'
-                  }`}
-                  title="点击或键入 # 触发各种 GSC 快捷功能与工作流"
-                  aria-label="点击 # 触发功能菜单"
-                >
-                  <Hash className="h-3.5 w-3.5 text-[var(--cf-orange)]" strokeWidth={2.2} />
-                  <span>功能</span>
-                </button>
-
-                {/* Direct 1-click Inline DeepSeek Model Tier Switcher (Fast / Heavy / MAX) */}
+                {/* Direct 1-click Inline Model Tier Switcher (Fast / Heavy / MAX) */}
                 <InlineTierSwitcher />
               </div>
-            )}
+            }
             submitSlot={
               <button
                 type="submit"
                 disabled={!canSubmit}
                 aria-label="发送指令"
-                className={`cf-keycap inline-flex h-8 w-8 items-center justify-center rounded-full transition-all duration-150 cursor-pointer disabled:cursor-not-allowed ${
+                className={`cf-keycap inline-flex h-[34px] w-[34px] items-center justify-center rounded-full transition-all duration-150 cursor-pointer disabled:cursor-not-allowed ${
                   canSubmit
                     ? 'bg-[var(--gsc-ink-primary)] text-[var(--gsc-canvas)] hover:opacity-90 shadow-[var(--shadow-btn-secondary)]'
                     : 'bg-[var(--gsc-surface-muted)] text-[var(--gsc-ink-muted)] opacity-75'

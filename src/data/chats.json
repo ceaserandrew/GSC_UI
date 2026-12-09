@@ -217,7 +217,10 @@
         "createdAt": "2026-11-30T10:19:00.000Z",
         "companionId": "comp_tau",
         "planTitle": "整理项目新增材料与命名规范（等待你的裁决）",
-        "assistantText": "我已扫描「智能床垫」产品线近期的 12 份材料与未归类转写记录，重点核查了用户访谈与供应链表格，发现两处待你确认的整理建议：\n\n1. **规范核心表格命名**：《成本模型 v2》仍带有临时日期后缀，建议去掉时间戳以便团队长期检索。\n2. **补充归组与需求盲区**：第一轮访谈复盘中提到的「南方梅雨季除湿烘干需求」尚未归入核心产品分组，建议纳入本项目推理边界。\n\n以下两项改动已生成**待确认提案**，同时附带产品路线参数对比与量产前置核验清单：",
+        "planVersion": 2,
+        "authorizedAt": "2026-11-30T10:18:55.000Z",
+        "authorizedBy": "Ceaser",
+        "assistantText": "我已扫描「智能床垫」产品线近期的 12 份材料与未归类转写记录，重点核查了用户访谈与供应链表格，发现两处待你确认的整理建议：\n\n1. **规范核心表格命名**：《成本模型 v2》仍带有临时日期后缀，建议去掉时间戳以便团队长期检索。\n2. **补充归组与需求盲区**：第一轮访谈复盘中提到的「南方梅雨季除湿烘干需求」尚未归入核心产品分组，建议纳入本项目推理边界。\n\n以下两项改动已生成**待确认提案**，同时附带产品路线参数对比、量产前置核验清单与可交互关键信息审阅台：",
         "sources": [
           {
             "itemId": "item_011",
@@ -251,6 +254,119 @@
             "detail": "仅写入你点击“采用”的项目，拒绝项将记录为已跳过。",
             "status": "pending",
             "canUndo": false
+          }
+        ],
+        "planNodes": [
+          {
+            "id": "stage_201",
+            "phase": "Phase 1 · 扫描与边界",
+            "kind": "collect",
+            "name": "扫描 12 份材料与未归类转写",
+            "steps": [
+              "锁定「智能床垫」产品线已勾选材料与未归类语音转写",
+              "定位《成本模型 v2》临时后缀与《第一轮访谈盲区复盘》"
+            ],
+            "assumption": "假设当前已勾选的 12 份材料可代表首代薄垫的核心研发与试销依据。",
+            "acceptance": "返回可溯源出处索引，且不读取未授权私有域条目。",
+            "acceptanceChecked": true,
+            "status": "done",
+            "reversible": true,
+            "checkpointId": "cp_seed_201"
+          },
+          {
+            "id": "stage_202",
+            "phase": "Phase 2 · 审阅与对照",
+            "kind": "synthesize",
+            "name": "关键指标与路线参数审阅",
+            "steps": [
+              "对照分体薄垫（BOM ¥2,380）与一体旗舰（BOM ¥5,640）履约成本",
+              "通过下方 table.review 原地校验或改写核心参数并回流计划"
+            ],
+            "assumption": "假设首代优先锁定 5,999 元分体薄垫路线，且南方回南天烘干模式为必要卖点。",
+            "acceptance": "完成关键字段人工复核，若推翻前提可直接在节点内批注改写。",
+            "acceptanceChecked": false,
+            "status": "awaiting_user",
+            "reversible": true
+          },
+          {
+            "id": "stage_203",
+            "phase": "Phase 3 · 写前确认",
+            "kind": "confirm",
+            "name": "写前 Diff 确认与归档裁决",
+            "steps": [
+              "展示重命名与归组提案的写入前后 Diff，勾选确认后提交裁决"
+            ],
+            "assumption": "修改已归档条目名称与 Cluster 边界属于不可逆写回闸门，必须经人工显式确认。",
+            "acceptance": "完成 confirm.write 确认或逐条点击提案「采用 / 不用」。",
+            "acceptanceChecked": false,
+            "status": "pending",
+            "reversible": false
+          }
+        ],
+        "checkpoints": [
+          {
+            "id": "cp_seed_201",
+            "chatId": "chat_002",
+            "planBlockId": "blk_005",
+            "stageId": "stage_201",
+            "stageName": "扫描 12 份材料与未归类转写",
+            "stateHash": "4a9c2f10",
+            "reversible": true,
+            "label": "阶段 1 完成快照",
+            "createdAt": "2026-11-30T10:19:00.000Z",
+            "snapshot": {
+              "planVersion": 2,
+              "planTitle": "整理项目新增材料与命名规范（等待你的裁决）",
+              "chatStatus": "awaiting_verdict",
+              "uiSpecs": {},
+              "planNodes": [
+                {
+                  "id": "stage_201",
+                  "phase": "Phase 1 · 扫描与边界",
+                  "kind": "collect",
+                  "name": "扫描 12 份材料与未归类转写",
+                  "steps": [
+                    "锁定「智能床垫」产品线已勾选材料与未归类语音转写",
+                    "定位《成本模型 v2》临时后缀与《第一轮访谈盲区复盘》"
+                  ],
+                  "assumption": "假设当前已勾选的 12 份材料可代表首代薄垫的核心研发与试销依据。",
+                  "acceptance": "返回可溯源出处索引，且不读取未授权私有域条目。",
+                  "acceptanceChecked": true,
+                  "status": "done",
+                  "reversible": true,
+                  "checkpointId": "cp_seed_201"
+                },
+                {
+                  "id": "stage_202",
+                  "phase": "Phase 2 · 审阅与对照",
+                  "kind": "synthesize",
+                  "name": "关键指标与路线参数审阅",
+                  "steps": [
+                    "对照分体薄垫（BOM ¥2,380）与一体旗舰（BOM ¥5,640）履约成本",
+                    "通过下方 table.review 原地校验或改写核心参数并回流计划"
+                  ],
+                  "assumption": "假设首代优先锁定 5,999 元分体薄垫路线，且南方回南天烘干模式为必要卖点。",
+                  "acceptance": "完成关键字段人工复核，若推翻前提可直接在节点内批注改写。",
+                  "acceptanceChecked": false,
+                  "status": "awaiting_user",
+                  "reversible": true
+                },
+                {
+                  "id": "stage_203",
+                  "phase": "Phase 3 · 写前确认",
+                  "kind": "confirm",
+                  "name": "写前 Diff 确认与归档裁决",
+                  "steps": [
+                    "展示重命名与归组提案的写入前后 Diff，勾选确认后提交裁决"
+                  ],
+                  "assumption": "修改已归档条目名称与 Cluster 边界属于不可逆写回闸门，必须经人工显式确认。",
+                  "acceptance": "完成 confirm.write 确认或逐条点击提案「采用 / 不用」。",
+                  "acceptanceChecked": false,
+                  "status": "pending",
+                  "reversible": false
+                }
+              ]
+            }
           }
         ]
       },
@@ -286,6 +402,107 @@
               "leftValue": "19.4%（3 分钟体验台）",
               "rightValue": "6.2%（静态参数陈列）",
               "winner": "left"
+            }
+          ]
+        }
+      },
+      {
+        "id": "blk_005_uiflow",
+        "type": "uiflow",
+        "createdAt": "2026-11-30T10:19:30.000Z",
+        "uiEvents": [],
+        "uiFlow": {
+          "id": "uiflow_seed_202",
+          "specVersion": "ui-v1",
+          "catalogVersion": "cat-2026-12",
+          "title": "智能床垫 · 关键信息审阅与写前确认台",
+          "stageId": "stage_202",
+          "status": "active",
+          "degraded": false,
+          "degradeReasons": [],
+          "nodes": [
+            {
+              "key": "review_mattress_facts",
+              "intent": "review",
+              "component": "table.review",
+              "props": {
+                "rows": [
+                  {
+                    "key": "bom_target",
+                    "label": "首代 BOM 目标",
+                    "value": "¥2,380（分体薄垫 + 静音主机）",
+                    "previous": "¥2,650（初版测算）",
+                    "editable": true
+                  },
+                  {
+                    "key": "key_blindspot",
+                    "label": "新增核心场景",
+                    "value": "华东梅雨季 45 分钟速干烘干模式",
+                    "editable": true
+                  },
+                  {
+                    "key": "doc_rename",
+                    "label": "规范命名草案",
+                    "value": "成本模型 v2：分体薄垫 vs 一体旗舰 BOM 测算",
+                    "previous": "cost_model_v2_202611.xlsx",
+                    "editable": true
+                  }
+                ]
+              }
+            },
+            {
+              "key": "choose_route_priority",
+              "intent": "choose",
+              "component": "choice.single",
+              "props": {
+                "options": [
+                  {
+                    "id": "route_split_pad",
+                    "label": "锁定分体薄垫优先推进",
+                    "detail": "54% 毛利 · 快递直发 · 杭州实证 19.4% 转化"
+                  },
+                  {
+                    "id": "route_dual_track",
+                    "label": "保留一体床季度重估窗口",
+                    "detail": "暂不否定高价线，待二线门店数据补齐"
+                  }
+                ],
+                "selectedIds": ["route_split_pad"]
+              }
+            },
+            {
+              "key": "refs_mattress",
+              "intent": "reference",
+              "component": "chips.refs",
+              "props": {
+                "itemIds": ["item_011", "item_004"]
+              }
+            },
+            {
+              "key": "confirm_mattress_write",
+              "intent": "confirm",
+              "component": "confirm.write",
+              "props": {
+                "diffSummary": "确认上方参数审阅与路线选择后，将按 GSC 状态锁生成结构化写入提案并同步完成第 2 阶段。",
+                "proposals": [
+                  {
+                    "kind": "meta_rename",
+                    "arg": "item_004",
+                    "label": "规范《成本模型 v2》长期检索命名",
+                    "before": "cost_model_v2_202611.xlsx",
+                    "after": "成本模型 v2：分体薄垫 vs 一体旗舰 BOM 测算"
+                  },
+                  {
+                    "kind": "cluster_group",
+                    "arg": "item_011",
+                    "label": "将「梅雨季除湿需求」归入产品核心推理边界",
+                    "after": "cluster_001 · 核心产品分组"
+                  }
+                ],
+                "acknowledged": false,
+                "reversible": true,
+                "submitted": false
+              }
             }
           ]
         }

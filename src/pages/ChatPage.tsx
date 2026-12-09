@@ -5,7 +5,6 @@ import {
   ArrowUp,
   Check,
   ChevronDown,
-  ChevronRight,
   Copy,
   ExternalLink,
   MoreHorizontal,
@@ -16,6 +15,7 @@ import {
   X,
 } from 'lucide-react';
 import { GammaSpirit, TauSpirit, ThinkingOrbs } from '../components/brand/BrandAssets';
+import { CatalogUiFlowBlock } from '../components/chat/CatalogUiFlowBlock';
 import {
   ArtifactBlock,
   ChecklistBlock,
@@ -24,11 +24,13 @@ import {
   ToolTraceBlock,
 } from '../components/chat/ChatArtifactBlocks';
 import { MentionChipBadge, MentionInputBar } from '../components/chat/MentionInputBar';
+import { PlanGraphCard } from '../components/chat/PlanGraphCard';
 import { InlineTierSwitcher } from '../components/model/InlineTierSwitcher';
 import { ActionButton, EmptyState, PendingMarker } from '../components/ui/Primitives';
 import { navigate } from '../router';
 import { gscActions, useGscStore } from '../store/store';
 import type { ChatBlock, ChatMentionRef, ChatSourceRef } from '../types/gsc';
+import { upgradeLegacyStepsToPlanNodes } from '../utils/planGraph';
 
 interface ChatPageProps {
   chatId?: string;
@@ -196,7 +198,7 @@ export const ChatPage: React.FC<ChatPageProps> = ({ chatId }) => {
 
   const [input, setInput] = useState('');
   const [mentions, setMentions] = useState<ChatMentionRef[]>([]);
-  const [expandedPlanIds, setExpandedPlanIds] = useState<Record<string, boolean>>({});
+  const [planFocusTrigger, setPlanFocusTrigger] = useState(0);
   const [activeSourcePreview, setActiveSourcePreview] = useState<ChatSourceRef | null>(null);
   const [showHeaderMenu, setShowHeaderMenu] = useState(false);
   const [showSessionSwitcher, setShowSessionSwitcher] = useState(false);
@@ -208,6 +210,24 @@ export const ChatPage: React.FC<ChatPageProps> = ({ chatId }) => {
   const headerMenuRef = useRef<HTMLDivElement>(null);
   const switcherRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const latestPlanElRef = useRef<HTMLDivElement | null>(null);
+
+  const latestPlanBlockInfo = useMemo(() => {
+    const planBlocks = activeChat?.blocks.filter((b) => b.type === 'plan') ?? [];
+    const latest = planBlocks[planBlocks.length - 1];
+    const cps = latest?.checkpoints ?? [];
+    return {
+      planBlockId: latest?.id,
+      latestCheckpoint: cps.length > 0 ? cps[cps.length - 1] : undefined,
+    };
+  }, [activeChat?.blocks]);
+
+  const handleFocusPlanCard = useCallback(() => {
+    setPlanFocusTrigger((n) => n + 1);
+    requestAnimationFrame(() => {
+      latestPlanElRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    });
+  }, []);
 
   const isGenerating =
     activeChat?.status === 'thinking' || activeChat?.status === 'streaming';
@@ -396,6 +416,9 @@ export const ChatPage: React.FC<ChatPageProps> = ({ chatId }) => {
       }
       if (blk.type === 'artifact' && blk.artifact) {
         parts.push(`${blk.artifact.title}\n${blk.artifact.body}`);
+      }
+      if ((blk.type === 'uiflow' || blk.type === 'note') && blk.uiFlow) {
+        parts.push(`${blk.uiFlow.title}`);
       }
       if (blk.type === 'proposal' && blk.proposalId) {
         const prop = store.proposals.find((p) => p.id === blk.proposalId);
@@ -606,6 +629,17 @@ export const ChatPage: React.FC<ChatPageProps> = ({ chatId }) => {
                         type="button"
                         onClick={() => {
                           setShowHeaderMenu(false);
+                          gscActions.triggerCheckInBlock(activeChat.id);
+                          requestAnimationFrame(() => scrollToBottom('smooth'));
+                        }}
+                        className="flex w-full items-center rounded-[6px] px-2.5 h-8 text-[12px] text-[var(--gsc-ink-secondary)] hover:bg-[var(--gsc-surface-muted)] hover:text-[var(--gsc-ink-primary)] transition-colors duration-75 cursor-pointer"
+                      >
+                        模拟定时 Check-in 提醒
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setShowHeaderMenu(false);
                           handleDeleteChat(activeChat.id);
                         }}
                         className="flex w-full items-center rounded-[6px] px-2.5 h-8 text-[12px] text-[var(--gsc-crimson)] hover:bg-[var(--gsc-crimson-soft)] transition-colors duration-75 cursor-pointer"
@@ -795,7 +829,8 @@ export const ChatPage: React.FC<ChatPageProps> = ({ chatId }) => {
                               blk.type === 'comparison' ||
                               blk.type === 'object_preview' ||
                               blk.type === 'checklist' ||
-                              blk.type === 'artifact')
+                              blk.type === 'artifact' ||
+                              blk.type === 'uiflow')
                           ) {
                             return null;
                           }
@@ -835,129 +870,53 @@ export const ChatPage: React.FC<ChatPageProps> = ({ chatId }) => {
                             );
                           }
 
+                          if ((blk.type === 'uiflow' || blk.type === 'note') && blk.uiFlow) {
+                            return (
+                              <CatalogUiFlowBlock
+                                key={blk.id}
+                                chatId={activeChat.id}
+                                blockId={blk.id}
+                                spec={blk.uiFlow}
+                                events={blk.uiEvents}
+                                onPreviewSource={setActiveSourcePreview}
+                                onFocusPlanCard={handleFocusPlanCard}
+                              />
+                            );
+                          }
+
                           if (blk.type === 'plan') {
-                            const steps = blk.steps ?? [];
-                            const expanded =
-                              expandedPlanIds[blk.id] ??
-                              store.settings.expandPlanByDefault;
+                            const planNodes = upgradeLegacyStepsToPlanNodes(
+                              blk.steps ?? [],
+                              blk.planNodes
+                            );
                             const fullText = blk.assistantText ?? '';
                             const revealedCount = blk.isStreaming
                               ? streamCounts[blk.id] ?? 0
                               : fullText.length;
                             const visibleProse = fullText.slice(0, revealedCount);
+                            const isLatestPlan = blk.id === latestPlanBlockInfo.planBlockId;
 
                             return (
-                              <div key={blk.id} className="space-y-3">
-                                {/* 可折叠推理与检索步骤（CSS Grid 丝滑手风琴） */}
-                                {steps.length > 0 && (
-                                  <div>
-                                    <button
-                                      type="button"
-                                      onClick={() =>
-                                        setExpandedPlanIds((prev) => ({
-                                          ...prev,
-                                          [blk.id]: !expanded,
-                                        }))
-                                      }
-                                      aria-expanded={expanded}
-                                      className="inline-flex items-center gap-1.5 rounded-[6px] px-2 py-1 text-[12px] text-[var(--gsc-ink-muted)] hover:bg-[var(--gsc-surface-muted)] hover:text-[var(--gsc-ink-primary)] transition-colors cursor-pointer"
-                                    >
-                                      <ChevronRight
-                                        className={`h-3.5 w-3.5 shrink-0 transition-transform duration-250 ease-[cubic-bezier(0.22,1,0.36,1)] ${
-                                          expanded ? 'rotate-90' : 'rotate-0'
-                                        }`}
-                                        strokeWidth={1.6}
-                                      />
-                                      <span>
-                                        已思考并梳理 {steps.length} 步依据 · {blk.planTitle}
-                                      </span>
-                                    </button>
-
-                                    <div
-                                      className={`grid transition-[grid-template-rows,opacity,transform,margin] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
-                                        expanded
-                                          ? 'grid-rows-[1fr] opacity-100 translate-y-0 mt-2'
-                                          : 'grid-rows-[0fr] opacity-0 -translate-y-1 mt-0 pointer-events-none'
-                                      }`}
-                                      aria-hidden={!expanded}
-                                    >
-                                      <div className="overflow-hidden min-h-0">
-                                        <div className="cf-panel p-3 space-y-2.5">
-                                          <div className="flex gap-1">
-                                            {steps.map((s) => (
-                                              <div
-                                                key={s.id}
-                                                className="h-1 flex-1 rounded-[2px] transition-colors"
-                                                style={{
-                                                  backgroundColor:
-                                                    s.status === 'active'
-                                                      ? 'var(--gsc-tau)'
-                                                      : s.status === 'done'
-                                                      ? 'var(--cf-orange)'
-                                                      : 'var(--gsc-border)',
-                                                }}
-                                              />
-                                            ))}
-                                          </div>
-
-                                          <ul className="space-y-1.5">
-                                            {steps.map((s, idx) => (
-                                              <li
-                                                key={s.id}
-                                                className={`flex items-start justify-between gap-3 rounded-[6px] px-2.5 py-2 text-[12.5px] ${
-                                                  s.status === 'active'
-                                                    ? 'bg-[var(--gsc-surface)] border border-[var(--gsc-border)]'
-                                                    : 'bg-transparent'
-                                                }`}
-                                              >
-                                                <div className="space-y-0.5 min-w-0">
-                                                  <div className="flex items-center gap-2">
-                                                    <span className="text-[11px] font-mono-tabular text-[var(--gsc-ink-muted)]">
-                                                      0{idx + 1}
-                                                    </span>
-                                                    <span
-                                                      className={
-                                                        s.status === 'undone'
-                                                          ? 'line-through text-[var(--gsc-ink-muted)]'
-                                                          : s.status === 'active'
-                                                          ? 'font-semibold text-[var(--gsc-tau)]'
-                                                          : 'font-medium text-[var(--gsc-ink-primary)]'
-                                                      }
-                                                    >
-                                                      {s.title}
-                                                    </span>
-                                                  </div>
-                                                  <p className="pl-6 text-[12px] text-[var(--gsc-ink-secondary)]">
-                                                    {s.detail}
-                                                  </p>
-                                                </div>
-
-                                                {s.canUndo && s.status !== 'undone' && (
-                                                  <ActionButton
-                                                    size="sm"
-                                                    variant="ghost"
-                                                    onClick={() =>
-                                                      gscActions.undoPlanStep(
-                                                        activeChat.id,
-                                                        blk.id,
-                                                        s.id
-                                                      )
-                                                    }
-                                                  >
-                                                    <RotateCcw
-                                                      className="h-3 w-3"
-                                                      strokeWidth={1.5}
-                                                    />
-                                                    <span>撤销</span>
-                                                  </ActionButton>
-                                                )}
-                                              </li>
-                                            ))}
-                                          </ul>
-                                        </div>
-                                      </div>
-                                    </div>
-                                  </div>
+                              <div
+                                key={blk.id}
+                                ref={isLatestPlan ? latestPlanElRef : undefined}
+                                className="space-y-3"
+                              >
+                                {planNodes.length > 0 && (
+                                  <PlanGraphCard
+                                    chatId={activeChat.id}
+                                    blockId={blk.id}
+                                    planTitle={blk.planTitle}
+                                    planVersion={blk.planVersion ?? 1}
+                                    authorizedAt={blk.authorizedAt}
+                                    authorizedBy={blk.authorizedBy}
+                                    nodes={planNodes}
+                                    checkpoints={blk.checkpoints ?? []}
+                                    defaultExpanded={false}
+                                    externalFocusTrigger={
+                                      isLatestPlan ? planFocusTrigger : 0
+                                    }
+                                  />
                                 )}
 
                                 {/* 无边框自然语言正文（对标 ChatGPT 阅读质感） */}
@@ -1132,7 +1091,25 @@ export const ChatPage: React.FC<ChatPageProps> = ({ chatId }) => {
                                 <p className="text-[12px] text-[var(--gsc-ink-secondary)]">
                                   建议下一步：{blk.errorSuggestion}
                                 </p>
-                                <div className="pt-1 flex gap-2">
+                                <div className="pt-1 flex flex-wrap gap-2">
+                                  {latestPlanBlockInfo.latestCheckpoint && (
+                                    <ActionButton
+                                      size="sm"
+                                      variant="outline"
+                                      onClick={() =>
+                                        gscActions.rollbackToCheckpoint(
+                                          activeChat.id,
+                                          latestPlanBlockInfo.latestCheckpoint!.id
+                                        )
+                                      }
+                                    >
+                                      <RotateCcw className="h-3 w-3" strokeWidth={1.5} />
+                                      <span>
+                                        回滚到上一检查点 (#
+                                        {latestPlanBlockInfo.latestCheckpoint.stateHash})
+                                      </span>
+                                    </ActionButton>
+                                  )}
                                   <ActionButton
                                     size="sm"
                                     variant="outline"

@@ -44,6 +44,8 @@ import type {
   PersonalRelationType,
   PersonalTopicCategory,
   PipelinePresetId,
+  PlanNode,
+  PlanPatchOp,
   PlanTierId,
   PortraitFragmentKind,
   ProjectHomeStyle,
@@ -51,7 +53,11 @@ import type {
   RawItemKind,
   SubscriptionState,
   SyncSource,
+  TaskCheckpoint,
   TraceEvent,
+  UiFlowEvent,
+  UiFlowNode,
+  UiFlowSpec,
   User,
   UserCanvasFragment,
   WebhookEndpointRecord,
@@ -76,6 +82,17 @@ import {
   generateAgentHomeStyle,
   PRESET_META,
 } from '../utils/projectHomeStyle';
+import {
+  applyPatchOpsToNodes,
+  computePlanDiffPreview,
+  computeStateHash,
+  enforcePlanGraphConstraints,
+  upgradeLegacyStepsToPlanNodes,
+} from '../utils/planGraph';
+import {
+  sanitizeUiValue,
+  validateAndNormalizeUiFlowSpec,
+} from '../utils/uiflow';
 import { setTactileToastEnabled } from '../components/ui/Primitives';
 import { nowIsoString, setTimeDisplayConfig } from '../utils/time';
 
@@ -536,6 +553,8 @@ const DEFAULT_SETTINGS: AppSettings = {
   rememberLeftCollapsed: false,
   autoTagProposals: true,
   governanceMode: 'tiered',
+  checkInEnabled: false,
+  checkInIntervalMinutes: 30,
   tags: [
     { key: '四轴维度', values: ['信息', '轨迹', '方向', '立场'] },
     { key: '核心项目域', values: ['产品策略', '用户研究', 'Agent 架构', '供应链'] },
@@ -857,6 +876,10 @@ function loadState(): GscState {
     const parsed = JSON.parse(raw) as Partial<GscState>;
     const fallback = createDefaultState();
     const mergedSettings: AppSettings = { ...fallback.settings, ...(parsed.settings ?? {}) };
+    mergedSettings.checkInEnabled = Boolean(parsed.settings?.checkInEnabled ?? false);
+    const rawInterval = parsed.settings?.checkInIntervalMinutes;
+    mergedSettings.checkInIntervalMinutes =
+      rawInterval === 15 || rawInterval === 30 || rawInterval === 60 ? rawInterval : 30;
     if ((mergedSettings.providerId as string) === 'openai_compat') {
       mergedSettings.providerId = 'openai';
       mergedSettings.provider = 'OpenAI';
@@ -1431,6 +1454,245 @@ function buildRichArtifactBlocks(opts: {
   return { extraBlocks, followUps };
 }
 
+function buildV3PlanNodes(opts: {
+  prompt: string;
+  usesGamma: boolean;
+  demoMode: StartDemoMode;
+  clusterName?: string;
+  sourcesCount: number;
+}): PlanNode[] {
+  const { prompt, usesGamma, demoMode, clusterName, sourcesCount } = opts;
+  const scope = clusterName ? `「${clusterName}」` : '当前上下文';
+  return enforcePlanGraphConstraints([
+    {
+      id: makeId('stage'),
+      phase: 'Phase 1 · 边界与收集',
+      kind: 'collect',
+      name: `检索 ${scope} 依据`,
+      steps: [
+        sourcesCount > 0
+          ? `读取已锁定的 ${sourcesCount} 份核心依据并过滤未授权域`
+          : '扫描本地对象与规则索引边界',
+      ],
+      assumption: `假设 ${scope} 已勾选材料可覆盖本轮核心问题。`,
+      acceptance: '返回带原始出处索引的可见依据清单，零静默越权读取。',
+      acceptanceChecked: true,
+      status: 'done',
+      reversible: true,
+    },
+    {
+      id: makeId('stage'),
+      phase: 'Phase 2 · 分析与组装',
+      kind: usesGamma ? 'synthesize' : demoMode === 'handoff' ? 'compose' : 'synthesize',
+      name: usesGamma
+        ? 'Gamma 反方边界对照'
+        : demoMode === 'handoff'
+        ? '组装 Context Passport 交付包'
+        : '交叉核验与表单梳理',
+      steps: [
+        `结合指令“${prompt.slice(0, 32)}”核对潜在假设冲突`,
+        '生成可交互审阅表或结构化对照摘要',
+      ],
+      assumption: '假设对立观点应同时保留原始引用而非折中合并。',
+      acceptance: '完成节点内假设校验，无遗漏反证或硬约束。',
+      acceptanceChecked: false,
+      status: 'awaiting_user',
+      reversible: true,
+    },
+    {
+      id: makeId('stage'),
+      phase: 'Phase 3 · 写前确认',
+      kind: 'confirm',
+      name: '写前 Diff 审阅与提案裁决',
+      steps: [
+        '展示写入前后字段 Diff，需勾选确认后才生成最终裁决动作',
+      ],
+      assumption: '任何修改既有事实库或 Cluster 定义的操作均为不可逆写入闸门。',
+      acceptance: '用户显式勾选并确认写前 Diff，或完成提案裁决。',
+      acceptanceChecked: false,
+      status: 'pending',
+      reversible: false,
+    },
+  ]);
+}
+
+function extractUiSpecsMap(blocks: ChatBlock[]): Record<string, UiFlowSpec> {
+  const map: Record<string, UiFlowSpec> = {};
+  blocks.forEach((b) => {
+    if (b.uiFlow) {
+      map[b.id] = JSON.parse(JSON.stringify(b.uiFlow)) as UiFlowSpec;
+    }
+  });
+  return map;
+}
+
+function createTaskCheckpoint(opts: {
+  chatId: string;
+  planBlockId: string;
+  stageId: string;
+  stageName: string;
+  reversible: boolean;
+  label: string;
+  planNodes: PlanNode[];
+  planVersion: number;
+  planTitle?: string;
+  blocks: ChatBlock[];
+  chatStatus: ChatSession['status'];
+}): TaskCheckpoint {
+  const clonedNodes = JSON.parse(JSON.stringify(opts.planNodes)) as PlanNode[];
+  const uiSpecs = extractUiSpecsMap(opts.blocks);
+  const stateHash = computeStateHash({
+    planNodes: clonedNodes,
+    planVersion: opts.planVersion,
+    uiSpecs,
+  });
+  return {
+    id: makeId('cp'),
+    chatId: opts.chatId,
+    planBlockId: opts.planBlockId,
+    stageId: opts.stageId,
+    stageName: opts.stageName,
+    stateHash,
+    reversible: opts.reversible,
+    label: opts.label,
+    createdAt: nowIsoString(),
+    snapshot: {
+      planNodes: clonedNodes,
+      planVersion: opts.planVersion,
+      planTitle: opts.planTitle,
+      uiSpecs,
+      chatStatus: opts.chatStatus,
+    },
+  };
+}
+
+function maybeBuildUiFlowSpec(opts: {
+  prompt: string;
+  clusterName?: string;
+  sources: Array<{ itemId: string; title: string; excerpt: string }>;
+  proposal: Proposal;
+  sampleItem?: Item;
+  stageId?: string;
+  visibleItemIds: Set<string>;
+}): UiFlowSpec | null {
+  const { prompt, clusterName, sources, proposal, sampleItem, stageId, visibleItemIds } = opts;
+  const shouldEmit =
+    /(整理|onboarding|关键信息|表单|信息确认|床垫|审阅|配置|参数)/i.test(prompt);
+  if (!shouldEmit) return null;
+
+  const isIrreversible = /(删除|覆盖|重置|不可逆|销毁)/.test(prompt);
+  const targetTitle = sampleItem?.title ?? proposal.title;
+
+  return validateAndNormalizeUiFlowSpec(
+    {
+      id: makeId('uiflow'),
+      title: `${clusterName ? `${clusterName} · ` : ''}关键信息审阅与写前确认`,
+      stageId,
+      status: 'active',
+      nodes: [
+        {
+          key: 'review_key_facts',
+          intent: 'review',
+          component: 'table.review',
+          props: {
+            rows: [
+              {
+                key: 'target_scope',
+                label: '作用域 Cluster',
+                value: clusterName ?? '当前工作区',
+                editable: true,
+              },
+              {
+                key: 'core_proposition',
+                label: '待确认主张',
+                value: proposal.proposedValue.slice(0, 72),
+                previous: '待整理草稿',
+                editable: true,
+              },
+              {
+                key: 'primary_evidence',
+                label: '主锚定依据',
+                value: sources[0]?.title ?? targetTitle,
+                editable: true,
+              },
+            ],
+          },
+        },
+        {
+          key: 'choose_strategy',
+          intent: 'choose',
+          component: 'choice.single',
+          props: {
+            options: [
+              {
+                id: 'opt_tiered',
+                label: '写入待裁决提案（推荐）',
+                detail: '保留状态锁，提交后可在概览与对话流随时撤回',
+              },
+              {
+                id: 'opt_draft',
+                label: '先存为草稿备注',
+                detail: '暂不修改既有对象定义，仅追加溯源记录',
+              },
+            ],
+            selectedIds: ['opt_tiered'],
+          },
+        },
+        {
+          key: 'collect_reviewer_note',
+          intent: 'collect',
+          component: 'form.fields',
+          props: {
+            fields: [
+              {
+                name: 'reviewer_note',
+                label: '补充审阅备注（回流同步至计划）',
+                type: 'text',
+                value: '',
+                placeholder: '填写背景约束或核对说明…',
+              },
+            ],
+          },
+        },
+        {
+          key: 'ref_sources',
+          intent: 'reference',
+          component: 'chips.refs',
+          props: {
+            itemIds: sources.map((s) => s.itemId),
+          },
+        },
+        {
+          key: 'confirm_final',
+          intent: 'confirm',
+          component: 'confirm.write',
+          props: {
+            diffSummary: '确认上方审阅字段与路径选择后，将生成可追溯提案并同步推进计划阶段。',
+            proposals: [
+              {
+                kind:
+                  proposal.type === 'definition'
+                    ? 'cluster_definition'
+                    : proposal.type === 'rename'
+                    ? 'meta_rename'
+                    : 'meta_tag',
+                arg: sampleItem?.id ?? proposal.targetClusterId ?? 'cluster_001',
+                label: proposal.title.slice(0, 36),
+                before: '待梳理状态',
+                after: proposal.proposedValue.slice(0, 48),
+              },
+            ],
+            acknowledged: false,
+            reversible: !isIrreversible,
+            submitted: false,
+          },
+        },
+      ],
+    },
+    visibleItemIds
+  );
+}
+
 // ============================================================================
 // Actions
 // ============================================================================
@@ -1561,7 +1823,7 @@ export const gscActions = {
         keyConfigured: true,
         keyVerified: true,
         probeStatus: 'verified',
-        probeMessage: `GSC 默认托管 DeepSeek ${meta.label} 挡位（${meta.engineLabel}）已就绪。`,
+        probeMessage: `Default · ${meta.label} 挡位（${meta.shortTag}）已就绪。`,
         taskRoutes: {
           ...state.settings.taskRoutes,
           chat: {
@@ -3225,6 +3487,8 @@ export const gscActions = {
         };
         nextCanvasFragments = [...nextCanvasFragments, newFrag];
         resultRoute = '/user';
+      } else if (prop.type === 'plan_patch' && prop.proposedPlanPatch) {
+        resultRoute = `/chat/${prop.proposedPlanPatch.chatId}`;
       }
     } else if (prop.type === 'pipeline_doc' && prop.proposedCanonicalDoc) {
       // 拒绝该口径化提案时同步清理暂存的待销毁原始文档，避免孤儿数据残留
@@ -3265,7 +3529,11 @@ export const gscActions = {
       const hasProposalBlock = chat.blocks.some(
         (b) => b.type === 'proposal' && b.proposalId === proposalId
       );
-      if (!hasProposalBlock && chat.id !== options?.chatId) return chat;
+      const isPatchTarget =
+        decision === 'accepted' &&
+        prop.type === 'plan_patch' &&
+        prop.proposedPlanPatch?.chatId === chat.id;
+      if (!hasProposalBlock && chat.id !== options?.chatId && !isPatchTarget) return chat;
 
       const updatedBlocks: ChatBlock[] = chat.blocks.map((b) => {
         if (b.type === 'proposal' && b.proposalId === proposalId) {
@@ -3282,6 +3550,45 @@ export const gscActions = {
                 ? `已写入事实库（${prop.impactScope}）。`
                 : '已按你的裁决跳过此建议，原条目与 Cluster 状态保持不变。',
             targetRoute: decision === 'accepted' ? resultRoute : undefined,
+          };
+        }
+        if (
+          isPatchTarget &&
+          prop.proposedPlanPatch &&
+          b.id === prop.proposedPlanPatch.planBlockId
+        ) {
+          const baseNodes = upgradeLegacyStepsToPlanNodes(b.steps, b.planNodes);
+          const nextNodes = applyPatchOpsToNodes(
+            baseNodes,
+            prop.proposedPlanPatch.ops,
+            actorName,
+            now
+          );
+          const nextVer = (b.planVersion ?? 1) + 1;
+          const cp = createTaskCheckpoint({
+            chatId: chat.id,
+            planBlockId: b.id,
+            stageId: nextNodes[0]?.id ?? 'stage_patch',
+            stageName: '采纳计划修订提案',
+            reversible: true,
+            label: `采纳计划补丁 v${nextVer}`,
+            planNodes: baseNodes,
+            planVersion: b.planVersion ?? 1,
+            planTitle: b.planTitle,
+            blocks: chat.blocks,
+            chatStatus: chat.status,
+          });
+          return {
+            ...b,
+            planNodes: nextNodes,
+            planVersion: nextVer,
+            appliedPatchHashes: Array.from(
+              new Set([
+                ...(b.appliedPatchHashes ?? []),
+                ...prop.proposedPlanPatch.ops.map((op) => op.opHash),
+              ])
+            ),
+            checkpoints: [...(b.checkpoints ?? []), cp],
           };
         }
         return b;
@@ -3665,8 +3972,62 @@ export const gscActions = {
         proposalReason: newProp.reason,
       });
 
-      const planBlock: ChatBlock = {
+      const v3PlanNodes = buildV3PlanNodes({
+        prompt: cleanPrompt,
+        usesGamma,
+        demoMode,
+        clusterName: targetCluster?.name,
+        sourcesCount: sources.length,
+      });
+      const planBlockId = makeId('blk');
+
+      const visibleIds = new Set(state.items.map((i) => i.id));
+      const uiFlowSpec = maybeBuildUiFlowSpec({
+        prompt: cleanPrompt,
+        clusterName: targetCluster?.name,
+        sources,
+        proposal: newProp,
+        sampleItem,
+        stageId: v3PlanNodes[1]?.id,
+        visibleItemIds: visibleIds,
+      });
+
+      const uiFlowBlock: ChatBlock | null = uiFlowSpec
+        ? {
+            id: makeId('blk'),
+            type: 'uiflow',
+            createdAt: nowIsoString(),
+            uiFlow: uiFlowSpec,
+            uiEvents: [],
+          }
+        : null;
+
+      const { extraBlocks, followUps } = buildRichArtifactBlocks({
+        prompt: cleanPrompt,
+        usesGamma,
+        demoMode,
+        clusterId: targetCluster?.id,
+        clusterName: targetCluster?.name,
+        sources,
+        proposal: newProp,
+        sampleItem,
+      });
+
+      const proposalBlock: ChatBlock = {
         id: makeId('blk'),
+        type: 'proposal',
+        createdAt: nowIsoString(),
+        proposalId: newPropId,
+        sources: sources.length > 0 ? sources : undefined,
+        noSourceReason: sources.length === 0,
+        followUps,
+      };
+
+      const traceBeforePlan = extraBlocks.filter((b) => b.type === 'tool_trace');
+      const richAfterPlan = extraBlocks.filter((b) => b.type !== 'tool_trace');
+
+      const planBlock: ChatBlock = {
+        id: planBlockId,
         type: 'plan',
         createdAt: nowIsoString(),
         companionId: usesGamma ? 'comp_gamma' : 'comp_tau',
@@ -3679,6 +4040,7 @@ export const gscActions = {
           : demoMode === 'handoff'
           ? `交接简报封装：${cleanPrompt.slice(0, 18)}`
           : `执行路径：${cleanPrompt.slice(0, 18)}`,
+        planVersion: 1,
         sources: sources.length > 0 ? sources : undefined,
         noSourceReason: sources.length === 0,
         steps: [
@@ -3726,38 +4088,39 @@ export const gscActions = {
             canUndo: false,
           },
         ],
+        planNodes: v3PlanNodes,
+        checkpoints: [],
       };
 
-      const { extraBlocks, followUps } = buildRichArtifactBlocks({
-        prompt: cleanPrompt,
-        usesGamma,
-        demoMode,
-        clusterId: targetCluster?.id,
-        clusterName: targetCluster?.name,
-        sources,
-        proposal: newProp,
-        sampleItem,
+      const appendedBlocks = [
+        ...traceBeforePlan,
+        planBlock,
+        ...richAfterPlan,
+        ...(uiFlowBlock ? [uiFlowBlock] : []),
+        proposalBlock,
+      ];
+
+      const initialCheckpoint = createTaskCheckpoint({
+        chatId,
+        planBlockId,
+        stageId: v3PlanNodes[0].id,
+        stageName: v3PlanNodes[0].name,
+        reversible: true,
+        label: '初始计划图基线',
+        planNodes: v3PlanNodes,
+        planVersion: 1,
+        planTitle: planBlock.planTitle,
+        blocks: appendedBlocks,
+        chatStatus: isInstant ? 'awaiting_verdict' : 'streaming',
       });
-
-      const proposalBlock: ChatBlock = {
-        id: makeId('blk'),
-        type: 'proposal',
-        createdAt: nowIsoString(),
-        proposalId: newPropId,
-        sources: sources.length > 0 ? sources : undefined,
-        noSourceReason: sources.length === 0,
-        followUps,
-      };
-
-      const traceBeforePlan = extraBlocks.filter((b) => b.type === 'tool_trace');
-      const richAfterPlan = extraBlocks.filter((b) => b.type !== 'tool_trace');
+      planBlock.checkpoints = [initialCheckpoint];
 
       const updatedChats = state.chats.map((c) =>
         c.id === chatId
           ? {
               ...c,
               status: isInstant ? ('awaiting_verdict' as const) : ('streaming' as const),
-              blocks: [...c.blocks, ...traceBeforePlan, planBlock, ...richAfterPlan, proposalBlock],
+              blocks: [...c.blocks, ...appendedBlocks],
             }
           : c
       );
@@ -3916,8 +4279,64 @@ export const gscActions = {
         proposalReason: newProp.reason,
       });
 
-      const planBlock: ChatBlock = {
+      const targetClusterObj = state.clusters.find((c) => c.id === targetClusterId);
+      const sendDemoMode: StartDemoMode = usesGamma
+        ? 'gamma'
+        : /(交接|护照|Passport)/.test(cleanText)
+        ? 'handoff'
+        : 'execute';
+      const v3PlanNodes = buildV3PlanNodes({
+        prompt: cleanText,
+        usesGamma,
+        demoMode: sendDemoMode,
+        clusterName: targetClusterObj?.name,
+        sourcesCount: sources.length,
+      });
+      const planBlockId = makeId('blk');
+
+      const visibleIds = new Set(state.items.map((i) => i.id));
+      const uiFlowSpec = maybeBuildUiFlowSpec({
+        prompt: cleanText,
+        clusterName: targetClusterObj?.name,
+        sources,
+        proposal: newProp,
+        sampleItem: targetItem,
+        stageId: v3PlanNodes[1]?.id,
+        visibleItemIds: visibleIds,
+      });
+      const uiFlowBlock: ChatBlock | null = uiFlowSpec
+        ? {
+            id: makeId('blk'),
+            type: 'uiflow',
+            createdAt: nowIsoString(),
+            uiFlow: uiFlowSpec,
+            uiEvents: [],
+          }
+        : null;
+
+      const { extraBlocks, followUps } = buildRichArtifactBlocks({
+        prompt: cleanText,
+        usesGamma,
+        demoMode: sendDemoMode,
+        clusterId: targetClusterId,
+        clusterName: targetClusterObj?.name,
+        sources,
+        proposal: newProp,
+        sampleItem: targetItem,
+      });
+
+      const propBlock: ChatBlock = {
         id: makeId('blk'),
+        type: 'proposal',
+        createdAt: nowIsoString(),
+        proposalId: newPropId,
+        sources: sources.length > 0 ? sources : undefined,
+        noSourceReason: sources.length === 0,
+        followUps,
+      };
+
+      const planBlock: ChatBlock = {
+        id: planBlockId,
         type: 'plan',
         createdAt: nowIsoString(),
         companionId: usesGamma ? 'comp_gamma' : 'comp_tau',
@@ -3926,6 +4345,7 @@ export const gscActions = {
         planTitle: usesGamma
           ? 'Gamma 已完成跨材料反方对照并起草质询提案'
           : '已分析追问并起草下一步建议',
+        planVersion: 1,
         sources: sources.length > 0 ? sources : undefined,
         noSourceReason: sources.length === 0,
         steps: [
@@ -3947,32 +4367,34 @@ export const gscActions = {
             canUndo: true,
           },
         ],
-      };
-
-      const targetClusterObj = state.clusters.find((c) => c.id === targetClusterId);
-      const { extraBlocks, followUps } = buildRichArtifactBlocks({
-        prompt: cleanText,
-        usesGamma,
-        demoMode: usesGamma ? 'gamma' : /(交接|护照|Passport)/.test(cleanText) ? 'handoff' : 'execute',
-        clusterId: targetClusterId,
-        clusterName: targetClusterObj?.name,
-        sources,
-        proposal: newProp,
-        sampleItem: targetItem,
-      });
-
-      const propBlock: ChatBlock = {
-        id: makeId('blk'),
-        type: 'proposal',
-        createdAt: nowIsoString(),
-        proposalId: newPropId,
-        sources: sources.length > 0 ? sources : undefined,
-        noSourceReason: sources.length === 0,
-        followUps,
+        planNodes: v3PlanNodes,
+        checkpoints: [],
       };
 
       const traceBeforePlan = extraBlocks.filter((b) => b.type === 'tool_trace');
       const richAfterPlan = extraBlocks.filter((b) => b.type !== 'tool_trace');
+      const appendedBlocks = [
+        ...traceBeforePlan,
+        planBlock,
+        ...richAfterPlan,
+        ...(uiFlowBlock ? [uiFlowBlock] : []),
+        propBlock,
+      ];
+
+      const initialCp = createTaskCheckpoint({
+        chatId,
+        planBlockId,
+        stageId: v3PlanNodes[0].id,
+        stageName: v3PlanNodes[0].name,
+        reversible: true,
+        label: '初始追问计划基线',
+        planNodes: v3PlanNodes,
+        planVersion: 1,
+        planTitle: planBlock.planTitle,
+        blocks: appendedBlocks,
+        chatStatus: isInstant ? 'awaiting_verdict' : 'streaming',
+      });
+      planBlock.checkpoints = [initialCp];
 
       commit({
         ...state,
@@ -3983,7 +4405,7 @@ export const gscActions = {
                 ...c,
                 status: isInstant ? 'awaiting_verdict' : 'streaming',
                 updatedAt: nowIsoString(),
-                blocks: [...c.blocks, ...traceBeforePlan, planBlock, ...richAfterPlan, propBlock],
+                blocks: [...c.blocks, ...appendedBlocks],
               }
             : c
         ),
@@ -4212,8 +4634,18 @@ export const gscActions = {
         proposalReason: newProp.reason,
       });
 
+      const targetClusterObj = state.clusters.find((c) => c.id === targetClusterId);
+      const v3PlanNodes = buildV3PlanNodes({
+        prompt: cleanText,
+        usesGamma,
+        demoMode: usesGamma ? 'gamma' : 'execute',
+        clusterName: targetClusterObj?.name,
+        sourcesCount: sources.length,
+      });
+      const planBlockId = makeId('blk');
+
       const planBlock: ChatBlock = {
-        id: makeId('blk'),
+        id: planBlockId,
         type: 'plan',
         createdAt: nowIsoString(),
         companionId: usesGamma ? 'comp_gamma' : 'comp_tau',
@@ -4222,6 +4654,7 @@ export const gscActions = {
         planTitle: usesGamma
           ? 'Gamma 重新对照与提案重拟'
           : '已重新检索依据并拟定新提案',
+        planVersion: 1,
         sources: sources.length > 0 ? sources : undefined,
         noSourceReason: sources.length === 0,
         steps: [
@@ -4243,9 +4676,10 @@ export const gscActions = {
             canUndo: true,
           },
         ],
+        planNodes: v3PlanNodes,
+        checkpoints: [],
       };
 
-      const targetClusterObj = state.clusters.find((c) => c.id === targetClusterId);
       const { extraBlocks, followUps } = buildRichArtifactBlocks({
         prompt: cleanText,
         usesGamma,
@@ -4272,6 +4706,21 @@ export const gscActions = {
 
       const insertAt = chatLatest.blocks.findIndex((b) => b.id === userBlockId);
       const insertedBlocks = [...traceBeforePlan, planBlock, ...richAfterPlan, propBlock];
+      planBlock.checkpoints = [
+        createTaskCheckpoint({
+          chatId,
+          planBlockId,
+          stageId: v3PlanNodes[0].id,
+          stageName: v3PlanNodes[0].name,
+          reversible: true,
+          label: '重新生成计划基线',
+          planNodes: v3PlanNodes,
+          planVersion: 1,
+          planTitle: planBlock.planTitle,
+          blocks: insertedBlocks,
+          chatStatus: isInstant ? 'awaiting_verdict' : 'streaming',
+        }),
+      ];
       const updatedBlocks =
         insertAt === -1
           ? [...chatLatest.blocks, ...insertedBlocks]
@@ -4489,6 +4938,1039 @@ export const gscActions = {
       chats: state.chats.map((c) =>
         c.id === chatId ? { ...c, status: 'error', blocks: [...c.blocks, errBlock] } : c
       ),
+    });
+  },
+
+  // --------------------------------------------------------------------------
+  // V3.1 Plan Graph + V3.2 Catalog UiFlow + V3.3 Checkpoints & Check-in Actions
+  // --------------------------------------------------------------------------
+  authorizePlanExecution(chatId: string, blockId: string) {
+    const chat = state.chats.find((c) => c.id === chatId);
+    if (!chat) return;
+    const now = nowIsoString();
+    const actorName = getActiveActorName(state);
+
+    let authorizedTitle = '分层执行计划';
+    const nextBlocks = chat.blocks.map((b) => {
+      if (b.id !== blockId) return b;
+      authorizedTitle = b.planTitle ?? authorizedTitle;
+      const baseNodes = upgradeLegacyStepsToPlanNodes(b.steps, b.planNodes);
+      let promoted = false;
+      const nextNodes = baseNodes.map((n) => {
+        if (!promoted && n.status === 'pending') {
+          promoted = true;
+          return { ...n, status: 'awaiting_user' as const };
+        }
+        return n;
+      });
+      const cp = createTaskCheckpoint({
+        chatId,
+        planBlockId: b.id,
+        stageId: nextNodes[0]?.id ?? 'stage_auth',
+        stageName: nextNodes[0]?.name ?? '计划授权',
+        reversible: true,
+        label: '授权执行前快照',
+        planNodes: baseNodes,
+        planVersion: b.planVersion ?? 1,
+        planTitle: b.planTitle,
+        blocks: chat.blocks,
+        chatStatus: chat.status,
+      });
+      return {
+        ...b,
+        authorizedAt: now,
+        authorizedBy: actorName,
+        planNodes: nextNodes,
+        checkpoints: [...(b.checkpoints ?? []), cp],
+      };
+    });
+
+    const evt: TraceEvent = {
+      id: makeId('evt'),
+      clusterId: chat.clusterId,
+      actorId: state.loggedInUserId,
+      actorName,
+      narrative: `${actorName} 授权执行计划「${authorizedTitle}」`,
+      sourceIcon: 'conversation',
+      createdAt: now,
+    };
+
+    commit({
+      ...state,
+      chats: state.chats.map((c) =>
+        c.id === chatId ? { ...c, updatedAt: now, blocks: nextBlocks } : c
+      ),
+      events: [evt, ...state.events],
+    });
+  },
+
+  toggleStageAcceptance(chatId: string, blockId: string, stageId: string) {
+    const now = nowIsoString();
+    commit({
+      ...state,
+      chats: state.chats.map((c) => {
+        if (c.id !== chatId) return c;
+        return {
+          ...c,
+          updatedAt: now,
+          blocks: c.blocks.map((b) => {
+            if (b.id !== blockId) return b;
+            const baseNodes = upgradeLegacyStepsToPlanNodes(b.steps, b.planNodes);
+            return {
+              ...b,
+              planNodes: baseNodes.map((n) =>
+                n.id === stageId
+                  ? { ...n, acceptanceChecked: !Boolean(n.acceptanceChecked) }
+                  : n
+              ),
+            };
+          }),
+        };
+      }),
+    });
+  },
+
+  advancePlanStage(
+    chatId: string,
+    blockId: string,
+    stageId: string,
+    confirmedIrreversible?: boolean
+  ) {
+    const chat = state.chats.find((c) => c.id === chatId);
+    if (!chat) return;
+    const now = nowIsoString();
+    const actorName = getActiveActorName(state);
+
+    let advancedName = '';
+    const nextBlocks = chat.blocks.map((b) => {
+      if (b.id !== blockId) return b;
+      const baseNodes = upgradeLegacyStepsToPlanNodes(b.steps, b.planNodes);
+      const targetNode = baseNodes.find((n) => n.id === stageId);
+      if (!targetNode) return b;
+      if (targetNode.reversible === false && !confirmedIrreversible) {
+        return b;
+      }
+      advancedName = targetNode.name;
+      const cp = createTaskCheckpoint({
+        chatId,
+        planBlockId: b.id,
+        stageId: targetNode.id,
+        stageName: targetNode.name,
+        reversible: targetNode.reversible !== false,
+        label:
+          targetNode.reversible === false
+            ? '不可逆阶段执行前快照'
+            : `执行「${targetNode.name}」前快照`,
+        planNodes: baseNodes,
+        planVersion: b.planVersion ?? 1,
+        planTitle: b.planTitle,
+        blocks: chat.blocks,
+        chatStatus: chat.status,
+      });
+
+      let promotedNext = false;
+      const nextNodes: PlanNode[] = baseNodes.map((n) => {
+        if (n.id === stageId) {
+          return {
+            ...n,
+            status: 'done',
+            acceptanceChecked: true,
+            checkpointId: cp.id,
+            updatedBy: actorName,
+            updatedAt: now,
+          };
+        }
+        if (!promotedNext && n.status === 'pending') {
+          promotedNext = true;
+          return { ...n, status: 'awaiting_user' };
+        }
+        return n;
+      });
+
+      return {
+        ...b,
+        authorizedAt: b.authorizedAt ?? now,
+        authorizedBy: b.authorizedBy ?? actorName,
+        planNodes: nextNodes,
+        checkpoints: [...(b.checkpoints ?? []), cp],
+      };
+    });
+
+    if (!advancedName) return;
+    const evt: TraceEvent = {
+      id: makeId('evt'),
+      clusterId: chat.clusterId,
+      actorId: state.loggedInUserId,
+      actorName,
+      narrative: `${actorName} 推进并完成计划阶段「${advancedName}」（已保存检查点）`,
+      sourceIcon: 'conversation',
+      createdAt: now,
+    };
+
+    commit({
+      ...state,
+      chats: state.chats.map((c) =>
+        c.id === chatId ? { ...c, updatedAt: now, blocks: nextBlocks } : c
+      ),
+      events: [evt, ...state.events],
+    });
+  },
+
+  applyPlanPatch(
+    chatId: string,
+    blockId: string,
+    ops: PlanPatchOp[],
+    commentBody?: string,
+    targetStageId?: string
+  ) {
+    const chat = state.chats.find((c) => c.id === chatId);
+    if (!chat) return;
+    const targetBlock = chat.blocks.find((b) => b.id === blockId);
+    if (!targetBlock) return;
+
+    const now = nowIsoString();
+    const actorName = getActiveActorName(state);
+    const baseNodes = upgradeLegacyStepsToPlanNodes(targetBlock.steps, targetBlock.planNodes);
+    const appliedHashes = new Set(targetBlock.appliedPatchHashes ?? []);
+    const freshOps = ops.filter((op) => !appliedHashes.has(op.opHash));
+
+    if (freshOps.length === 0 && !commentBody?.trim()) return;
+
+    const cleanComment = commentBody?.trim();
+    const withCommentNodes =
+      cleanComment && targetStageId
+        ? baseNodes.map((n) =>
+            n.id === targetStageId
+              ? {
+                  ...n,
+                  comments: [
+                    ...(n.comments ?? []),
+                    {
+                      id: makeId('cm'),
+                      stageId: targetStageId,
+                      authorName: actorName,
+                      body: cleanComment,
+                      createdAt: now,
+                      patchId: freshOps[0]?.id,
+                    },
+                  ],
+                }
+              : n
+          )
+        : baseNodes;
+
+    const needsProposal = freshOps.some((op) => {
+      if (op.requiresProposal) return true;
+      if (op.targetStageId) {
+        const st = baseNodes.find((n) => n.id === op.targetStageId);
+        return st?.status === 'done' || st?.status === 'awaiting_user';
+      }
+      return false;
+    });
+
+    if (needsProposal && freshOps.length > 0) {
+      const diffs = computePlanDiffPreview(baseNodes, freshOps);
+      const propId = makeId('prop');
+      const prop: Proposal = {
+        id: propId,
+        type: 'plan_patch',
+        typeLabel: '计划修订',
+        title: `修订执行计划：${freshOps.map((o) => o.summary).join('；')}`,
+        reason: cleanComment
+          ? `响应你在阶段节点中的审阅批注「${cleanComment}」，涉及已确认或正在等待确认的阶段。`
+          : '该修订触及已确认或进行中的阶段，按状态锁保护先生成待裁决提案。',
+        impactScope: `更新对话「${chat.title}」的计划图（v${(targetBlock.planVersion ?? 1) + 1}）`,
+        targetClusterId: chat.clusterId,
+        proposedValue: freshOps.map((o) => o.summary).join('；'),
+        proposedPlanPatch: {
+          chatId,
+          planBlockId: blockId,
+          ops: freshOps,
+          diffEntries: diffs,
+        },
+        status: 'pending',
+        createdAt: now,
+      };
+      const propBlock: ChatBlock = {
+        id: makeId('blk'),
+        type: 'proposal',
+        createdAt: now,
+        proposalId: propId,
+      };
+
+      commit({
+        ...state,
+        proposals: [prop, ...state.proposals],
+        chats: state.chats.map((c) =>
+          c.id !== chatId
+            ? c
+            : {
+                ...c,
+                status: 'awaiting_verdict',
+                updatedAt: now,
+                blocks: [
+                  ...c.blocks.map((b) =>
+                    b.id === blockId ? { ...b, planNodes: withCommentNodes } : b
+                  ),
+                  propBlock,
+                ],
+              }
+        ),
+      });
+      return;
+    }
+
+    const cp = createTaskCheckpoint({
+      chatId,
+      planBlockId: blockId,
+      stageId: targetStageId ?? withCommentNodes[0]?.id ?? 'stage_patch',
+      stageName:
+        withCommentNodes.find((n) => n.id === targetStageId)?.name ?? '计划补丁应用',
+      reversible: true,
+      label: `补丁 v${(targetBlock.planVersion ?? 1) + 1} 前快照`,
+      planNodes: withCommentNodes,
+      planVersion: targetBlock.planVersion ?? 1,
+      planTitle: targetBlock.planTitle,
+      blocks: chat.blocks,
+      chatStatus: chat.status,
+    });
+
+    const nextNodes =
+      freshOps.length > 0
+        ? applyPatchOpsToNodes(withCommentNodes, freshOps, actorName, now)
+        : withCommentNodes;
+    const nextVersion =
+      freshOps.length > 0 ? (targetBlock.planVersion ?? 1) + 1 : targetBlock.planVersion ?? 1;
+
+    const evt: TraceEvent = {
+      id: makeId('evt'),
+      clusterId: chat.clusterId,
+      actorId: state.loggedInUserId,
+      actorName,
+      narrative: `${actorName} 更新计划图至 v${nextVersion}（${freshOps.map((o) => o.summary).join('、') || '追加审阅批注'}）`,
+      sourceIcon: 'conversation',
+      createdAt: now,
+    };
+
+    commit({
+      ...state,
+      events: [evt, ...state.events],
+      chats: state.chats.map((c) =>
+        c.id !== chatId
+          ? c
+          : {
+              ...c,
+              updatedAt: now,
+              blocks: c.blocks.map((b) =>
+                b.id === blockId
+                  ? {
+                      ...b,
+                      planNodes: nextNodes,
+                      planVersion: nextVersion,
+                      appliedPatchHashes: [
+                        ...(b.appliedPatchHashes ?? []),
+                        ...freshOps.map((o) => o.opHash),
+                      ],
+                      checkpoints: [...(b.checkpoints ?? []), cp],
+                    }
+                  : b
+              ),
+            }
+      ),
+    });
+  },
+
+  rollbackToCheckpoint(chatId: string, checkpointId: string) {
+    const chat = state.chats.find((c) => c.id === chatId);
+    if (!chat) return;
+    const now = nowIsoString();
+    const actorName = getActiveActorName(state);
+
+    let targetBlockId: string | null = null;
+    let targetCp: TaskCheckpoint | undefined;
+    for (const blk of chat.blocks) {
+      const found = blk.checkpoints?.find((cp) => cp.id === checkpointId);
+      if (found) {
+        targetBlockId = blk.id;
+        targetCp = found;
+        break;
+      }
+    }
+    if (!targetBlockId || !targetCp) return;
+
+    const restoredNodes = JSON.parse(
+      JSON.stringify(targetCp.snapshot.planNodes)
+    ) as PlanNode[];
+    const cpListAfterRollback = (
+      chat.blocks.find((b) => b.id === targetBlockId)?.checkpoints ?? []
+    );
+    const cpIdx = cpListAfterRollback.findIndex((cp) => cp.id === checkpointId);
+    const trimmedCheckpoints =
+      cpIdx >= 0 ? cpListAfterRollback.slice(0, cpIdx + 1) : cpListAfterRollback;
+
+    const undoBlock: ChatBlock = {
+      id: makeId('blk'),
+      type: 'undo',
+      createdAt: now,
+      text: `已回滚至检查点 #${targetCp.stateHash}（${targetCp.stageName} · ${targetCp.label}），计划节点与关联表单草稿已恢复。`,
+    };
+
+    const nextBlocks = chat.blocks.map((b) => {
+      if (b.id === targetBlockId) {
+        return {
+          ...b,
+          planNodes: restoredNodes,
+          planVersion: targetCp!.snapshot.planVersion,
+          planTitle: targetCp!.snapshot.planTitle ?? b.planTitle,
+          checkpoints: trimmedCheckpoints,
+        };
+      }
+      if (b.uiFlow && targetCp!.snapshot.uiSpecs[b.id]) {
+        return {
+          ...b,
+          uiFlow: JSON.parse(
+            JSON.stringify(targetCp!.snapshot.uiSpecs[b.id])
+          ) as UiFlowSpec,
+        };
+      }
+      return b;
+    });
+
+    const restoredStatus: ChatSession['status'] =
+      targetCp.snapshot.chatStatus === 'thinking' ||
+      targetCp.snapshot.chatStatus === 'streaming'
+        ? 'awaiting_verdict'
+        : targetCp.snapshot.chatStatus;
+
+    const evt: TraceEvent = {
+      id: makeId('evt'),
+      clusterId: chat.clusterId,
+      actorId: state.loggedInUserId,
+      actorName,
+      narrative: `${actorName} 将会话计划回滚至检查点 #${targetCp.stateHash}（${targetCp.stageName}）`,
+      sourceIcon: 'conversation',
+      createdAt: now,
+    };
+
+    commit({
+      ...state,
+      events: [evt, ...state.events],
+      chats: state.chats.map((c) =>
+        c.id === chatId
+          ? {
+              ...c,
+              status: restoredStatus,
+              updatedAt: now,
+              blocks: [...nextBlocks, undoBlock],
+            }
+          : c
+      ),
+    });
+  },
+
+  updateUiFlowFormField(
+    chatId: string,
+    blockId: string,
+    nodeKey: string,
+    fieldName: string,
+    value: string | boolean
+  ) {
+    const now = nowIsoString();
+    const actorName = getActiveActorName(state);
+    const cleanValue =
+      typeof value === 'boolean' ? value : sanitizeUiValue(value).clean;
+
+    let stageToSync: string | undefined;
+    let feedbackLine = '';
+
+    commit({
+      ...state,
+      chats: state.chats.map((c) => {
+        if (c.id !== chatId) return c;
+        const step1 = c.blocks.map((b) => {
+          if (b.id !== blockId || !b.uiFlow) return b;
+          stageToSync = b.uiFlow.stageId;
+          const nextNodes: UiFlowNode[] = b.uiFlow.nodes.map((node) => {
+            if (node.key !== nodeKey || node.component !== 'form.fields') return node;
+            return {
+              ...node,
+              props: {
+                fields: node.props.fields.map((f) => {
+                  if (f.name !== fieldName) return f;
+                  feedbackLine = `界面回流：${f.label} = ${String(cleanValue)}`;
+                  return { ...f, value: cleanValue };
+                }),
+              },
+            };
+          });
+          const ev: UiFlowEvent = {
+            id: makeId('uiev'),
+            uiflowId: b.uiFlow.id,
+            nodeKey,
+            eventKind: 'change',
+            value: `${fieldName}=${String(cleanValue)}`,
+            createdAt: now,
+          };
+          return {
+            ...b,
+            uiFlow: { ...b.uiFlow, nodes: nextNodes },
+            uiEvents: [...(b.uiEvents ?? []), ev],
+          };
+        });
+
+        const step2 = feedbackLine
+          ? step1.map((b) => {
+              if (b.type !== 'plan' || !b.planNodes) return b;
+              const targetIdx = stageToSync
+                ? b.planNodes.findIndex((n) => n.id === stageToSync)
+                : b.planNodes.findIndex((n) => n.status === 'awaiting_user');
+              if (targetIdx === -1) return b;
+              return {
+                ...b,
+                planNodes: b.planNodes.map((n, i) =>
+                  i === targetIdx
+                    ? {
+                        ...n,
+                        updatedBy: actorName,
+                        updatedAt: now,
+                        steps: [
+                          ...n.steps.filter((s) => !s.startsWith(`界面回流：${fieldName}`)).slice(0, 7),
+                          feedbackLine,
+                        ],
+                      }
+                    : n
+                ),
+              };
+            })
+          : step1;
+
+        return { ...c, updatedAt: now, blocks: step2 };
+      }),
+    });
+  },
+
+  updateUiFlowReviewCell(
+    chatId: string,
+    blockId: string,
+    nodeKey: string,
+    rowKey: string,
+    value: string
+  ) {
+    const now = nowIsoString();
+    const actorName = getActiveActorName(state);
+    const cleanValue = sanitizeUiValue(value).clean;
+
+    let stageToSync: string | undefined;
+    let feedbackLine = '';
+
+    commit({
+      ...state,
+      chats: state.chats.map((c) => {
+        if (c.id !== chatId) return c;
+        const step1 = c.blocks.map((b) => {
+          if (b.id !== blockId || !b.uiFlow) return b;
+          stageToSync = b.uiFlow.stageId;
+          let eventLabel = `${rowKey} → ${cleanValue}`;
+          const nextNodes: UiFlowNode[] = b.uiFlow.nodes.map((node) => {
+            if (node.key !== nodeKey || node.component !== 'table.review') return node;
+            return {
+              ...node,
+              props: {
+                rows: node.props.rows.map((r) => {
+                  if (r.key !== rowKey) return r;
+                  const prevVal = r.previous ?? (r.value !== cleanValue ? r.value : undefined);
+                  eventLabel = `${r.label}: ${prevVal ?? r.value} → ${cleanValue}`;
+                  feedbackLine = `界面回流修订「${r.label}」→ ${cleanValue}`;
+                  return {
+                    ...r,
+                    previous: prevVal,
+                    value: cleanValue,
+                  };
+                }),
+              },
+            };
+          });
+          const ev: UiFlowEvent = {
+            id: makeId('uiev'),
+            uiflowId: b.uiFlow.id,
+            nodeKey,
+            eventKind: 'change',
+            value: eventLabel,
+            createdAt: now,
+          };
+          return {
+            ...b,
+            uiFlow: { ...b.uiFlow, nodes: nextNodes },
+            uiEvents: [...(b.uiEvents ?? []), ev],
+          };
+        });
+
+        const step2 = feedbackLine
+          ? step1.map((b) => {
+              if (b.type !== 'plan' || !b.planNodes) return b;
+              const targetIdx = stageToSync
+                ? b.planNodes.findIndex((n) => n.id === stageToSync)
+                : b.planNodes.findIndex((n) => n.status === 'awaiting_user');
+              if (targetIdx === -1) return b;
+              return {
+                ...b,
+                planNodes: b.planNodes.map((n, i) =>
+                  i === targetIdx
+                    ? {
+                        ...n,
+                        updatedBy: actorName,
+                        updatedAt: now,
+                        steps: [...n.steps.slice(0, 7), feedbackLine],
+                      }
+                    : n
+                ),
+              };
+            })
+          : step1;
+
+        return { ...c, updatedAt: now, blocks: step2 };
+      }),
+    });
+  },
+
+  toggleUiFlowChoice(
+    chatId: string,
+    blockId: string,
+    nodeKey: string,
+    optionId: string,
+    isMulti: boolean
+  ) {
+    const now = nowIsoString();
+    const actorName = getActiveActorName(state);
+    let stageToSync: string | undefined;
+    let choiceSummary = '';
+
+    commit({
+      ...state,
+      chats: state.chats.map((c) => {
+        if (c.id !== chatId) return c;
+        const step1 = c.blocks.map((b) => {
+          if (b.id !== blockId || !b.uiFlow) return b;
+          stageToSync = b.uiFlow.stageId;
+          const nextNodes: UiFlowNode[] = b.uiFlow.nodes.map((node) => {
+            if (
+              node.key !== nodeKey ||
+              (node.component !== 'choice.single' && node.component !== 'choice.multi')
+            ) {
+              return node;
+            }
+            const nextSelected = isMulti
+              ? node.props.selectedIds.includes(optionId)
+                ? node.props.selectedIds.filter((id) => id !== optionId)
+                : [...node.props.selectedIds, optionId]
+              : [optionId];
+            choiceSummary = node.props.options
+              .filter((o) => nextSelected.includes(o.id))
+              .map((o) => o.label)
+              .join('、');
+            return {
+              ...node,
+              props: {
+                ...node.props,
+                selectedIds: nextSelected,
+              },
+            };
+          });
+          const ev: UiFlowEvent = {
+            id: makeId('uiev'),
+            uiflowId: b.uiFlow.id,
+            nodeKey,
+            eventKind: 'select',
+            value: choiceSummary || optionId,
+            createdAt: now,
+          };
+          return {
+            ...b,
+            uiFlow: { ...b.uiFlow, nodes: nextNodes },
+            uiEvents: [...(b.uiEvents ?? []), ev],
+          };
+        });
+
+        const step2 = choiceSummary
+          ? step1.map((b) => {
+              if (b.type !== 'plan' || !b.planNodes) return b;
+              const targetIdx = stageToSync
+                ? b.planNodes.findIndex((n) => n.id === stageToSync)
+                : b.planNodes.findIndex((n) => n.status === 'awaiting_user');
+              if (targetIdx === -1) return b;
+              return {
+                ...b,
+                planNodes: b.planNodes.map((n, i) =>
+                  i === targetIdx
+                    ? {
+                        ...n,
+                        updatedBy: actorName,
+                        updatedAt: now,
+                        steps: [
+                          ...n.steps.filter((s) => !s.startsWith('路径选择回流：')).slice(0, 7),
+                          `路径选择回流：${choiceSummary}`,
+                        ],
+                      }
+                    : n
+                ),
+              };
+            })
+          : step1;
+
+        return { ...c, updatedAt: now, blocks: step2 };
+      }),
+    });
+  },
+
+  toggleUiFlowConfirmAck(
+    chatId: string,
+    blockId: string,
+    nodeKey: string,
+    acknowledged: boolean
+  ) {
+    commit({
+      ...state,
+      chats: state.chats.map((c) => {
+        if (c.id !== chatId) return c;
+        return {
+          ...c,
+          blocks: c.blocks.map((b) => {
+            if (b.id !== blockId || !b.uiFlow) return b;
+            return {
+              ...b,
+              uiFlow: {
+                ...b.uiFlow,
+                nodes: b.uiFlow.nodes.map((node) =>
+                  node.key === nodeKey && node.component === 'confirm.write'
+                    ? { ...node, props: { ...node.props, acknowledged } }
+                    : node
+                ),
+              },
+            };
+          }),
+        };
+      }),
+    });
+  },
+
+  cancelUiFlow(chatId: string, blockId: string, nodeKey: string) {
+    const now = nowIsoString();
+    commit({
+      ...state,
+      chats: state.chats.map((c) => {
+        if (c.id !== chatId) return c;
+        const nextBlocks = c.blocks.map((b) => {
+          if (b.id !== blockId || !b.uiFlow) return b;
+          const ev: UiFlowEvent = {
+            id: makeId('uiev'),
+            uiflowId: b.uiFlow.id,
+            nodeKey,
+            eventKind: 'cancel',
+            value: '暂不写入（保留草稿）',
+            createdAt: now,
+          };
+          return {
+            ...b,
+            uiFlow: { ...b.uiFlow, status: 'abandoned' as const },
+            uiEvents: [...(b.uiEvents ?? []), ev],
+          };
+        });
+        const cancelResult: ChatBlock = {
+          id: makeId('blk'),
+          type: 'result',
+          createdAt: now,
+          resultStatus: 'skipped',
+          resultTitle: '已暂缓写入：保留交互草稿',
+          resultDetail: '未向事实库或 Cluster 写入任何变更，你可以继续修改或回滚检查点。',
+        };
+        return {
+          ...c,
+          updatedAt: now,
+          blocks: [...nextBlocks, cancelResult],
+        };
+      }),
+    });
+  },
+
+  submitUiFlowConfirm(chatId: string, blockId: string, nodeKey: string) {
+    const chat = state.chats.find((c) => c.id === chatId);
+    if (!chat) return;
+    const block = chat.blocks.find((b) => b.id === blockId);
+    if (!block?.uiFlow) return;
+
+    const now = nowIsoString();
+    const actorName = getActiveActorName(state);
+    const visibleIds = new Set(state.items.map((i) => i.id));
+    const validated = validateAndNormalizeUiFlowSpec(block.uiFlow, visibleIds);
+    const confirmNode = validated.nodes.find(
+      (n) => n.key === nodeKey && n.component === 'confirm.write'
+    );
+
+    // If D2 guard stripped invalid confirm args, store the degraded spec cleanly and abort write
+    if (!confirmNode || confirmNode.component !== 'confirm.write') {
+      commit({
+        ...state,
+        chats: state.chats.map((c) =>
+          c.id !== chatId
+            ? c
+            : {
+                ...c,
+                blocks: c.blocks.map((b) =>
+                  b.id === blockId ? { ...b, uiFlow: validated } : b
+                ),
+              }
+        ),
+      });
+      return;
+    }
+
+    const reviewNode = validated.nodes.find((n) => n.component === 'table.review');
+    const editedSummary =
+      reviewNode && reviewNode.component === 'table.review'
+        ? reviewNode.props.rows.map((r) => `${r.label}：${r.value}`).join('；')
+        : confirmNode.props.proposals.map((p) => p.label).join('；');
+
+    const firstConfirm = confirmNode.props.proposals[0];
+    const propId = makeId('prop');
+    const newProp: Proposal = {
+      id: propId,
+      type:
+        firstConfirm.kind === 'cluster_definition'
+          ? 'definition'
+          : firstConfirm.kind === 'meta_rename'
+          ? 'rename'
+          : 'tag',
+      typeLabel: '界面确认写入',
+      title: `写前确认提交：${firstConfirm.label}`,
+      reason: `经由目录化界面审阅并确认 Diff 后生成（${editedSummary.slice(0, 80)}）。`,
+      impactScope: `作用域 ${chat.clusterId ?? firstConfirm.arg}`,
+      targetClusterId: chat.clusterId,
+      targetItemId: state.items.some((i) => i.id === firstConfirm.arg)
+        ? firstConfirm.arg
+        : undefined,
+      proposedValue: firstConfirm.after,
+      status: 'pending',
+      createdAt: now,
+    };
+
+    const nextBlocks = chat.blocks.map((b) => {
+      if (b.id === blockId && b.uiFlow) {
+        const ev: UiFlowEvent = {
+          id: makeId('uiev'),
+          uiflowId: validated.id,
+          nodeKey,
+          eventKind: 'confirm',
+          value: editedSummary,
+          createdAt: now,
+        };
+        return {
+          ...b,
+          uiFlow: {
+            ...validated,
+            status: 'done' as const,
+            nodes: validated.nodes.map((n) =>
+              n.key === nodeKey && n.component === 'confirm.write'
+                ? { ...n, props: { ...n.props, submitted: true, acknowledged: true } }
+                : n
+            ),
+          },
+          uiEvents: [...(b.uiEvents ?? []), ev],
+        };
+      }
+      if (b.type === 'plan' && b.planNodes) {
+        const confirmStage =
+          b.planNodes.find((n) => n.kind === 'confirm') ??
+          b.planNodes[b.planNodes.length - 1];
+        const cp = confirmStage
+          ? createTaskCheckpoint({
+              chatId,
+              planBlockId: b.id,
+              stageId: confirmStage.id,
+              stageName: confirmStage.name,
+              reversible: confirmStage.reversible !== false,
+              label: '界面写前确认快照',
+              planNodes: b.planNodes,
+              planVersion: b.planVersion ?? 1,
+              planTitle: b.planTitle,
+              blocks: chat.blocks,
+              chatStatus: chat.status,
+            })
+          : undefined;
+        return {
+          ...b,
+          planNodes: b.planNodes.map((n) =>
+            n.id === confirmStage?.id || n.status === 'awaiting_user'
+              ? {
+                  ...n,
+                  status: 'done' as const,
+                  acceptanceChecked: true,
+                  updatedBy: actorName,
+                  updatedAt: now,
+                }
+              : n
+          ),
+          checkpoints: cp ? [...(b.checkpoints ?? []), cp] : b.checkpoints,
+        };
+      }
+      return b;
+    });
+
+    const proposalBlock: ChatBlock = {
+      id: makeId('blk'),
+      type: 'proposal',
+      createdAt: now,
+      proposalId: propId,
+    };
+
+    const evt: TraceEvent = {
+      id: makeId('evt'),
+      clusterId: chat.clusterId,
+      actorId: state.loggedInUserId,
+      actorName,
+      narrative: `${actorName} 完成界面写前确认并提交提案「${newProp.title}」`,
+      sourceIcon: 'decision',
+      createdAt: now,
+    };
+
+    commit({
+      ...state,
+      proposals: [newProp, ...state.proposals],
+      events: [evt, ...state.events],
+      chats: state.chats.map((c) =>
+        c.id === chatId
+          ? {
+              ...c,
+              status: 'awaiting_verdict',
+              updatedAt: now,
+              blocks: [...nextBlocks, proposalBlock],
+            }
+          : c
+      ),
+    });
+  },
+
+  triggerCheckInBlock(chatId: string) {
+    const chat = state.chats.find((c) => c.id === chatId);
+    if (!chat || chat.status === 'thinking' || chat.status === 'streaming') return;
+
+    // Avoid duplicating an unresolved check-in card
+    const hasUnresolvedCheckIn = chat.blocks.some(
+      (b) =>
+        b.noteCheckIn &&
+        b.uiFlow?.nodes[0]?.component === 'callout.note' &&
+        !b.uiFlow.nodes[0].props.resolvedAction
+    );
+    if (hasUnresolvedCheckIn) return;
+
+    const now = nowIsoString();
+    const latestPlan = [...chat.blocks].reverse().find((b) => b.type === 'plan');
+    const pendingStages =
+      latestPlan?.planNodes?.filter((n) => n.status !== 'done').length ?? 0;
+    const pendingProposalsCount = chat.blocks.filter(
+      (b) =>
+        b.type === 'proposal' &&
+        b.proposalId &&
+        state.proposals.some((p) => p.id === b.proposalId && p.status === 'pending')
+    ).length;
+
+    const noteText =
+      pendingProposalsCount > 0 || pendingStages > 0
+        ? `当前对话尚有 ${pendingStages} 个待推进阶段与 ${pendingProposalsCount} 条待裁决提案。你可以选择继续推进、先审阅计划图，或暂停本轮提醒。`
+        : '当前会话已静置一段时间。需要我继续围绕当前边界补充核对，还是先审阅计划进度或暂停提醒？';
+
+    const noteSpec = validateAndNormalizeUiFlowSpec({
+      id: makeId('checkin'),
+      title: '可选进度提醒',
+      status: 'active',
+      nodes: [
+        {
+          key: 'checkin_note',
+          intent: 'note',
+          component: 'callout.note',
+          props: {
+            text: noteText,
+            tone: 'checkin',
+            actions: [
+              { id: 'continue', label: '继续' },
+              { id: 'review', label: '先审阅' },
+              { id: 'stop', label: '停止' },
+            ],
+          },
+        },
+      ],
+    });
+
+    const noteBlock: ChatBlock = {
+      id: makeId('blk'),
+      type: 'note',
+      createdAt: now,
+      noteCheckIn: true,
+      uiFlow: noteSpec,
+    };
+
+    commit({
+      ...state,
+      chats: state.chats.map((c) =>
+        c.id === chatId ? { ...c, blocks: [...c.blocks, noteBlock] } : c
+      ),
+    });
+  },
+
+  handleCheckInAction(
+    chatId: string,
+    blockId: string,
+    action: 'continue' | 'review' | 'stop'
+  ) {
+    const now = nowIsoString();
+    commit({
+      ...state,
+      chats: state.chats.map((c) => {
+        if (c.id !== chatId) return c;
+        let nextBlocks = c.blocks.map((b) => {
+          if (b.id !== blockId || !b.uiFlow) return b;
+          return {
+            ...b,
+            uiFlow: {
+              ...b.uiFlow,
+              status: 'done' as const,
+              nodes: b.uiFlow.nodes.map((node) =>
+                node.component === 'callout.note'
+                  ? {
+                      ...node,
+                      props: {
+                        ...node.props,
+                        resolvedAction: action,
+                      },
+                    }
+                  : node
+              ),
+            },
+          };
+        });
+
+        if (action === 'continue') {
+          nextBlocks = nextBlocks.map((b) => {
+            if (b.type !== 'plan' || !b.planNodes) return b;
+            let promoted = false;
+            return {
+              ...b,
+              planNodes: b.planNodes.map((n) => {
+                if (!promoted && n.status === 'pending') {
+                  promoted = true;
+                  return { ...n, status: 'awaiting_user' as const };
+                }
+                return n;
+              }),
+            };
+          });
+        }
+
+        return {
+          ...c,
+          updatedAt: action === 'continue' ? now : c.updatedAt,
+          blocks: nextBlocks,
+        };
+      }),
     });
   },
 

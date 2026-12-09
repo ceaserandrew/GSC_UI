@@ -9,6 +9,7 @@ import {
   EyeOff,
   Globe,
   Languages,
+  Layers,
   Lock,
   PanelRight,
   Plus,
@@ -553,26 +554,29 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
               <section className="cf-card p-5 space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div className="flex items-center gap-3.5 min-w-0">
-                    <ProviderLogo
-                      id={isCustomApiMode ? savedProviderMeta.id : 'deepseek'}
-                      size={36}
-                    />
+                    {isCustomApiMode ? (
+                      <ProviderLogo id={savedProviderMeta.id} size={36} />
+                    ) : (
+                      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] border border-[var(--gsc-border)] bg-[var(--cf-orange-soft)] text-[var(--cf-orange)]">
+                        <Layers className="h-4.5 w-4.5" strokeWidth={2.2} />
+                      </div>
+                    )}
                     <div className="space-y-0.5 min-w-0">
                       <div className="text-[12px] text-[var(--gsc-ink-muted)]">
                         {isCustomApiMode
                           ? '当前使用自定义外部 API 路由'
-                          : '默认托管模型引擎 · DeepSeek 三挡位'}
+                          : '默认内置挡位（Default） · Fast / Heavy / MAX'}
                       </div>
                       <div className="text-[15px] font-semibold text-[var(--gsc-ink-primary)] truncate">
                         {isCustomApiMode
                           ? `${savedProviderMeta.label} · ${s.modelName}`
-                          : `DeepSeek ${
+                          : `Default · ${
                               activeTier === 'fast'
                                 ? 'Fast'
                                 : activeTier === 'max'
                                 ? 'MAX'
                                 : 'Heavy'
-                            } · ${s.modelName}`}
+                            }`}
                       </div>
                     </div>
                   </div>
@@ -607,7 +611,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                         type="button"
                         onClick={() => {
                           gscActions.selectModelTier(tier.id);
-                          flashSaved(`已切换至 DeepSeek ${tier.label} 挡位`);
+                          flashSaved(`已切换至 Default · ${tier.label} 挡位`);
                         }}
                         className={`rounded-[10px] border p-3.5 text-left transition-all cursor-pointer ${
                           active
@@ -1279,6 +1283,61 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                       flashSaved();
                     }}
                   />
+                </div>
+              </section>
+
+              <section className="cf-card p-6 space-y-2">
+                <h2 className="text-[16px] font-semibold pb-2">
+                  {t.settings.preferences.checkInHeading}
+                </h2>
+                <div className="divide-y divide-[var(--gsc-border)]">
+                  <ToggleRow
+                    title={t.settings.preferences.checkInEnabled}
+                    description={t.settings.preferences.checkInEnabledHint}
+                    checked={Boolean(s.checkInEnabled)}
+                    onToggle={() => {
+                      gscActions.updateSettings({
+                        checkInEnabled: !s.checkInEnabled,
+                      });
+                      flashSaved();
+                    }}
+                  />
+
+                  <div className="flex flex-wrap min-h-[44px] items-center justify-between gap-4 py-3">
+                    <div className="space-y-0.5 min-w-0">
+                      <div className="text-[14px] font-medium text-[var(--gsc-ink-primary)]">
+                        {t.settings.preferences.checkInInterval}
+                      </div>
+                      <div className="text-[12px] text-[var(--gsc-ink-muted)]">
+                        {t.settings.preferences.checkInIntervalHint}
+                      </div>
+                    </div>
+                    <div
+                      className={`inline-flex rounded-[6px] border border-[var(--gsc-border)] bg-[var(--gsc-surface-muted)] p-0.5 shrink-0 ${
+                        !s.checkInEnabled ? 'opacity-50' : ''
+                      }`}
+                      style={{ boxShadow: 'var(--gsc-well-inset)' }}
+                    >
+                      {([15, 30, 60] as const).map((mins) => (
+                        <button
+                          key={mins}
+                          type="button"
+                          disabled={!s.checkInEnabled}
+                          onClick={() => {
+                            gscActions.updateSettings({ checkInIntervalMinutes: mins });
+                            flashSaved();
+                          }}
+                          className={`px-3 h-7 rounded-[4px] font-mono-tabular text-[12px] cursor-pointer disabled:cursor-not-allowed transition-all duration-75 ${
+                            (s.checkInIntervalMinutes ?? 30) === mins
+                              ? 'bg-[var(--cf-orange)] text-white font-medium shadow-[var(--shadow-btn-primary)]'
+                              : 'text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)]'
+                          }`}
+                        >
+                          {mins} {t.settings.preferences.checkInMinutes}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
                 </div>
               </section>
             </div>

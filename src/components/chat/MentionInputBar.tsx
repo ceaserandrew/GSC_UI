@@ -1068,38 +1068,8 @@ export const MentionInputBar: React.FC<MentionInputBarProps> = ({
                 </div>
               ) : (
                 <div className="flex items-center gap-2 min-w-0">
-                  <button
-                    type="button"
-                    onClick={handleToggleAtButton}
-                    className={`inline-flex items-center gap-1 rounded-[8px] px-2 h-7 text-[12px] whitespace-nowrap shrink-0 transition-colors cursor-pointer border ${
-                      isOpen
-                        ? 'bg-[var(--gsc-surface-muted)] border-[var(--gsc-border)] text-[var(--gsc-tau)]'
-                        : 'border-transparent text-[var(--gsc-ink-muted)] hover:bg-[var(--gsc-surface-muted)] hover:text-[var(--gsc-ink-primary)]'
-                    }`}
-                    title="键入 @ 引用 Cluster、材料、对象、提案或伴灵"
-                    aria-label="插入 @ 引用"
-                  >
-                    <AtSign className="h-3.5 w-3.5" strokeWidth={1.6} />
-                    <span>引用</span>
-                  </button>
-                  {hashCommands.length > 0 && (
-                    <button
-                      type="button"
-                      onClick={handleToggleHashButton}
-                      className={`inline-flex items-center gap-1 rounded-[8px] px-2 h-7 text-[12px] whitespace-nowrap shrink-0 transition-colors cursor-pointer border ${
-                        isHashOpen
-                          ? 'bg-[var(--cf-orange-soft)] border-[var(--cf-orange)]/45 text-[var(--cf-orange)]'
-                          : 'border-transparent text-[var(--gsc-ink-muted)] hover:bg-[var(--gsc-surface-muted)] hover:text-[var(--gsc-ink-primary)]'
-                      }`}
-                      title="点击或键入 # 触发快捷功能与工作流"
-                      aria-label="触发 # 功能"
-                    >
-                      <Hash className="h-3.5 w-3.5" strokeWidth={1.8} />
-                      <span>功能</span>
-                    </button>
-                  )}
                   {hintText && (
-                    <span className="hidden sm:inline text-[11px] text-[var(--gsc-ink-muted)] truncate">
+                    <span className="hidden sm:inline text-[11.5px] text-[var(--gsc-ink-muted)] truncate">
                       {hintText}
                     </span>
                   )}

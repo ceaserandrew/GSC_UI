@@ -8,6 +8,7 @@ import {
   FilePlus2,
   FolderGit2,
   FolderPlus,
+  GitBranch,
   IdCard,
   Palette,
   Plus,
@@ -103,6 +104,11 @@ const PROPOSAL_KIND_META: Record<
     short: '画像',
     icon: IdCard,
     toneClass: 'text-[var(--gsc-tau)] bg-[var(--gsc-tau-soft)] border-[var(--gsc-tau)]/25',
+  },
+  plan_patch: {
+    short: '计划',
+    icon: GitBranch,
+    toneClass: 'text-[var(--cf-blue)] bg-[var(--cf-blue-soft)] border-[var(--cf-blue)]/25',
   },
 };
 
@@ -359,6 +365,7 @@ export const OverviewPage: React.FC = () => {
       tag: 0,
       style: 0,
       portrait: 0,
+      plan_patch: 0,
     };
     analytics.pendingProposals.forEach((p) => {
       counts[p.type] = (counts[p.type] ?? 0) + 1;

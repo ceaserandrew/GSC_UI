@@ -13,12 +13,12 @@
   --gsc-border-strong: rgba(15, 23, 42, 0.16);
   --gsc-border-subtle: rgba(15, 23, 42, 0.055);
 
-  /* Action & Semantic Accents (10% Accent Budget) */
-  --cf-orange: #f38020;
-  --cf-orange-hover: #e06d0e;
-  --cf-orange-soft: rgba(243, 128, 32, 0.11);
-  --cf-orange-glow: rgba(243, 128, 32, 0.16);
-  --cf-stage-wash: rgba(243, 128, 32, 0.032);
+  /* Action & Semantic Accents (10% Accent Budget · Cool Sapphire & Indigo) */
+  --cf-orange: #0285ff;
+  --cf-orange-hover: #006fe6;
+  --cf-orange-soft: rgba(2, 133, 255, 0.11);
+  --cf-orange-glow: rgba(2, 133, 255, 0.16);
+  --cf-stage-wash: rgba(2, 133, 255, 0.032);
   --cf-blue: #0051c3;
   --cf-blue-hover: #003d99;
   --cf-blue-soft: rgba(0, 81, 195, 0.09);
@@ -27,13 +27,13 @@
   --gsc-tau: #e35d94;
   --gsc-tau-soft: rgba(227, 93, 148, 0.11);
   --gsc-tau-hover: #cc4a80;
-  --gsc-gamma: #f5a600;
+  --gsc-gamma: #4f46e5;
 
   /* Semantic Status */
   --gsc-emerald: #059669;
   --gsc-emerald-soft: rgba(5, 150, 105, 0.1);
-  --gsc-amber: #d97706;
-  --gsc-amber-soft: rgba(217, 119, 6, 0.11);
+  --gsc-amber: #4f46e5;
+  --gsc-amber-soft: rgba(79, 70, 229, 0.11);
   --gsc-crimson: #dc2626;
   --gsc-crimson-soft: rgba(220, 38, 38, 0.1);
 
@@ -75,8 +75,8 @@
   --shadow-card: 0 1px 2px rgba(15, 23, 42, 0.035), 0 4px 12px -4px rgba(15, 23, 42, 0.025);
   --shadow-card-hover: 0 4px 12px rgba(15, 23, 42, 0.06), 0 12px 24px -6px rgba(15, 23, 42, 0.05);
   --shadow-card-press: 0 0 0 1px rgba(15, 23, 42, 0.06), inset 0 1px 2px rgba(15, 23, 42, 0.05);
-  --shadow-btn-primary: 0 1px 2px rgba(243, 128, 32, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.28);
-  --shadow-btn-primary-press: inset 0 1.5px 3px rgba(124, 45, 18, 0.24);
+  --shadow-btn-primary: 0 1px 2px rgba(2, 133, 255, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+  --shadow-btn-primary-press: inset 0 1.5px 3px rgba(0, 62, 138, 0.28);
   --shadow-btn-tau: 0 1px 2px rgba(227, 93, 148, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.26);
   --shadow-btn-tau-press: inset 0 1.5px 3px rgba(131, 24, 67, 0.24);
   --shadow-btn-secondary: 0 1px 2px rgba(15, 23, 42, 0.04), inset 0 1px 0 rgba(255, 255, 255, 0.85);
@@ -100,10 +100,10 @@
   --gsc-border-subtle: rgba(255, 255, 255, 0.045);
 
   /* Matte Dark Accents */
-  --cf-orange: #f59445;
-  --cf-orange-hover: #f38020;
-  --cf-orange-soft: rgba(245, 148, 69, 0.14);
-  --cf-orange-glow: rgba(245, 148, 69, 0.18);
+  --cf-orange: #3898ff;
+  --cf-orange-hover: #1a82ff;
+  --cf-orange-soft: rgba(56, 152, 255, 0.14);
+  --cf-orange-glow: rgba(56, 152, 255, 0.2);
   --cf-stage-wash: rgba(255, 255, 255, 0.022);
   --cf-blue: #79a8e8;
   --cf-blue-hover: #9bc0f0;
@@ -113,11 +113,11 @@
   --gsc-tau: #e57da8;
   --gsc-tau-soft: rgba(229, 125, 168, 0.14);
   --gsc-tau-hover: #ee92b8;
-  --gsc-gamma: #e3b95c;
+  --gsc-gamma: #818cf8;
   --gsc-emerald: #5ab88c;
   --gsc-emerald-soft: rgba(90, 184, 140, 0.13);
-  --gsc-amber: #e2a94b;
-  --gsc-amber-soft: rgba(226, 169, 75, 0.14);
+  --gsc-amber: #818cf8;
+  --gsc-amber-soft: rgba(129, 140, 248, 0.14);
   --gsc-crimson: #e05d5d;
   --gsc-crimson-soft: rgba(224, 93, 93, 0.14);
 

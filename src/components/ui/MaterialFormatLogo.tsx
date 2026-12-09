@@ -314,12 +314,12 @@ export const MaterialFormatLogo: React.FC<MaterialFormatLogoProps> = ({
           className={`shrink-0 ${className}`}
           aria-hidden="true"
         >
-          <rect x="4" y="4" width="32" height="32" rx="6" fill="#FEF3C7" stroke="#F59E0B" strokeWidth="1.3" />
+          <rect x="4" y="4" width="32" height="32" rx="6" fill="#EEF2FF" stroke="#818CF8" strokeWidth="1.3" />
           <text
             x="20"
             y="24.5"
             textAnchor="middle"
-            fill="#B45309"
+            fill="#4338CA"
             fontSize="15"
             fontWeight="800"
             fontFamily="JetBrains Mono, monospace"
@@ -339,11 +339,11 @@ export const MaterialFormatLogo: React.FC<MaterialFormatLogoProps> = ({
           className={`shrink-0 ${className}`}
           aria-hidden="true"
         >
-          <rect x="4" y="4" width="32" height="32" rx="6" fill="#FFF7ED" stroke="#FB923C" strokeWidth="1.3" />
-          <path d="M12 28 20 11l8 17H12Z" stroke="#EA580C" strokeWidth="2" strokeLinejoin="round" />
-          <circle cx="20" cy="11" r="2.2" fill="#EA580C" />
-          <circle cx="12" cy="28" r="2.2" fill="#EA580C" />
-          <circle cx="28" cy="28" r="2.2" fill="#EA580C" />
+          <rect x="4" y="4" width="32" height="32" rx="6" fill="#EFF6FF" stroke="#60A5FA" strokeWidth="1.3" />
+          <path d="M12 28 20 11l8 17H12Z" stroke="#0285FF" strokeWidth="2" strokeLinejoin="round" />
+          <circle cx="20" cy="11" r="2.2" fill="#0285FF" />
+          <circle cx="12" cy="28" r="2.2" fill="#0285FF" />
+          <circle cx="28" cy="28" r="2.2" fill="#0285FF" />
         </svg>
       );
 
@@ -373,9 +373,9 @@ export const MaterialFormatLogo: React.FC<MaterialFormatLogoProps> = ({
           className={`shrink-0 ${className}`}
           aria-hidden="true"
         >
-          <rect x="4" y="4" width="32" height="32" rx="7" fill="#FFF7ED" stroke="#FDBA74" strokeWidth="1.3" />
-          <path d="M20 9 30 14.5v11L20 31l-10-5.5v-11L20 9Z" stroke="#EA580C" strokeWidth="1.8" strokeLinejoin="round" />
-          <path d="M20 20v11M20 20l10-5.5M20 20 10 14.5" stroke="#EA580C" strokeWidth="1.6" />
+          <rect x="4" y="4" width="32" height="32" rx="7" fill="#EEF2FF" stroke="#818CF8" strokeWidth="1.3" />
+          <path d="M20 9 30 14.5v11L20 31l-10-5.5v-11L20 9Z" stroke="#4F46E5" strokeWidth="1.8" strokeLinejoin="round" />
+          <path d="M20 20v11M20 20l10-5.5M20 20 10 14.5" stroke="#4F46E5" strokeWidth="1.6" />
         </svg>
       );
 

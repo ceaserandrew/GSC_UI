@@ -120,6 +120,12 @@ export interface LocaleStrings {
       expandPlanHint: string;
       narrowCollapse: string;
       narrowCollapseHint: string;
+      checkInHeading: string;
+      checkInEnabled: string;
+      checkInEnabledHint: string;
+      checkInInterval: string;
+      checkInIntervalHint: string;
+      checkInMinutes: string;
     };
     account: {
       heading: string;
@@ -290,6 +296,13 @@ const ZH_CN: LocaleStrings = {
       expandPlanHint: '进入对话时直接展开 ≤ 5 步执行清单，便于检查每步来源与撤销。',
       narrowCollapse: '在 1280px 窄屏自动收起 Cluster 左栏',
       narrowCollapseHint: '优先保障中间“理解与能力问题”区不低于 560pt 阅读宽度。',
+      checkInHeading: '可选进度提醒（混合主动 Check-in）',
+      checkInEnabled: '开启长时间无操作轻提示（默认关闭）',
+      checkInEnabledHint:
+        '仅当对话停留在待确认或推进中且长时间无任何键盘/点击操作时弹出「继续 / 先审阅 / 停止」提醒卡片，绝不自动写入事实库。',
+      checkInInterval: '无操作触发间隔',
+      checkInIntervalHint: '设置连续无交互多长时间后在对话流末尾轻提示一次',
+      checkInMinutes: '分钟',
     },
     account: {
       heading: '账户与伴灵',
@@ -437,6 +450,16 @@ const ZH_TW: LocaleStrings = {
       densityComfortable: '標準 14px',
       densitySpacious: '舒展 15px',
     },
+    preferences: {
+      ...ZH_CN.settings.preferences,
+      checkInHeading: '可選進度提醒（混合主動 Check-in）',
+      checkInEnabled: '開啟長時間無操作輕提示（預設關閉）',
+      checkInEnabledHint:
+        '僅當對話停留在待確認或推進中且長時間無鍵盤/點擊操作時彈出「繼續 / 先審閱 / 停止」提醒卡片，絕不自動寫入事實庫。',
+      checkInInterval: '無操作觸發間隔',
+      checkInIntervalHint: '設定連續無互動多久後於對話流末尾輕提示一次',
+      checkInMinutes: '分鐘',
+    },
   },
 };
 
@@ -572,6 +595,13 @@ const EN_US: LocaleStrings = {
       narrowCollapse: 'Auto-Collapse Left Cluster Column on Narrow Screens',
       narrowCollapseHint:
         'Prioritize at least 560pt reading width for central Consensus & Question cards.',
+      checkInHeading: 'Optional Progress Check-in (Mixed-Initiative)',
+      checkInEnabled: 'Enable Inactivity Check-in Note (Default OFF)',
+      checkInEnabledHint:
+        'Shows a lightweight Continue / Review / Stop card only after sustained inactivity; never auto-writes to your library.',
+      checkInInterval: 'Inactivity Interval',
+      checkInIntervalHint: 'Idle duration before displaying a gentle check-in note in chat',
+      checkInMinutes: 'min',
     },
     account: {
       heading: 'Account & Companion Spirits',

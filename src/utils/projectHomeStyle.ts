@@ -96,11 +96,11 @@ export const ACCENT_META: Record<
   },
   amber: {
     id: 'amber',
-    label: 'Cloudflare 橙',
-    lightColor: '#F38020',
-    darkColor: '#FB923C',
-    lightSoft: '#FFF7ED',
-    darkSoft: '#26180C',
+    label: '极光蓝',
+    lightColor: '#0285FF',
+    darkColor: '#3898FF',
+    lightSoft: '#EFF6FF',
+    darkSoft: '#101E33',
   },
   slate: {
     id: 'slate',

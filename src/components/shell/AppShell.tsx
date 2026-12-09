@@ -170,6 +170,41 @@ export const AppShell: React.FC<AppShellProps> = ({
     return () => el.removeEventListener('scroll', onScroll);
   }, []);
 
+  // V3.3 Optional Mixed-Initiative Check-in Inactivity Timer (Default OFF)
+  useEffect(() => {
+    if (!store.settings.checkInEnabled || currentBase !== '/chat') return;
+    const targetChatId =
+      currentParamId && store.chats.some((c) => c.id === currentParamId)
+        ? currentParamId
+        : store.chats[0]?.id;
+    if (!targetChatId) return;
+
+    const intervalMs = (store.settings.checkInIntervalMinutes ?? 30) * 60_000;
+    let timerId: number | undefined;
+
+    const resetTimer = () => {
+      if (timerId !== undefined) window.clearTimeout(timerId);
+      timerId = window.setTimeout(() => {
+        gscActions.triggerCheckInBlock(targetChatId);
+      }, intervalMs);
+    };
+
+    resetTimer();
+    const events: Array<keyof WindowEventMap> = ['pointerdown', 'keydown', 'wheel', 'input'];
+    events.forEach((ev) => window.addEventListener(ev, resetTimer, { passive: true }));
+
+    return () => {
+      if (timerId !== undefined) window.clearTimeout(timerId);
+      events.forEach((ev) => window.removeEventListener(ev, resetTimer));
+    };
+  }, [
+    store.settings.checkInEnabled,
+    store.settings.checkInIntervalMinutes,
+    currentBase,
+    currentParamId,
+    store.chats,
+  ]);
+
   const currentUser =
     store.users.find((u) => u.id === store.loggedInUserId) ?? store.users[0];
   const isInSettings = SETTINGS_BASES.has(currentBase);
@@ -243,7 +278,7 @@ export const AppShell: React.FC<AppShellProps> = ({
 
   const currentPlan = store.subscription?.plan ?? 'free';
   const planDisplayLabel =
-    currentPlan === 'pro' ? 'Pro' : currentPlan === 'plus' ? 'Plus' : 'Free';
+    currentPlan === 'pro' ? 'Pro' : currentPlan === 'plus' ? 'Plus' : '升级 Plus';
 
   return (
     <div className="flex h-screen w-full overflow-hidden bg-[var(--gsc-rail)] text-[var(--gsc-ink-primary)]">
@@ -543,7 +578,7 @@ export const AppShell: React.FC<AppShellProps> = ({
                       : `当前方案：${planDisplayLabel} · 查看额度与账单`
                   }
                 >
-                  {currentPlan === 'free' ? 'Free · 升级' : planDisplayLabel}
+                  {planDisplayLabel}
                 </button>
                 <button
                   type="button"

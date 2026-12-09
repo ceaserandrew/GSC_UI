@@ -85,12 +85,12 @@ const BENTO_THEMES = [
 
 const COLLAGE_SOURCE_TILES = [
   { label: 'Notion', bg: '#1D4ED8', fg: '#FFFFFF', sub: '文档库' },
-  { label: '飞书纪要', bg: '#F59E0B', fg: '#18181B', sub: '会议流' },
+  { label: '飞书纪要', bg: '#0284C7', fg: '#FFFFFF', sub: '会议流' },
   { label: 'Markdown', bg: '#10B981', fg: '#FFFFFF', sub: '研究笔记' },
   { label: 'PDF 报告', bg: '#F4F4F5', fg: '#18181B', sub: '实证文件' },
   { label: 'GitHub', bg: '#18181B', fg: '#FFFFFF', sub: 'RFC' },
   { label: 'CSV 测算', bg: '#FB7185', fg: '#FFFFFF', sub: 'BOM' },
-  { label: 'MCP 接入', bg: '#EA580C', fg: '#FFFFFF', sub: 'Agent' },
+  { label: 'MCP 接入', bg: '#4F46E5', fg: '#FFFFFF', sub: 'Agent' },
   { label: '网页剪藏', bg: '#FFFFFF', fg: '#18181B', sub: 'Clipper' },
   { label: '能力问题', bg: '#DC2626', fg: '#FFFFFF', sub: 'CQ' },
 ];
@@ -194,7 +194,7 @@ export const ClusterBentoWall: React.FC<ClusterBentoWallProps> = ({
               {[
                 { icon: FileText, label: '资料', color: '#64748B' },
                 { icon: BookOpen, label: '概念', color: '#E11D48' },
-                { icon: Sparkles, label: '提案', color: '#F59E0B' },
+                { icon: Sparkles, label: '提案', color: '#4F46E5' },
                 { icon: GitBranch, label: '架构', color: '#2563EB' },
                 { icon: Compass, label: '简报', color: '#059669' },
               ].map((tool) => {
@@ -311,7 +311,7 @@ export const ClusterBentoWall: React.FC<ClusterBentoWallProps> = ({
             {/* Fanned Colored Source Cards Behind */}
             <div className="relative w-full max-w-[238px] h-[116px] flex items-end justify-center">
               <div className="absolute top-0 left-5 right-5 h-10 rounded-t-[11px] bg-[#E11D48] -rotate-[4deg] shadow-sm transition-transform duration-300 group-hover:-translate-y-1" />
-              <div className="absolute top-2 left-3 right-3 h-10 rounded-t-[11px] bg-[#FB923C] rotate-[2deg] shadow-sm transition-transform duration-300 group-hover:-translate-y-0.5" />
+              <div className="absolute top-2 left-3 right-3 h-10 rounded-t-[11px] bg-[#0285FF] rotate-[2deg] shadow-sm transition-transform duration-300 group-hover:-translate-y-0.5" />
               <div className="absolute top-4 left-2 right-2 h-10 rounded-t-[11px] bg-[#F8FAFC] border border-black/10 shadow-sm" />
 
               {/* Dark Obsidian Foreground Card */}

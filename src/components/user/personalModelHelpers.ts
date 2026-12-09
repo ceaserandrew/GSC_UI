@@ -30,7 +30,7 @@ export const PERSONAL_TOPIC_CATEGORIES: TopicCategoryMeta[] = [
     label: '当前目标',
     english: 'Goals',
     subtitle: '正在推进的产品路线、方法论沉淀与长期方向',
-    accentHex: '#d97706',
+    accentHex: '#4f46e5',
   },
   {
     id: 'preferences',
@@ -112,7 +112,7 @@ export const SPATIAL_CLUSTER_BOXES: SpatialClusterBox[] = [
     y: 56,
     w: 604,
     h: 372,
-    accent: '#d97706',
+    accent: '#4f46e5',
   },
   {
     id: 'preferences',

@@ -157,7 +157,7 @@ export function projectClusterRepoTree(
     meetings: {
       name: 'meetings',
       pathLabel: 'meetings/',
-      tintColor: '#F59E0B',
+      tintColor: '#6366F1',
       description: '周会纪要、路线争议对话与评审记录',
     },
     data: {
@@ -246,7 +246,7 @@ export function projectClusterRepoTree(
         id: 'decisions',
         name: 'decisions',
         pathLabel: 'decisions/',
-        tintColor: '#F59445',
+        tintColor: '#0285FF',
         description: '已沉淀结构化决策与概念索引',
         files: clusterObjects.map((obj) => {
           const { format, badgeLabel } = resolveMaterialFormat(obj);

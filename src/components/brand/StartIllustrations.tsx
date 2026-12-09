@@ -228,9 +228,9 @@ export const CompassIllustration: React.FC<IllustrationProps> = ({
   isDark,
   className = '',
 }) => {
-  const stroke = isDark ? '#C5B282' : '#B45309';
-  const muted = isDark ? 'rgba(197, 178, 130, 0.4)' : 'rgba(180, 83, 9, 0.34)';
-  const wash = isDark ? 'rgba(197, 178, 130, 0.09)' : 'rgba(180, 83, 9, 0.07)';
+  const stroke = isDark ? '#7CC0FF' : '#0285FF';
+  const muted = isDark ? 'rgba(124, 192, 255, 0.42)' : 'rgba(2, 133, 255, 0.34)';
+  const wash = isDark ? 'rgba(124, 192, 255, 0.1)' : 'rgba(2, 133, 255, 0.08)';
 
   return (
     <svg

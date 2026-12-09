@@ -27,11 +27,11 @@ export const AUTOMATION_CATEGORY_LABELS: Record<AutomationCategory, string> = {
 };
 
 export const AUTOMATION_ACCENT_BG_MAP: Record<AutomationAccentColor, string> = {
-  orange: 'bg-[#F38020] text-white',
+  orange: 'bg-[#0285FF] text-white',
   blue: 'bg-[#0284C7] text-white',
   tau: 'bg-[#E35D94] text-white',
   emerald: 'bg-[#059669] text-white',
-  amber: 'bg-[#D97706] text-white',
+  amber: 'bg-[#4F46E5] text-white',
   rose: 'bg-[#EC2678] text-white',
 };
 
