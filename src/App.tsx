@@ -261,7 +261,7 @@ export default function App() {
     case '/sync': {
       const validTabs: SyncTabId[] = ['sources', 'extension', 'mcp', 'cli', 'apis'];
       const tabParam = (route.paramId ?? route.query.get('tab')) as SyncTabId;
-      const syncTab: SyncTabId = validTabs.includes(tabParam) ? tabParam : 'sources';
+      const syncTab: SyncTabId = validTabs.includes(tabParam) ? tabParam : 'cli';
       breadcrumb = [t.crumbs.system, t.crumbs.sync];
       content = <SyncPage initialTab={syncTab} />;
       break;

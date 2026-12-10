@@ -6,6 +6,7 @@ import initialProposals from '../data/proposals.json';
 import initialEvents from '../data/events.json';
 import initialChats from '../data/chats.json';
 import type {
+  AgentRuleConfig,
   ApiScope,
   ApiTokenRecord,
   AppSettings,
@@ -23,12 +24,16 @@ import type {
   ChatMentionRef,
   ChatSession,
   CliGatewayConfig,
+  CliPairingSession,
+  CliScopeMapping,
   Cluster,
   ClusterTemplateId,
   ConnectorInterfaceRecord,
+  DetectedLocalClient,
   ExtensionCaptureMode,
   ExtensionCaptureRecord,
   ExtensionGatewayState,
+  FirstFlightReceipt,
   IntegrationsGatewayState,
   Item,
   ItemKind,
@@ -791,6 +796,99 @@ const DEFAULT_INTEGRATIONS_GATEWAY: IntegrationsGatewayState = {
       status: 'paused',
     },
   ],
+  pairingSession: {
+    code: '492-81A',
+    status: 'paired',
+    expiresAt: '2026-12-10T18:00:00.000Z',
+    deviceName: 'MacBook Pro (ceaser-studio)',
+    hostPath: '~/projects/agent-arch',
+    pairedAt: '2026-12-06T03:20:00.000Z',
+    daemonReachable: true,
+  },
+  detectedClients: [
+    {
+      id: 'client_claude_code',
+      name: 'Claude Code',
+      target: 'claude_code',
+      configPath: '~/.claude/settings.json',
+      detected: true,
+      installed: false,
+      linkedServerId: 'mcp_codex_sse',
+      lastCheckedAt: '2026-12-06T04:10:00.000Z',
+    },
+    {
+      id: 'client_cursor',
+      name: 'Cursor IDE',
+      target: 'cursor',
+      configPath: '~/.cursor/mcp.json',
+      detected: true,
+      installed: true,
+      linkedServerId: 'mcp_cursor_http',
+      lastCheckedAt: '2026-12-06T04:10:00.000Z',
+    },
+    {
+      id: 'client_claude_desktop',
+      name: 'Claude Desktop',
+      target: 'claude_desktop',
+      configPath: '~/Library/Application Support/Claude/claude_desktop_config.json',
+      detected: true,
+      installed: true,
+      linkedServerId: 'mcp_claude_stdio',
+      lastCheckedAt: '2026-12-06T03:45:00.000Z',
+    },
+    {
+      id: 'client_codex',
+      name: 'OpenAI Codex',
+      target: 'codex',
+      configPath: '~/.codex/config.toml',
+      detected: true,
+      installed: false,
+      lastCheckedAt: '2026-12-06T04:10:00.000Z',
+    },
+    {
+      id: 'client_obsidian',
+      name: 'Obsidian Vault',
+      target: 'obsidian',
+      configPath: '~/Documents/ObsidianVault/GSC-Inbox',
+      detected: true,
+      installed: true,
+      lastCheckedAt: '2026-12-06T04:15:00.000Z',
+    },
+  ],
+  scopeMappings: [
+    {
+      id: 'map_arch_repo',
+      localPath: '~/projects/agent-arch',
+      clusterId: 'cluster_002',
+      enabled: true,
+    },
+    {
+      id: 'map_obsidian_inbox',
+      localPath: '~/Documents/ObsidianVault/GSC-Inbox',
+      clusterId: 'cluster_001',
+      enabled: true,
+    },
+  ],
+  agentRuleConfig: {
+    targetFile: 'CLAUDE.md',
+    scopedClusterIds: ['cluster_002', 'cluster_001'],
+    writePolicy: 'propose_only',
+    includePersonalModel: true,
+  },
+  firstFlightReceipts: [
+    {
+      id: 'ff_seed_cursor',
+      surface: 'cursor',
+      query: '提案驱动写回协议与长上下文边界',
+      matchedClusterIds: ['cluster_002'],
+      matchedItemTitles: [
+        '提案驱动写回协议：为什么 Agent 不能静默修改事实库',
+        '架构备忘 A：单上下文窗全量注入的延迟实测',
+      ],
+      latencyMs: 18,
+      verifiedAt: '2026-12-06T04:12:00.000Z',
+    },
+  ],
 };
 
 function enrichSeededWebUrls(items: Item[]): Item[] {
@@ -1006,6 +1104,24 @@ function loadState(): GscState {
         parsed.integrationsGateway.connectors.length > 0
           ? parsed.integrationsGateway.connectors
           : fallback.integrationsGateway.connectors,
+      pairingSession: {
+        ...fallback.integrationsGateway.pairingSession,
+        ...(parsed.integrationsGateway?.pairingSession ?? {}),
+      },
+      detectedClients:
+        parsed.integrationsGateway?.detectedClients &&
+        parsed.integrationsGateway.detectedClients.length > 0
+          ? parsed.integrationsGateway.detectedClients
+          : fallback.integrationsGateway.detectedClients,
+      scopeMappings:
+        parsed.integrationsGateway?.scopeMappings ?? fallback.integrationsGateway.scopeMappings,
+      agentRuleConfig: {
+        ...fallback.integrationsGateway.agentRuleConfig,
+        ...(parsed.integrationsGateway?.agentRuleConfig ?? {}),
+      },
+      firstFlightReceipts:
+        parsed.integrationsGateway?.firstFlightReceipts ??
+        fallback.integrationsGateway.firstFlightReceipts,
     };
     const OBSIDIAN_PRESET_KEY = 'gsc_ui_preset_v4_inter_bold';
     if (!window.localStorage.getItem(OBSIDIAN_PRESET_KEY)) {
@@ -7780,6 +7896,324 @@ export const gscActions = {
         ),
       },
     });
+  },
+
+  regenerateCliPairingCode() {
+    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    const part = (n: number) =>
+      Array.from({ length: n }, () => chars[Math.floor(Math.random() * chars.length)]).join('');
+    const code = `${part(3)}-${part(3)}`;
+    const expiresAt = new Date(Date.now() + 15 * 60 * 1000).toISOString();
+    commit({
+      ...state,
+      integrationsGateway: {
+        ...state.integrationsGateway,
+        pairingSession: {
+          ...state.integrationsGateway.pairingSession,
+          code,
+          status: 'awaiting',
+          expiresAt,
+        },
+      },
+    });
+    return code;
+  },
+
+  async triggerCliHandshake(mode: 'simulate' | 'local_probe' = 'simulate'): Promise<{
+    ok: boolean;
+    daemonReachable: boolean;
+  }> {
+    let daemonReachable = mode === 'simulate';
+    if (mode === 'local_probe') {
+      try {
+        const controller = new AbortController();
+        const timer = window.setTimeout(() => controller.abort(), 900);
+        const res = await fetch('http://127.0.0.1:3840/health', {
+          signal: controller.signal,
+        });
+        window.clearTimeout(timer);
+        daemonReachable = res.ok;
+      } catch {
+        daemonReachable = false;
+      }
+      if (!daemonReachable) {
+        commit({
+          ...state,
+          integrationsGateway: {
+            ...state.integrationsGateway,
+            pairingSession: {
+              ...state.integrationsGateway.pairingSession,
+              daemonReachable: false,
+            },
+          },
+        });
+        return { ok: false, daemonReachable: false };
+      }
+    }
+
+    const now = nowIsoString();
+    commit({
+      ...state,
+      integrationsGateway: {
+        ...state.integrationsGateway,
+        cli: {
+          ...state.integrationsGateway.cli,
+          installed: true,
+          lastRunCommand: `gsc link ${state.integrationsGateway.pairingSession.code}`,
+          lastRunAt: now,
+        },
+        pairingSession: {
+          ...state.integrationsGateway.pairingSession,
+          status: 'paired',
+          pairedAt: now,
+          daemonReachable: true,
+        },
+        detectedClients: state.integrationsGateway.detectedClients.map((client) => ({
+          ...client,
+          lastCheckedAt: now,
+        })),
+      },
+    });
+    return { ok: true, daemonReachable: true };
+  },
+
+  disconnectCliDevice() {
+    commit({
+      ...state,
+      integrationsGateway: {
+        ...state.integrationsGateway,
+        pairingSession: {
+          ...state.integrationsGateway.pairingSession,
+          status: 'awaiting',
+          daemonReachable: false,
+        },
+      },
+    });
+  },
+
+  oneClickInstallLocalClient(clientId: string) {
+    const now = nowIsoString();
+    const targetClient = state.integrationsGateway.detectedClients.find(
+      (c) => c.id === clientId
+    );
+    if (!targetClient) return;
+
+    let nextMcpServers = [...state.integrationsGateway.mcpServers];
+    let linkedServerId = targetClient.linkedServerId;
+
+    if (targetClient.target !== 'obsidian') {
+      const existing =
+        (linkedServerId && nextMcpServers.find((s) => s.id === linkedServerId)) ||
+        nextMcpServers.find((s) => s.clientTarget === targetClient.target);
+
+      if (existing) {
+        linkedServerId = existing.id;
+        nextMcpServers = nextMcpServers.map((s) =>
+          s.id === existing.id
+            ? {
+                ...s,
+                enabled: true,
+                lastPingAt: now,
+                pingLatencyMs: s.pingLatencyMs ?? 15,
+              }
+            : s
+        );
+      } else {
+        const createdId = makeId('mcp');
+        linkedServerId = createdId;
+        const createdServer: McpServerConfig = {
+          id: createdId,
+          name: `${targetClient.name} Local Bridge`,
+          clientTarget: targetClient.target,
+          transport: targetClient.target === 'cursor' ? 'streamable_http' : 'stdio',
+          endpoint:
+            targetClient.target === 'cursor'
+              ? 'http://127.0.0.1:3840/mcp'
+              : 'npx -y @gsc/mcp-server --workspace default',
+          enabled: true,
+          readOnlyMode: true,
+          allowedTools: ['search_context', 'read_cluster', 'submit_proposal'],
+          scopedClusterIds: state.integrationsGateway.agentRuleConfig.scopedClusterIds,
+          lastPingAt: now,
+          pingLatencyMs: 14,
+        };
+        nextMcpServers = [createdServer, ...nextMcpServers];
+      }
+    }
+
+    commit({
+      ...state,
+      integrationsGateway: {
+        ...state.integrationsGateway,
+        mcpServers: nextMcpServers,
+        detectedClients: state.integrationsGateway.detectedClients.map((c) =>
+          c.id === clientId
+            ? { ...c, installed: true, linkedServerId, lastCheckedAt: now }
+            : c
+        ),
+        connectors:
+          targetClient.target === 'obsidian'
+            ? state.integrationsGateway.connectors.map((conn) =>
+                conn.id === 'conn_obsidian'
+                  ? { ...conn, enabled: true, status: 'connected', lastSyncedAt: now }
+                  : conn
+              )
+            : state.integrationsGateway.connectors,
+      },
+    });
+  },
+
+  toggleDetectedLocalClient(clientId: string) {
+    const targetClient = state.integrationsGateway.detectedClients.find(
+      (c) => c.id === clientId
+    );
+    if (!targetClient) return;
+    if (!targetClient.installed) {
+      gscActions.oneClickInstallLocalClient(clientId);
+      return;
+    }
+
+    commit({
+      ...state,
+      integrationsGateway: {
+        ...state.integrationsGateway,
+        detectedClients: state.integrationsGateway.detectedClients.map((c) =>
+          c.id === clientId ? { ...c, installed: false } : c
+        ),
+        mcpServers: targetClient.linkedServerId
+          ? state.integrationsGateway.mcpServers.map((s) =>
+              s.id === targetClient.linkedServerId ? { ...s, enabled: false } : s
+            )
+          : state.integrationsGateway.mcpServers,
+      },
+    });
+  },
+
+  addScopeMapping(localPath: string, clusterId: string) {
+    const cleanPath = localPath.trim();
+    if (!cleanPath || !clusterId) return;
+    const mapping: CliScopeMapping = {
+      id: makeId('map'),
+      localPath: cleanPath,
+      clusterId,
+      enabled: true,
+    };
+    commit({
+      ...state,
+      integrationsGateway: {
+        ...state.integrationsGateway,
+        scopeMappings: [mapping, ...state.integrationsGateway.scopeMappings],
+      },
+    });
+  },
+
+  toggleScopeMapping(mappingId: string) {
+    commit({
+      ...state,
+      integrationsGateway: {
+        ...state.integrationsGateway,
+        scopeMappings: state.integrationsGateway.scopeMappings.map((m) =>
+          m.id === mappingId ? { ...m, enabled: !m.enabled } : m
+        ),
+      },
+    });
+  },
+
+  removeScopeMapping(mappingId: string) {
+    commit({
+      ...state,
+      integrationsGateway: {
+        ...state.integrationsGateway,
+        scopeMappings: state.integrationsGateway.scopeMappings.filter(
+          (m) => m.id !== mappingId
+        ),
+      },
+    });
+  },
+
+  updateAgentRuleConfig(patch: Partial<AgentRuleConfig>) {
+    commit({
+      ...state,
+      integrationsGateway: {
+        ...state.integrationsGateway,
+        agentRuleConfig: {
+          ...state.integrationsGateway.agentRuleConfig,
+          ...patch,
+        },
+      },
+    });
+  },
+
+  runFirstFlightCheck(
+    surface: FirstFlightReceipt['surface'],
+    customQuery?: string
+  ): FirstFlightReceipt {
+    const scopedIds = state.integrationsGateway.agentRuleConfig.scopedClusterIds;
+    const activeClusters =
+      scopedIds.length > 0
+        ? state.clusters.filter((c) => scopedIds.includes(c.id))
+        : state.clusters;
+
+    const cleanQuery =
+      customQuery?.trim() ||
+      (activeClusters[0] ? `${activeClusters[0].name} 核心决策与资料` : '最近工作脉络');
+
+    const queryTerms = cleanQuery
+      .toLowerCase()
+      .split(/[\s,，、/]+/)
+      .filter((t) => t.length >= 2);
+
+    const candidateItems = state.items.filter((item) => {
+      if (scopedIds.length === 0) return true;
+      return activeClusters.some(
+        (c) => c.selectedSourceIds.includes(item.id) || c.itemIds.includes(item.id)
+      );
+    });
+
+    const scored = candidateItems
+      .map((item) => {
+        const hay = `${item.title} ${item.content}`.toLowerCase();
+        const hits = queryTerms.reduce((acc, term) => acc + (hay.includes(term) ? 1 : 0), 0);
+        return { item, hits };
+      })
+      .sort((a, b) => b.hits - a.hits);
+
+    const matchedItems = scored.slice(0, 3).map((s) => s.item);
+    const matchedClusterIds = activeClusters
+      .filter((c) =>
+        matchedItems.some(
+          (it) => c.itemIds.includes(it.id) || c.selectedSourceIds.includes(it.id)
+        )
+      )
+      .map((c) => c.id);
+
+    const receipt: FirstFlightReceipt = {
+      id: makeId('ff'),
+      surface,
+      query: cleanQuery,
+      matchedClusterIds:
+        matchedClusterIds.length > 0
+          ? matchedClusterIds
+          : activeClusters.slice(0, 1).map((c) => c.id),
+      matchedItemTitles:
+        matchedItems.length > 0
+          ? matchedItems.map((it) => it.title)
+          : state.items.slice(0, 2).map((it) => it.title),
+      latencyMs: 12 + Math.floor(Math.random() * 14),
+      verifiedAt: nowIsoString(),
+    };
+
+    commit({
+      ...state,
+      integrationsGateway: {
+        ...state.integrationsGateway,
+        firstFlightReceipts: [
+          receipt,
+          ...state.integrationsGateway.firstFlightReceipts,
+        ].slice(0, 8),
+      },
+    });
+    return receipt;
   },
 
   addAutomationFromCatalog(preset: AutomationCatalogPreset): AutomationRule {

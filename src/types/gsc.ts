@@ -934,6 +934,51 @@ export interface ConnectorInterfaceRecord {
   lastSyncedAt?: string;
 }
 
+export interface CliPairingSession {
+  code: string;
+  status: 'awaiting' | 'sniffing' | 'paired';
+  expiresAt: string;
+  deviceName: string;
+  hostPath: string;
+  pairedAt?: string;
+  daemonReachable: boolean;
+}
+
+export interface DetectedLocalClient {
+  id: string;
+  name: string;
+  target: McpServerConfig['clientTarget'] | 'obsidian';
+  configPath: string;
+  detected: boolean;
+  installed: boolean;
+  linkedServerId?: string;
+  lastCheckedAt?: string;
+}
+
+export interface CliScopeMapping {
+  id: string;
+  localPath: string;
+  clusterId: string;
+  enabled: boolean;
+}
+
+export interface AgentRuleConfig {
+  targetFile: 'CLAUDE.md' | 'AGENTS.md' | '.cursorrules';
+  scopedClusterIds: string[];
+  writePolicy: 'propose_only' | 'read_only';
+  includePersonalModel: boolean;
+}
+
+export interface FirstFlightReceipt {
+  id: string;
+  surface: 'cli' | 'claude_code' | 'cursor' | 'codex' | 'extension';
+  query: string;
+  matchedClusterIds: string[];
+  matchedItemTitles: string[];
+  latencyMs: number;
+  verifiedAt: string;
+}
+
 export interface IntegrationsGatewayState {
   mcpServers: McpServerConfig[];
   cli: CliGatewayConfig;
@@ -941,6 +986,11 @@ export interface IntegrationsGatewayState {
   apiTokens: ApiTokenRecord[];
   webhooks: WebhookEndpointRecord[];
   connectors: ConnectorInterfaceRecord[];
+  pairingSession: CliPairingSession;
+  detectedClients: DetectedLocalClient[];
+  scopeMappings: CliScopeMapping[];
+  agentRuleConfig: AgentRuleConfig;
+  firstFlightReceipts: FirstFlightReceipt[];
 }
 
 export type AutomationCategory =

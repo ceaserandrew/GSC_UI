@@ -610,11 +610,11 @@ export const OnboardingPage: React.FC = () => {
         </div>
       </header>
 
-      {/* Main Split Canvas: Minimalist Left Interactive Stage + Minimalist Right Typographic Dossier */}
+      {/* Main Split Canvas: Minimalist Left Interactive Stage + Unified NotebookLM Note Canvas */}
       <main className="w-full max-w-[1160px] mx-auto flex-1 flex items-center py-8 sm:py-10">
-        <div className="w-full grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-start">
+        <div className="w-full grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-start lg:items-center">
           {/* Left / Center Stage (7 columns) */}
-          <section className="lg:col-span-7 relative min-h-[430px] flex flex-col justify-center">
+          <section className="lg:col-span-7 relative min-h-[460px] flex flex-col justify-center">
             {/* STAGE 1: CONNECT ORIGINS & SECRET BASE COORDINATES */}
             {stage === 'connect' && (
               <div
