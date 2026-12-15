@@ -1,10 +1,12 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { GripHorizontal, RotateCcw, Volume2, VolumeX } from 'lucide-react';
-import { pickLang, useI18n } from '../../i18n/locale';
-import { TauSpirit } from '../brand/BrandAssets';
+import { TauSpirit } from '../../components/brand/BrandAssets';
+import { pickOnboardingLang } from '../onboardingConfig';
+import type { OnboardingLanguage } from '../types';
 
-interface DraggableTauCompanionProps {
+export interface DraggableTauCompanionProps {
   visible: boolean;
+  language: OnboardingLanguage;
   companionName: string;
   speechText: string;
   isSpeaking: boolean;
@@ -18,6 +20,7 @@ const VIEWPORT_MARGIN = 18;
 
 export const DraggableTauCompanion: React.FC<DraggableTauCompanionProps> = ({
   visible,
+  language,
   companionName,
   speechText,
   isSpeaking,
@@ -25,9 +28,8 @@ export const DraggableTauCompanion: React.FC<DraggableTauCompanionProps> = ({
   onToggleMute,
   onReplaySpeech,
 }) => {
-  const { language } = useI18n();
   const L = (map: { 'zh-CN': string; 'zh-TW': string; 'en-US': string }) =>
-    pickLang(language, map);
+    pickOnboardingLang(language, map);
 
   const getInitialPos = useCallback(() => {
     if (typeof window === 'undefined') return { x: 40, y: 120 };
@@ -60,7 +62,10 @@ export const DraggableTauCompanion: React.FC<DraggableTauCompanionProps> = ({
   const clampPos = useCallback((x: number, y: number) => {
     if (typeof window === 'undefined') return { x, y };
     const maxX = Math.max(VIEWPORT_MARGIN, window.innerWidth - TAU_BADGE_SIZE - VIEWPORT_MARGIN);
-    const maxY = Math.max(VIEWPORT_MARGIN + 48, window.innerHeight - TAU_BADGE_SIZE - VIEWPORT_MARGIN);
+    const maxY = Math.max(
+      VIEWPORT_MARGIN + 48,
+      window.innerHeight - TAU_BADGE_SIZE - VIEWPORT_MARGIN
+    );
     return {
       x: Math.min(Math.max(VIEWPORT_MARGIN, x), maxX),
       y: Math.min(Math.max(VIEWPORT_MARGIN + 44, y), maxY),
@@ -173,7 +178,7 @@ export const DraggableTauCompanion: React.FC<DraggableTauCompanionProps> = ({
 
           {/* Subtle Drag Handle Label on Hover / Active Drag */}
           <span
-            className={`mt-1 inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[10.5px] font-medium text-[var(--gsc-ink-muted)] bg-[var(--gsc-surface)]/90 border border-[var(--gsc-border)] backdrop-blur-sm transition-opacity duration-150 whitespace-nowrap ${
+            className={`gsc-lg-control mt-1 inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[10.5px] font-medium text-[var(--gsc-ink-secondary)] transition-opacity duration-150 whitespace-nowrap ${
               dragging ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
             }`}
           >
@@ -186,14 +191,14 @@ export const DraggableTauCompanion: React.FC<DraggableTauCompanionProps> = ({
           </span>
         </div>
 
-        {/* Floating Speech Bubble Anchored Relative to Tau */}
+        {/* Floating Liquid Glass Speech Bubble Anchored Relative to Tau */}
         {speechText.trim().length > 0 && (
           <div
-            className={`gsc-stage-fade-up absolute w-[248px] sm:w-[272px] rounded-xl bg-[var(--gsc-surface)]/95 border border-[var(--gsc-border)] px-3.5 py-2.5 shadow-[var(--shadow-overlay)] backdrop-blur-md ${
+            className={`gsc-stage-fade-up gsc-lg-popover absolute w-[248px] sm:w-[272px] rounded-2xl px-3.5 py-2.5 ${
               isNearRightEdge ? 'right-[82px]' : 'left-[82px]'
             } ${isNearBottomEdge ? 'bottom-0' : 'top-0'}`}
           >
-            <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-[var(--gsc-border-subtle)]">
+            <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-black/[0.06] dark:border-white/[0.1]">
               <div className="flex items-center gap-2 min-w-0">
                 <span className="text-[11.5px] font-semibold text-[var(--gsc-tau)] truncate">
                   {cleanPartner}
@@ -223,7 +228,7 @@ export const DraggableTauCompanion: React.FC<DraggableTauCompanionProps> = ({
                     'zh-TW': '重播語音',
                     'en-US': 'Replay voice',
                   })}
-                  className="inline-flex h-6 w-6 items-center justify-center rounded-md text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)] hover:bg-[var(--gsc-surface-muted)] transition-colors"
+                  className="inline-flex h-6 w-6 items-center justify-center rounded-md text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)] hover:bg-black/[0.05] dark:hover:bg-white/[0.08] transition-colors"
                 >
                   <RotateCcw className="h-3 w-3" />
                 </button>
@@ -244,7 +249,7 @@ export const DraggableTauCompanion: React.FC<DraggableTauCompanionProps> = ({
                           'en-US': 'Mute voice',
                         })
                   }
-                  className="inline-flex h-6 w-6 items-center justify-center rounded-md text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)] hover:bg-[var(--gsc-surface-muted)] transition-colors"
+                  className="inline-flex h-6 w-6 items-center justify-center rounded-md text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)] hover:bg-black/[0.05] dark:hover:bg-white/[0.08] transition-colors"
                 >
                   {isMuted ? (
                     <VolumeX className="h-3.5 w-3.5" />

@@ -1,5 +1,5 @@
 import React from 'react';
-import type { OnboardingPlatformId } from './onboardingConfig';
+import type { OnboardingPlatformId } from '../types';
 
 export const OnboardingBrandMark: React.FC<{
   id: OnboardingPlatformId;

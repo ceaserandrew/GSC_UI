@@ -1,22 +1,16 @@
 import React from 'react';
-import { pickLang, useI18n } from '../../i18n/locale';
-import type { OnboardingPlatformId, OnboardingStageId } from './onboardingConfig';
+import { pickOnboardingLang } from '../onboardingConfig';
+import type {
+  ConnectedOriginEntry,
+  OnboardingLanguage,
+  OnboardingStageId,
+  ProfileTraitLine,
+} from '../types';
 
-export interface ConnectedOriginEntry {
-  id: OnboardingPlatformId;
-  label: string;
-  handle: string;
-}
-
-export interface ProfileTraitLine {
-  id: string;
-  text: string;
-  sourceLabel: string;
-}
-
-interface MinimalistProfileStreamProps {
+export interface MinimalistProfileStreamProps {
   userName: string;
   companionName: string;
+  language: OnboardingLanguage;
   stage: OnboardingStageId;
   stageStepNumber: number;
   deepExtract: boolean;
@@ -32,6 +26,7 @@ interface MinimalistProfileStreamProps {
 export const MinimalistProfileStream: React.FC<MinimalistProfileStreamProps> = ({
   userName,
   companionName,
+  language,
   stage,
   stageStepNumber: _stageStepNumber,
   deepExtract,
@@ -43,9 +38,8 @@ export const MinimalistProfileStream: React.FC<MinimalistProfileStreamProps> = (
   lastUpdatedSection,
   updatePulseKey,
 }) => {
-  const { language } = useI18n();
   const L = (map: { 'zh-CN': string; 'zh-TW': string; 'en-US': string }) =>
-    pickLang(language, map);
+    pickOnboardingLang(language, map);
 
   const cleanPartner = companionName.trim() || 'Tau';
   const cleanCoords = coordinates.trim();
@@ -111,29 +105,25 @@ export const MinimalistProfileStream: React.FC<MinimalistProfileStreamProps> = (
         'zh-TW': '即時個人上下文筆記',
         'en-US': 'Live Personal Context Note',
       })}
-      className="gsc-nlm-sheet w-full min-h-[430px] sm:min-h-[480px] p-7 sm:p-9 lg:p-10 flex flex-col justify-between text-[var(--gsc-ink-primary)] select-text"
+      className="gsc-lg-sheet w-full min-h-[430px] sm:min-h-[480px] p-7 sm:p-9 lg:p-10 flex flex-col justify-between text-[var(--gsc-ink-primary)] select-text"
     >
-      {/* Subtle luminous writing sweep across the unified color slab on each step */}
+      {/* Subtle luminous writing sweep across the unified Liquid Glass slab on each step */}
       {updatePulseKey > 0 && (
-        <span key={updatePulseKey} aria-hidden="true" className="gsc-nlm-write-sweep" />
+        <span key={updatePulseKey} aria-hidden="true" className="gsc-nlm-write-sweep z-10" />
       )}
 
       {/* Single continuous unpartitioned writing flow */}
       <div className="relative z-10">
-        {/* Quiet NotebookLM-style document heading */}
+        {/* Quiet document heading */}
         <header className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
           <h2 className="text-[20px] sm:text-[22px] font-semibold tracking-tight text-[var(--gsc-ink-primary)]">
             {noteTitle}
           </h2>
           <span
             key={`${stage}-${hasOrigins}-${updatePulseKey}`}
-            className="gsc-profile-line-enter inline-flex items-center gap-1.5 text-[12px] text-[var(--gsc-ink-muted)]"
+            className="gsc-profile-line-enter text-[12px] font-medium text-[var(--gsc-ink-muted)]"
           >
-            <span
-              aria-hidden="true"
-              className="h-1.5 w-1.5 rounded-full bg-[var(--cf-orange)]/75"
-            />
-            <span>{noteWhisper}</span>
+            {noteWhisper}
           </span>
         </header>
 

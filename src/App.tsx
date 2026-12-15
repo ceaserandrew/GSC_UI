@@ -14,7 +14,7 @@ import {
   type KnowledgeViewId,
 } from './pages/KnowledgeWorkspacePage';
 import { LoginPage } from './pages/LoginPage';
-import { OnboardingPage } from './pages/OnboardingPage';
+import { OnboardingPage } from './onboarding';
 import { OverviewPage } from './pages/OverviewPage';
 import { RawPage } from './pages/RawPage';
 import { SettingsPage, type SettingsSectionId } from './pages/SettingsPage';

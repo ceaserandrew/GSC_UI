@@ -1,8 +1,8 @@
-import type { AppLanguage } from '../../types/gsc';
+import type { OnboardingLanguage } from './types';
 
 export interface SpeakLineOptions {
   text: string;
-  language: AppLanguage;
+  language: OnboardingLanguage;
   muted?: boolean;
   onStart?: () => void;
   onEnd?: () => void;

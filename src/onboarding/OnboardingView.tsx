@@ -25,48 +25,48 @@ import {
   TauSpirit,
   ThinkingOrbs,
 } from '../components/brand/BrandAssets';
-import { LanguageQuickSwitch } from '../components/i18n/LanguageQuickSwitch';
-import { DraggableTauCompanion } from '../components/onboarding/DraggableTauCompanion';
-import {
-  MinimalistProfileStream,
-  type ConnectedOriginEntry,
-  type ProfileTraitLine,
-} from '../components/onboarding/MinimalistProfileStream';
-import { OnboardingBrandMark } from '../components/onboarding/OnboardingBrandMark';
+import { DraggableTauCompanion } from './components/DraggableTauCompanion';
+import { MinimalistProfileStream } from './components/MinimalistProfileStream';
+import { OnboardingBrandMark } from './components/OnboardingBrandMark';
 import {
   getCalibrationQuestions,
   getOnboardingPlatforms,
   getOnboardingStages,
   getQuickCoordinatePresets,
-  type OnboardingPlatformId,
-  type OnboardingPlatformMeta,
-  type OnboardingStageId,
-} from '../components/onboarding/onboardingConfig';
+  pickOnboardingLang,
+} from './onboardingConfig';
 import {
   speakCompanionLine,
   stopCompanionSpeech,
-} from '../components/onboarding/onboardingVoice';
-import { ActionButton, emitTactileToast } from '../components/ui/Primitives';
-import { pickLang, useI18n } from '../i18n/locale';
-import { navigate } from '../router';
-import { gscActions, useGscStore } from '../store/store';
-import { buildContextPassport } from '../utils/passport';
+} from './onboardingVoice';
+import type {
+  ConnectedOriginEntry,
+  OnboardingPlatformId,
+  OnboardingPlatformMeta,
+  OnboardingStageId,
+  OnboardingViewProps,
+  ProfileTraitLine,
+} from './types';
+import './onboarding.css';
 
-export const OnboardingPage: React.FC = () => {
-  const store = useGscStore();
-  const { language } = useI18n();
+export const OnboardingView: React.FC<OnboardingViewProps> = ({
+  userName,
+  initialCompanionName = 'Tau',
+  language,
+  theme,
+  onToggleTheme,
+  headerLanguageSlot,
+  onComplete,
+  onSkip,
+  onCopyPassport,
+}) => {
   const L = useCallback(
     (map: { 'zh-CN': string; 'zh-TW': string; 'en-US': string }) =>
-      pickLang(language, map),
+      pickOnboardingLang(language, map),
     [language]
   );
 
-  const currentUser =
-    store.users.find((u) => u.id === store.loggedInUserId) ?? store.users[0];
-  const displayName =
-    currentUser?.name === 'Ceaser'
-      ? 'Ceaser'
-      : currentUser?.name || 'Ceaser';
+  const displayName = userName.trim() || 'Ceaser';
 
   const stages = useMemo(() => getOnboardingStages(language), [language]);
   const platforms = useMemo(() => getOnboardingPlatforms(language), [language]);
@@ -94,9 +94,7 @@ export const OnboardingPage: React.FC = () => {
 
   // Stage 2: Synthesis Sequence & Tau Naming
   const [synthBeat, setSynthBeat] = useState<0 | 1 | 2 | 3 | 4>(0);
-  const [companionName, setCompanionName] = useState(
-    store.settings.companionName || 'Tau'
-  );
+  const [companionName, setCompanionName] = useState(initialCompanionName || 'Tau');
 
   // Stage 3: Draggable Tau Voice Calibration (3 Beats)
   const [calibrationIdx, setCalibrationIdx] = useState(0);
@@ -460,30 +458,25 @@ export const OnboardingPage: React.FC = () => {
   }, [stage, launchRevealed]);
 
   const handleCopyInitialPassport = async () => {
-    const base = buildContextPassport(store, {
-      scopeClusterId: 'all',
-      format: 'prompt',
-    });
     const cleanPartner = companionName.trim() || 'Tau';
-    const supplement = [
-      `\n\n[GSC Onboarding · Partner: ${cleanPartner}]`,
-      metaTags.length > 0 ? `Meta Tags: ${metaTags.join(' · ')}` : null,
-      ...profileLines.map((line) => `- ${line.text}`),
-    ]
-      .filter(Boolean)
-      .join('\n');
-
     try {
-      await navigator.clipboard.writeText(`${base.content}${supplement}`);
+      if (onCopyPassport) {
+        await onCopyPassport({
+          companionName: cleanPartner,
+          profileLines,
+          metaTags,
+        });
+      } else if (typeof navigator !== 'undefined' && navigator.clipboard) {
+        const plainSummary = [
+          `[GSC Onboarding · Partner: ${cleanPartner}]`,
+          metaTags.length > 0 ? `Meta Tags: ${metaTags.join(' · ')}` : null,
+          ...profileLines.map((line) => `- ${line.text}`),
+        ]
+          .filter(Boolean)
+          .join('\n');
+        await navigator.clipboard.writeText(plainSummary);
+      }
       setCopiedPassport(true);
-      emitTactileToast(
-        L({
-          'zh-CN': '已复制 Context Passport',
-          'zh-TW': '已複製 Context Passport',
-          'en-US': 'Copied Context Passport',
-        }),
-        'success'
-      );
       window.setTimeout(() => setCopiedPassport(false), 1800);
     } catch {
       // Ignore clipboard restriction
@@ -502,20 +495,18 @@ export const OnboardingPage: React.FC = () => {
       source: line.sourceLabel,
     }));
 
-    gscActions.completeOnboardingWithProfile({
+    onComplete({
       companionName: companionName.trim() || 'Tau',
       connectedPlatforms: connectedOrigins,
       coordinatesInput: coordinates,
       acceptedInferences,
       selectedMetaTags: metaTags,
     });
-    navigate('/');
   };
 
   const handleSkipOnboarding = () => {
     stopCompanionSpeech();
-    gscActions.completeOnboarding();
-    navigate('/');
+    onSkip();
   };
 
   const primaryPlatforms = platforms.filter((p) => p.primaryGrid);
@@ -531,9 +522,25 @@ export const OnboardingPage: React.FC = () => {
   const showFloatingTau = stage === 'calibrate' || stage === 'homecoming';
 
   return (
-    <div className="gsc-page-enter gsc-onb-ambient relative min-h-screen flex flex-col justify-between bg-[var(--gsc-canvas)] text-[var(--gsc-ink-primary)] px-5 py-5 sm:px-8 lg:px-10 font-['Manrope','PingFang_SC','Noto_Sans_SC',sans-serif]">
+    <div className="gsc-page-enter gsc-onb-ambient relative min-h-screen flex flex-col justify-between text-[var(--gsc-ink-primary)] px-5 py-5 sm:px-8 lg:px-10 font-['Manrope','PingFang_SC','Noto_Sans_SC',sans-serif]">
+      {/* Optical Caustic Light Wells behind Liquid Glass Surfaces */}
+      <div aria-hidden="true" className="pointer-events-none fixed inset-0 overflow-hidden z-0">
+        <div
+          className="gsc-lg-caustic -top-24 -left-20 h-[420px] w-[420px] bg-sky-300/35 dark:bg-sky-500/18"
+          style={{ animationDelay: '0s' }}
+        />
+        <div
+          className="gsc-lg-caustic top-[12%] right-[-6%] h-[480px] w-[480px] bg-blue-400/25 dark:bg-indigo-500/22"
+          style={{ animationDelay: '-5s' }}
+        />
+        <div
+          className="gsc-lg-caustic bottom-[-12%] right-[22%] h-[360px] w-[360px] bg-pink-300/25 dark:bg-pink-500/14"
+          style={{ animationDelay: '-10s' }}
+        />
+      </div>
+
       {/* Top 3-Zone Navigation Bar */}
-      <header className="w-full max-w-[1160px] mx-auto flex items-center justify-between gap-6 pb-4 border-b border-[var(--gsc-border-subtle)]">
+      <header className="relative z-30 w-full max-w-[1160px] mx-auto flex items-center justify-between gap-6 pb-4 border-b border-black/[0.06] dark:border-white/[0.09]">
         <div className="shrink-0 flex items-center">
           <GSCLogo height={22} />
         </div>
@@ -573,23 +580,19 @@ export const OnboardingPage: React.FC = () => {
 
         {/* Right Utility Controls */}
         <div className="flex items-center gap-2.5 shrink-0">
-          <LanguageQuickSwitch compact />
+          {headerLanguageSlot}
 
           <button
             type="button"
-            onClick={() =>
-              gscActions.updateSettings({
-                theme: store.settings.theme === 'dark' ? 'light' : 'dark',
-              })
-            }
+            onClick={onToggleTheme}
             aria-label={L({
               'zh-CN': '切换浅色或深色主题',
               'zh-TW': '切換淺色或深色主題',
               'en-US': 'Toggle color theme',
             })}
-            className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--gsc-border)] bg-[var(--gsc-surface)] text-[var(--gsc-ink-secondary)] hover:text-[var(--gsc-ink-primary)] transition-colors"
+            className="gsc-lg-control inline-flex h-8 w-8 items-center justify-center rounded-xl text-[var(--gsc-ink-secondary)] hover:text-[var(--gsc-ink-primary)]"
           >
-            {store.settings.theme === 'dark' ? (
+            {theme === 'dark' ? (
               <Sun className="h-3.5 w-3.5" />
             ) : (
               <Moon className="h-3.5 w-3.5" />
@@ -610,8 +613,8 @@ export const OnboardingPage: React.FC = () => {
         </div>
       </header>
 
-      {/* Main Split Canvas: Minimalist Left Interactive Stage + Unified NotebookLM Note Canvas */}
-      <main className="w-full max-w-[1160px] mx-auto flex-1 flex items-center py-8 sm:py-10">
+      {/* Main Split Canvas: Minimalist Left Interactive Stage + Unified Liquid Glass Dossier */}
+      <main className="relative z-10 w-full max-w-[1160px] mx-auto flex-1 flex items-center py-8 sm:py-10">
         <div className="w-full grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-start lg:items-center">
           {/* Left / Center Stage (7 columns) */}
           <section className="lg:col-span-7 relative min-h-[460px] flex flex-col justify-center">
@@ -645,14 +648,10 @@ export const OnboardingPage: React.FC = () => {
                             type="button"
                             onClick={() => handleBrandClick(plat)}
                             aria-pressed={isConnected}
+                            data-connected={isConnected ? 'true' : 'false'}
+                            data-focused={isFocused ? 'true' : 'false'}
                             title={plat.shortHint}
-                            className={`cf-keycap group relative flex flex-col items-center justify-center gap-2 h-[88px] rounded-2xl border transition-all ${
-                              isFocused
-                                ? 'border-[var(--cf-orange)] bg-[var(--gsc-surface)] ring-2 ring-[var(--cf-orange)]/15'
-                                : isConnected
-                                ? 'border-[var(--gsc-border-strong)] bg-[var(--gsc-surface)] shadow-[var(--shadow-card)]'
-                                : 'border-[var(--gsc-border)] bg-[var(--gsc-surface)]/75 hover:bg-[var(--gsc-surface)] hover:border-[var(--gsc-border-strong)]'
-                            }`}
+                            className="gsc-lg-tile group relative flex flex-col items-center justify-center gap-2 h-[88px] rounded-2xl active:translate-y-[1px]"
                           >
                             <OnboardingBrandMark
                               id={plat.id}
@@ -671,7 +670,7 @@ export const OnboardingPage: React.FC = () => {
                                   'zh-TW': '已新增',
                                   'en-US': 'Connected',
                                 })}
-                                className="gsc-profile-line-enter absolute -top-1.5 -right-1.5 inline-flex h-5 w-5 items-center justify-center rounded-full bg-[var(--gsc-emerald)] text-white shadow-sm ring-2 ring-[var(--gsc-canvas)]"
+                                className="gsc-profile-line-enter absolute -top-1.5 -right-1.5 inline-flex h-5 w-5 items-center justify-center rounded-full bg-[var(--gsc-emerald)] text-white shadow-sm ring-2 ring-white/90 dark:ring-[#0c1424]/90"
                               >
                                 <Check className="h-3 w-3" strokeWidth={2.8} />
                               </span>
@@ -709,10 +708,10 @@ export const OnboardingPage: React.FC = () => {
                               key={plat.id}
                               type="button"
                               onClick={() => handleBrandClick(plat)}
-                              className={`gsc-profile-line-enter inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[12px] transition-colors whitespace-nowrap shrink-0 ${
+                              className={`gsc-profile-line-enter gsc-lg-control inline-flex items-center gap-1.5 rounded-xl px-2.5 py-1 text-[12px] whitespace-nowrap shrink-0 ${
                                 isConnected
-                                  ? 'border-[var(--gsc-emerald)]/45 bg-[var(--gsc-emerald-soft)] text-[var(--gsc-ink-primary)]'
-                                  : 'border-[var(--gsc-border)] bg-[var(--gsc-surface)] text-[var(--gsc-ink-secondary)] hover:text-[var(--gsc-ink-primary)]'
+                                  ? 'text-[var(--gsc-ink-primary)] ring-1 ring-[var(--gsc-emerald)]/45'
+                                  : 'text-[var(--gsc-ink-secondary)] hover:text-[var(--gsc-ink-primary)]'
                               }`}
                             >
                               <OnboardingBrandMark id={plat.id} size={15} />
@@ -725,11 +724,11 @@ export const OnboardingPage: React.FC = () => {
                         })}
                     </div>
 
-                    {/* Inline Lightweight Authorization Bar */}
+                    {/* Inline Lightweight Liquid Glass Authorization Bar */}
                     {activeAuthMeta && (
                       <form
                         onSubmit={handleConfirmBrandAuth}
-                        className="gsc-stage-fade-up mt-4 max-w-[440px] rounded-xl border border-[var(--gsc-border-strong)] bg-[var(--gsc-surface)] p-3 shadow-[var(--shadow-card)]"
+                        className="gsc-stage-fade-up gsc-lg-panel mt-4 max-w-[440px] rounded-2xl p-3.5"
                       >
                         <div className="flex items-center justify-between gap-2 pb-2">
                           <div className="flex items-center gap-2 min-w-0">
@@ -744,7 +743,7 @@ export const OnboardingPage: React.FC = () => {
                           <button
                             type="button"
                             onClick={() => setActiveAuthId(null)}
-                            className="p-1 text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)]"
+                            className="p-1 rounded-lg text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)] hover:bg-black/[0.04] dark:hover:bg-white/[0.08]"
                             aria-label="Close"
                           >
                             <X className="h-3.5 w-3.5" />
@@ -758,11 +757,11 @@ export const OnboardingPage: React.FC = () => {
                             onChange={(e) => setAuthDraft(e.target.value)}
                             placeholder={activeAuthMeta.placeholder}
                             autoFocus
-                            className="cf-input-well flex-1 min-w-0 rounded-lg border border-[var(--gsc-border)] bg-[var(--gsc-canvas)] px-3 py-1.5 text-[12.5px] font-mono-tabular text-[var(--gsc-ink-primary)] outline-none"
+                            className="gsc-lg-well flex-1 min-w-0 rounded-xl px-3 py-1.5 text-[12.5px] font-mono-tabular text-[var(--gsc-ink-primary)] outline-none"
                           />
                           <button
                             type="submit"
-                            className="cf-keycap cf-keycap-primary whitespace-nowrap shrink-0 rounded-lg bg-[var(--cf-orange)] px-3 py-1.5 text-[12px] font-medium text-white hover:bg-[var(--cf-orange-hover)]"
+                            className="gsc-lg-orb whitespace-nowrap shrink-0 rounded-xl px-3.5 py-1.5 text-[12px] font-semibold text-white"
                           >
                             {connectedMap[activeAuthMeta.id]
                               ? L({
@@ -780,7 +779,7 @@ export const OnboardingPage: React.FC = () => {
                             <button
                               type="button"
                               onClick={() => handleDisconnectBrand(activeAuthMeta.id)}
-                              className="whitespace-nowrap shrink-0 rounded-lg border border-[var(--gsc-border)] px-2.5 py-1.5 text-[12px] text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-crimson)] transition-colors"
+                              className="gsc-lg-control whitespace-nowrap shrink-0 rounded-xl px-2.5 py-1.5 text-[12px] text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-crimson)]"
                             >
                               {L({
                                 'zh-CN': '移除',
@@ -794,9 +793,9 @@ export const OnboardingPage: React.FC = () => {
                     )}
                   </div>
 
-                  {/* Minimalist Prompt & Coordinates Input Composer */}
+                  {/* Liquid Glass Prompt & Coordinates Composer */}
                   <form onSubmit={handleStartSynthesis} className="mt-7 relative max-w-[500px]">
-                    <div className="cf-input-well rounded-2xl border border-[var(--gsc-border-strong)] bg-[var(--gsc-surface)] px-4 pt-3 pb-2.5 shadow-[var(--shadow-card)]">
+                    <div className="gsc-lg-panel rounded-[22px] px-4 pt-3.5 pb-2.5">
                       <input
                         type="text"
                         value={coordinates}
@@ -812,7 +811,7 @@ export const OnboardingPage: React.FC = () => {
                         className="w-full bg-transparent text-[14px] text-[var(--gsc-ink-primary)] placeholder:text-[var(--gsc-ink-muted)] outline-none py-1"
                       />
 
-                      <div className="mt-3 flex items-center justify-between gap-2 pt-1.5 border-t border-[var(--gsc-border-subtle)]">
+                      <div className="mt-3 flex items-center justify-between gap-2 pt-2 border-t border-black/[0.06] dark:border-white/[0.09]">
                         <div className="flex items-center gap-2">
                           <div className="relative">
                             <button
@@ -823,13 +822,13 @@ export const OnboardingPage: React.FC = () => {
                                 'zh-TW': '選擇預設座標',
                                 'en-US': 'Attach preset coordinate',
                               })}
-                              className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-[var(--gsc-ink-secondary)] hover:text-[var(--gsc-ink-primary)] hover:bg-[var(--gsc-surface-muted)] transition-colors"
+                              className="inline-flex h-8 w-8 items-center justify-center rounded-xl text-[var(--gsc-ink-secondary)] hover:text-[var(--gsc-ink-primary)] hover:bg-black/[0.05] dark:hover:bg-white/[0.08] transition-colors"
                             >
                               <Plus className="h-4 w-4" />
                             </button>
 
                             {showPresetMenu && (
-                              <div className="gsc-stage-fade-up absolute left-0 bottom-10 z-30 w-[290px] rounded-xl border border-[var(--gsc-border-strong)] bg-[var(--gsc-surface)] p-1.5 shadow-[var(--shadow-overlay)]">
+                              <div className="gsc-stage-fade-up gsc-lg-popover absolute left-0 bottom-10 z-30 w-[290px] rounded-2xl p-1.5">
                                 <div className="px-2.5 py-1 text-[11px] font-medium text-[var(--gsc-ink-muted)]">
                                   {L({
                                     'zh-CN': '快速填入示例坐标',
@@ -846,7 +845,7 @@ export const OnboardingPage: React.FC = () => {
                                       setShowPresetMenu(false);
                                       triggerDossierPulse('origins');
                                     }}
-                                    className="w-full text-left rounded-lg px-2.5 py-2 text-[12.5px] text-[var(--gsc-ink-primary)] hover:bg-[var(--gsc-surface-muted)] transition-colors"
+                                    className="w-full text-left rounded-xl px-2.5 py-2 text-[12.5px] text-[var(--gsc-ink-primary)] hover:bg-black/[0.05] dark:hover:bg-white/[0.08] transition-colors"
                                   >
                                     <div className="font-medium truncate">{preset.label}</div>
                                     <div className="text-[11px] font-mono-tabular text-[var(--gsc-ink-muted)] truncate">
@@ -860,7 +859,7 @@ export const OnboardingPage: React.FC = () => {
 
                           <span
                             aria-hidden="true"
-                            className="h-4 w-[1px] bg-[var(--gsc-border)]"
+                            className="h-4 w-[1px] bg-black/[0.08] dark:bg-white/[0.12]"
                           />
 
                           <button
@@ -869,10 +868,10 @@ export const OnboardingPage: React.FC = () => {
                               setDeepExtract((v) => !v);
                               triggerDossierPulse('origins');
                             }}
-                            className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[12.5px] font-medium transition-colors whitespace-nowrap shrink-0 ${
+                            className={`inline-flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-[12.5px] font-medium transition-colors whitespace-nowrap shrink-0 ${
                               deepExtract
-                                ? 'bg-[var(--cf-blue-soft)] text-[var(--cf-blue)]'
-                                : 'text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)] hover:bg-[var(--gsc-surface-muted)]'
+                                ? 'bg-[rgba(2,133,255,0.12)] dark:bg-[rgba(56,152,255,0.2)] text-[var(--cf-blue)]'
+                                : 'text-[var(--gsc-ink-muted)] hover:text-[var(--gsc-ink-primary)] hover:bg-black/[0.05] dark:hover:bg-white/[0.08]'
                             }`}
                           >
                             <Lightbulb className="h-3.5 w-3.5" />
@@ -895,16 +894,16 @@ export const OnboardingPage: React.FC = () => {
                               'zh-TW': '語音輸入座標',
                               'en-US': 'Voice input coordinate',
                             })}
-                            className={`inline-flex h-8 w-8 items-center justify-center rounded-lg transition-colors ${
+                            className={`inline-flex h-8 w-8 items-center justify-center rounded-xl transition-colors ${
                               listeningVoice
                                 ? 'text-[var(--gsc-tau)] bg-[var(--gsc-tau-soft)]'
-                                : 'text-[var(--gsc-ink-secondary)] hover:text-[var(--gsc-ink-primary)] hover:bg-[var(--gsc-surface-muted)]'
+                                : 'text-[var(--gsc-ink-secondary)] hover:text-[var(--gsc-ink-primary)] hover:bg-black/[0.05] dark:hover:bg-white/[0.08]'
                             }`}
                           >
                             <Mic className="h-4 w-4" />
                           </button>
 
-                          {/* Cobalt-Blue Acoustic Orb Primary Submit */}
+                          {/* Liquid-Lens Acoustic Orb Primary Submit */}
                           <button
                             type="submit"
                             aria-label={L({
@@ -912,7 +911,7 @@ export const OnboardingPage: React.FC = () => {
                               'zh-TW': '開始生成初始畫像',
                               'en-US': 'Begin initial profile synthesis',
                             })}
-                            className="cf-keycap cf-keycap-primary inline-flex h-9 w-9 items-center justify-center rounded-full bg-[var(--cf-orange)] text-white hover:bg-[var(--cf-orange-hover)] transition-colors"
+                            className="gsc-lg-orb inline-flex h-9 w-9 items-center justify-center rounded-full text-white"
                           >
                             <AudioLines className="h-4 w-4" />
                           </button>
@@ -957,7 +956,7 @@ export const OnboardingPage: React.FC = () => {
                   </button>
                 </div>
 
-                {/* Sequential Reveal Lines ("依次展示") */}
+                {/* Sequential Reveal Lines */}
                 <div className="space-y-4">
                   {/* Beat 1: Building -> Completed */}
                   {synthBeat >= 1 && (
@@ -1004,7 +1003,7 @@ export const OnboardingPage: React.FC = () => {
 
                   {/* Beat 3: Introducing Tau + Inline Custom Naming */}
                   {synthBeat >= 3 && (
-                    <div className="gsc-stage-fade-up pt-4 border-t border-[var(--gsc-border-subtle)]">
+                    <div className="gsc-stage-fade-up pt-4 border-t border-black/[0.06] dark:border-white/[0.1]">
                       <p className="text-[14.5px] font-medium text-[var(--gsc-ink-secondary)]">
                         {L({
                           'zh-CN': '容我向你介绍你的新伙伴——',
@@ -1043,7 +1042,7 @@ export const OnboardingPage: React.FC = () => {
                                 triggerDossierPulse('companion');
                               }}
                               placeholder="Tau"
-                              className="w-36 border-b border-[var(--gsc-border-strong)] focus:border-[var(--gsc-tau)] bg-transparent pb-0.5 text-[14.5px] font-semibold text-[var(--gsc-ink-primary)] outline-none transition-colors"
+                              className="w-36 border-b border-black/20 dark:border-white/25 focus:border-[var(--gsc-tau)] bg-transparent pb-0.5 text-[14.5px] font-semibold text-[var(--gsc-ink-primary)] outline-none transition-colors"
                             />
                           </label>
                         </div>
@@ -1054,11 +1053,10 @@ export const OnboardingPage: React.FC = () => {
                   {/* Beat 4: Continue Initialization : 3 */}
                   {synthBeat >= 4 && (
                     <div className="gsc-stage-fade-up pt-5 flex items-center gap-3">
-                      <ActionButton
-                        variant="cf-primary"
-                        size="md"
+                      <button
+                        type="button"
                         onClick={handleBeginCalibration}
-                        className="h-10 px-5"
+                        className="gsc-lg-orb inline-flex items-center justify-center gap-2 rounded-xl h-10 px-5 text-[13.5px] font-semibold text-white whitespace-nowrap shrink-0"
                       >
                         <span>
                           {L({
@@ -1068,7 +1066,7 @@ export const OnboardingPage: React.FC = () => {
                           })}
                         </span>
                         <ArrowRight className="h-4 w-4" />
-                      </ActionButton>
+                      </button>
                     </div>
                   )}
                 </div>
@@ -1137,17 +1135,14 @@ export const OnboardingPage: React.FC = () => {
                       <button
                         key={opt.id}
                         type="button"
+                        data-selected={isPicked ? 'true' : 'false'}
                         onClick={() =>
                           handlePickCalibrationOption(
                             activeCalibrationQuestion.id,
                             opt.id
                           )
                         }
-                        className={`cf-keycap w-full text-left rounded-xl border px-4 py-3.5 transition-all flex items-start justify-between gap-4 ${
-                          isPicked
-                            ? 'border-[var(--cf-orange)] bg-[var(--gsc-surface)] ring-1 ring-[var(--cf-orange)]/25'
-                            : 'border-[var(--gsc-border)] bg-[var(--gsc-surface)]/80 hover:bg-[var(--gsc-surface)] hover:border-[var(--gsc-border-strong)]'
-                        }`}
+                        className="gsc-lg-panel gsc-lg-panel-hover w-full text-left rounded-2xl px-4 py-3.5 flex items-start justify-between gap-4 active:translate-y-[1px]"
                       >
                         <div className="min-w-0">
                           <div className="text-[14px] font-semibold text-[var(--gsc-ink-primary)]">
@@ -1232,11 +1227,10 @@ export const OnboardingPage: React.FC = () => {
                     </button>
                   ) : (
                     <div className="gsc-stage-fade-up flex flex-wrap items-center gap-3">
-                      <ActionButton
-                        variant="cf-primary"
-                        size="md"
+                      <button
+                        type="button"
                         onClick={finishAndEnterWorkspace}
-                        className="h-10 px-5"
+                        className="gsc-lg-orb inline-flex items-center justify-center gap-2 rounded-xl h-10 px-5 text-[13.5px] font-semibold text-white whitespace-nowrap shrink-0"
                       >
                         <span>
                           {L({
@@ -1246,13 +1240,12 @@ export const OnboardingPage: React.FC = () => {
                           })}
                         </span>
                         <ArrowRight className="h-4 w-4" />
-                      </ActionButton>
+                      </button>
 
-                      <ActionButton
-                        variant="secondary"
-                        size="md"
+                      <button
+                        type="button"
                         onClick={handleCopyInitialPassport}
-                        className="h-10 px-4"
+                        className="gsc-lg-control inline-flex items-center justify-center gap-2 rounded-xl h-10 px-4 text-[13px] font-medium text-[var(--gsc-ink-primary)] whitespace-nowrap shrink-0"
                       >
                         {copiedPassport ? (
                           <Check className="h-3.5 w-3.5 text-[var(--gsc-emerald)]" />
@@ -1272,12 +1265,12 @@ export const OnboardingPage: React.FC = () => {
                                 'en-US': 'Copy Context Passport',
                               })}
                         </span>
-                      </ActionButton>
+                      </button>
                     </div>
                   )}
                 </div>
 
-                {/* Gamma Spirit Peeking at Bottom-Right (matches PDF Page 4) */}
+                {/* Gamma Spirit Peeking at Bottom-Right */}
                 <div
                   aria-hidden="true"
                   className="pointer-events-none hidden sm:block absolute -bottom-2 right-4 opacity-95"
@@ -1296,6 +1289,7 @@ export const OnboardingPage: React.FC = () => {
             <MinimalistProfileStream
               userName={displayName}
               companionName={companionName}
+              language={language}
               stage={stage}
               stageStepNumber={stageIndex + 1}
               deepExtract={deepExtract}
@@ -1312,7 +1306,7 @@ export const OnboardingPage: React.FC = () => {
       </main>
 
       {/* Quiet Footer */}
-      <footer className="w-full max-w-[1160px] mx-auto pt-4 border-t border-[var(--gsc-border-subtle)] flex items-center justify-between gap-4 text-[11.5px] text-[var(--gsc-ink-muted)]">
+      <footer className="relative z-10 w-full max-w-[1160px] mx-auto pt-4 border-t border-black/[0.06] dark:border-white/[0.09] flex items-center justify-between gap-4 text-[11.5px] text-[var(--gsc-ink-muted)]">
         <span>Global Shared Context</span>
         <span>
           {L({
@@ -1326,6 +1320,7 @@ export const OnboardingPage: React.FC = () => {
       {/* Freely Draggable Floating Tau Companion (Stages 3 & 4) */}
       <DraggableTauCompanion
         visible={showFloatingTau}
+        language={language}
         companionName={companionName}
         speechText={tauSpeech}
         isSpeaking={isSpeaking}

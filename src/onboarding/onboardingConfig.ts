@@ -1,44 +1,18 @@
-import type { AppLanguage } from '../../types/gsc';
+import type {
+  CalibrationQuestion,
+  OnboardingLanguage,
+  OnboardingPlatformMeta,
+  OnboardingStageId,
+} from './types';
 
-export type OnboardingStageId = 'connect' | 'synthesize' | 'calibrate' | 'homecoming';
-
-export type OnboardingPlatformId =
-  | 'x'
-  | 'chatgpt'
-  | 'claude'
-  | 'substack'
-  | 'notion'
-  | 'obsidian';
-
-export interface OnboardingPlatformMeta {
-  id: OnboardingPlatformId;
-  name: string;
-  shortHint: string;
-  placeholder: string;
-  defaultHandle: string;
-  primaryGrid: boolean;
-  inferredTrait: string;
-  inferredTag: string;
+export function pickOnboardingLang(
+  lang: OnboardingLanguage,
+  map: { 'zh-CN': string; 'zh-TW': string; 'en-US': string }
+): string {
+  return map[lang] ?? map['zh-CN'];
 }
 
-export interface CalibrationOption {
-  id: string;
-  label: string;
-  detail: string;
-  profileLine: string;
-  metaTag: string;
-  tauReaction: string;
-}
-
-export interface CalibrationQuestion {
-  id: string;
-  index: number;
-  prompt: string;
-  tauPromptSpeech: string;
-  options: CalibrationOption[];
-}
-
-export function getOnboardingStages(lang: AppLanguage = 'zh-CN'): Array<{
+export function getOnboardingStages(lang: OnboardingLanguage = 'zh-CN'): Array<{
   id: OnboardingStageId;
   code: string;
   label: string;
@@ -68,7 +42,7 @@ export function getOnboardingStages(lang: AppLanguage = 'zh-CN'): Array<{
 }
 
 export function getOnboardingPlatforms(
-  lang: AppLanguage = 'zh-CN'
+  lang: OnboardingLanguage = 'zh-CN'
 ): OnboardingPlatformMeta[] {
   if (lang === 'en-US') {
     return [
@@ -265,7 +239,7 @@ export function getOnboardingPlatforms(
 }
 
 export function getQuickCoordinatePresets(
-  lang: AppLanguage = 'zh-CN'
+  lang: OnboardingLanguage = 'zh-CN'
 ): Array<{ label: string; value: string }> {
   if (lang === 'en-US') {
     return [
@@ -316,7 +290,7 @@ export function getQuickCoordinatePresets(
 }
 
 export function getCalibrationQuestions(
-  lang: AppLanguage = 'zh-CN',
+  lang: OnboardingLanguage = 'zh-CN',
   companionName = 'Tau'
 ): CalibrationQuestion[] {
   const partner = companionName.trim() || 'Tau';
@@ -472,11 +446,11 @@ export function getCalibrationQuestions(
           },
           {
             id: 'opt_concise',
-            label: '保持精簡俐落，給出可一鍵裁決的提案',
+            label: '保持精簡俐落，給出可一鍵確認的建議',
             detail: '少打擾、低噪音，把最終判斷權始終交給你',
-            profileLine: '偏愛結構精煉的提案草稿，由人來做最後的輕快裁決。',
-            metaTag: '極簡人機裁決',
-            tauReaction: '明白，短句直給、不囉嗦，永遠等你點頭才寫入事實。',
+            profileLine: '偏愛結構精煉的建議草稿，等你點頭再定稿。',
+            metaTag: '精簡同步確認',
+            tauReaction: '明白，短句直給、不囉嗦，永遠等你點頭才寫入。',
           },
           {
             id: 'opt_exploratory',
@@ -498,7 +472,7 @@ export function getCalibrationQuestions(
             id: 'opt_multi_ai',
             label: '在 ChatGPT、Claude 與 Cursor 間無縫切換',
             detail: '再也不用每次重頭介紹自己的背景與偏好',
-            profileLine: '高頻跨多款 AI 助手與程式設計工具切換，需要一致的随行背景記憶。',
+            profileLine: '高頻跨多款 AI 助手與程式設計工具切換，需要一致的隨行背景記憶。',
             metaTag: '多模型無縫漫遊',
             tauReaction: '全部打包妥當！之後無論切換哪個工具，都像回到自己主場。',
           },
@@ -572,11 +546,11 @@ export function getCalibrationQuestions(
         },
         {
           id: 'opt_concise',
-          label: '保持精简利落，给出可一键裁决的提案',
+          label: '保持精简利落，给出可一键确认的建议',
           detail: '少打扰、低噪音，把最终判断权始终交给你',
-          profileLine: '偏爱结构精炼的提案草稿，由人来做最后的轻快裁决。',
-          metaTag: '极简人机裁决',
-          tauReaction: '明白，短句直给、不啰嗦，永远等你点头才写入事实。',
+          profileLine: '偏爱结构精炼的建议草稿，等你点头再写入。',
+          metaTag: '精简同步确认',
+          tauReaction: '明白，短句直给、不啰嗦，永远等你点头才写入。',
         },
         {
           id: 'opt_exploratory',
